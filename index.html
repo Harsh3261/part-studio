@@ -248,6 +248,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}inp
 @media(max-width:860px),(max-height:500px) and (pointer:coarse){.mats{grid-template-columns:1fr}.mats>div:first-child{max-height:34vh}body.editing.shut #okc{display:flex;top:64px}.phead{margin:-12px -12px 6px;padding:6px 12px}.phead h2{margin:0 0 4px!important}.phead h2 .ic{display:none}.phead h2 input{height:36px;border-color:var(--line)}.phead .pact .btn{min-height:44px}}
 @media(max-height:500px) and (pointer:coarse){.phead h2{display:none!important}}
 .errbox.warn{color:var(--warn);background:light-dark(#f8ecd4,#3a2f18);border-color:transparent}
+.sublist{max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:6px}.sublist label{display:flex;gap:9px;align-items:center;min-height:40px;padding:0 10px;border-bottom:1px solid var(--line);font-size:13.5px}.sublist label:last-child{border-bottom:0}.sublist input{width:19px;height:19px}#stSub{color:var(--acct);font-weight:600}
 .relsay{margin:2px 0 6px;font-size:13.5px;line-height:1.35}.relsay b{font-weight:600}.reltiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:5px;margin:4px 0 8px;clear:both}.reltiles button{min-height:58px;padding:6px 3px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);cursor:pointer;font-size:12px;line-height:1.15;overflow-wrap:break-word}.reltiles button:first-child{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.reltiles button:hover{border-color:var(--acc);background:var(--accbg)}.reltiles svg{width:24px;height:24px}
 .concheck{display:flex;gap:8px;align-items:center;min-height:40px;font-size:13px}.concheck input{width:20px!important;height:20px!important;flex:none}
 @media(max-width:860px),(max-height:500px) and (pointer:coarse){#mSketch .reltiles{display:flex;overflow-x:auto;margin:4px -12px 0;padding:0 12px;scrollbar-width:none}#mSketch .reltiles::-webkit-scrollbar{display:none}#mSketch .reltiles button{flex:none;width:78px;min-height:62px}}
@@ -335,7 +336,7 @@ body.mating .status,body.mating .tapbar{display:none!important}
     <div class="measure" id="measBox"></div>
     <svg id="dimSvg" aria-hidden="true"></svg><div id="dimLay"></div>
     <div class="tapbar" id="tapbar"></div>
-    <div class="status"><span class="pcon" id="stTip"></span><span class="pill" id="stBuild">Loading kernel…</span><span class="pill" id="stDims"></span><button class="pill tapp" id="stUnit" aria-label="Units">mm</button><button class="pill tapp" id="stHid" style="display:none"></button></div>
+    <div class="status"><span class="pcon" id="stTip"></span><span class="pill" id="stBuild">Loading kernel…</span><span class="pill" id="stDims"></span><button class="pill tapp" id="stUnit" aria-label="Units">mm</button><button class="pill tapp" id="stHid" style="display:none"></button><button class="pill tapp" id="stSub" style="display:none"></button></div>
     <button class="btn" id="dZoom">Zoom in</button><div id="sheetWrap"></div><div id="bomWrap"></div>
   </section>
   <div id="mateBox" role="group" aria-label="Mate"></div>

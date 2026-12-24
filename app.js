@@ -16,7 +16,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fx = (v, d = 1) => (isFinite(v) ? (+v).toFixed(d) : '—');
 const UF = () => P.units === 'in' ? 25.4 : 1, UL = () => P.units === 'in' ? 'in' : 'mm';
 const L = (mm, d = 1) => fx(mm / UF(), P.units === 'in' ? d + 2 : d);
-const narrow = () => matchMedia('(max-width:860px)').matches;
+const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (pointer:coarse)').matches;
 let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
 
 // ---------------- state ----------------
@@ -150,7 +150,7 @@ function setStatus(t, cls = '') { const s = $('#stBuild'); s.textContent = t; s.
 function crash(on) { try { on ? localStorage.setItem('partstudio.busy', String(1 + (+localStorage.getItem('partstudio.busy') || 0))) : localStorage.removeItem('partstudio.busy'); } catch (e) { } }
 function commitQuiet() { last = snapshot(); save(); }
 function setSpace() { V?.setBed(P.printer.name, P.printer.dims, !!P.space.bed); $('#tBed').classList.toggle('on', !!P.space.bed); $('#tPlanes').classList.toggle('on', !!P.space.planes); }
-let needFit = true, buildSeq = 0, buildT = 0;
+let needFit = true, buildSeq = 0, buildT = 0, busyT = 0;
 function scheduleBuild(d = 150) { clearTimeout(buildT); buildT = setTimeout(buildActive, d); }
 let activeOut = null;
 async function buildActive() {
@@ -158,10 +158,10 @@ async function buildActive() {
   const pt = part(); const my = ++buildSeq;
   if (pt.kind === 'mesh') { activeOut = await outFor(pt); renderPartView(); renderTree(); renderCheck(); return; }
   for (const p of K.pending.values()) if (p.msg.tag === 'active' && performance.now() - p.t > 15000) { K.restart(); break; }
-  setStatus(/Loading kernel/.test($('#stBuild').textContent) ? 'Loading kernel…' : 'Rebuilding…', 'busy'); crash(1);
+  clearTimeout(busyT); busyT = setTimeout(() => setStatus(/Loading kernel/.test($('#stBuild').textContent) ? 'Loading kernel…' : 'Rebuilding…', 'busy'), 180); crash(1);
   try {
     const r = await K.call({ kind: 'build', tag: 'active', doc: pt.doc, opts: { ghost: sel, outline: true, rollback, meshes: meshesFor(pt.doc) } });
-    crash(0); if (my !== buildSeq) return;
+    crash(0); if (my !== buildSeq) return; clearTimeout(busyT);
     activeOut = r.out; let again = false; adopt(pt, r.out);
     for (const id in r.out.refs || {}) { const f = fOf(id), q = r.out.refs[id]; if (!f || (f.p.picks || []).length !== q.picks.length) continue; if (q.picks.some((v, i) => !Array.isArray(v) && Array.isArray(f.p.picks[i])) || q.drop.length || (q.on && Array.isArray(f.p.on?.face)) || (q.to && Array.isArray(f.p.to))) { if (f.p.picks) f.p.picks = q.picks.filter((v, i) => !q.drop.includes(i)); if (q.on && f.p.on?.face) f.p.on.face = q.on; if (q.to) f.p.to = q.to; again = again || q.drop.length > 0; commitQuiet(); } }
     if (again) { renderProps(); return buildActive(); }
@@ -169,7 +169,7 @@ async function buildActive() {
     const nErr = Object.keys(r.out.errors).length + Object.keys(r.out.varErrors).length;
     setStatus(nErr ? `${nErr} problem${nErr > 1 ? 's' : ''} · ${r.out.ms} ms` : `Rebuilt in ${r.out.ms} ms${r.out.engine === 'mesh' ? ' · mesh engine' : ''}`, nErr ? 'bad' : '');
     renderPartView(); renderTree(); renderCheck(); renderPropsHints();
-  } catch (e) { crash(0); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
+  } catch (e) { crash(0); if (my === buildSeq) clearTimeout(busyT); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
 }
 function renderPartView() {
   if (!V || mode !== 'part') return;
@@ -227,7 +227,8 @@ function drawDims() {
 }
 function placeDims() {
   if (!V) return; const used = []; for (const d of dims) { const [a, b, p, q] = [d.A, d.B, d.P, d.Q].map(x => V.toScreen(x)); const S = (l, m, n) => { l.setAttribute('x1', m[0]); l.setAttribute('y1', m[1]); l.setAttribute('x2', n[0]); l.setAttribute('y2', n[1]); }; S(d.L[0], p, q); S(d.L[1], a, p); S(d.L[2], b, q); { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], T = (o, s) => l < 26 ? '' : `M${o[0]} ${o[1]}L${o[0] + s * u[0] * 9 - u[1] * 3} ${o[1] + s * u[1] * 9 + u[0] * 3}L${o[0] + s * u[0] * 9 + u[1] * 3} ${o[1] + s * u[1] * 9 - u[0] * 3}Z`; d.L[3].setAttribute('d', T(p, 1)); d.L[4].setAttribute('d', T(q, -1)); }
-    let x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; for (let k = 0; k < 6; k++) { const c = used.find(r => Math.abs(r[0] - x) < 48 && Math.abs(r[1] - y) < 28); if (!c) break; y = c[1] + 30; } const W = V.host.clientWidth, H = V.host.clientHeight; x = Math.max(30, Math.min(W - 30, x)); y = Math.max(16, Math.min(H - 16, y)); used.push([x, y]); d.el.style.left = x + 'px'; d.el.style.top = y + 'px'; d.at = [x, y]; d.dir = [q[0] - p[0], q[1] - p[1]]; }
+    const W = V.host.clientWidth, H = V.host.clientHeight, bar = $('#tapbar').classList.contains('show'), lo = narrow() ? 82 : 16, hi = Math.max(lo + 30, H - (bar ? 116 : narrow() ? 60 : 16)), fitY = v => Math.max(lo, Math.min(hi, v)); // clear of the buttons
+    let x = Math.max(30, Math.min(W - 30, (p[0] + q[0]) / 2)), y = fitY((p[1] + q[1]) / 2); const dn = y + 60 > hi ? -1 : 1; for (let k = 0; k < 6; k++) { const c = used.find(r => Math.abs(r[0] - x) < 48 && Math.abs(r[1] - y) < 28); if (!c) break; y = fitY(c[1] + 30 * dn); if (Math.abs(y - c[1]) < 28) x = c[0] + (c[0] > W / 2 ? -52 : 52); } used.push([x, y]); d.el.style.left = x + 'px'; d.el.style.top = y + 'px'; d.at = [x, y]; d.dir = [q[0] - p[0], q[1] - p[1]]; }
 }
 if (V) V.onDraw = placeDims;
 function closeDim() { $('.dimed')?.remove(); }
@@ -264,7 +265,7 @@ function measOld(hit) {
 
 // ---------------- mode + tabs ----------------
 function setMode(m) {
-  mode = m; document.body.className = 'm-' + m;
+  mode = m; document.body.className = 'm-' + m + ' ' + sheet;
   for (const b of $('#modes').children) b.classList.toggle('on', b.dataset.m === m);
   $('#partSel').style.display = $('#bNewPart').style.display = m === 'part' ? '' : 'none';
   tabs(); measReset(); closeDim(); want = null; needPlane = false; tapbar(null); ribbon(); if (m !== 'part') { V?.setPlanes(false); drawDims(); }
@@ -277,12 +278,19 @@ let activeTab = {};
 function tabs() {
   const panes = $$('.pane').filter(p => p.dataset.m === mode);
   const cur = activeTab[mode] || tabFor[mode];
-  $('#tabs').innerHTML = panes.map(p => `<button data-t="${p.dataset.p}" class="${p.dataset.p === cur ? 'on' : ''}">${p.dataset.t}</button>`).join('');
-  $('#tabs').style.display = panes.length > 1 ? '' : 'none';
+  const lone = panes.length === 1; $('#tabs').innerHTML = panes.map(p => `<button data-t="${p.dataset.p}" class="${p.dataset.p === cur ? 'on' : ''}">${p.dataset.t}</button>`).join('') + `<button id="grab" aria-label="${sheet === 'shut' ? 'Open panel' : sheet === 'tall' ? 'Close panel' : 'Taller panel'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${sheet === 'tall' ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'}"/></svg></button>`;
+  $('#tabs').style.display = lone && !narrow() ? 'none' : '';
   for (const p of $$('.pane')) { p.classList.toggle('vis', p.dataset.m === mode); p.classList.toggle('on', p.dataset.p === cur || panes.length === 1); }
 }
-function showTab(t) { activeTab[mode] = t; tabs(); }
-$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
+// phone panel: shut, half or tall. It never moves by itself unless something needs filling in
+let sheet = '';
+function setSheet(s) { sheet = s; document.body.classList.remove('shut', 'tall'); if (s) document.body.classList.add(s); tabs(); }
+function showTab(t) { activeTab[mode] = t; if (sheet === 'shut' && narrow()) sheet = ''; setSheet(sheet); }
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'grab') { setSheet(sheet === 'shut' ? '' : sheet === '' ? 'tall' : 'shut'); return; } if (narrow() && b.classList.contains('on') && sheet !== 'shut') { setSheet('shut'); return; } showTab(b.dataset.t); };
+$('#dZoom').onclick = () => { const w = $('#sheetWrap'), big = document.body.classList.toggle('big'); $('#dZoom').textContent = big ? 'Zoom out' : 'Zoom in'; if (!big) w.scrollTo(0, 0); };
+{ // keep the box being typed in above the phone's keyboard
+  const vv = window.visualViewport; let up = false; const kb = () => { if (!narrow() || document.documentElement.classList.contains('sketching')) return; const now = window.innerHeight - vv.height > 120 && vv.scale < 1.05; const B = document.body; B.classList.toggle('kbup', now); B.style.height = now ? vv.height + 'px' : ''; B.style.top = now ? vv.offsetTop + 'px' : ''; if (now && !up) document.activeElement?.scrollIntoView?.({ block: 'center' }); up = now; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb);
+}
 $('#modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
 
 function renderPartSel() {
@@ -653,7 +661,7 @@ if (V) V.onPick = hit => {
     if (!hit) { tapbar(null); if (sel) { sel = null; renderTree(); renderProps(); buildActive(); } return; }
     if (part().kind !== 'mesh' && activeOut?.engine === 'exact') probeTap(hit, q); return;
   }
-  if (mode === 'asm') { if (mateState) { mateClick(hit); return; } asmSel = hit ? hit.object.userData.id : null; renderAsm(); if (asmSel && narrow()) showTab('inst'); }
+  if (mode === 'asm') { if (mateState) { mateClick(hit); return; } asmSel = hit ? hit.object.userData.id : null; renderAsm(); asmBar(); }
 };
 
 // ---------------- assembly ----------------
@@ -666,7 +674,7 @@ const mat4 = it => new THREE.Matrix4().compose(new THREE.Vector3(+it.x || 0, +it
 let asmSeq = 0;
 async function asmGeos(items) {
   const res = [], all = new Set(items.map(i => i.part)).size, seen = new Set();
-  for (const it of items) { if (!seen.has(it.part)) { seen.add(it.part); if (all > 2 && mode === 'asm') setStatus(`Building part ${seen.size} of ${new Set(items.map(i => i.part)).size}…`, 'busy'); }
+  for (const it of items) { if (!seen.has(it.part)) { seen.add(it.part); const p0 = P.parts.find(p => p.id === it.part), c0 = p0 && (cache[ck(p0, it.cfg) + '~'] || cache[ck(p0, it.cfg)]); if (all > 2 && mode === 'asm' && c0?.key !== (p0 && keyOf(p0, it.cfg))) setStatus(`Building part ${seen.size} of ${new Set(items.map(i => i.part)).size}…`, 'busy'); }
     const pt = P.parts.find(p => p.id === it.part); if (!pt) continue;
     try { const out = await outFor(pt, it.cfg, plainOn()); const g = geoFor(pt, out, it.cfg, plainOn()); if (g) res.push({ it, pt, g }); } catch (e) { if (e.message !== 'cancelled') toast(pt.name + ': ' + e.message); }
   }
@@ -677,8 +685,8 @@ async function renderAsm() {
   $('#cThr').checked = !!P.settings.realThreads;
   renderComp(); renderInst(); renderMates(); renderMates();
   if (!V || mode !== 'asm') return; const my = ++asmSeq;
-  setStatus('Building parts…', 'busy');
-  const full = await asmGeos(active()); if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide);
+  const slow = setTimeout(() => setStatus('Building parts…', 'busy'), 180);
+  const full = await asmGeos(active()); clearTimeout(slow); if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide);
   const k = +$('#explode').value / 100; let ctr = new THREE.Vector3();
   const boxes = list.map(({ it, g }) => g.geo.boundingBox.clone().applyMatrix4(mat4(it)));
   if (k) { const all = new THREE.Box3(); boxes.forEach(b => all.union(b)); ctr = all.getCenter(new THREE.Vector3()); }
@@ -845,6 +853,12 @@ function asmExtras(it) {
     <div class="grp">Repeat</div><div class="acts"><button class="btn" data-as="lin">Linear pattern…</button><button class="btn" data-as="cir">Circular pattern…</button></div>`; }
   if (pats.length) h += `<h2 style="margin-top:14px">Component patterns</h2><ul class="pairs">${pats.map((p, i) => `<li style="display:flex;gap:6px;align-items:center"><span style="flex:1">${p.kind === 'cir' ? 'Circular' : 'Linear'}: ${esc(P.parts.find(q => q.id === P.asm.items.find(k => k.id === p.src)?.part)?.name || '(removed)')} × ${p.n}</span><button class="btn" data-as="pe" data-n="${i}" style="height:44px">Edit</button><button class="ib" data-as="pd" data-n="${i}" aria-label="Delete pattern">✕</button></li>`).join('')}</ul>`;
   return h + `<h2 style="margin-top:14px">Mass properties</h2><button class="btn" data-as="mass">Work out mass and centre</button><div id="massRes"></div>`;
+}
+// tapping a component offers what you can do with it, without moving the screen
+function asmBar() {
+  const it = P.asm.items.find(i => i.id === asmSel), b = $('#tapbar'); if (!it) { tapbar(null); return; } const pt = P.parts.find(p => p.id === it.part), B = (k, l) => `<button class="btn" data-ab="${k}">${l}</button>`;
+  b.innerHTML = `<b>${esc(cfgLabel(pt, it.cfg))}</b>` + B('hide', 'Hide') + B('glass', it.glass ? 'Solid' : 'Transparent') + B('iso', 'Isolate') + B('edit', 'Edit part') + B('more', 'Placement'); b.scrollLeft = 0; b.classList.add('show');
+  b.onclick = e => { const k = e.target.closest('[data-ab]')?.dataset.ab; if (!k) return; if (k === 'more') { tapbar(null); showTab('inst'); return; } tapbar(null); if (k === 'edit') { setActive(it.part); setMode('part'); return; } $(`#instProps [data-as="${k}"]`)?.click(); };
 }
 function setHidden(f) { for (const i of P.asm.items) f(i); commit(); renderAsm(); }
 const showAll = () => { const s = P.asm.before; if (s) needFit = true; delete P.asm.before; setHidden(i => { if (s && i.id in s) i.hide = s[i.id]; else delete i.hide; }); $('#stHid').blur(); };
@@ -1113,7 +1127,7 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
   ['Open sample assembly', () => { snapUndo(); loadProject(sampleProject()); afterLoad('asm'); }]
 ]);
 function snapUndo() { const s = last; return s; }
-function afterLoad(m) { $('#docName').value = P.name; $('#stUnit').textContent = UL(); setSpace(); renderPartSel(); needFit = true; activeOut = null; save(); setMode(m); }
+function afterLoad(m) { $('#docName').value = P.name; $('#stUnit').textContent = UL(); setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; needFit = true; activeOut = null; save(); setMode(m); }
 function showCylinder() {
   const F = [['bore', 'Bore', 40], ['rod', 'Rod diameter', 22], ['stroke', 'Stroke', 100], ['wall', 'Tube wall', 5]];
   modal('Hydraulic cylinder', `<p class="note" style="margin-top:0">Makes a tie-rod cylinder: 9 parts, 19 components, mated, with a sliding rod. Change the sizes later under Variables → Shared by all parts. Example proportions only: no strength, pressure or seal checks.</p>${F.map(([k, l, v]) => `<div class="f"><label for="cy_${k}">${l} (mm)</label><input id="cy_${k}" inputmode="decimal" value="${v}"></div>`).join('')}<div class="errbox" id="cyE" style="display:none"></div><button class="btn pri" data-cyl style="height:44px;margin-top:8px">Build it</button><p class="note">Replaces this project. Undo brings the old one back.</p>`, (e, close) => {
@@ -1201,7 +1215,7 @@ function dropStarters() {
 try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else { loadProject(blankProject()); P.settings.starters = 1; last = snapshot(); } } catch (e) { loadProject(blankProject()); }
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
-$('#docName').value = P.name; $('#stUnit').textContent = UL(); setSpace(); renderPartSel(); setMode(startMode);
+$('#docName').value = P.name; $('#stUnit').textContent = UL(); setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode);
 window.__ps = { get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
   mate: async (t, a, b) => { mateState = { type: t }; for (const [id, p] of [a, b]) { const it = P.asm.items.find(i => i.id === id), v = new THREE.Vector3(...p).applyMatrix4(mat4(it)); await mateClick({ object: { userData: { id } }, point: v, face: { normal: new THREE.Vector3(0, 0, 1) }, faceIndex: 0 }); } } };
 }

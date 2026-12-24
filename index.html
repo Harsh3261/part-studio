@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Part Studio</title>
 
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#16181b">
@@ -39,7 +39,7 @@ main{height:calc(100% - 162px);display:grid;grid-template-columns:270px minmax(0
 .col{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
 #colR{border-right:0;border-left:1px solid var(--line)}
 #colL{grid-area:tree}#colR{grid-area:edit}
-#view{grid-area:view;position:relative;background:var(--view);overflow:hidden;touch-action:none}
+#view{grid-area:view;position:relative;background:var(--view);overflow:hidden}
 #view canvas{display:block;width:100%;height:100%}
 .sec{padding:12px 12px 14px;border-bottom:1px solid var(--line)}
 .sec h2{font-size:13px;font-weight:600;margin:0 0 8px;display:flex;align-items:center;gap:8px;color:var(--mute)}
@@ -159,7 +159,7 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
 .comp li .q{font:12px "IBM Plex Mono",monospace;color:var(--mute)}
 .pairs{margin:6px 0 0;padding:0;list-style:none;font-size:13px}.pairs li{padding:4px 0;border-bottom:1px solid var(--line)}
 @media(max-width:1100px){main{grid-template-columns:240px minmax(0,1fr) 300px}.hideW{display:none}}
-@media(max-width:860px){
+@media(max-width:860px),(max-height:500px) and (pointer:coarse){
  body{overflow:auto}
  main{height:auto;display:block}
  #view{height:52vh;min-height:300px}
@@ -177,6 +177,54 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
  .tools{flex-wrap:nowrap!important;overflow-x:auto;right:0!important;padding-right:10px}.tools .btn{flex:none;height:46px}.modebar .seg button{min-width:0;padding:0 7px;font-size:13.5px;flex:none}.modebar .seg{flex:none}.modebar select{min-width:56px!important;padding:0 4px!important}.modebar #bNewPart{font-size:0;padding:0;width:36px;flex:none}.modebar #bNewPart::before{content:'+';font-size:20px}.modebar select{flex:1;min-width:64px;max-width:none}.modebar{gap:6px}.modebar .btn{padding:0 9px}.tree li.ref{min-height:40px}#mSketch .hd{flex-wrap:wrap}#mSketch .hd h3{flex:1 0 100%}#mSketch .hd .btn,#mSketch .hd .seg button,#skTools button{height:44px}#mSketch .hd .seg{flex:1}
 }
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.onlyN{display:none}#skc{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#skTools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:52px;min-width:66px;padding:0 8px;font-size:12px}#skTools svg{width:22px;height:22px}
+@media(max-width:860px),(max-height:500px) and (pointer:coarse){
+ .onlyN{display:inline-flex;align-items:center;justify-content:center}html.sketching,html.sketching body{overflow:hidden;overscroll-behavior:none}
+ #mSketch{padding:0;inset:0;height:100vh;height:100dvh;align-items:stretch}#mSketch .card{border:0;border-radius:0;width:100%;height:100%;position:relative;-webkit-user-select:none;user-select:none}
+ #mSketch .hd{flex-wrap:nowrap;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;gap:6px}#mSketch .hd h3,#mSketch #skSnap{display:none}#mSketch #skCancel{order:-1}#mSketch .hd .btn{flex:1;padding:0 6px;height:46px;white-space:nowrap}
+ #mSketch .bd{display:flex;flex-direction:column;flex:1;min-height:0;padding:0;overflow:hidden}#mSketch .skwrap{display:contents}
+ #mSketch #skc{order:1;flex:1;min-height:0;height:0;border-radius:0}
+ #mSketch #skTools{order:3;margin:0!important;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));flex:none;overscroll-behavior-x:contain;scrollbar-width:none}#mSketch #skTools::-webkit-scrollbar{display:none}
+ #mSketch #skTools button{height:58px;min-width:70px;border:0;border-radius:8px}
+ #mSketch .pts{order:2;position:absolute;left:0;right:0;bottom:calc(67px + env(safe-area-inset-bottom));max-height:158px;overflow:hidden;background:var(--panel);border-top:1px solid var(--line);border-radius:12px 12px 0 0;padding:10px 12px;box-shadow:0 -6px 20px rgba(0,0,0,.18)}
+ #mSketch.more .pts{max-height:62%;overflow:auto;overscroll-behavior:contain}#mSketch:not(.more) .skhelp,#mSketch:not(.more) .skacts,#mSketch:not(.more) .skrel,#mSketch:not(.more) .skrel~*,#mSketch .skhelp{display:none!important}
+ #mSketch.drawing .pts{visibility:hidden}#mSketch.kb #skTools{display:none}#mSketch.kb .pts{bottom:0}
+ #skMore{float:right;height:38px;padding:0 14px;margin:0 0 0 10px}#skPts .f{clear:both}#mSketch .pts .f{margin:4px 0}#mSketch .pts input{height:44px}#mSketch .pts h2{margin:0;line-height:40px}#skPts>.note:first-child{margin:4px 0;font-size:14px}
+}
+@media(max-height:500px) and (pointer:coarse){#mSketch .card{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}#mSketch .pts,#mSketch.more .pts{left:auto;width:min(290px,42%);top:58px;max-height:none;overflow:auto;border-radius:0;border-left:1px solid var(--line)}}
+/* ---- touch: no accidental zoom, selection, stuck hover ---- */
+button,.btn,.tree li,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body{-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}input,textarea,.errbox,.measure,#massRes{-webkit-user-select:text;user-select:text}
+#view canvas,#dimSvg{touch-action:none}#sheetWrap,#bomWrap{touch-action:auto}#dZoom,#grab{display:none}
+@media(hover:none){.btn:hover{border-color:var(--line)}.btn.on:hover,.btn.pri:hover{border-color:var(--acc)}.tree li:hover,.menu button:hover,.ribbon button:hover,.ib:hover{background:transparent}.tree li.sel:hover{background:var(--accbg)}}
+@media(pointer:coarse),(max-width:860px){input,select,textarea{font-size:16px!important}}
+/* ---- phone: one fixed screen. The model stays in view; panels slide up under it; tools sit by the thumb ---- */
+@media(max-width:860px),(max-height:500px) and (pointer:coarse){
+ html{overflow:hidden;height:100%;overscroll-behavior:none}
+ body{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none}
+ header{flex:none;height:calc(50px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 8px 0}header .name{height:40px;flex:1;width:auto;text-overflow:ellipsis}header .sp{display:none}
+ .modebar{flex:none;height:50px;border-bottom:1px solid var(--line)}.modebar .seg button{height:40px}.modebar select,.modebar #bNewPart{height:40px!important}
+ main,body.m-bom main{order:3;flex:1;min-height:0;height:auto;display:flex;flex-direction:column}
+ #view,body.m-dwg #view,body.m-bom #view{flex:1;min-height:0;height:auto}
+ body.m-dwg #sheetWrap,body.m-bom #bomWrap{position:absolute;inset:0;overflow:auto;padding:8px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .ribbon{order:4;flex:none;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-bottom:0;border-top:1px solid var(--line);overscroll-behavior-x:contain}
+ .tabs{position:static;flex:none;border-top:1px solid var(--line);border-bottom:0}.tabs button{height:44px;border-bottom:0;border-top:2px solid transparent;font-size:13.5px;padding:0 4px}.tabs button.on{border-top-color:var(--acc);background:var(--accbg)}
+ .tabs #grab{display:flex;flex:none;width:52px;align-items:center;justify-content:center;color:var(--ink)}.tabs #grab svg{width:22px;height:22px}
+ .pane.vis.on{flex:none;height:46%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--panel);border-top:1px solid var(--line)}
+ body.tall .pane.vis.on{height:76%}body.shut .pane.vis.on{display:none!important}
+ body.kbup .ribbon,body.kbup .modebar,body.kbup header{display:none}body.kbup .pane.vis.on{height:64%}
+ .btn,.ib,.seg button{min-height:44px}.ib{min-width:40px}.tools .btn{backdrop-filter:none;background:var(--panel)}.tools{scrollbar-width:none;overscroll-behavior-x:contain}.tools::-webkit-scrollbar{display:none}
+ .toast{bottom:auto;top:calc(112px + env(safe-area-inset-top))}.measure{bottom:52px}.secbar{top:64px}
+ body.m-dwg #dZoom{display:flex;position:absolute;right:12px;bottom:12px;z-index:3}body.m-dwg.big #sheet{width:260%;max-width:none}
+ .status{flex-wrap:nowrap;overflow:hidden}#stBuild:not(.busy):not(.bad){display:none}#stBuild{overflow:hidden;text-overflow:ellipsis}.tapbar{bottom:50px}.tapp{min-height:36px;padding:0 14px}
+ .modal .card{max-height:calc(100% - env(safe-area-inset-top))}
+}
+@media(max-height:500px) and (pointer:coarse){
+ body{flex-flow:row wrap;align-content:flex-start;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}header{width:40%;height:50px;border-right:1px solid var(--line)}.modebar{width:60%}
+ main,body.m-bom main{width:100%;flex:none;height:calc(100% - 110px);display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:44px minmax(0,1fr);grid-template-areas:none}#view,body.m-dwg #view,body.m-bom #view{grid-area:1/1/3/2}
+ .tabs{grid-area:1/2/2/3}.pane.vis.on,body.tall .pane.vis.on{grid-area:2/2/3/3;height:auto}.tabs #grab{display:none}.ribbon{width:100%;height:60px;padding-bottom:0}
+}
 .tapp{pointer-events:auto;color:var(--acc);font:inherit;font-size:12.5px;cursor:pointer;min-height:30px}.eye{width:36px;height:36px;margin-left:-6px}.eye svg{width:19px;height:19px}.comp li.dim .nm,.comp li.dim .swatch{opacity:.45}.acts{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
@@ -210,7 +258,7 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
     <svg id="dimSvg" aria-hidden="true"></svg><div id="dimLay"></div>
     <div class="tapbar" id="tapbar"></div>
     <div class="status"><span class="pill" id="stBuild">Loading kernel…</span><span class="pill" id="stDims"></span><button class="pill tapp" id="stUnit" aria-label="Units">mm</button><button class="pill tapp" id="stHid" style="display:none"></button></div>
-    <div id="sheetWrap"></div><div id="bomWrap"></div>
+    <button class="btn" id="dZoom">Zoom in</button><div id="sheetWrap"></div><div id="bomWrap"></div>
   </section>
   <nav class="tabs" id="tabs"></nav>
   <div class="col" id="colL">
@@ -256,10 +304,10 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
   <div class="card">
     <div class="hd"><h3 id="skT">Sketch</h3>
       <div class="seg" id="skSnap" title="Grid snap"><button data-s="0.5">0.5</button><button data-s="1" class="on">1</button><button data-s="5">5</button><button data-s="0">Off</button></div>
-      <button class="btn" id="skFit">Fit</button><button class="btn" id="skCancel">Cancel</button><button class="btn pri" id="skOk">Done</button></div>
+      <button class="btn onlyN" id="skUndo">Undo</button><button class="btn onlyN" id="skGrid">Grid 1</button><button class="btn" id="skFit">Fit</button><button class="btn" id="skCancel">Cancel</button><button class="btn pri" id="skOk">Done</button></div>
     <div class="bd"><div class="seg" id="skTools" style="margin:0 0 8px;overflow-x:auto"></div><div class="skwrap"><canvas id="skc"></canvas>
-      <div class="pts"><p class="note" style="margin-top:0">Pick a tool and tap to draw. Tap a line, corner or circle with Select to edit it. Drag corners to move them; drag empty space to pan; pinch or scroll to zoom. Dimension: tap a line or circle and type the size.</p>
-        <div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap"><button class="btn" id="skDel">Delete point</button><button class="btn" id="skClear">Clear</button><button class="btn" id="skImg">Trace image</button></div>
+      <div class="pts"><button class="btn onlyN" id="skMore">More</button><p class="note skhelp" style="margin-top:0">Pick a tool and tap to draw. Tap a line, corner or circle with Select to edit it. Drag corners to move them; drag empty space to pan; pinch or scroll to zoom. Dimension: tap a line or circle and type the size.</p>
+        <div class="skacts" style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap"><button class="btn" id="skDel">Delete point</button><button class="btn" id="skClear">Clear</button><button class="btn" id="skImg">Trace image</button></div>
         <div id="skImgSet" style="display:none"><div class="f"><label for="skImgW">Image width (mm)</label><input id="skImgW" inputmode="decimal" value="100"></div><div class="f"><label for="skImgO">Image opacity</label><input id="skImgO" type="range" min="10" max="100" value="50"></div><p class="note">Set the real width of the drawing shown in the image so the trace comes out to scale. Images are not saved with the project.</p></div>
         <div id="skPts"></div></div></div></div>
   </div>

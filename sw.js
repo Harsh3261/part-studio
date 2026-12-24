@@ -1,5 +1,5 @@
 // Offline cache. Change V with every release, or phones keep the old version.
-const V = 'part-studio-5';
+const V = 'part-studio-6';
 const SHELL = ['./', 'index.html', 'app.js', 'brep.js', 'curves.js', 'glyphs.js', 'dims3d.js', 'defs.js', 'cylinder.js', 'vise.js', 'units.js', 'dwg.js', 'io.js', 'kernel.js', 'sketch.js', 'solver.js', 'viewer.js', 'worker.js', 'step-worker.js', 'manifold.js', 'manifold.wasm', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png',
   'vendor/three/three.module.js', 'vendor/three/three.core.js', 'vendor/three/addons/controls/OrbitControls.js', 'vendor/three/addons/environments/RoomEnvironment.js', 'vendor/three/addons/utils/BufferGeometryUtils.js',
   'vendor/occt/index.js', 'vendor/occt/types.js', 'vendor/occt/xcaf-document.js', 'vendor/occt/png.js', 'vendor/occt/svg.js', 'vendor/occt/views.js', 'vendor/occt/font5x7.js', 'vendor/occt/occt-wasm.js', 'vendor/occt/occt-wasm.wasm.gz',

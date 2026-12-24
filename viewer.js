@@ -72,7 +72,7 @@ export class Viewer {
     let down = null;
     r.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
     r.domElement.addEventListener('pointerup', e => {
-      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+      if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (e.pointerType === 'mouse' ? 5 : 12)) return; // fingers wobble
       const hit = this.raycast(e); this.onPick && this.onPick(hit, e);
     });
   }

@@ -9,14 +9,15 @@ const fmt = v => (Math.round(v * 1000) / 1000).toString();
 
 export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loops: faceLoops }) {
   faceLoops = faceLoops || [];
-  refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null;
+  refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, loupeC = null;
   const flat = (pts, open) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; if (open && i === pts.length - 1) return [[p[0], p[1]]]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
   const segPts = (e, i) => { const p = e.pts[i], q = e.pts[(i + 1) % e.pts.length]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts : [p, q]; };
   const modal = $('#mSketch'), cv = $('#skc'), side = $('#skPts');
   $('#skT').textContent = title;
   let ents = clone(sk.ents || []);
   for (const e of ents) if (e.pts) e.pts = e.pts.map(p => [p[0], p[1], p[2] || 0, ...(p[3] ? [p[3]] : [])]);
-  let tool = 'select', snap = 1, sel = null, draft = null, hover = null;
+  let tool = 'select', snap = 1, sel = null, draft = null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null;
+  const near = v => finger ? v * 1.8 : v; // fingers need bigger targets
   let cons = clone(sk.cons || []), picks = [], stat = { dof: null, ok: true };
   const evx = v => { try { return ev ? ev(v) : parseFloat(v); } catch (e) { return NaN; } };
   const solve = drag => { if (!cons.length) { stat = { dof: null, ok: true }; return; } const r = solveSketch(ents, holdLinks(ents, cons), evx, drag ? { drag } : {}); ents = r.ents.map((e, k) => e.pts ? { ...e, pts: e.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), ...p.slice(2)]) } : { ...e, c: [+e.c[0].toFixed(6), +e.c[1].toFixed(6)], d: +e.d.toFixed(6) }); stat = { dof: r.dof, ok: r.ok }; };
@@ -28,21 +29,26 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   // ----- tools bar -----
   const bar = $('#skTools');
   const TOOLS = [['select', 'Select'], ['line', 'Line'], ['arc', 'Arc'], ['rect', 'Rectangle'], ['crect', 'Centre rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Polygon'], ['spline', 'Spline'], ['fillet', 'Fillet'], ['trim', 'Trim'], ['dim', 'Dimension'], ['relate', 'Relations'], ...(faceLoops.length ? [['convert', 'Convert entities']] : [])];
-  bar.innerHTML = TOOLS.map(t => `<button data-tool="${t[0]}">${t[1]}</button>`).join('') + '<button data-tool="undo">Undo</button>';
-  const setTool = t => { if (t === 'undo') { if (hist.length) { const h = JSON.parse(hist.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = null; solve(); refresh(); } return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) toastS('Trim was not finished, so the outlines are back as they were'); trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); refresh(); };
+  const IC = { select: 'M6 3l12 9-6 1 3 7-3 1-3-7-3 4z', line: 'M5 19L19 5 M3.500 19a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0 M17.500 5a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0', arc: 'M4 18C5 9 12 5 20 6', rect: 'M4 6h16v12H4z', crect: 'M4 6h16v12H4z M12 10v4 M10 12h4', circle: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2', slot: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z', polygon: 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z', spline: 'M3 17C7 3 11 21 15 11s5-5 6-6', fillet: 'M4 20V12a8 8 0 0 1 8-8h8', trim: 'M4 4l16 16 M20 4l-6.500 6.500 M10.500 13.500L4 20 M4 12h4 M16 12h4', dim: 'M4 6v12 M20 6v12 M4 12h16 M7 9.500L4 12l3 2.500 M17 9.500l3 2.500-3 2.500', relate: 'M7 4v16 M4 20h16 M7 14h6v6', convert: 'M4 8l8-4 8 4-8 4z M4 15l8 4 8-4 M12 12v7', undo: 'M9 7L4 12l5 5 M4 12h10a6 6 0 0 1 0 8' };
+  const btn = (k, l) => `<button data-tool="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[k]}"/></svg><span>${l}</span></button>`;
+  bar.innerHTML = TOOLS.map(t => btn(t[0], t[1])).join('') + btn('undo', 'Undo');
+  const setTool = t => { if (t === 'undo') { if (hist.length) { const h = JSON.parse(hist.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = null; solve(); refresh(); } return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) toastS('Trim was not finished, so the outlines are back as they were'); trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); const on = bar.querySelector('.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: 'smooth' }); refresh(); };
   bar.onclick = e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); };
 
   const sz = () => { const r = cv.getBoundingClientRect(); const d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); return r; };
   const toS = (x, y) => [V.ox + x * V.s, V.oy - y * V.s];
   const toW = (px, py) => [(px - V.ox) / V.s, (V.oy - py) / V.s];
   const sn = v => snap ? Math.round(v / snap) * snap : Math.round(v * 1000) / 1000;
+  const phone = () => matchMedia('(max-width:860px),(max-height:500px) and (pointer:coarse)').matches;
+  // the drawing stays where it is when the screen area changes (keyboard, address bar)
+  let lastR = null; const resized = () => { const o = lastR, r = sz(); if (o && r.width && (o.width !== r.width || o.height !== r.height)) { V.ox += (r.width - o.width) / 2; if (r.width !== o.width) V.oy += (r.height - o.height) / 2; } lastR = r; draw(); };
   function fit() {
     const r = sz(); const L = sketchLoops({ ents }).flat(); if (draft && draft.pts) L.push(...draft.pts);
     if (refs.length) L.push(...refs.flat()); if (!L.length) L.push([-20, -20], [20, 20]);
     if (revolve) L.push([0, 0]);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of L) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
     const w = Math.max(10, x1 - x0), h = Math.max(10, y1 - y0);
-    V.s = Math.min(r.width / (w * 1.4), r.height / (h * 1.4)); V.ox = r.width / 2 - (x0 + x1) / 2 * V.s; V.oy = r.height / 2 + (y0 + y1) / 2 * V.s; draw();
+    const wide = r.width > r.height * 1.5 && phone(), H = r.height - (phone() && !wide ? 130 : 0), W = r.width - (wide ? 290 : 0); V.s = Math.min(W / (w * 1.4), H / (h * 1.4)); V.ox = W / 2 - (x0 + x1) / 2 * V.s; V.oy = H / 2 + (y0 + y1) / 2 * V.s; draw();
   }
   function gridStep() { const raw = 40 / V.s; const st = [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200]; return st.find(s => s >= raw) || 500; }
   const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
@@ -124,32 +130,39 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
       if (draft.t === 'circle' && hover) { const [x, y] = toS(draft.c[0], draft.c[1]); ctx.beginPath(); ctx.arc(x, y, Math.hypot(hover[0] - draft.c[0], hover[1] - draft.c[1]) * V.s, 0, 7); ctx.stroke(); }
       for (const p of [...(draft.pts || []), ...(draft.mid ? [draft.mid] : [])]) { const [x, y] = toS(p[0], p[1]); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); }
     }
-    if (hover && tool !== 'select') { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${fmt(hover[0])}, ${fmt(hover[1])}`, x + 10, y + 18); }
+    if (draft && hover && (fin || !finger)) { const u = v => fmt(Math.abs(v)), a = draft.a || draft.c || draft.p?.[0] || draft.pts?.[draft.pts.length - 1]; if (a) { const dx = hover[0] - a[0], dy = hover[1] - a[1], t = draft.t === 'rect' ? `${u(dx)} × ${u(dy)}` : draft.kind === 'crect' ? `${u(2 * dx)} × ${u(2 * dy)}` : draft.t === 'circle' ? 'Ø' + u(2 * Math.hypot(dx, dy)) : u(Math.hypot(dx, dy)); live = t; } } else live = null;
+    if (live && finger) { ctx.font = '600 17px "IBM Plex Mono",monospace'; const w = ctx.measureText(live).width + 24; ctx.fillStyle = css('--acc'); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W / 2 - w / 2, 10, w, 34, 8) : ctx.rect(W / 2 - w / 2, 10, w, 34); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(live, W / 2, 33); ctx.textAlign = 'left'; }
+    if (hover && finger && (fin || draft)) { const [x, y] = toS(hover[0], hover[1]); ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.moveTo(x, y - 14); ctx.lineTo(x, y + 14); ctx.stroke(); }
+    if (loupe && finger) { // what is under the finger, magnified beside it
+      const R = 52, k = 2, d = devicePixelRatio || 1, [lx, ly] = loupe, cx = Math.max(R + 6, Math.min(W - R - 6, lx)), cy = ly - 105 > R ? ly - 105 : ly + 105; loupeC = loupeC || document.createElement('canvas'); loupeC.width = loupeC.height = 2 * R * d; const g = loupeC.getContext('2d'); g.fillStyle = css('--panel'); g.fillRect(0, 0, 2 * R * d, 2 * R * d); g.drawImage(cv, (lx - R / k) * d, (ly - R / k) * d, 2 * R / k * d, 2 * R / k * d, 0, 0, 2 * R * d, 2 * R * d);
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip(); ctx.drawImage(loupeC, cx - R, cy - R, 2 * R, 2 * R); ctx.restore(); ctx.strokeStyle = css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+    }
+    if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${fmt(hover[0])}, ${fmt(hover[1])}`, x + 10, y + 18); }
   }
 
   // ----- hit testing -----
   // Convert edges: copy an outline of the face underneath into this sketch
   const isCopy = l => ents.some(e => e.t === l.t && (l.t === 'circle' ? Math.hypot(e.c[0] - l.c[0], e.c[1] - l.c[1]) < 1e-3 && Math.abs(e.d - l.d) < 1e-3 : e.pts.length === l.pts.length && e.pts.every((p, i) => Math.hypot(p[0] - l.pts[i][0], p[1] - l.pts[i][1]) < 1e-3)));
-  function convert(px, py) { let best = null, bd = 18; for (const l of faceLoops) { const P = sketchLoops({ ents: [l] })[0] || []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]), dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; best = l; } }); } if (best) convertAll([best]); else toastS('Tap one of the grey outlines'); }
+  function convert(px, py) { let best = null, bd = near(18); for (const l of faceLoops) { const P = sketchLoops({ ents: [l] })[0] || []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]), dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; best = l; } }); } if (best) convertAll([best]); else toastS('Tap one of the grey outlines'); }
   function convertAll(L) { const N = L.filter(l => !isCopy(l)); if (!N.length) { toastS('Already in this sketch'); return; } push(); ents.push(...N.map(l => linkTo(l, faceLoops))); sel = N.length === 1 ? { e: ents.length - 1, k: N[0].t === 'circle' ? 'circ' : 'ent' } : null; solve(); refresh(); }
   function hit(px, py) {
-    let best = null, bd = 14;
-    { const [ox, oy] = toS(0, 0); const d = Math.hypot(ox - px, oy - py); if (d < 10) { bd = d; best = { k: 'org' }; } }
+    let best = null, bd = near(14);
+    { const [ox, oy] = toS(0, 0); const d = Math.hypot(ox - px, oy - py); if (d < near(10)) { bd = d; best = { k: 'org' }; } }
     ents.forEach((e, ei) => {
       if (e.pts) e.pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = { e: ei, k: 'pt', i }; } });
       else { const [x, y] = toS(e.c[0], e.c[1]); const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = { e: ei, k: 'ctr' }; } }
     });
-    if (best && best.k !== 'org') return best; const orgHit = best; bd = 9;
+    if (best && best.k !== 'org') return best; const orgHit = best; bd = near(10);
     ents.forEach((e, ei) => {
-      const near = (P, f) => { for (let j = 1; j < P.length; j++) { const [x1, y1] = toS(P[j - 1][0], P[j - 1][1]), [x2, y2] = toS(P[j][0], P[j][1]), dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; best = f(); } } };
-      if (e.t === 'poly') e.pts.forEach((p, i) => near(segPts(e, i), () => ({ e: ei, k: 'seg', i }))); else if (e.t === 'spline') { const P = splineSample(e.pts); near([...P, P[0]], () => ({ e: ei, k: 'ent' })); }
+      const nearest = (P, f) => { for (let j = 1; j < P.length; j++) { const [x1, y1] = toS(P[j - 1][0], P[j - 1][1]), [x2, y2] = toS(P[j][0], P[j][1]), dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; best = f(); } } };
+      if (e.t === 'poly') e.pts.forEach((p, i) => nearest(segPts(e, i), () => ({ e: ei, k: 'seg', i }))); else if (e.t === 'spline') { const P = splineSample(e.pts); nearest([...P, P[0]], () => ({ e: ei, k: 'ent' })); }
       else { const [x, y] = toS(e.c[0], e.c[1]); const d = Math.abs(Math.hypot(x - px, y - py) - e.d / 2 * V.s); if (d < bd) { bd = d; best = { e: ei, k: 'circ' }; } }
     });
     return orgHit || best;
   }
   function snapPt(px, py, exclude) {
     let [x, y] = toW(px, py);
-    let best = null, bd = 10; // snap to existing vertices
+    let best = null, bd = near(10); // snap to existing vertices
     for (const p of refPts) { const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }
     ents.forEach((e, ei) => { if (e.pts) e.pts.forEach((p, i) => { if (exclude && exclude.e === ei && exclude.i === i) return; const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }); });
     for (const p of draft?.pts || []) { const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }
@@ -174,34 +187,58 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   }
 
   // ----- pointer -----
-  const ptrs = new Map(); let drag = null, pinch = null;
+  // A finger draws by dragging (down = first point, lift = second) or by tapping each point. Two fingers move and zoom.
+  // A mouse clicks each point and drags to pan.
+  const DRAW = new Set(['line', 'arc', 'spline', 'rect', 'crect', 'circle', 'slot', 'polygon']);
+  const ptrs = new Map(); let drag = null, pinch = null, fin = null;
+  const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const lay = on => modal.classList.toggle('drawing', on);
+  const dropAll = () => { ptrs.clear(); pinch = null; drag = null; fin = null; loupe = null; hover = null; lay(false); };
   cv.onpointerdown = e => {
-    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
-    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: V.s, ox: V.ox, oy: V.oy, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; drag = null; return; }
-    const h = hit(e.offsetX, e.offsetY);
-    if (tool === 'select' && h && (h.k === 'pt' || h.k === 'ctr')) { push(); drag = { kind: 'pt', h, moved: false, x: e.offsetX, y: e.offsetY }; sel = h; picks = [h]; refresh(); }
-    else drag = { kind: 'pan', x: e.offsetX, y: e.offsetY, ox: V.ox, oy: V.oy, moved: false, h };
+    if (e.isPrimary) dropAll(); // a touch the phone interrupted never sends its end, so start clean
+    if (document.activeElement?.tagName === 'INPUT') document.activeElement.blur();
+    const [x, y] = at(e); finger = e.pointerType !== 'mouse'; try { cv.setPointerCapture(e.pointerId); } catch (er) { } ptrs.set(e.pointerId, [x, y]);
+    if (ptrs.size === 2) {
+      if (fin?.began) { draft = fin.before; } if (drag?.kind === 'pt') hist.pop(); drag = null; fin = null; loupe = null; hover = null; lay(false);
+      const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, s: V.s, ox: V.ox, oy: V.oy, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; draw(); return;
+    }
+    if (ptrs.size > 2) return; const h = hit(x, y);
+    if (finger && DRAW.has(tool)) { fin = { x, y, h, moved: false, began: false, before: draft && clone(draft) }; hover = snapPt(x, y); draw(); return; }
+    if (tool === 'select' && h && (h.k === 'pt' || h.k === 'ctr')) { push(); drag = { kind: 'pt', h, moved: false, x, y }; sel = h; picks = [h]; refresh(); }
+    else drag = { kind: 'pan', x, y, ox: V.ox, oy: V.oy, moved: false, h };
   };
   cv.onpointermove = e => {
-    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
-    if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const k = d / pinch.d; V.s = pinch.s * k; V.ox = pinch.cx - (pinch.cx - pinch.ox) * k; V.oy = pinch.cy - (pinch.cy - pinch.oy) * k; draw(); return; }
-    hover = tool !== 'select' ? snapPt(e.offsetX, e.offsetY) : null;
+    const [x, y] = at(e); if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [x, y]); else if (e.pointerType !== 'mouse') return;
+    if (pinch) { if (ptrs.size < 2) return; const [a, b] = [...ptrs.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d; V.s = Math.max(0.02, Math.min(4000, pinch.s * k)); const q = V.s / pinch.s; V.ox = (a[0] + b[0]) / 2 - (pinch.cx - pinch.ox) * q; V.oy = (a[1] + b[1]) / 2 - (pinch.cy - pinch.oy) * q; draw(); return; }
+    if (fin) {
+      if (!fin.moved && Math.hypot(x - fin.x, y - fin.y) < 9) return;
+      if (!fin.moved) { fin.moved = true; lay(true); if (!draft) { fin.began = true; tap(fin.x, fin.y, fin.h, true); } }
+      hover = snapPt(x, y); loupe = [x, y]; draw(); return;
+    }
+    hover = tool !== 'select' && !finger ? snapPt(x, y) : null;
     if (!drag) { draw(); return; }
-    if (Math.hypot(e.offsetX - drag.x, e.offsetY - drag.y) > 4) drag.moved = true;
+    if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) > (finger ? 9 : 4)) { drag.moved = true; if (finger && drag.kind === 'pt') lay(true); }
     if (drag.kind === 'pt' && drag.moved) {
-      const p = snapPt(e.offsetX, e.offsetY, drag.h.k === 'pt' ? drag.h : null); const en = ents[drag.h.e];
+      const p = snapPt(x, y, drag.h.k === 'pt' ? drag.h : null); const en = ents[drag.h.e]; if (finger) loupe = [x, y];
       if (cons.length) solve({ ref: drag.h, x: p[0], y: p[1], w: 1 });
       else if (drag.h.k === 'pt') { en.pts[drag.h.i][0] = p[0]; en.pts[drag.h.i][1] = p[1]; } else en.c = [p[0], p[1]];
-      draw(); inspector();
-    } else if (drag.kind === 'pan' && drag.moved) { V.ox = drag.ox + e.offsetX - drag.x; V.oy = drag.oy + e.offsetY - drag.y; draw(); }
+      draw(); if (!finger) inspector();
+    } else if (drag.kind === 'pan' && drag.moved) { V.ox = drag.ox + x - drag.x; V.oy = drag.oy + y - drag.y; draw(); }
   };
   cv.onpointerup = e => {
-    ptrs.delete(e.pointerId); if (pinch) { if (ptrs.size < 2) pinch = null; drag = null; return; }
-    const d = drag; drag = null; if (!d) return;
+    const [x, y] = at(e); if (!ptrs.delete(e.pointerId)) return; if (pinch) { if (!ptrs.size) pinch = null; drag = null; return; }
+    if (fin) {
+      const f = fin; fin = null; loupe = null; lay(false); hover = null;
+      if (f.moved) tap(x, y, hit(x, y), true);
+      else tap(f.x, f.y, f.h, true);
+      if (draft) draw(); return;
+    }
+    const d = drag; drag = null; loupe = null; lay(false); if (!d) return;
     if (d.kind === 'pt') { if (!d.moved) hist.pop(); refresh(); return; }
     if (d.moved) return;
-    tap(e.offsetX, e.offsetY, d.h);
+    tap(d.x, d.y, d.h);
   };
+  cv.onpointercancel = e => { if (fin?.began) draft = fin.before; if (drag?.kind === 'pt') hist.pop(); dropAll(); refresh(); };
   cv.onwheel = e => { e.preventDefault(); const k = Math.exp(-e.deltaY * 0.0015); V.ox = e.offsetX - (e.offsetX - V.ox) * k; V.oy = e.offsetY - (e.offsetY - V.oy) * k; V.s *= k; draw(); };
   cv.ondblclick = () => { if (tool === 'line' || tool === 'spline') { finishDraft(); refresh(); } };
 
@@ -210,11 +247,11 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   function startTrim() { const t = trimPieces(ents); trim = t.used.length ? { E: t.pieces, used: t.used, cut: 0 } : null; if (!trim) toastS('Trim needs two outlines that cross each other'); }
   const pcs = e => e.k ? bulgeArc(e.a, e.b, e.k).pts : [e.a, e.b];
   function trimTap(px, py) {
-    if (!trim) { startTrim(); refresh(); return; } let bi = -1, bd = 16; trim.E.forEach((e, i) => { const P = pcs(e).map(p => toS(p[0], p[1])); for (let j = 1; j < P.length; j++) { const [x1, y1] = P[j - 1], dx = P[j][0] - x1, dy = P[j][1] - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; bi = i; } } });
+    if (!trim) { startTrim(); refresh(); return; } let bi = -1, bd = near(16); trim.E.forEach((e, i) => { const P = pcs(e).map(p => toS(p[0], p[1])); for (let j = 1; j < P.length; j++) { const [x1, y1] = P[j - 1], dx = P[j][0] - x1, dy = P[j][1] - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; bi = i; } } });
     if (bi < 0) return; const E = pruneLoose(trim.E.filter((e, i) => i !== bi)); if (!E.length) { toastS('That would remove everything'); return; } trim.E = E; trim.cut++; const L = closeLoops(E);
     if (L) { push(); const keep = ents.map((e, i) => i).filter(i => !trim.used.includes(i)), n0 = cons.length; cons = remapCons(cons, r => r.k === 'org' ? r : keep.includes(r.e) ? { ...r, e: keep.indexOf(r.e) } : null); ents = [...keep.map(i => ents[i]), ...L]; if (cons.length < n0) toastS('Relations on the trimmed outlines were removed'); trim = null; const t = trimPieces(ents); if (t.used.length) trim = { E: t.pieces, used: t.used, cut: 0 }; solve(); } refresh();
   }
-  function tap(px, py, h) {
+  function tap(px, py, h, quiet) {
     if (tool === 'trim') { trimTap(px, py); return; }
     if (tool === 'convert') { convert(px, py); return; }
     const p = snapPt(px, py);
@@ -237,7 +274,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
     if (tool === 'fillet') { if (h && h.k === 'pt') { sel = h; const pt = ents[h.e].pts[h.i]; if (!(pt[2] > 0)) { push(); pt[2] = Math.max(snap || 1, 1); } refresh(); setTimeout(() => { const i = side.querySelector('[data-k=r]'); i && (i.focus(), i.select()); }, 30); } return; }
     if (tool === 'line' || tool === 'arc' || tool === 'spline') {
       if (!draft) { draft = { t: 'line', pts: [[p[0], p[1], 0]], sp: tool === 'spline' }; refresh(); return; }
-      const P = draft.pts, a = P[P.length - 1], f = P[0], home = Math.hypot((p[0] - f[0]) * V.s, (p[1] - f[1]) * V.s) < 12;
+      const P = draft.pts, a = P[P.length - 1], f = P[0], home = Math.hypot((p[0] - f[0]) * V.s, (p[1] - f[1]) * V.s) < near(12);
       if (tool === 'arc') { if (!draft.mid) { draft.mid = p; refresh(); return; } const b = bulgeThrough(a, draft.mid, home ? f : p); draft.mid = null; if (b) a[3] = +b.toFixed(8); if (home) { finishDraft(); refresh(); return; } P.push([p[0], p[1], 0]); refresh(); return; }
       if (home && closable()) finishDraft(); else if (Math.hypot(p[0] - a[0], p[1] - a[1]) > 1e-6) P.push([p[0], p[1], 0]);
       refresh(); return;
@@ -263,6 +300,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
     push(); if (c.t === 'fix') { const r = c.a; const p = r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i]; c.x = p[0]; c.y = p[1]; }
     cons.push(c); solve(); if (!stat.ok) { toastS('That relation conflicts with existing ones — removed'); cons.pop(); solve(); }
     picks = []; refresh();
+    if (focus && CONS[c.t].dim && phone()) { modal.classList.add('more'); $('#skMore').textContent = 'Less'; }
     if (focus && CONS[c.t].dim) setTimeout(() => { const ins = side.querySelectorAll('[data-cv]'); const i = ins[ins.length - 1]; i && (i.focus(), i.select()); }, 30);
   }
   function toastS(m) { const t = document.getElementById('toast'); if (t) { t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } }
@@ -307,19 +345,23 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
 
   // ----- inspector -----
   const row = (label, k, v, extra = '') => `<div class="f"><label>${label}</label><input data-k="${k}" inputmode="decimal" value="${fmt(v)}" ${extra}></div>`;
+  // an upright rectangle, whichever corner it was drawn from
+  function rectOf(e) { if (e.t !== 'poly' || e.pts.length !== 4 || e.pts.some(p => p[3])) return null; const X = e.pts.map(p => p[0]), Y = e.pts.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), on = (v, a, b) => Math.abs(v - a) < 1e-6 || Math.abs(v - b) < 1e-6; return x1 - x0 > 1e-9 && y1 - y0 > 1e-9 && e.pts.every((p, i) => { const q = e.pts[(i + 1) % 4]; return on(p[0], x0, x1) && on(p[1], y0, y1) && (Math.abs(p[0] - q[0]) < 1e-6) !== (Math.abs(p[1] - q[1]) < 1e-6); }) ? { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 } : null; }
   function inspector() {
     let h = tool === 'trim' ? `<p class="note">${trim ? 'Tap each piece you do not want. When the rest closes into an outline, it is kept.' : 'Draw two outlines that cross, then use Trim.'}</p>` : tool === 'convert' ? '<p class="note">Tap a grey outline to copy it into this sketch. The copy follows the part when its size changes, and so does an offset of it. Moving or editing the copy ends the link.</p><button class="btn" id="skConvAll">Copy every outline</button>' : tool === 'polygon' ? `<div class="f"><label>Sides</label><input data-pn inputmode="numeric" value="${polyN}"></div><p class="note">Tap the centre, then a corner.</p>` : tool === 'slot' ? '<p class="note">Tap one end’s centre, the other end’s centre, then the width.</p>' : tool === 'crect' ? '<p class="note">Tap the centre, then a corner.</p>' : tool === 'arc' && !draft ? '<p class="note">Tap the start, a point the arc passes through, then the end. Keep adding lines or arcs until the outline closes.</p>' : '';
     if (draft && draft.t === 'line') h += `<p class="note">Drawing a line: ${draft.pts.length} point${draft.pts.length === 1 ? '' : 's'}. ${tool === 'arc' ? 'Tap a point the arc passes through, then its end.' : 'Tap the first point to close.'}${draft.sp ? '' : ' Switch between Line and Arc as you go.'}</p><button class="btn pri" id="skFinish" ${closable() ? '' : 'disabled'}>Close outline</button>`;
+    else if (!sel && phone()) h += `<p class="note">${DRAW.has(tool) ? (['line', 'arc', 'spline'].includes(tool) ? 'Drag to draw a line, or tap each point.' : tool === 'slot' ? '' : 'Drag to draw. ') : tool === 'select' ? 'Tap a line, corner or circle to change it. Drag a corner to move it. ' : ''}${ents.length ? 'An outline inside another becomes a hole. ' : ''}Two fingers move and zoom.</p>`;
     else if (!sel) h += `<p class="note">${ents.length} outline${ents.length === 1 ? '' : 's'}. Outlines inside another outline become holes. Pick a tool above, or tap a corner, line or circle to edit it.</p>`;
     else {
       const e = ents[sel.e];
+      const R = rectOf(e); if (R && sel.k !== 'pt') h += `<h2 style="font-size:13px">Rectangle</h2>` + row('Width', 'rw', R.w) + row('Height', 'rh', R.h);
       if (e.t === 'poly' && sel.k === 'pt') { const p = e.pts[sel.i]; h += `<h2 style="font-size:13px">Corner ${sel.i + 1}</h2>` + row('X', 'x', p[0]) + row('Y', 'y', p[1]) + row('Fillet R', 'r', p[2] || 0); }
       else if (e.t === 'poly' && sel.k === 'seg') {
         const p = e.pts[sel.i], q = e.pts[(sel.i + 1) % e.pts.length]; const L = Math.hypot(q[0] - p[0], q[1] - p[1]); const A = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI;
         h += `<h2 style="font-size:13px">Line ${sel.i + 1} → ${(sel.i + 1) % e.pts.length + 1}</h2>` + row('Length', 'len', L, 'data-focus') + row('Angle °', 'ang', A) + row('Bend into arc °', 'swp', Math.atan(p[3] || 0) * 720 / Math.PI) + (p[3] ? `<p class="note">Arc radius ${fmt(bulgeArc(p, q, p[3]).r)}. 0° makes it straight.</p>` : '') +
           `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="hz">Horizontal</button><button class="btn" data-act="vt">Vertical</button><button class="btn" data-act="split">Split</button></div><p class="note">Changing length or angle moves the end corner.</p>`;
       } else if (e.t === 'circle') h += `<h2 style="font-size:13px">Circle</h2>` + row('Centre X', 'cx', e.c[0]) + row('Centre Y', 'cy', e.c[1]) + row('Diameter', 'd', e.d, 'data-focus');
-      else h += `<p class="note">Outline selected.</p>`;
+      else if (!R) h += `<p class="note">Outline selected.</p>`;
       if (isLinked(e)) h += '<p class="note" style="color:var(--ok)">Linked to the part: this outline follows when its size changes.</p><button class="btn" data-act="unlink">Break link</button>';
       h += `<div class="grp">Whole outline</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="mirx">Mirror copy left–right</button><button class="btn" data-act="miry">Mirror copy up–down</button><button class="btn" data-act="copy">Copy</button></div>` + (e.t === 'spline' ? '' : row('Offset copy by', 'off', 0)) + row('Rotate by °', 'rot', 0) + `<div class="f"><label>Copies around origin</label><input data-k="circ" inputmode="numeric" value="" placeholder="e.g. 6"></div>`;
       h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${sel.k === 'pt' ? '<button class="btn" data-act="delpt">Delete corner</button>' : ''}<button class="btn" data-act="delent">Delete outline</button></div>`;
@@ -330,7 +372,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
       h = (tool === 'relate' ? `<p class="note">Selected: ${picks.length ? picks.map(refName).join(' + ') : 'nothing'}. Tap one or two items (lines, corners, circles, the origin).</p>` : `<p class="note">Tap a second point to dimension from ${refName(picks[0])}.</p>`) +
         (tool === 'relate' && opts.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${opts.map(t => `<button class="btn" data-rel="${t}">${CONS[t].label}</button>`).join('')}</div>` : '') + h;
     }
-    h += st + `<div class="grp">Relations and dimensions</div>` + consList() + `<p class="note" style="margin-top:10px">Dimension values accept variables, e.g. <span class="mono">L/2</span>. Snap: grid and existing corners.</p>`;
+    h += st + `<div class="grp skrel">Relations and dimensions</div>` + consList() + `<p class="note" style="margin-top:10px">Dimension values accept variables, e.g. <span class="mono">L/2</span>. Snap: grid and existing corners.</p>`;
     side.innerHTML = h; const ca = $('#skConvAll'); if (ca) ca.onclick = () => convertAll(faceLoops);
     const fin = $('#skFinish'); if (fin) fin.onclick = () => { finishDraft(); refresh(); };
   }
@@ -343,6 +385,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
     if (e.target.dataset.cv !== undefined) { const c = cons[+e.target.dataset.cv]; push(); const old = c.v; c.v = e.target.value.trim(); if (!isFinite(evx(c.v))) { toastS('That value is not a number'); c.v = old; } solve(); if (!stat.ok) { toastS('That value cannot be met with the other relations'); c.v = old; solve(); } refresh(); keepVisible(); return; }
     const k = e.target.dataset.k; if (!k || !sel) return; const v = evx(e.target.value); if (!isFinite(v)) return;
     push(); const en = ents[sel.e];
+    const RC = (k === 'rw' || k === 'rh') && rectOf(en); if (RC) { if (!(v > 0)) { hist.pop(); refresh(); return; } const j = k === 'rw' ? 0 : 1, a = j ? RC.y0 : RC.x0, b = j ? RC.y1 : RC.x1, mid = Math.abs(a + b) < 1e-6; for (const p of en.pts) p[j] = +(mid ? (Math.abs(p[j] - a) < 1e-6 ? -v / 2 : v / 2) : Math.abs(p[j] - a) < 1e-6 ? a : a + v).toFixed(6); solve(); refresh(); keepVisible(); return; }
     if (sel.k === 'pt') { const p = en.pts[sel.i]; if (k === 'x') p[0] = revolve ? Math.max(0, v) : v; if (k === 'y') p[1] = v; if (k === 'r') p[2] = Math.max(0, v); }
     else if (sel.k === 'seg') {
       const p = en.pts[sel.i], q = en.pts[(sel.i + 1) % en.pts.length]; let L = Math.hypot(q[0] - p[0], q[1] - p[1]), A = Math.atan2(q[1] - p[1], q[0] - p[0]);
@@ -368,7 +411,8 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
 
   // ----- header controls -----
   for (const b of $('#skSnap').children) { b.classList.toggle('on', +b.dataset.s === snap); b.onclick = () => { snap = +b.dataset.s; for (const c of $('#skSnap').children) c.classList.toggle('on', c === b); }; }
-  $('#skFit').onclick = fit;
+  $('#skFit').onclick = fit; $('#skUndo').onclick = () => setTool('undo'); const SN = [1, 5, 0, 0.5], showSnap = () => { $('#skGrid').textContent = snap ? 'Grid ' + snap : 'Grid off'; }; showSnap(); $('#skGrid').onclick = () => { snap = SN[(SN.indexOf(snap) + 1) % SN.length]; showSnap(); for (const b of $('#skSnap').children) b.classList.toggle('on', +b.dataset.s === snap); };
+  $('#skMore').onclick = () => { modal.classList.toggle('more'); $('#skMore').textContent = modal.classList.contains('more') ? 'Less' : 'More'; };
   $('#skDel').onclick = () => { if (!sel) return; const b = side.querySelector('[data-act=delpt]') || side.querySelector('[data-act=delent]'); b && b.click(); };
   $('#skClear').onclick = () => { push(); ents = []; cons = []; sel = null; picks = []; draft = null; solve(); refresh(); };
   $('#skImg').onclick = () => $('#fImg').click();
@@ -377,7 +421,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   $('#skImgO').oninput = e => { imgO = e.target.value / 100; draw(); };
   const close = ok => {
     finishDraft(); if (ok && trim?.cut) { toastS('Finish trimming first: tap the loose pieces, or pick another tool to cancel'); return; }
-    modal.classList.remove('show'); window.removeEventListener('keydown', key); window.removeEventListener('resize', fit);
+    modal.classList.remove('show'); window.removeEventListener('keydown', key); ro.disconnect(); vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); modal.style.height = modal.style.top = ''; modal.classList.remove('kb', 'more', 'drawing'); document.documentElement.classList.remove('sketching');
     for (const e of ents) if (e.link && !isLinked(e)) delete e.link; if (ok) onDone({ ...sk, shape: 'sketch', ents, cons }); else onCancel && onCancel();
   };
   $('#skOk').onclick = () => close(true); $('#skCancel').onclick = () => close(false);
@@ -388,7 +432,9 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); setTool('undo'); }
     const m = { l: 'line', a: 'arc', r: 'rect', c: 'circle', f: 'fillet', d: 'dim', s: 'select', k: 'relate' }[e.key]; if (m && !e.ctrlKey && !e.metaKey) setTool(m);
   };
-  window.addEventListener('keydown', key); window.addEventListener('resize', fit);
+  window.addEventListener('keydown', key); const ro = new ResizeObserver(resized); ro.observe(cv);
+  // keep the size boxes above the phone's keyboard
+  const vv = window.visualViewport, kb = () => { if (!phone()) return; const up = window.innerHeight - vv.height > 120; modal.classList.toggle('kb', up); modal.style.height = up ? vv.height + 'px' : ''; modal.style.top = up ? vv.offsetTop + 'px' : ''; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); document.documentElement.classList.add('sketching');
   window.__sk = { toS, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; } };
   modal.classList.add('show'); setTool(ents.length ? 'select' : 'rect'); requestAnimationFrame(fit);
 }

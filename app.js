@@ -16,7 +16,8 @@ import { anchors, autoDims, dimShift, seeSpots, edgeData, composeSheet, sheetSVG
 import { asmx } from './asmx.js';
 import { settle, begin, drag, freedom, reading, itemsOf, spinNow } from './mates.js';
 import { mateui, MATES } from './mateui.js';
-import { subs, at as moved, along as turned3 } from './subs.js';
+import { subs, at as moved, along as turned3, poseM, after, inv } from './subs.js';
+import { tree, meets } from './collide.js';
 import { zip, stl, threeMF, readSTL, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
 
 {
@@ -980,15 +981,26 @@ const topM = new Map(), MU = mateui({ get P() { return P; }, $, esc, icon, toast
   begin: () => { asmX.flat(); if (V.moveMode) $('#tMove').click(); if (measOn) $('#tMeas').click(); asmSel = null; tapbar(null); if (narrow()) { MU.sheet = MU.sheet ?? sheet; setSheet('shut'); } renderAsm(); }, done: () => { if (MU.sheet != null) { const q = MU.sheet; MU.sheet = null; setSheet(q); } renderMates(); D?.S.on && renderComp(); }, changed: () => { commit(); renderAsm(); } });
 // what each part can still do, worked out once for each arrangement
 let dofC = {}; function dofs() { const ms = usable(), key = JSON.stringify([ms, P.asm.items.map(i => [i.id, i.fixed, i.sup, i.pat, i.x, i.y, i.z, i.rx, i.ry, i.rz])]); if (dofC.key !== key) { let m = new Map(); try { m = freedom(active(), ms); } catch (e) { console.warn(e); } dofC = { key, m }; } return dofC.m; }
-let grab = null;
+let grab = null, stopTouch = true, clashM = null; try { stopTouch = localStorage.getItem('partstudio.stop') !== '0'; } catch (e) { }
+const POS6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], poses = () => new Map(P.asm.items.map(i => [i.id, POS6.map(k => i[k])])), toPoses = S => { for (const i of P.asm.items) { const p = S.get(i.id); if (p) POS6.forEach((k, j) => { i[k] = p[j]; }); } };
+// the first two parts that run into each other now and did not before
+function runsInto(start) {
+  const L = leaves().filter(i => !i.hide).map(it => { const pt = P.parts.find(p => p.id === it.part), g = pt && geoCache[ck(pt, it.cfg) + (plainOn() && hasThread(pt) ? '~' : '')]; return g?.mesh ? { it, id: it.id, top: SB.topId(it.id), T: g.tree ||= tree(g.mesh.pos, g.mesh.tri), M: poseM(it) } : null; }).filter(Boolean), tol = 0.12;
+  const go = new Set(P.asm.items.filter(i => { const p = start.get(i.id); return p && POS6.some((k, j) => Math.abs(+i[k] - +p[j]) > 1e-9); }).map(i => i.id)); let before = null;
+  for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) { const A = L[a], B = L[b]; if (A.top === B.top || !(go.has(A.top) || go.has(B.top))) continue; const Q = after(inv(A.M), B.M); if (!meets(A.T, B.T, Q.R, Q.t, tol)) continue;
+    const key = A.id + '|' + B.id; if (!grab.was.has(key)) { if (!before) { const now = poses(); toPoses(grab.start); before = new Map(leaves().map(i => [i.id, poseM(i)])); toPoses(now); } const q = after(inv(before.get(A.id)), before.get(B.id)); grab.was.set(key, meets(A.T, B.T, q.R, q.t, tol)); } if (grab.was.get(key)) continue; return go.has(A.top) ? [A.it, B.it] : [B.it, A.it]; } return null;
+}
 if (V) V.onMove = (id, d, done, s) => {
-  id = SB.topId(id);
-  const it = P.asm.items.find(i => i.id === id); if (!it) return; if (it.fixed || it.pat) { if (done) toast(it.fixed ? 'This component is fixed. Press Float first' : 'This copy follows its pattern'); return; }
-  if (grab?.id !== id) grab = { id, x: +it.x, y: +it.y, z: +it.z, p: s.clone().applyMatrix4(mat4(it).invert()).toArray() }; const ms = usable(), r = v => Math.round(v * 100) / 100;
-  if (ms.some(m => itemsOf(m).includes(id))) { if (!done) drag(active(), ms, { id, p: grab.p, to: s.clone().add(d).toArray() }); } else { it.x = r(grab.x + d.x); it.y = r(grab.y + d.y); it.z = r(grab.z + d.z); }
-  asmSel = id; applyPats(); place(); if (done) { grab = null; solveMates(); }
+  id = SB.topId(id); const it = P.asm.items.find(i => i.id === id); if (!it) return; if (it.fixed || it.pat) { if (done) toast(it.fixed ? 'This component is fixed. Press Float first' : 'This copy follows its pattern'); return; }
+  if (grab?.id !== id) grab = { id, x: +it.x, y: +it.y, z: +it.z, p: s.clone().applyMatrix4(mat4(it).invert()).toArray(), at: [0, 0, 0], start: poses(), was: new Map() }; const ms = usable(), r = v => Math.round(v * 100) / 100, held = ms.some(m => itemsOf(m).includes(id)), dv = d.toArray();
+  const to = v => { if (held) drag(active(), ms, { id, p: grab.p, to: s.toArray().map((q, i) => q + v[i]) }); else { it.x = r(grab.x + v[0]); it.y = r(grab.y + v[1]); it.z = r(grab.z + v[2]); } applyPats(); };
+  if (!done) { let hit = null; if (!stopTouch) { to(dv); grab.at = dv; } else { // in short steps, so nothing jumps through a thin wall; then closer and closer to where they touch
+    const from = grab.at, mix = k => from.map((v, i) => v + (dv[i] - v) * k), n = Math.min(10, Math.max(1, Math.ceil(Math.hypot(...dv.map((v, i) => v - from[i])) / 4))); let ok = 0; for (let k = 1; k <= n && !hit; k++) { const S = poses(); to(mix(k / n)); hit = runsInto(S); if (!hit) { ok = k / n; continue; } toPoses(S); let lo = ok, hi = k / n; for (let c = 0; c < 6; c++) { const m = (lo + hi) / 2, S2 = poses(); to(mix(m)); if (runsInto(S2)) { toPoses(S2); hi = m; } else lo = m; } ok = lo; } grab.at = mix(ok); }
+    const msg = hit ? `Touches ${itemName(hit[1])}` : ''; if (msg && msg !== clashM) navigator.vibrate?.(12); clashM = msg; const q = $('#mvMsg'); if (q) q.textContent = msg; }
+  asmSel = id; applyPats(); place(); if (done) { grab = null; clashM = null; solveMates(); }
 };
-$('#tMove').onclick = () => { if (MU.on) MU.stop(); V.moveMode = !V.moveMode; $('#tMove').classList.toggle('on', V.moveMode); if (V.moveMode) { asmX.flat(); renderAsm(); toast('Drag a part to move it. Drag empty space to turn the view'); } };
+function moveBar() { const b = $('#tapbar'); if (!V.moveMode) { tapbar(null); return; } b.innerHTML = `<b>Moving parts</b><label class="mvs"><input type="checkbox" id="mvStop" ${stopTouch ? 'checked' : ''}> Stop when they touch</label><span id="mvMsg"></span><button class="btn" data-mvdone>Done</button>`; b.classList.add('show'); b.classList.remove('ask'); b.style.left = b.style.top = ''; b.onclick = e => { if (e.target.closest('[data-mvdone]')) $('#tMove').click(); }; b.onchange = e => { if (e.target.id !== 'mvStop') return; stopTouch = e.target.checked; try { localStorage.setItem('partstudio.stop', stopTouch ? '1' : '0'); } catch (er) { } }; }
+$('#tMove').onclick = () => { if (MU.on) MU.stop(); V.moveMode = !V.moveMode; $('#tMove').classList.toggle('on', V.moveMode); if (V.moveMode) { asmX.flat(); renderAsm(); toast('Drag a part to move it. Drag empty space to turn the view'); } moveBar(); };
 $('#mates').addEventListener('click', e => {
   const b = e.target.closest('[data-mate]'); if (b) { MU.start(b.dataset.mate === 'new' ? null : b.dataset.mate); return; } const ed = e.target.closest('[data-medit]'); if (ed) { MU.edit(P.asm.mates[+ed.dataset.medit]); return; }
   const pl = e.target.closest('[data-mplay]'); if (pl) { playMate(+pl.dataset.mplay); return; }

@@ -1,5 +1,5 @@
 // Feature definitions, materials, templates and the sample project.
-import { SCREWS, COARSE, UNC } from './kernel.js';
+import { SCREWS, COARSE, UNC, TAP, tapName } from './kernel.js';
 
 const blank = () => '';
 export const MATERIALS = {
@@ -54,9 +54,10 @@ export const DEFS = {
     note: 'Blends the bottom profile into the top shape: funnels, adapters, transitions. For a hollow part, cut a second, smaller loft.' },
   insert: { label: 'Insert hole', g: 'Features', solid: true, fixedOp: 'cut', def: { d: '', depth: '', lead: '', z: '0' }, fields: [['d', 'Hole Ø'], ['depth', 'Hole depth'], ['lead', 'Lead-in chamfer', 'e', null, null, 'Blank = none']],
     note: 'Hole for a heat-set threaded insert. Copy the hole Ø and depth from the datasheet of the insert you have: the right size differs between makers, even for the same thread. Starts at the position point and goes down (−Z).' },
-  hole: { label: 'Hole', g: 'Features', solid: true, fixedOp: 'cut', def: { std: 'M3', fit: 'none', kind: 'simple', d: '3.4', depth: '', cbd: '6.5', cbh: '3', csd: '6.72', z: '0' },
-    fields: [['std', 'Size', 's', screwOpts], ['d', 'Diameter', 'e', null, p => p.std === 'custom'], ['fit', 'Fit', 's', [['none', 'As drawn'], ['press', 'Press'], ['snug', 'Snug'], ['slide', 'Sliding'], ['loose', 'Loose']], p => p.std === 'custom', 'Adds your printer’s clearance to each side'],
-      ['kind', 'Type', 's', [['simple', 'Simple'], ['cbore', 'Counterbore (socket head)'], ['csink', 'Countersink 90°']]],
+  hole: { label: 'Hole', g: 'Features', solid: true, fixedOp: 'cut', def: { std: 'M3', fit: 'none', kind: 'simple', tsize: 'M6', tdep: '', d: '3.4', depth: '', cbd: '6.5', cbh: '3', csd: '6.72', z: '0' },
+    fields: [['kind', 'Type', 's', [['simple', 'Simple'], ['cbore', 'Counterbore (socket head)'], ['csink', 'Countersink 90°'], ['tap', 'Tapped']]],
+      ['tsize', 'Thread', 's', Object.keys(TAP).map(k => [k, tapName(k)]), p => p.kind === 'tap', 'The model shows the tap drill hole; the drawing calls out the thread'], ['tdep', 'Thread depth', 'e', null, p => p.kind === 'tap', 'For the drawing callout. Blank = full depth'],
+      ['std', 'Size', 's', screwOpts, p => p.kind !== 'tap'], ['d', 'Diameter', 'e', null, p => p.std === 'custom' && p.kind !== 'tap'], ['fit', 'Fit', 's', [['none', 'As drawn'], ['press', 'Press'], ['snug', 'Snug'], ['slide', 'Sliding'], ['loose', 'Loose']], p => p.std === 'custom' && p.kind !== 'tap', 'Adds your printer’s clearance to each side'],
       ['depth', 'Depth', 'e', null, null, 'Blank = through all'],
       ['cbd', 'Counterbore Ø', 'e', null, p => p.kind === 'cbore' && p.std === 'custom'], ['cbh', 'Counterbore depth', 'e', null, p => p.kind === 'cbore', 'Blank = head height'],
       ['csd', 'Countersink Ø', 'e', null, p => p.kind === 'csink' && p.std === 'custom']],
@@ -276,5 +277,5 @@ export function sampleProject() {
     dwg: { src: 'asm', sheet: 'ANSI-B', scale: 'auto', drawnBy: '', notes: 'General tolerances: ISO 2768-m\nAll dimensions in mm', views: { front: true, top: true, right: true, iso: true, section: false }, gdt: [], datums: [] }
   };
 }
-export const blankProject = () => { const p = newPart('Part 1', partDoc([], [])); return { v: 1, name: 'Untitled', parts: [p], active: p.id, asm: { items: [] } }; };
+export const blankProject = () => { const p = newPart('Part 1', partDoc([], [])); return { v: 1, name: 'Untitled', parts: [p], active: p.id, asm: { items: [] }, settings: { starters: 1 } }; };
 export { blank };

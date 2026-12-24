@@ -75,6 +75,11 @@ export function findHoles(ed) {
   const holes = [];
   for (const c of cyl.filter(c => c.hole)) { let h = holes.find(h => Math.hypot(h.x - c.x, h.y - c.y) < 0.02); if (!h) { h = { x: c.x, y: c.y, steps: [] }; holes.push(h); } h.steps.push(c); }
   for (const h of holes) h.steps.sort((a, b) => b.z1 - a.z1);
+  // a hole is through when nothing solid crosses its axis within it or just past its ends (far enough to see a drill point)
+  if (holes.length) for (const h of holes) {
+    const z0 = Math.min(...h.steps.map(s => s.z0)), z1 = Math.max(...h.steps.map(s => s.z1)), e = 0.35 * Math.min(...h.steps.map(s => s.d)) + 0.05; h.thru = true;
+    for (let t = 0; t < tv.length / 3 && h.thru; t++) { const [a, b, c] = [0, 1, 2].map(k => { const v = tv[3 * t + k]; return [P[3 * v] - h.x, P[3 * v + 1] - h.y, P[3 * v + 2]]; }); const w = (a, b) => a[0] * b[1] - a[1] * b[0], u = w(b, c), v = w(c, a), q = w(a, b), D = u + v + q; if (Math.abs(D) < 1e-12) continue; if (u / D < -1e-9 || v / D < -1e-9 || q / D < -1e-9) continue; const z = (u * a[2] + v * b[2] + q * c[2]) / D; if (z > z0 - e && z < z1 + e) h.thru = false; }
+  }
   return holes;
 }
 function solve3(M, b) { const m = M.map((r, i) => [...r, b[i]]); for (let c = 0; c < 3; c++) { let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r; if (Math.abs(m[p][c]) < 1e-12) return null; [m[c], m[p]] = [m[p], m[c]]; for (let r = 0; r < 3; r++) if (r !== c) { const k = m[r][c] / m[c][c]; for (let j = c; j < 4; j++) m[r][j] -= k * m[c][j]; } } return [m[0][3] / m[0][0], m[1][3] / m[1][1], m[2][3] / m[2][2]]; }
@@ -215,9 +220,9 @@ export function composeSheet(objs, meta) {
     let k = 0; const zMin = meta.bbz[0], zMax = meta.bbz[1]; const tx0 = x0 + tp.w * S + 12;
     for (const hs of groups.values()) {
       const h = hs[0]; const main = h.steps.reduce((a, b) => (a.d < b.d ? a : b)); const lines = [];
-      const thru = main.z0 <= zMin + 0.05 && h.steps.every(s => s.z1 <= zMax + 0.05);
-      lines.push(`${hs.length > 1 ? hs.length + '× ' : ''}Ø${f1(main.d)} ${thru ? 'THRU' : '↧ ' + f1(main.z1 - main.z0)}`);
-      for (const s of h.steps) if (s !== main && s.d > main.d) lines.push(`⌴ Ø${f1(s.d)} ↧ ${f1(s.z1 - s.z0)}`);
+      const lo = Math.min(...h.steps.map(s => s.z0)), hi = Math.max(...h.steps.map(s => s.z1)), thru = h.thru, near = h.steps.filter(s => Math.abs(s.d - main.d) < 0.02), mz = [Math.min(...near.map(s => s.z0)), Math.max(...near.map(s => s.z1))];
+      const tp = (meta.taps || []).find(t => Math.abs(t.d - main.d) < 0.06), nx = hs.length > 1 ? hs.length + '× ' : '', dr = `Ø${f1(tp ? tp.d : main.d)} ${thru ? 'THRU' : '↧ ' + f1(mz[1] - mz[0])}`; if (tp) lines.push(nx + tp.name + (tp.dep ? ' ↧ ' + f1(tp.dep) : thru ? ' THRU' : ''), dr); else lines.push(nx + dr);
+      for (const s of h.steps) if (s.d > main.d + 0.02 && (s.z1 >= hi - 0.05 || s.z0 <= lo + 0.05)) lines.push(`⌴ Ø${f1(s.d)} ↧ ${f1(s.z1 - s.z0)}`);
       const [cx, cy] = map(h.x, h.y); const R = main.d / 2 * S; const ly = ty + 4 + k * 12; const ax = cx + R * 0.71, ay = cy - R * 0.71;
       ops.push({ t: 'line', x1: ax, y1: ay, x2: tx0 - 1, y2: ly, w: 0.2 }, { t: 'line', x1: tx0 - 1, y1: ly, x2: tx0 + 2, y2: ly, w: 0.2 }, { t: 'arrow', x: ax, y: ay, dx: (tx0 - ax) / Math.hypot(tx0 - ax, ly - ay), dy: (ly - ay) / Math.hypot(tx0 - ax, ly - ay) });
       lines.forEach((t, i) => ops.push({ t: 'text', x: tx0 + 3, y: ly + 1.2 + i * 4.2, s: 3, txt: t }));

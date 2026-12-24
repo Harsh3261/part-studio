@@ -11,6 +11,8 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Measure faces, edges and corners: length, diameter, angle, area, axis and centre distances
 - Drawings with exact visible and hidden lines, hatched sections, detail views, placed dimensions with tolerances that follow the model and turn red when their feature is gone
 - Assembly mates: coincident, concentric, parallel, angle; move parts by dragging
+- Mate limits with a slider and Play; variables shared by every part; tapped holes with thread callouts; trim; hold a finger on the model for an aiming crosshair
+- Hydraulic cylinder example (File menu): 9 parts, 19 mated components, resizes from four numbers. Example proportions only, not a design
 - Exact geometry (OpenCascade): true arcs, cylinders and curves; volumes and sizes are not limited by a mesh
 - Sketch constraints and driving dimensions linked to variables; configurations (variants) per part
 - Fillet and chamfer on straight and curved edges, picked edges follow size changes; sweep (pipes, coils) and loft; assembly mates (face to face, concentric)

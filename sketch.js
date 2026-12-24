@@ -1,6 +1,6 @@
 // 2D sketcher: polylines with per-corner fillets, rectangles, circles; drag, snap, dimension by typing, trace an image.
 import { sketchLoops } from './kernel.js';
-import { bulgeArc, bulgeThrough, splineSample } from './curves.js';
+import { bulgeArc, bulgeThrough, splineSample, trimPieces, pruneLoose, closeLoops } from './curves.js';
 import { solveSketch, CONS, remapCons, valid } from './solver.js';
 
 const $ = s => document.querySelector(s);
@@ -27,9 +27,9 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
 
   // ----- tools bar -----
   const bar = $('#skTools');
-  const TOOLS = [['select', 'Select'], ['line', 'Line'], ['arc', 'Arc'], ['rect', 'Rectangle'], ['crect', 'Centre rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Polygon'], ['spline', 'Spline'], ['fillet', 'Fillet'], ['dim', 'Dimension'], ['relate', 'Relations'], ...(faceLoops.length ? [['convert', 'Convert edges']] : [])];
+  const TOOLS = [['select', 'Select'], ['line', 'Line'], ['arc', 'Arc'], ['rect', 'Rectangle'], ['crect', 'Centre rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Polygon'], ['spline', 'Spline'], ['fillet', 'Fillet'], ['trim', 'Trim'], ['dim', 'Dimension'], ['relate', 'Relations'], ...(faceLoops.length ? [['convert', 'Convert edges']] : [])];
   bar.innerHTML = TOOLS.map(t => `<button data-tool="${t[0]}">${t[1]}</button>`).join('') + '<button data-tool="undo">Undo</button>';
-  const setTool = t => { if (t === 'undo') { if (hist.length) { const h = JSON.parse(hist.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = null; solve(); refresh(); } return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; tool = t; picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); refresh(); };
+  const setTool = t => { if (t === 'undo') { if (hist.length) { const h = JSON.parse(hist.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = null; solve(); refresh(); } return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) toastS('Trim was not finished, so the outlines are back as they were'); trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); refresh(); };
   bar.onclick = e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); };
 
   const sz = () => { const r = cv.getBoundingClientRect(); const d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); return r; };
@@ -66,6 +66,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
     const loops = sketchLoops({ ents });
     ctx.beginPath(); for (const l of loops) { l.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); }
     ctx.fillStyle = 'rgba(90,156,240,.18)'; ctx.fill('evenodd'); ctx.strokeStyle = css('--acc'); ctx.lineWidth = 2; ctx.stroke();
+    if (tool === 'trim' && trim) { ctx.lineWidth = 3; trim.E.forEach((e, i) => { ctx.strokeStyle = i % 2 ? '#22a06b' : css('--acc'); ctx.beginPath(); pcs(e).forEach((p, j) => { const [x, y] = toS(p[0], p[1]); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); for (const p of [e.a, e.b]) { const [x, y] = toS(p[0], p[1]); ctx.fillStyle = css('--ink'); ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); } }); return; }
     // construction polygon + vertices
     ents.forEach((e, ei) => {
       const isSel = sel && sel.e === ei;
@@ -204,7 +205,17 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   cv.onwheel = e => { e.preventDefault(); const k = Math.exp(-e.deltaY * 0.0015); V.ox = e.offsetX - (e.offsetX - V.ox) * k; V.oy = e.offsetY - (e.offsetY - V.oy) * k; V.s *= k; draw(); };
   cv.ondblclick = () => { if (tool === 'line' || tool === 'spline') { finishDraft(); refresh(); } };
 
+  // Trim: outlines are cut where they cross; tap the pieces you do not want until what is left closes
+  let trim = null;
+  function startTrim() { const t = trimPieces(ents); trim = t.used.length ? { E: t.pieces, used: t.used, cut: 0 } : null; if (!trim) toastS('Trim needs two outlines that cross each other'); }
+  const pcs = e => e.k ? bulgeArc(e.a, e.b, e.k).pts : [e.a, e.b];
+  function trimTap(px, py) {
+    if (!trim) { startTrim(); refresh(); return; } let bi = -1, bd = 16; trim.E.forEach((e, i) => { const P = pcs(e).map(p => toS(p[0], p[1])); for (let j = 1; j < P.length; j++) { const [x1, y1] = P[j - 1], dx = P[j][0] - x1, dy = P[j][1] - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; bi = i; } } });
+    if (bi < 0) return; const E = pruneLoose(trim.E.filter((e, i) => i !== bi)); if (!E.length) { toastS('That would remove everything'); return; } trim.E = E; trim.cut++; const L = closeLoops(E);
+    if (L) { push(); const keep = ents.map((e, i) => i).filter(i => !trim.used.includes(i)), n0 = cons.length; cons = remapCons(cons, r => r.k === 'org' ? r : keep.includes(r.e) ? { ...r, e: keep.indexOf(r.e) } : null); ents = [...keep.map(i => ents[i]), ...L]; if (cons.length < n0) toastS('Relations on the trimmed outlines were removed'); trim = null; const t = trimPieces(ents); if (t.used.length) trim = { E: t.pieces, used: t.used, cut: 0 }; solve(); } refresh();
+  }
   function tap(px, py, h) {
+    if (tool === 'trim') { trimTap(px, py); return; }
     if (tool === 'convert') { convert(px, py); return; }
     const p = snapPt(px, py);
     if (tool === 'select') { sel = h && h.k !== 'org' ? h : null; picks = h ? [h] : []; refresh(); return; }
@@ -297,7 +308,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   // ----- inspector -----
   const row = (label, k, v, extra = '') => `<div class="f"><label>${label}</label><input data-k="${k}" inputmode="decimal" value="${fmt(v)}" ${extra}></div>`;
   function inspector() {
-    let h = tool === 'convert' ? '<p class="note">Tap a grey outline to copy it into this sketch. Select it afterwards to offset, move or edit it.</p><button class="btn" id="skConvAll">Copy every outline</button>' : tool === 'polygon' ? `<div class="f"><label>Sides</label><input data-pn inputmode="numeric" value="${polyN}"></div><p class="note">Tap the centre, then a corner.</p>` : tool === 'slot' ? '<p class="note">Tap one end’s centre, the other end’s centre, then the width.</p>' : tool === 'crect' ? '<p class="note">Tap the centre, then a corner.</p>' : tool === 'arc' && !draft ? '<p class="note">Tap the start, a point the arc passes through, then the end. Keep adding lines or arcs until the outline closes.</p>' : '';
+    let h = tool === 'trim' ? `<p class="note">${trim ? 'Tap each piece you do not want. When the rest closes into an outline, it is kept.' : 'Draw two outlines that cross, then use Trim.'}</p>` : tool === 'convert' ? '<p class="note">Tap a grey outline to copy it into this sketch. Select it afterwards to offset, move or edit it.</p><button class="btn" id="skConvAll">Copy every outline</button>' : tool === 'polygon' ? `<div class="f"><label>Sides</label><input data-pn inputmode="numeric" value="${polyN}"></div><p class="note">Tap the centre, then a corner.</p>` : tool === 'slot' ? '<p class="note">Tap one end’s centre, the other end’s centre, then the width.</p>' : tool === 'crect' ? '<p class="note">Tap the centre, then a corner.</p>' : tool === 'arc' && !draft ? '<p class="note">Tap the start, a point the arc passes through, then the end. Keep adding lines or arcs until the outline closes.</p>' : '';
     if (draft && draft.t === 'line') h += `<p class="note">Drawing a line: ${draft.pts.length} point${draft.pts.length === 1 ? '' : 's'}. ${tool === 'arc' ? 'Tap a point the arc passes through, then its end.' : 'Tap the first point to close.'}${draft.sp ? '' : ' Switch between Line and Arc as you go.'}</p><button class="btn pri" id="skFinish" ${closable() ? '' : 'disabled'}>Close outline</button>`;
     else if (!sel) h += `<p class="note">${ents.length} outline${ents.length === 1 ? '' : 's'}. Outlines inside another outline become holes. Pick a tool above, or tap a corner, line or circle to edit it.</p>`;
     else {
@@ -373,7 +384,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   $('#skImgW').oninput = e => { imgW = parseFloat(e.target.value) || 100; draw(); };
   $('#skImgO').oninput = e => { imgO = e.target.value / 100; draw(); };
   const close = ok => {
-    finishDraft();
+    finishDraft(); if (ok && trim?.cut) { toastS('Finish trimming first: tap the loose pieces, or pick another tool to cancel'); return; }
     modal.classList.remove('show'); window.removeEventListener('keydown', key); window.removeEventListener('resize', fit);
     if (ok) onDone({ ...sk, shape: 'sketch', ents, cons }); else onCancel && onCancel();
   };

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Viewer, geoFromMesh, edgesFrom, linesFrom } from './viewer.js';
-import { evalExpr, resolveVars, SCREWS, COARSE } from './kernel.js';
+import { evalExpr, resolveVars, SCREWS, COARSE, TAP, tapName } from './kernel.js';
 import { dimsOf } from './dims3d.js';
 import { DEFS, GROUPS, icon, SHAPE_OPTS, SKETCH_FIELDS, feat, newPart, partDoc, TEMPLATES, sampleProject, blankProject, MATERIALS, PRINTERS, uid } from './defs.js';
+import { cylinderProject } from './cylinder.js';
 import { openSketch } from './sketch.js';
 import { anchors, edgeData, composeSheet, sheetSVG, sheetPNG, sheetCanvas, SHEETS, scaleLabel, findHoles } from './dwg.js';
 import { stl, threeMF, readSTL, readDXF, saveFile, b64, pdfFromJpeg } from './io.js';
@@ -66,7 +67,7 @@ function loadProject(json) {
   if (!o || !Array.isArray(o.parts) || !o.parts.length) throw new Error('This is not a Part Studio project');
   blobs = {}; for (const k in o.blobs || {}) { const v = o.blobs[k]; if (typeof v !== 'string') { blobs[k] = v; continue; } if (v.startsWith('u8:')) { blobs[k] = b64.dec(v.slice(3)); continue; } const u = b64.dec(v); blobs[k] = new Float32Array(u.buffer); }
   delete o.blobs;
-  o.asm = o.asm || { items: [] }; o.asm.mates = o.asm.mates || []; o.units = o.units || 'mm'; o.space = o.space || { bed: false, planes: false }; o.printer = o.printer || { name: 'Bambu Lab A1 mini', dims: [180, 180, 180] }; o.settings = { infill: 15, costKg: 25, currency: 'CAD', ...(o.settings || {}) }; o.settings.fits = o.settings.fits || {};
+  o.asm = o.asm || { items: [] }; o.asm.mates = o.asm.mates || []; o.units = o.units || 'mm'; o.space = o.space || { bed: false, planes: false }; o.printer = o.printer || { name: 'Bambu Lab A1 mini', dims: [180, 180, 180] }; o.settings = { infill: 15, costKg: 25, currency: 'CAD', ...(o.settings || {}) }; o.settings.fits = o.settings.fits || {}; o.settings.fits.shared = o.settings.fits.shared || [];
   o.dwg = { src: 'asm', sheet: 'ANSI-B', scale: 'auto', drawnBy: '', notes: 'General tolerances: ISO 2768-m\nAll dimensions in mm', views: { front: true, top: true, right: true, iso: true }, ...(o.dwg || {}) };
   if (!o.parts.find(p => p.id === o.active)) o.active = o.parts[0].id;
   P = o; undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
@@ -104,16 +105,29 @@ function meshStats(soup) {
   }
   return { volume: Math.abs(v), area: a, tris: soup.length / 9, bb: { min: mn, max: mx }, parts: 1, mesh: true };
 }
-async function outFor(pt, cfg) {
-  const key = keyOf(pt, cfg), id = ck(pt, cfg);
+// Assemblies and drawings show threads as plain cylinders unless asked, as most CAD does: real helices make them many times slower.
+// Interference, STEP, STL and 3MF always use the real thread.
+const plainOn = () => !P.settings.realThreads, hasThread = pt => pt.kind !== 'mesh' && pt.doc.features.some(f => f.type === 'thread' && !f.off);
+const docS = (pt, cfg) => { const d = docFor(pt, cfg); return hasThread(pt) ? { ...d, features: d.features.map(f => f.type === 'thread' ? { ...f, p: { ...f.p, simple: true } } : f) } : d; };
+// The first good build turns a tapped point into a full description of that edge or face, so it can be found again after sizes change.
+function adopt(pt, out) {
+  let ch = false; for (const id in out?.refs || {}) {
+    const f = pt.doc.features.find(q => q.id === id), q = out.refs[id]; if (!f || q.drop.length || (f.p.picks || []).length !== q.picks.length) continue;
+    if (q.picks.some((v, i) => !Array.isArray(v) && Array.isArray(f.p.picks[i]))) { f.p.picks = q.picks; ch = true; }
+    if (q.on && Array.isArray(f.p.on?.face)) { f.p.on.face = q.on; ch = true; } if (q.to && Array.isArray(f.p.to)) { f.p.to = q.to; ch = true; }
+  } return ch;
+}
+async function outFor(pt, cfg, plain) {
+  plain = plain && hasThread(pt); const key = keyOf(pt, cfg), id = ck(pt, cfg) + (plain ? '~' : '');
   if (cache[id]?.key === key) return cache[id].out;
   let out;
   if (pt.kind === 'mesh') { const s = blobs[pt.id]; out = s ? { mesh: { pos: s, tri: null }, stats: meshStats(s), errors: {} } : { mesh: null, stats: null, errors: { _: 'Mesh data missing' } }; }
-  else out = (await K.call({ kind: 'build', doc: docFor(pt, cfg), opts: { meshes: meshesFor(pt.doc) } })).out;
+  else out = (await K.call({ kind: 'build', doc: plain ? docS(pt, cfg) : docFor(pt, cfg), opts: { meshes: meshesFor(pt.doc) } })).out;
+  if (!cfg && adopt(pt, out)) { cache[id] = { key: keyOf(pt, cfg), out }; commitQuiet(); return out; }
   cache[id] = { key, out }; return out;
 }
-function geoFor(pt, out, cfg) {
-  const key = keyOf(pt, cfg), id = ck(pt, cfg);
+function geoFor(pt, out, cfg, plain) {
+  const key = keyOf(pt, cfg), id = ck(pt, cfg) + (plain && hasThread(pt) ? '~' : '');
   if (geoCache[id]?.key === key) return geoCache[id];
   if (!out?.mesh) return null;
   const geo = geoFromMesh(out.mesh); const g = { key, geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), mesh: out.mesh, ed: null };
@@ -146,7 +160,7 @@ async function buildActive() {
   try {
     const r = await K.call({ kind: 'build', tag: 'active', doc: pt.doc, opts: { ghost: sel, outline: true, rollback, meshes: meshesFor(pt.doc) } });
     crash(0); if (my !== buildSeq) return;
-    activeOut = r.out; let again = false;
+    activeOut = r.out; let again = false; adopt(pt, r.out);
     for (const id in r.out.refs || {}) { const f = fOf(id), q = r.out.refs[id]; if (!f || (f.p.picks || []).length !== q.picks.length) continue; if (q.picks.some((v, i) => !Array.isArray(v) && Array.isArray(f.p.picks[i])) || q.drop.length || (q.on && Array.isArray(f.p.on?.face)) || (q.to && Array.isArray(f.p.to))) { if (f.p.picks) f.p.picks = q.picks.filter((v, i) => !q.drop.includes(i)); if (q.on && f.p.on?.face) f.p.on.face = q.on; if (q.to) f.p.to = q.to; again = again || q.drop.length > 0; commitQuiet(); } }
     if (again) { renderProps(); return buildActive(); }
     if (rollback == null) { cache[ck(pt)] = { key: keyOf(pt), out: { ...r.out, ghost: null } }; delete geoCache[ck(pt)]; }
@@ -215,7 +229,7 @@ function placeDims() {
 if (V) V.onDraw = placeDims;
 function closeDim() { $('.dimed')?.remove(); }
 // a dimension that is just a variable name edits the variable, so everything that uses it follows
-function dimTarget(d) { const raw = String(d.o[d.k]).trim(), v = doc().vars.find(x => x.name === raw); return v ? { get: v.expr, set: x => { v.expr = x; }, name: `${d.name} = ${raw}` } : { get: raw, set: x => { d.o[d.k] = x; }, name: d.name }; }
+function dimTarget(d) { const raw = String(d.o[d.k]).trim(), v = doc().vars.find(x => x.name === raw) || P.settings.fits.shared.find(x => x.name === raw); return v ? { get: v.expr, set: x => { v.expr = x; }, name: `${d.name} = ${raw}` } : { get: raw, set: x => { d.o[d.k] = x; }, name: d.name }; }
 function setDim(d, val, done) { dimTarget(d).set(val); if (done) { commit(); renderProps(); renderVars(); } }
 function editDim(d) {
   closeDim(); const T = dimTarget(d), e = document.createElement('div'); e.className = 'dimed'; e.innerHTML = `<label for="dimIn">${esc(T.name)}</label><div class="r"><input id="dimIn" value="${esc(T.get)}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn pri" aria-label="Set">OK</button></div><div class="hint"></div>`;
@@ -233,7 +247,7 @@ $('#tBed').onclick = () => { P.space.bed = !P.space.bed; setSpace(); commit(); }
 let measPk = [];
 async function measureTap(hit) {
   const p = hit.point.toArray(), tol = 14 * V.mmPerPx(hit.point); if (measPk.length >= 2) measPk = []; let k;
-  if (mode === 'asm') { const it = P.asm.items.find(i => i.id === hit.object.userData.id), pt = it && P.parts.find(q => q.id === it.part); if (!pt) return; if (pt.kind === 'mesh' || pt.doc.features.some(f => f.type === 'stl' && !f.off) || +$('#explode').value) { measOld(hit); return; } k = { doc: docFor(pt, it.cfg), meshes: meshesFor(pt.doc), T: [it.x, it.y, it.z, it.rx, it.ry, it.rz].map(Number), q: p, tol }; }
+  if (mode === 'asm') { const it = P.asm.items.find(i => i.id === hit.object.userData.id), pt = it && P.parts.find(q => q.id === it.part); if (!pt) return; if (pt.kind === 'mesh' || pt.doc.features.some(f => f.type === 'stl' && !f.off) || +$('#explode').value) { measOld(hit); return; } k = { doc: plainOn() ? docS(pt, it.cfg) : docFor(pt, it.cfg), meshes: meshesFor(pt.doc), T: [it.x, it.y, it.z, it.rx, it.ry, it.rz].map(Number), q: p, tol }; }
   else { if (activeOut?.engine !== 'exact') { measOld(hit); return; } k = { doc: rollback == null ? doc() : { ...doc(), features: doc().features.slice(0, rollback) }, meshes: meshesFor(doc()), q: p, tol }; }
   measPk.push(k); let r; try { r = await K.call({ kind: 'measure', picks: measPk }); } catch (e) { toast(e.message); measPk = []; return; }
   V.clearMeasure(); r.items.forEach((i, n) => { V.glow(i.line, n ? 0x22a06b : 0xff7a1a); if (i.kind === 'Point') V.marker(new THREE.Vector3(...i.line.slice(0, 3)), 4 * V.mmPerPx(hit.point)); });
@@ -253,7 +267,7 @@ function setMode(m) {
   tabs(); measReset(); closeDim(); want = null; needPlane = false; tapbar(null); ribbon(); if (m !== 'part') { V?.setPlanes(false); drawDims(); }
   if (m === 'part') { needFit = true; renderTree(); renderProps(); renderVars(); buildActive(); }
   if (m === 'asm') { needFit = true; renderAsm(); if (P.asm.mates?.length) solveMates(); } else if (V) { V.moveMode = false; $('#tMove').classList.remove('on'); }
-  if (m === 'dwg') renderDwg();
+  if (m === 'dwg') { if (P.dwg.src === 'asm' ? !P.asm.items.length : !P.parts.some(p => p.id === P.dwg.src)) drawOf(P.active); renderDwg(); }
   if (m === 'bom') renderBom();
 }
 let activeTab = {};
@@ -349,7 +363,7 @@ function addFeature(type, init, quiet) {
   if (type === 'rib' && activeOut?.stats) f.p.z = fx(activeOut.stats.bb.max[2] / (P.units === 'in' ? 25.4 : 1) + 5, 2).replace(/\.?0+$/, '');
   const i = rollback != null ? rollback : fs.length;
   fs.splice(i, 0, f); if (rollback != null) rollback++;
-  sel = f.id; if (quiet) { renderTree(); renderProps(); return f; } tapbar(null); commit(); renderTree(); renderProps(); buildActive(); if (narrow()) showTab('edit');
+  sel = f.id; if (quiet) { renderTree(); renderProps(); if (narrow()) showTab('edit'); return f; } tapbar(null); commit(); renderTree(); renderProps(); buildActive(); if (narrow()) showTab('edit');
   return f;
 }
 
@@ -497,6 +511,7 @@ function renderVars() {
   box.innerHTML = (d.vars.length ? '' : '<p class="empty">No variables. Add one, e.g. wall = 2.</p>') + d.vars.map((v, i) => {
     const err = r.errors[v.name]; return `<div class="row" data-i="${i}"><input class="ex" data-v="name" value="${esc(v.name)}" aria-label="Name" spellcheck="false"><input class="ex" data-v="expr" value="${esc(v.expr)}" aria-label="Value" spellcheck="false"><span class="val ${err ? 'bad' : ''}" title="${esc(err || '')}">${err ? 'error' : esc(fx(r.values[v.name], 3).replace(/\.?0+$/, ''))}</span><button class="ib" data-del="${i}" aria-label="Delete variable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
   }).join('');
+  { const S = P.settings.fits.shared, q = resolveVars([], P.settings.fits); $('#shared').innerHTML = (S.length ? '' : '<p class="note" style="margin:0">Sizes several parts use, such as a bore. Change it here and every part follows.</p>') + S.map((v, i) => { const er = q.errors[v.name]; return `<div class="row" data-i="${i}"><input class="ex" data-v="name" value="${esc(v.name)}" aria-label="Shared name" spellcheck="false"><input class="ex" data-v="expr" value="${esc(v.expr)}" aria-label="Shared value" spellcheck="false"><span class="val ${er ? 'bad' : ''}" title="${esc(er || '')}">${er ? 'error' : esc(fx(q.values[v.name], 3).replace(/\.?0+$/, ''))}</span><button class="ib" data-del="${i}" aria-label="Delete shared variable">✕</button></div>`; }).join(''); }
   $('#sPrinter').value = PRINTERS[P.printer.name] ? P.printer.name : 'custom'; $('#sBed').value = P.printer.dims.join(' × '); $('#sBed').disabled = !!PRINTERS[P.printer.name];
   $$('#fits input').forEach(i => { i.value = P.settings.fits[i.dataset.fit] ?? ''; });
   $('#sComp').value = d.holeComp ?? '0'; $('#sQual').value = d.quality || 'normal'; $('#sUnits').value = P.units; $('#sPU').value = d.units || 'mm';
@@ -505,6 +520,9 @@ $('#vars').addEventListener('input', e => { const row = e.target.closest('.row')
 $('#vars').addEventListener('change', () => { commit(); updVarVals(); renderPropsHints(); });
 function updVarVals() { const d = doc(); const r = resolveVars(d.vars, P.settings.fits); $$('#vars .row').forEach(row => { const v = d.vars[+row.dataset.i]; if (!v) return; const err = r.errors[v.name]; const s = row.querySelector('.val'); s.className = 'val' + (err ? ' bad' : ''); s.title = err || ''; s.textContent = err ? 'error' : fx(r.values[v.name], 3).replace(/\.?0+$/, ''); }); }
 $('#vars').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; doc().vars.splice(+b.dataset.del, 1); commit(); renderVars(); buildActive(); });
+$('#shared').addEventListener('change', e => { const row = e.target.closest('.row'); if (!row) return; P.settings.fits.shared[+row.dataset.i][e.target.dataset.v] = e.target.value.trim(); commit(); renderVars(); buildActive(); });
+$('#shared').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; P.settings.fits.shared.splice(+b.dataset.del, 1); commit(); renderVars(); buildActive(); });
+$('#bShared').onclick = () => { const S = P.settings.fits.shared; let n = 1; while (S.some(v => v.name === 's' + n)) n++; S.push({ name: 's' + n, expr: '10' }); commit(); renderVars(); };
 $('#bVar').onclick = () => { const d = doc(); let n = 1; while (d.vars.some(v => v.name === 'v' + n)) n++; d.vars.push({ name: 'v' + n, expr: '10' }); commit(); renderVars(); };
 $('#sComp').onchange = e => { doc().holeComp = e.target.value; commit(); buildActive(); };
 $('#fits').addEventListener('change', e => { const v = e.target.value.trim().replace(',', '.'); if (v !== '' && !(isFinite(+v) && Math.abs(+v) <= 2)) { toast('Enter the clearance per side in mm, for example 0.2'); e.target.value = P.settings.fits[e.target.dataset.fit] ?? ''; return; } P.settings.fits[e.target.dataset.fit] = v; commit(); updVarVals(); buildActive(); });
@@ -626,14 +644,16 @@ let mateState = null;
 const mat4 = it => new THREE.Matrix4().compose(new THREE.Vector3(+it.x || 0, +it.y || 0, +it.z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler((+it.rx || 0) * Math.PI / 180, (+it.ry || 0) * Math.PI / 180, (+it.rz || 0) * Math.PI / 180, 'ZYX')), new THREE.Vector3(1, 1, 1));
 let asmSeq = 0;
 async function asmGeos(items) {
-  const res = [];
-  for (const it of items) {
+  const res = [], all = new Set(items.map(i => i.part)).size, seen = new Set();
+  for (const it of items) { if (!seen.has(it.part)) { seen.add(it.part); if (all > 2 && mode === 'asm') setStatus(`Building part ${seen.size} of ${new Set(items.map(i => i.part)).size}…`, 'busy'); }
     const pt = P.parts.find(p => p.id === it.part); if (!pt) continue;
-    try { const out = await outFor(pt, it.cfg); const g = geoFor(pt, out, it.cfg); if (g) res.push({ it, pt, g }); } catch (e) { if (e.message !== 'cancelled') toast(pt.name + ': ' + e.message); }
+    try { const out = await outFor(pt, it.cfg, plainOn()); const g = geoFor(pt, out, it.cfg, plainOn()); if (g) res.push({ it, pt, g }); } catch (e) { if (e.message !== 'cancelled') toast(pt.name + ': ' + e.message); }
   }
   return res;
 }
+$('#cThr').onchange = e => { P.settings.realThreads = e.target.checked; projCache = null; commit(); renderAsm(); };
 async function renderAsm() {
+  $('#cThr').checked = !!P.settings.realThreads;
   renderComp(); renderInst(); renderMates(); renderMates();
   if (!V || mode !== 'asm') return; const my = ++asmSeq;
   setStatus('Building parts…', 'busy');
@@ -644,13 +664,15 @@ async function renderAsm() {
   V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it); if (k) { const off = boxes[i].getCenter(new THREE.Vector3()).sub(ctr).multiplyScalar(k * 1.5); m.premultiply(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z)); } return { id: it.id, geo: g.geo, edges: g.edges, color: pt.color, matrix: m, sel: it.id === asmSel }; }));
   const all = new THREE.Box3(); boxes.forEach(b => all.union(b));
   $('#stDims').textContent = all.isEmpty() ? 'Empty assembly' : `${L(all.max.x - all.min.x)} × ${L(all.max.y - all.min.y)} × ${L(all.max.z - all.min.z)} ${UL()}`;
-  setStatus(`${P.asm.items.length} component${P.asm.items.length === 1 ? '' : 's'} · ${new Set(P.asm.items.map(i => i.part)).size} unique parts`);
+  const bad = P.parts.filter(p => P.asm.items.some(i => i.part === p.id && partErr(p, i.cfg))); renderComp();
+  setStatus(bad.length ? `Problem in ${bad.map(p => p.name).join(', ')}` : `${P.asm.items.length} component${P.asm.items.length === 1 ? '' : 's'} · ${new Set(P.asm.items.map(i => i.part)).size} unique parts`, bad.length ? 'bad' : '');
   if (needFit) { needFit = false; V.view('iso'); }
 }
+const partErr = (pt, cfg) => { const o = (cache[ck(pt, cfg) + '~'] || cache[ck(pt, cfg)])?.out; return !!(o && Object.keys(o.errors || {}).length); };
 function renderComp() {
   $('#insSel').innerHTML = P.parts.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   const cnt = {};
-  $('#compList').innerHTML = P.asm.items.length ? P.asm.items.map(it => { const pt = P.parts.find(p => p.id === it.part); if (!pt) return ''; cnt[pt.id] = (cnt[pt.id] || 0) + 1; return `<li data-id="${it.id}" class="${it.id === asmSel ? 'sel' : ''}"><span class="swatch" style="background:${esc(pt.color)}"></span><span class="nm">${esc(cfgLabel(pt, it.cfg))} &lt;${cnt[pt.id]}&gt;</span><span class="q">${L(it.x, 0)}, ${L(it.y, 0)}, ${L(it.z, 0)}</span></li>`; }).join('') : '<p class="empty">No components. Pick a part and press Insert.</p>';
+  $('#compList').innerHTML = P.asm.items.length ? P.asm.items.map(it => { const pt = P.parts.find(p => p.id === it.part); if (!pt) return ''; cnt[pt.id] = (cnt[pt.id] || 0) + 1; return `<li data-id="${it.id}" class="${it.id === asmSel ? 'sel' : ''}"><span class="swatch" style="background:${esc(pt.color)}"></span><span class="nm">${esc(cfgLabel(pt, it.cfg))} &lt;${cnt[pt.id]}&gt;${partErr(pt, it.cfg) ? `<br><span style="color:var(--cut);font-size:12px">Problem in this part. Open it to fix</span>` : ''}</span><span class="q">${L(it.x, 0)}, ${L(it.y, 0)}, ${L(it.z, 0)}</span></li>`; }).join('') : '<p class="empty">No components. Pick a part and press Insert.</p>';
 }
 $('#compList').onclick = e => { const li = e.target.closest('li[data-id]'); if (!li) return; asmSel = li.dataset.id; renderAsm(); if (narrow()) showTab('inst'); };
 $('#bIns').onclick = () => { const it = { id: uid(), part: $('#insSel').value, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }; P.asm.items.push(it); asmSel = it.id; commit(); renderAsm(); };
@@ -682,7 +704,7 @@ function renderMates() {
   const ms = P.asm.mates || (P.asm.mates = []); const nm = id => { const it = P.asm.items.find(i => i.id === id); const pt = it && P.parts.find(p => p.id === it.part); return pt ? pt.name : '(removed)'; };
   $('#mates').innerHTML = `<h2>Mates</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ${mateState?.type === 'face' ? 'on' : ''}" data-mate="face">Face to face</button><button class="btn ${mateState?.type === 'axis' ? 'on' : ''}" data-mate="axis">Concentric</button><button class="btn ${mateState?.type === 'par' ? 'on' : ''}" data-mate="par">Parallel</button><button class="btn ${mateState?.type === 'ang' ? 'on' : ''}" data-mate="ang">Angle</button>${ms.length ? '<button class="btn" id="mApply">Re-apply all</button>' : ''}</div>
   ${mateState ? `<div class="verdict mid" style="margin:8px 0">${mateState.mov ? 'Now tap a ' + ({ face: 'flat face', axis: 'round face' }[mateState.type] || 'face') + ' on the part that stays put.' : 'Tap a ' + ({ face: 'flat face', axis: 'round face (hole, shaft, boss)' }[mateState.type] || 'face') + ' on the part to move.'} <a href="#" id="mCancel">Cancel</a></div>` : ''}
-  ${ms.length ? '<ul class="pairs">' + ms.map((m, i) => `<li style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:140px">${{ face: 'Face', axis: 'Concentric', par: 'Parallel', ang: 'Angle' }[m.type]}: ${esc(nm(m.mov.item))} → ${esc(nm(m.fix.item))}${m.bad ? `<br><span style="color:var(--cut)">${esc(m.bad)}</span>` : ''}</span>${m.type === 'ang' ? `<input data-mang="${i}" value="${m.ang ?? 90}" inputmode="decimal" aria-label="Angle in degrees" title="Angle °" style="width:70px;height:44px;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:0 6px">` : ''}${m.type === 'face' ? `<input data-moff="${i}" value="${+(m.off / UF()).toFixed(4)}" inputmode="decimal" aria-label="Offset" title="Offset (${UL()})" style="width:70px;height:34px;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:0 6px">` : ''}<button class="btn" data-mflip="${i}" style="height:34px" title="Flip direction">Flip</button><button class="ib" data-mdel="${i}" aria-label="Delete mate">✕</button></li>`).join('') + '</ul>' : '<p class="note">Mates snap one part to another. They move the first part you tap and follow when sizes change. Bolt in a hole: Concentric, then Face to face.</p>'}`;
+  ${ms.length ? '<ul class="pairs">' + ms.map((m, i) => `<li style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:140px">${{ face: 'Face', axis: 'Concentric', par: 'Parallel', ang: 'Angle' }[m.type]}: ${esc(nm(m.mov.item))} → ${esc(nm(m.fix.item))}${m.bad ? `<br><span style="color:var(--cut)">${esc(m.bad)}</span>` : ''}</span>${m.type === 'ang' ? `<input data-mang="${i}" value="${m.ang ?? 90}" inputmode="decimal" aria-label="Angle in degrees" title="Angle °" style="width:70px;height:44px;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:0 6px">` : ''}${m.type === 'face' && !m.lim ? `<input data-moff="${i}" value="${+(m.off / UF()).toFixed(4)}" inputmode="decimal" aria-label="Offset" title="Offset (${UL()})" style="width:70px;height:34px;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:0 6px">` : ''}<button class="btn" data-mflip="${i}" style="height:34px" title="Flip direction">Flip</button><button class="ib" data-mdel="${i}" aria-label="Delete mate">✕</button>${m.type === 'face' ? `<label class="note" style="flex:1 0 100%;display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" data-mlim="${i}" ${m.lim ? 'checked' : ''} style="width:22px;height:22px"> Can slide between two limits</label>${m.lim ? `<div style="flex:1 0 100%;display:grid;grid-template-columns:70px 1fr 70px 52px;gap:6px;align-items:center"><input data-mlo="${i}" inputmode="decimal" value="${+(m.lim[0] / UF()).toFixed(4)}" aria-label="Lowest offset" class="mli"><input type="range" data-mrun="${i}" min="0" max="1000" value="${Math.round(1000 * (m.off - m.lim[0]) / ((m.lim[1] - m.lim[0]) || 1))}" aria-label="Position" style="width:100%;height:44px"><input data-mhi="${i}" inputmode="decimal" value="${+(m.lim[1] / UF()).toFixed(4)}" aria-label="Highest offset" class="mli"><button class="btn" data-mplay="${i}" style="height:44px">Play</button></div>` : ''}` : ''}</li>`).join('') + '</ul>' : '<p class="note">Mates snap one part to another. They move the first part you tap and follow when sizes change. Bolt in a hole: Concentric, then Face to face.</p>'}`;
 }
 function localRef(hit) {
   const it = P.asm.items.find(i => i.id === hit.object.userData.id); if (!it) return null;
@@ -690,7 +712,7 @@ function localRef(hit) {
   return { it, pL, nL, tri: hit.faceIndex };
 }
 function cylAxis(it, tri) {
-  const pt = P.parts.find(p => p.id === it.part); const g = geoCache[ck(pt, it.cfg)]; if (!g) return null;
+  const pt = P.parts.find(p => p.id === it.part); const g = geoCache[ck(pt, it.cfg) + (plainOn() && hasThread(pt) ? '~' : '')]; if (!g) return null;
   const { pos, tri: T } = g.mesh; const nt = T ? T.length / 3 : pos.length / 9; const V = (t, k) => { const i = T ? T[3 * t + k] : 3 * t + k; return new THREE.Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]); };
   if (!g.adj) { const key = v => Math.round(v.x * 1e3) + ',' + Math.round(v.y * 1e3) + ',' + Math.round(v.z * 1e3); const E = new Map(); g.adj = Array.from({ length: nt }, () => []); g.nrm = []; for (let t = 0; t < nt; t++) { const a = V(t, 0), b = V(t, 1), c = V(t, 2); g.nrm.push(b.clone().sub(a).cross(c.clone().sub(a)).normalize()); const ks = [key(a), key(b), key(c)]; for (let k = 0; k < 3; k++) { const e = [ks[k], ks[(k + 1) % 3]].sort().join('|'); const o = E.get(e); if (o !== undefined) { g.adj[t].push(o); g.adj[o].push(t); } else E.set(e, t); } } }
   const seen = new Set([tri]), q = [tri]; const cos = Math.cos(25 * Math.PI / 180);
@@ -710,7 +732,7 @@ function cylAxis(it, tri) {
 async function mateClick(hit) {
   if (!hit) return; const r = localRef(hit); if (!r) return;
   let ref = { item: r.it.id, p: r.pL.toArray(), n: r.nL.toArray() }; const mp = P.parts.find(p => p.id === r.it.part); let ex = null;
-  if (mp.kind !== 'mesh') try { ex = await K.call({ kind: 'faceRef', doc: docFor(mp, r.it.cfg), meshes: meshesFor(mp.doc), pick: ref.p.map(v => v / (mp.doc.units === 'in' ? 25.4 : 1)) }); } catch (e) { toast(e.message); return; }
+  if (mp.kind !== 'mesh') try { ex = await K.call({ kind: 'faceRef', doc: docS(mp, r.it.cfg), meshes: meshesFor(mp.doc), pick: ref.p.map(v => v / (mp.doc.units === 'in' ? 25.4 : 1)) }); } catch (e) { toast(e.message); return; }
   if (!mateState) return; const FX = ex?.face, uu = mp.doc?.units === 'in' ? 25.4 : 1;
   if (FX) { if (mateState.type === 'face' && FX.type !== 'plane') { toast('That face is not flat. Tap a flat face.'); return; } if (mateState.type === 'axis' && FX.type !== 'axis') { toast('That face has no axis. Tap a round face: a hole, shaft or boss.'); return; } if (!FX.n) { toast('Tap a flat or round face'); return; } ref = { item: r.it.id, p: FX.p.map(v => v * uu), n: FX.n, pick: FX.ref }; }
   else if (mateState.type === 'axis') { const ax = cylAxis(r.it, r.tri); if (!ax) { toast('That face is flat. Click a round face: a hole, shaft or boss.'); return; } ref = { item: r.it.id, p: ax.c.toArray(), n: ax.d.toArray() }; }
@@ -727,7 +749,8 @@ function mateErr(m) {
 let mateSeq = 0;
 async function solveMates(draw = true) {
   const ms = P.asm.mates || []; const my = ++mateSeq; if (ms.length) {
-    for (const m of ms) { m.bad = ''; for (const s of [m.mov, m.fix]) { if (!s.pick) continue; const it = P.asm.items.find(i => i.id === s.item), pt = it && P.parts.find(p => p.id === it.part); if (!pt || pt.kind === 'mesh') continue; const k = keyOf(pt, it.cfg); if (s.key === hash32(k)) continue; try { const r = await K.call({ kind: 'faceRef', doc: docFor(pt, it.cfg), meshes: meshesFor(pt.doc), pick: s.pick }); if (my !== mateSeq) return; if (r.face?.n) { const u = pt.doc.units === 'in' ? 25.4 : 1; s.p = r.face.p.map(v => v * u); s.n = r.face.n; s.key = hash32(k); } else if (!r.unavailable) m.bad = 'A face it used is gone. Delete this mate and make it again'; } catch (e) { return; } } }
+    for (const m of ms) { m.bad = ''; for (const s of [m.mov, m.fix]) { if (!s.pick) continue; const it = P.asm.items.find(i => i.id === s.item), pt = it && P.parts.find(p => p.id === it.part); if (!pt || pt.kind === 'mesh') continue; const k = keyOf(pt, it.cfg); if (s.key === hash32(k)) continue; try { const r = await K.call({ kind: 'faceRef', doc: docS(pt, it.cfg), meshes: meshesFor(pt.doc), pick: s.pick }); if (my !== mateSeq) return; if (r.face?.n) { const u = pt.doc.units === 'in' ? 25.4 : 1; s.p = r.face.p.map(v => v * u); s.n = r.face.n; s.key = hash32(k); if (Array.isArray(s.pick)) s.pick = r.face.ref; } else if (!r.unavailable) m.bad = 'A face it used is gone. Delete this mate and make it again'; } catch (e) { return; } } }
+    for (const m of ms) if (m.lim && m.limX) { const u = UF(), sc = resolveVars([], P.settings.fits).scope; try { m.lim = m.limX.map(x => evalExpr(x, sc)); } catch (e) { } }
     const live = ms.filter(m => !m.bad); for (let i = 0; i < 40; i++) { for (const m of live) applyMate(m); if (live.every(m => { const e = mateErr(m); return e[0] < 1e-5 && e[1] < 1e-4; })) break; } for (const m of live) { const e = mateErr(m); if (e[0] > 1e-3 || e[1] > 0.01) m.bad = 'Cannot be met together with the others'; }
   }
   commit(); if (draw && mode === 'asm') renderAsm();
@@ -744,7 +767,7 @@ function applyMate(m) {
   if (m.type === 'par') return turn(A, qA, nA, target, new THREE.Vector3(...m.mov.p).applyMatrix4(MA), m);
   const q = new THREE.Quaternion().setFromUnitVectors(nA, target); const qN = q.multiply(qA);
   const T = new THREE.Vector3(+A.x, +A.y, +A.z); const pA = new THREE.Vector3(...m.mov.p).applyQuaternion(qN).add(T);
-  if (m.type === 'face') { const dist = nB.dot(pA.clone().sub(pB)); T.add(nB.clone().multiplyScalar((m.off || 0) - dist)); }
+  if (m.type === 'face') { const dist = nB.dot(pA.clone().sub(pB)); if (m.lim && drive !== m) m.off = +Math.max(Math.min(...m.lim), Math.min(Math.max(...m.lim), dist)).toFixed(6); T.add(nB.clone().multiplyScalar((m.off || 0) - dist)); }
   else { const dlt = pB.clone().sub(pA); const along = nB.clone().multiplyScalar(dlt.dot(nB)); T.add(dlt.sub(along)); }
   const e = new THREE.Euler().setFromQuaternion(qN, 'ZYX'); const r2 = v => +(+v).toFixed(6);
   Object.assign(A, { x: r2(T.x), y: r2(T.y), z: r2(T.z), rx: r2(e.x * 180 / Math.PI), ry: r2(e.y * 180 / Math.PI), rz: r2(e.z * 180 / Math.PI) });
@@ -752,24 +775,30 @@ function applyMate(m) {
 }
 // turn a component about a point so direction n points along t
 function turn(A, qA, n, t, p, m) { const q = new THREE.Quaternion().setFromUnitVectors(n, t).multiply(qA), T = p.clone().sub(new THREE.Vector3(...m.mov.p).applyQuaternion(q)), e = new THREE.Euler().setFromQuaternion(q, 'ZYX'), r = v => +(+v).toFixed(6); Object.assign(A, { x: r(T.x), y: r(T.y), z: r(T.z), rx: r(e.x * 180 / Math.PI), ry: r(e.y * 180 / Math.PI), rz: r(e.z * 180 / Math.PI) }); return true; }
+// move parts without asking the engine: used while dragging, sliding and playing
+let drive = null;
+function relax() { const ms = (P.asm.mates || []).filter(m => !m.bad); for (let i = 0; i < 12; i++) { for (const m of ms) applyMate(m); if (ms.every(m => { const e = mateErr(m); return e[0] < 1e-4 && e[1] < 1e-3; })) break; } for (const g of V.content.children) { const it = P.asm.items.find(i => i.id === g.userData.id); if (it) { g.matrix.copy(mat4(it)); g.updateMatrixWorld(true); } } V.render(); }
+function runTo(m, v) { drive = m; m.off = v; relax(); drive = null; }
 let moveBase = null;
-if (V) V.onMove = (id, d, done) => { const it = P.asm.items.find(i => i.id === id); if (!it) return; if (!moveBase || moveBase.id !== id) moveBase = { id, x: +it.x, y: +it.y, z: +it.z }; const r = v => Math.round(v * 100) / 100; it.x = r(moveBase.x + d.x); it.y = r(moveBase.y + d.y); it.z = r(moveBase.z + d.z); asmSel = id; const g = V.content.children.find(c => c.userData.id === id); if (g) { g.matrix.copy(mat4(it)); g.updateMatrixWorld(true); V.render(); } if (done) { moveBase = null; solveMates(); } };
+if (V) V.onMove = (id, d, done) => { const it = P.asm.items.find(i => i.id === id); if (!it) return; if (!moveBase || moveBase.id !== id) moveBase = { id, x: +it.x, y: +it.y, z: +it.z }; const r = v => Math.round(v * 100) / 100; it.x = r(moveBase.x + d.x); it.y = r(moveBase.y + d.y); it.z = r(moveBase.z + d.z); asmSel = id; const g = V.content.children.find(c => c.userData.id === id); if (P.asm.mates?.length) relax(); else if (g) { g.matrix.copy(mat4(it)); g.updateMatrixWorld(true); V.render(); } if (done) { moveBase = null; solveMates(); } };
 $('#tMove').onclick = () => { V.moveMode = !V.moveMode; $('#tMove').classList.toggle('on', V.moveMode); if (V.moveMode) { $('#explode').value = 0; renderAsm(); toast('Drag a part to move it. Drag empty space to turn the view'); } };
 $('#mates').addEventListener('click', e => {
   const b = e.target.closest('[data-mate]'); if (b) { mateState = mateState?.type === b.dataset.mate ? null : { type: b.dataset.mate }; $('#explode').value = 0; renderAsm(); renderMates(); return; }
   if (e.target.id === 'mCancel') { e.preventDefault(); mateState = null; renderMates(); return; }
   if (e.target.id === 'mApply') { for (const m of P.asm.mates) for (const s of [m.mov, m.fix]) delete s.key; solveMates(); return; }
+  const pl = e.target.closest('[data-mplay]'); if (pl) { if (playing) { playing.stop = true; return; } const run = playing = {}; pl.textContent = 'Stop'; const done = () => { playing = null; const q = $(`[data-mplay="${pl.dataset.mplay}"]`); if (q) q.textContent = 'Play'; commit(); }; const m = P.asm.mates[+pl.dataset.mplay], [a, b] = m.lim, from = m.off, t0 = performance.now(), sl = $(`[data-mrun="${pl.dataset.mplay}"]`), D = 3600; const step = () => { const t = (performance.now() - t0) / D; if (run.stop && mode === 'asm') { done(); return; } if (t >= 1 || mode !== 'asm') { runTo(m, from); done(); return; } const s = (1 - Math.cos(t * 2 * Math.PI)) / 2; runTo(m, a + (b - a) * s); if (sl) sl.value = 1000 * s; requestAnimationFrame(step); }; step(); return; }
   const f = e.target.closest('[data-mflip]'); if (f) { const m = P.asm.mates[+f.dataset.mflip]; m.flip = !m.flip; solveMates(); return; }
   const d = e.target.closest('[data-mdel]'); if (d) { P.asm.mates.splice(+d.dataset.mdel, 1); commit(); renderMates(); }
 });
-$('#mates').addEventListener('change', e => { const g = e.target.dataset.mang; if (g !== undefined) { const v = parseFloat(e.target.value); if (isFinite(v)) { P.asm.mates[+g].ang = v; solveMates(); } return; } const i = e.target.dataset.moff; if (i === undefined) return; const v = parseFloat(e.target.value); if (!isFinite(v)) return; const m = P.asm.mates[+i]; m.off = v * UF(); solveMates(); });
+$('#mates').addEventListener('input', e => { const i = e.target.dataset.mrun; if (i === undefined) return; const m = P.asm.mates[+i]; runTo(m, m.lim[0] + (m.lim[1] - m.lim[0]) * e.target.value / 1000); });
+$('#mates').addEventListener('change', e => { const D = e.target.dataset; if (D.mrun !== undefined) { commit(); renderAsm(); return; } if (D.mlim !== undefined) { const m = P.asm.mates[+D.mlim]; if (e.target.checked) m.lim = [m.off || 0, (m.off || 0) + 20 * UF()]; else { delete m.lim; delete m.limX; } solveMates(); return; } if (D.mlo !== undefined || D.mhi !== undefined) { const m = P.asm.mates[+(D.mlo ?? D.mhi)], v = parseFloat(e.target.value); if (isFinite(v)) { m.lim[D.mlo !== undefined ? 0 : 1] = v * UF(); delete m.limX; } solveMates(); return; } const g = e.target.dataset.mang; if (g !== undefined) { const v = parseFloat(e.target.value); if (isFinite(v)) { P.asm.mates[+g].ang = v; solveMates(); } return; } const i = e.target.dataset.moff; if (i === undefined) return; const v = parseFloat(e.target.value); if (!isFinite(v)) return; const m = P.asm.mates[+i]; m.off = v * UF(); solveMates(); });
 
 $('#interf').addEventListener('click', async e => {
   if (e.target.id !== 'iChk') return; const r = $('#iRes'); r.innerHTML = '<p class="note">Checking…</p>';
   const items = P.asm.items.map(it => { const pt = P.parts.find(p => p.id === it.part); if (!pt) return null; const d = pt.kind === 'mesh' ? partDoc([], [{ id: pt.id, type: 'stl', op: 'add', p: { s: '100' } }]) : docFor(pt, it.cfg); const meshes = pt.kind === 'mesh' ? { [pt.id]: { pos: blobs[pt.id] } } : meshesFor(pt.doc); return { id: it.id, key: ck(pt, it.cfg), doc: d, meshes, T: [+it.x, +it.y, +it.z, +it.rx, +it.ry, +it.rz], label: cfgLabel(pt, it.cfg) }; }).filter(Boolean);
   try {
     const res = await K.call({ kind: 'interfere', items }); const pairs = res.pairs;
-    r.innerHTML = pairs.length ? `<p class="note" style="color:var(--cut)">${pairs.length} interference${pairs.length > 1 ? 's' : ''} found.</p><ul class="pairs">${pairs.map(p => `<li>${esc(p.la)} ↔ ${esc(p.lb)} — ${fx(p.v, 2)} mm³</li>`).join('')}</ul>` : '<p class="note" style="color:var(--ok)">No interference between components.</p>';
+    r.innerHTML = pairs.length ? `<p class="note" style="color:var(--cut)">${pairs.length} interference${pairs.length > 1 ? 's' : ''} found.</p><ul class="pairs">${pairs.map(p => `<li>${esc(p.la)} ↔ ${esc(p.lb)} — ${fx(p.v, 2)} mm³</li>`).join('')}</ul>` : '<p class="note" style="color:var(--ok)">No interference between components.</p>'; if (res.fine) r.insertAdjacentHTML('beforeend', '<p class="note">Threaded parts were checked on a fine mesh, good to about 0.02 mm. Everything else is exact.</p>');
   } catch (err) { r.innerHTML = `<div class="errbox">${esc(err.message)}</div>`; }
 });
 
@@ -780,7 +809,9 @@ const GDT = [['⌖', 'Position'], ['⏥', 'Flatness'], ['⏤', 'Straightness'], 
   $('#sheetWrap').addEventListener('pointermove', e => { if (!dg) return; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.m); dg.dx = p.x - dg.x; dg.dy = p.y - dg.y; dg.g.setAttribute('transform', `translate(${dg.dx} ${dg.dy})`); });
   $('#sheetWrap').addEventListener('pointerup', () => { if (!dg) return; const D = P.dwg; const i = +dg.id.slice(3); if (dg.id.startsWith('dim') || dg.id.startsWith('det')) { if (Math.hypot(dg.dx, dg.dy) > 0.5) { if (dg.id.startsWith('det')) { const q = D.details[i]; const [SW, SH] = SHEETS[D.sheet] || SHEETS['ANSI-B']; q.x = (q.x ?? SW * 0.5) + dg.dx; q.y = (q.y ?? SH * 0.62) + dg.dy; } else { const q = D.dims[i], m = lastSheet.maps[q.v]; if (q.b) { const a = shToS(m, q.a.p), b = shToS(m, q.b.p), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; q.off = (q.off ?? 12) + (q.t === 'h' ? dg.dy : q.t === 'v' ? dg.dx : (-(b[1] - a[1]) * dg.dx + (b[0] - a[0]) * dg.dy) / l); } else { const k = q.a.r * m.S; q.off = [(q.off?.[0] ?? k + 14) + dg.dx, (q.off?.[1] ?? -k - 8) + dg.dy]; } } dg = null; commit(); renderDwg(); } else dg = null; return; } const arr = dg.id.startsWith('gdt') ? D.gdt : D.datums; const o = arr && arr[i]; if (o && Math.hypot(dg.dx, dg.dy) > 0.5) { const [SW, SH] = SHEETS[D.sheet] || SHEETS['ANSI-B']; o.x = Math.max(0, Math.min(SW - 10, (o.x ?? 24) + dg.dx)); o.y = Math.max(0, Math.min(SH - 8, (o.y ?? 100) + dg.dy)); dg = null; commit(); renderDwg(); } else dg = null; });
 }
-let dwgSeq = 0, lastSheet = null, dwgAdd = null, projCache = null;
+let playing = null, dwgSeq = 0, lastSheet = null, dwgAdd = null, projCache = null;
+// each model keeps its own dimensions, frames and details
+function drawOf(src) { const D = P.dwg; D.sets = D.sets || {}; D.sets[D.src] = { dims: D.dims, details: D.details, gdt: D.gdt, datums: D.datums, title: D.title, secPos: D.secPos }; D.src = src; Object.assign(D, { dims: [], details: [], gdt: [], datums: [], title: '', secPos: null }, D.sets[D.src] || {}); dwgAdd = null; }
 function renderDwgSet() {
   const D = P.dwg; const srcOpts = [['asm', 'Assembly'], ...P.parts.flatMap(p => cfgs(p).length > 1 ? cfgs(p).map(c => [p.id + '|' + c, `${p.name} (${c})`]) : [[p.id, p.name]])];
   $('#dwgSet').innerHTML = `<h2>Drawing</h2>
@@ -826,19 +857,19 @@ async function renderDwg() {
   const src = isAsm ? null : P.parts.find(p => p.id === srcId);
   if (!isAsm && !src) { wrap.innerHTML = '<p class="note" style="padding:40px;text-align:center">Pick a model.</p>'; return; }
   const bom = isAsm ? bomRows().filter(r => r.qty > 0).map((r, i) => ({ item: i + 1, partNo: r.pt.partNo, name: r.label, qty: r.qty, material: r.pt.material })) : [];
-  const massTot = isAsm ? bomRows().reduce((s, r) => s + (r.m ? r.m.g * r.qty : 0), 0) : (() => { const o = cache[ck(src, srcCfg)]?.out; const m = massOf(o?.stats, src.material, P.settings.infill); return m ? m.g : null; })();
+  const massTot = isAsm ? bomRows().reduce((s, r) => s + (r.m ? r.m.g * r.qty : 0), 0) : (() => { const o = (cache[ck(src, srcCfg)] || cache[ck(src, srcCfg) + '~'])?.out; const m = massOf(o?.stats, src.material, P.settings.infill); return m ? m.g : null; })();
   let holes = [], bbz = [0, 0];
   if (!isAsm && D.holes !== false && list[0]) { try { holes = findHoles(edFor(list[0].g)); } catch (e) { } const bb = list[0].g.geo.boundingBox; bbz = [bb.min.z, bb.max.z]; }
   let proj = null; const secPos = D.secPos != null && D.secPos !== '' ? +D.secPos * UF() : null;
   // quick shaded-line views first, then the exact ones: a big assembly can take several seconds
   const draw = (proj, wait) => {
-  meta = { proj, secPos, dec: D.dec, auto: D.auto, rev: D.rev, dims: D.dims || [], details: D.details || [], holes, bbz, gdt: D.gdt || [], datums: D.datums || [], uf: UF(), ul: UL(), title: D.title || (isAsm ? P.name : cfgLabel(src, srcCfg)), partNo: isAsm ? '' : src.partNo, material: isAsm ? 'See BOM' : src.material, mass: massTot ? fx(massTot, 1) + ' g' : '—', drawnBy: D.drawnBy, date: new Date().toISOString().slice(0, 10), notes: D.notes, sheet: D.sheet, scale: D.scale, views: D.views, bom };
+  meta = { taps: src?.doc ? docFor(src, srcCfg).features.filter(f => f.type === 'hole' && f.p.kind === 'tap' && !f.off).map(f => { let dep = 0; try { dep = f.p.tdep ? evalExpr(f.p.tdep, resolveVars(docFor(src, srcCfg).vars, P.settings.fits).scope) * (src.doc.units === 'in' ? 25.4 : 1) : 0; } catch (e) { } return { d: TAP[f.p.tsize], name: tapName(f.p.tsize), dep }; }) : [], proj, secPos, dec: D.dec, auto: D.auto, rev: D.rev, dims: D.dims || [], details: D.details || [], holes, bbz, gdt: D.gdt || [], datums: D.datums || [], uf: UF(), ul: UL(), title: D.title || (isAsm ? P.name : cfgLabel(src, srcCfg)), partNo: isAsm ? '' : src.partNo, material: isAsm ? 'See BOM' : src.material, mass: massTot ? fx(massTot, 1) + ' g' : '—', drawnBy: D.drawnBy, date: new Date().toISOString().slice(0, 10), notes: D.notes, sheet: D.sheet, scale: D.scale, views: D.views, bom };
   try { lastSheet = composeSheet(objs, meta); } catch (e) { wrap.innerHTML = `<div class="errbox">${esc(e.message)}</div>`; return; }
   if (my !== dwgSeq) return;
   wrap.innerHTML = sheetSVG(lastSheet).replace('<svg ', '<svg id="sheet" '); if (lastSheet.lost.length) wrap.insertAdjacentHTML('afterbegin', `<div class="errbox">${lastSheet.lost.length} dimension${lastSheet.lost.length > 1 ? 's' : ''} lost the point ${lastSheet.lost.length > 1 ? 'they were' : 'it was'} attached to (shown in red). Delete and place again.</div>`); if (wait) wrap.insertAdjacentHTML('afterbegin', '<p class="note" id="dwgWait" style="text-align:center;margin:0 0 8px">Preview. Working out exact and hidden lines…</p>'); else showAnchors();
   };
   if (!list.some(q => q.pt.kind === 'mesh' || q.pt.doc.features.some(f => f.type === 'stl' && !f.off))) {
-    const g = new Map(); for (const { it, pt } of list) { const k = ck(pt, it.cfg); if (!g.has(k)) g.set(k, { i: g.size, key: keyOf(pt, it.cfg), doc: docFor(pt, it.cfg), meshes: meshesFor(pt.doc), places: [] }); g.get(k).places.push([it.x, it.y, it.z, it.rx, it.ry, it.rz].map(Number)); } const its = [...g.values()], mid = (() => { const b = new THREE.Box3(); list.forEach(({ it, g }) => b.union(g.geo.boundingBox.clone().applyMatrix4(mat4(it)))); return (b.min.y + b.max.y) / 2; })();
+    const g = new Map(); for (const { it, pt } of list) { const k = ck(pt, it.cfg); if (!g.has(k)) g.set(k, { i: g.size, key: keyOf(pt, it.cfg) + plainOn(), doc: plainOn() ? docS(pt, it.cfg) : docFor(pt, it.cfg), meshes: meshesFor(pt.doc), places: [] }); g.get(k).places.push([it.x, it.y, it.z, it.rx, it.ry, it.rz].map(Number)); } const its = [...g.values()], mid = (() => { const b = new THREE.Box3(); list.forEach(({ it, g }) => b.union(g.geo.boundingBox.clone().applyMatrix4(mat4(it)))); return (b.min.y + b.max.y) / 2; })();
     const vs = ['front', 'top', 'right'].map(name => ({ name, hidden: D.hidden !== false, tangent: !!D.tangent })); if (D.views.section) vs.push({ name: 'section', axis: 'Y', pos: secPos ?? mid, tangent: !!D.tangent }); const key = JSON.stringify([its.map(q => [q.key, q.places]), vs]);
     try { if (projCache?.key !== key) { draw(null, true); await new Promise(r => setTimeout(r, 30)); const r = await K.call({ kind: 'project', items: its, views: vs }); if (my !== dwgSeq) return; projCache = { key, r: r.unavailable ? null : r }; } proj = projCache.r; } catch (e) { toast(e.message); }
   }
@@ -859,7 +890,7 @@ $('#dwgSet').addEventListener('change', e => {
   if (t.dataset.dk) D[t.dataset.dk] = t.checked; if (t.id === 'dDec') D.dec = +t.value; if (t.id === 'dSec') D.secPos = t.value.trim() === '' || !isFinite(+t.value) ? null : +t.value; if (t.id === 'dRev') D.rev = t.value.trim();
   if (t.dataset.dd !== undefined) { const q = D.dims[+t.dataset.dd], k = t.dataset.ddk; if (k === 't') { q.t = t.value; } else if (k === 'k') { delete q.style; if (['basic', 'ref'].includes(t.value)) { q.style = t.value; delete q.tol; } else q.tol = t.value ? { ...(q.tol || {}), k: t.value } : undefined; } else if (k === 'pre') q.pre = t.value; else { const v = t.value.trim().replace('−', '-').replace('±', ''); if (v && !isFinite(+v)) { toast('Type a number, for example 0.05'); t.value = q.tol[k] || ''; return; } q.tol[k] = v; } }
   if (t.dataset.dt !== undefined) { const v = parseFloat(t.value); if (v > 0) D.details[+t.dataset.dt][t.dataset.dtk] = t.dataset.dtk === 'r' ? v * UF() : v; }
-  if (t.id === 'dSrc' && t.value !== D.src) { D.sets = D.sets || {}; D.sets[D.src] = { dims: D.dims, details: D.details, gdt: D.gdt, datums: D.datums, title: D.title, secPos: D.secPos }; D.src = t.value; Object.assign(D, { dims: [], details: [], gdt: [], datums: [], title: '', secPos: null }, D.sets[D.src] || {}); dwgAdd = null; } if (t.id === 'dSheet') D.sheet = t.value; if (t.id === 'dScale') D.scale = t.value === 'auto' ? 'auto' : +t.value;
+  if (t.id === 'dSrc' && t.value !== D.src) drawOf(t.value); if (t.id === 'dSheet') D.sheet = t.value; if (t.id === 'dScale') D.scale = t.value === 'auto' ? 'auto' : +t.value;
   if (t.dataset.view) D.views[t.dataset.view] = t.checked; if (t.id === 'dHoles') D.holes = t.checked;
   if (t.dataset.g !== undefined) { const g = D.gdt[+t.dataset.g]; g[t.dataset.gk] = t.type === 'checkbox' ? t.checked : t.value; }
   if (t.id === 'dDats') { const ls = t.value.trim().split(/\s+/).filter(Boolean); D.datums = ls.map((l, i) => ({ ...(D.datums[i] || {}), l: l.slice(0, 2).toUpperCase() })); } if (t.id === 'dTitle') D.title = t.value; if (t.id === 'dBy') D.drawnBy = t.value; if (t.id === 'dNotes') D.notes = t.value;
@@ -885,7 +916,7 @@ function bomRows() {
     if (!list.length) list.push(activeCfg(pt));
     for (const cfg of list) {
       const qty = used ? P.asm.items.filter(i => i.part === pt.id && (i.cfg || activeCfg(pt)) === cfg).length : 1;
-      const out = cache[ck(pt, cfg)]?.key === keyOf(pt, cfg) ? cache[ck(pt, cfg)].out : null;
+      const kk = keyOf(pt, cfg), out = [cache[ck(pt, cfg)], cache[ck(pt, cfg) + '~']].find(c => c?.key === kk)?.out || null;
       rows.push({ pt, cfg, label: cfgLabel(pt, cfg), qty, st: out?.stats, m: massOf(out?.stats, pt.material, P.settings.infill) });
     }
   }
@@ -954,10 +985,18 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
   ['Import DXF as sketch…', () => $('#fDxf').click()],
   null,
   ['New empty project', () => { const prev = last; loadProject(blankProject()); undoS = [prev]; updUndo(); afterLoad('part'); toast('Started a new project. Undo brings the old one back'); }],
+  ['Hydraulic cylinder…', showCylinder],
   ['Open sample assembly', () => { snapUndo(); loadProject(sampleProject()); afterLoad('asm'); }]
 ]);
 function snapUndo() { const s = last; return s; }
 function afterLoad(m) { $('#docName').value = P.name; setSpace(); renderPartSel(); needFit = true; activeOut = null; save(); setMode(m); }
+function showCylinder() {
+  const F = [['bore', 'Bore', 40], ['rod', 'Rod diameter', 22], ['stroke', 'Stroke', 100], ['wall', 'Tube wall', 5]];
+  modal('Hydraulic cylinder', `<p class="note" style="margin-top:0">Makes a tie-rod cylinder: 9 parts, 19 components, mated, with a sliding rod. Change the sizes later under Variables → Shared by all parts. Example proportions only: no strength, pressure or seal checks.</p>${F.map(([k, l, v]) => `<div class="f"><label for="cy_${k}">${l} (mm)</label><input id="cy_${k}" inputmode="decimal" value="${v}"></div>`).join('')}<div class="errbox" id="cyE" style="display:none"></div><button class="btn pri" data-cyl style="height:44px;margin-top:8px">Build it</button><p class="note">Replaces this project. Undo brings the old one back.</p>`, (e, close) => {
+    if (!e.target.closest('[data-cyl]')) return; const o = Object.fromEntries(F.map(([k]) => [k, parseFloat($('#cy_' + k).value)])), er = !Object.values(o).every(v => v > 0) ? 'Every size must be above 0' : o.rod < 16 ? 'Rod diameter must be at least 16 for these proportions' : o.rod > o.bore - 14 ? 'The rod must be at least 14 mm smaller than the bore' : o.stroke < 10 || o.stroke > 1500 ? 'Stroke must be 10 to 1500' : o.wall < 2 ? 'Tube wall must be at least 2' : ''; if (er) { $('#cyE').textContent = er; $('#cyE').style.display = 'block'; return; }
+    close(); const prev = last; loadProject(cylinderProject(o)); undoS = [prev]; updUndo(); afterLoad('asm');
+  });
+}
 function showTemplates() {
   modal('Templates', `<div class="tpl">${TEMPLATES.map(t => `<button data-tpl="${t.id}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div><p class="note">Part templates are added to this project as a new part. The sample assembly replaces the project (your current one stays in Undo).</p>`, (e, close) => {
     const b = e.target.closest('[data-tpl]'); if (!b) return; close(); const t = TEMPLATES.find(x => x.id === b.dataset.tpl);
@@ -1029,7 +1068,13 @@ function renderAll() { $('#docName').value = P.name; renderPartSel(); setMode(mo
 let boot = null, startMode = 'part';
 try { const d = await DB.get('project'); if (d?.json) { boot = JSON.parse(d.json); boot.blobs = d.blobs; if (+localStorage.getItem('partstudio.time') > d.t + 5000) boot = null; } } catch (e) { }
 if (!boot) try { boot = localStorage.getItem('partstudio.project'); } catch (e) { }
-try { if (boot) { loadProject(boot); startMode = 'part'; } else loadProject(blankProject()); } catch (e) { loadProject(blankProject()); }
+// Before version 3 every new part began with a box nobody asked for. Clear the untouched ones, once per saved project.
+function dropStarters() {
+  if (P.settings.starters) return; let n = 0; P.settings.starters = 1; const std = { w: '30', d: '20', h: '10', r: '0' }, used = new Set(P.asm.items.map(i => i.part));
+  for (const p of P.parts) { const F = p.doc?.features, f = F?.[0]; if (F?.length === 1 && f.type === 'box' && f.name === 'Box 1' && !used.has(p.id) && Object.entries(std).every(([k, v]) => String(f.p[k]) === v) && ['x', 'y', 'z', 'rx', 'ry', 'rz'].every(k => String(f.p[k]) === '0')) { p.doc.features = []; n++; } }
+  last = snapshot(); save(); if (n) setTimeout(() => toast('Removed the starter block' + (n > 1 ? 's' : '') + ' from the older version'), 800);
+}
+try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else { loadProject(blankProject()); P.settings.starters = 1; last = snapshot(); } } catch (e) { loadProject(blankProject()); }
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
 $('#docName').value = P.name; setSpace(); renderPartSel(); setMode(startMode);

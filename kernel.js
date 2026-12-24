@@ -31,7 +31,7 @@ export function evalExpr(src, scope) {
 export function resolveVars(vars, fits) {
   const scope = { ...MATHS }, values = {}, errors = {};
   for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c; }
-  for (const v of vars || []) {
+  for (const v of [...(fits?.shared || []), ...(vars || [])]) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
     if (n in MATHS) { errors[n] = 'Reserved name'; continue; }
@@ -52,6 +52,10 @@ export const SCREWS = {
 };
 // Unified coarse (ASME B1.1): [major Ø mm, pitch mm]
 export const UNC = { '#10-24': [4.826, 25.4 / 24], '1/4-20': [6.35, 25.4 / 20], '5/16-18': [7.9375, 25.4 / 18], '3/8-16': [9.525, 25.4 / 16], '7/16-14': [11.1125, 25.4 / 14], '1/2-13': [12.7, 25.4 / 13], '5/8-11': [15.875, 25.4 / 11], '3/4-10': [19.05, 2.54] };
+// Tap drills in mm. Metric coarse: TR Fastenings and Engineer's Edge charts agree (M24: TR Fastenings and Engineering ToolBox).
+// Unified coarse: East Tennessee State University and Albany County Fasteners charts agree.
+export const TAP = { 'M2.5': 2.05, M3: 2.5, M4: 3.3, M5: 4.2, M6: 5, M8: 6.8, M10: 8.5, M12: 10.2, M16: 14, M20: 17.5, M24: 21, '#10-24': 0.1495 * 25.4, '1/4-20': 0.201 * 25.4, '5/16-18': 0.257 * 25.4, '3/8-16': 0.3125 * 25.4, '7/16-14': 0.368 * 25.4, '1/2-13': 0.4219 * 25.4, '5/8-11': 0.5312 * 25.4, '3/4-10': 0.6562 * 25.4 };
+export const tapName = s => s in COARSE ? `${s} × ${COARSE[s]}` : s + ' UNC';
 // ISO 261 coarse pitches
 export const COARSE = { M2: 0.4, 'M2.5': 0.45, M3: 0.5, M4: 0.7, M5: 0.8, M6: 1, M8: 1.25, M10: 1.5, M12: 1.75, M16: 2, M20: 2.5, M24: 3, M30: 3.5 };
 
@@ -246,7 +250,7 @@ function toolFor(W, f, ev, env) {
       const s0 = SCREWS[p.std]; const ku = 1 / env.u;
       const scr = s0 ? { clr: s0.clr * ku, head: s0.head * ku, headH: s0.headH * ku, csk: s0.csk * ku } : null;
       const comp = (env.holeComp || 0) * ku;
-      const d = (scr ? scr.clr : ev(p.d, 'Diameter')) + comp + (p.fit && p.fit !== 'none' && !scr ? 2 * ku * fitOf(env, p.fit) : 0);
+      const d = p.kind === 'tap' ? TAP[p.tsize || 'M6'] * ku : (scr ? scr.clr : ev(p.d, 'Diameter')) + comp + (p.fit && p.fit !== 'none' && !scr ? 2 * ku * fitOf(env, p.fit) : 0);
       if (!(d > 0)) throw new Error('Diameter must be above 0');
       const depth = String(p.depth ?? '').trim() === '' ? 1000 : ev(p.depth, 'Depth');
       const e = 0.01;
@@ -544,6 +548,13 @@ export function interfere(W, items, fits) {
   for (const s of solids) try { s.m.delete(); } catch (e) { }
   for (const k in cache) try { cache[k] && cache[k].delete(); } catch (e) { }
   return res;
+}
+
+// overlap of finely meshed parts, for pairs with too many curved faces to do exactly
+export function meshOverlap(W, q) {
+  const S = {}, out = []; for (const k in q.M) { const m = new W.Mesh({ numProp: 3, vertProperties: q.M[k].pos, triVerts: q.M[k].tri }); m.merge(); S[k] = new W.Manifold(m); }
+  for (const p of q.pairs) { const at = (k, T) => { const r = S[k].rotate([T[3], T[4], T[5]]), t = r.translate([T[0], T[1], T[2]]); r.delete(); return t; }, a = at(p.a, p.TA), b = at(p.b, p.TB), x = a.intersect(b), v = x.volume(), area = x.surfaceArea(); for (const o of [a, b, x]) o.delete(); if (v > 0.02 && v / (area / 2 || 1) > 0.012) for (const u of p.also) out.push({ ...u, v }); } // thinner than 0.012 mm on average is the mesh itself, not a clash
+  for (const k in S) S[k].delete(); return out;
 }
 
 function meshOut(m) {

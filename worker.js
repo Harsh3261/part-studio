@@ -1,27 +1,39 @@
-import Module from './manifold.js';
-import { build, interfere } from './kernel.js';
-
-let W = null;
-const ready = (async () => {
-  const b64 = self.__WASM_B64;
-  if (b64) { const s = atob(b64); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); W = await Module({ wasmBinary: u, locateFile: f => f }); }
-  else W = await Module({ locateFile: f => new URL(f, import.meta.url).href });
-  W.setup();
-})();
-
-self.onmessage = async (e) => {
-  const { id, doc, opts } = e.data;
+// Geometry worker. Uses the exact engine (OpenCascade); the mesh engine (Manifold) serves parts that contain an imported
+// mesh, and is the fallback on browsers that cannot run the exact engine.
+let mesh = null, exact = null, why = '', memory = null;
+const b64 = s => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+async function unzip(u) { return u[0] === 0x1f && u[1] === 0x8b ? new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : u; }
+async function meshEngine() {
+  return mesh ||= (async () => {
+    const [{ default: Module }, k] = await Promise.all([import('./manifold.js'), import('./kernel.js')]);
+    const W = self.__WASM_B64 ? await Module({ wasmBinary: b64(self.__WASM_B64), locateFile: f => f }) : await Module({ locateFile: f => new URL(f, import.meta.url).href });
+    W.setup(); return { W, ...k };
+  })();
+}
+async function exactEngine() {
+  return exact ||= (async () => {
+    try {
+      const [{ OcctKernel }, glue, B] = await Promise.all([import('./vendor/occt/index.js'), import('./vendor/occt/occt-wasm.js'), import('./brep.js')]);
+      let raw; if (self.__OCCT_KERNEL_B64) raw = b64(self.__OCCT_KERNEL_B64); else { const r = await fetch(new URL('./vendor/occt/occt-wasm.wasm.gz', import.meta.url)); if (!r.ok) throw new Error('download failed (' + r.status + ')'); raw = new Uint8Array(await r.arrayBuffer()); }
+      const log = console.log; console.log = (...a) => /\*\*\*|Transfer|^\s*$/.test(a.join(' ')) ? 0 : log(...a);
+      // keep hold of the engine's memory so its size can be reported
+      const createModule = o => glue.default({ ...o, instantiateWasm(imp, done) { WebAssembly.instantiate(o.wasmBinary || o.wasm || bin, imp).then(r => { memory = Object.values(r.instance.exports).find(v => v instanceof WebAssembly.Memory) || Object.values(imp).flatMap(m => Object.values(m)).find(v => v instanceof WebAssembly.Memory); done(r.instance, r.module); }).catch(fail); return {}; } });
+      const bin = await unzip(raw); let fail; const failed = new Promise((_, rej) => { fail = rej; });
+      const K = await Promise.race([OcctKernel.init({ createModule, wasm: bin }), failed]); return { K, B, X: new B.Exact(K) };
+    } catch (e) { why = String(e?.message || e); return null; }
+  })();
+}
+const send = m => m && [m.pos.buffer, m.tri.buffer];
+self.onmessage = async e => {
+  const { id, kind, doc, opts = {}, items, fits } = e.data;
   try {
-    await ready;
-    const t0 = performance.now();
-    if (e.data.kind === 'interfere') { self.postMessage({ id, pairs: interfere(W, e.data.items) }); return; }
-    const out = build(W, doc, opts);
-    out.ms = Math.round(performance.now() - t0);
-    const transfer = [];
-    if (out.mesh) transfer.push(out.mesh.pos.buffer, out.mesh.tri.buffer);
-    if (out.ghost) transfer.push(out.ghost.pos.buffer, out.ghost.tri.buffer);
-    self.postMessage({ id, out }, transfer);
-  } catch (err) {
-    self.postMessage({ id, fatal: String(err && err.message || err) });
-  }
+    const x = await exactEngine(); const t0 = performance.now(); const need = d => (d.features || []).some(f => f.type === 'stl' && !f.off);
+    if (kind === 'hello') { self.postMessage({ id, engine: x ? 'exact' : 'mesh', why }); return; }
+    if (kind === 'interfere') { if (x && !items.some(i => need(i.doc))) self.postMessage({ id, pairs: x.X.interfere(items, fits) }); else { const m = await meshEngine(); self.postMessage({ id, pairs: m.interfere(m.W, items, fits), approx: true }); } return; }
+    if (kind === 'exportStep') { if (!x) throw new Error('STEP needs the exact engine, which this browser cannot run'); self.postMessage({ id, text: x.X.exportStep(items, e.data.name, fits) }); return; }
+    if (kind === 'importStep') { if (!x) { self.postMessage({ id, unavailable: true }); return; } const s = x.X.importStep(e.data.buffer); self.postMessage({ id, solids: s }, [...new Set(s.map(q => q.bytes.buffer))]); return; }
+    let out; if (x && !need(doc)) out = x.X.build(doc, opts); else { const m = await meshEngine(); out = m.build(m.W, doc, opts); out.engine = 'mesh'; }
+    out.ms = Math.round(performance.now() - t0); out.heap = memory?.buffer.byteLength || 0;
+    self.postMessage({ id, out }, [...send(out.mesh) || [], ...send(out.ghost) || []]);
+  } catch (err) { const m = String(err?.message || err); self.postMessage({ id, fatal: m, trap: /out of memory|memory access|unreachable|table index|call stack/i.test(m) || err instanceof WebAssembly.RuntimeError || err instanceof RangeError }); }
 };

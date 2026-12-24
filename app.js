@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Viewer, geoFromMesh, edgesFrom } from './viewer.js';
+import { Viewer, geoFromMesh, edgesFrom, linesFrom } from './viewer.js';
 import { evalExpr, resolveVars, SCREWS, COARSE } from './kernel.js';
 import { DEFS, GROUPS, icon, SHAPE_OPTS, SKETCH_FIELDS, feat, newPart, partDoc, TEMPLATES, sampleProject, MATERIALS, PRINTERS, uid } from './defs.js';
 import { openSketch } from './sketch.js';
@@ -42,23 +42,30 @@ function redo() { if (!redoS.length) return; undoS.push(last); restore(redoS.pop
 function updUndo() { $('#bUndo').disabled = !undoS.length; $('#bRedo').disabled = !redoS.length; }
 function serialize(withBlobs) {
   const o = JSON.parse(JSON.stringify(P));
-  if (withBlobs) { o.blobs = {}; for (const k in blobs) if (usedBlob(k)) o.blobs[k] = b64.enc(new Uint8Array(blobs[k].buffer, blobs[k].byteOffset, blobs[k].byteLength)); }
+  if (withBlobs) { o.blobs = {}; for (const k in blobs) if (usedBlob(k)) o.blobs[k] = (blobs[k] instanceof Uint8Array ? 'u8:' : '') + b64.enc(new Uint8Array(blobs[k].buffer, blobs[k].byteOffset, blobs[k].byteLength)); }
   return JSON.stringify(o);
 }
 function usedBlob(k) { return P.parts.some(p => p.id === k || p.doc?.features?.some(f => f.id === k)); }
 let saveT, warnedQuota = false;
 function save() {
-  clearTimeout(saveT); saveT = setTimeout(() => {
-    try { localStorage.setItem('partstudio.project', serialize(true)); }
-    catch (e) { try { localStorage.setItem('partstudio.project', serialize(false)); if (!warnedQuota) { warnedQuota = true; toast('Imported meshes are too big to keep in the browser. Use File → Save project.'); } } catch (e2) { } }
+  clearTimeout(saveT); saveT = setTimeout(async () => {
+    const keep = {}; for (const k in blobs) if (usedBlob(k)) keep[k] = blobs[k]; const json = serialize(false); let ok = false;
+    try { await DB.set('project', { json, blobs: keep, t: Date.now() }); ok = true; } catch (e) { }
+    try { localStorage.setItem('partstudio.project', json); localStorage.setItem('partstudio.time', String(Date.now())); if (!ok && Object.keys(keep).length) throw 0; } catch (e) { if (!ok && !warnedQuota) { warnedQuota = true; toast('This browser is not keeping your work. Use File → Save project.'); } }
   }, 400);
 }
+// Work is kept in IndexedDB (room for imported solids); localStorage holds a copy without them.
+const DB = {
+  open() { return this.p ||= new Promise((res, rej) => { const r = indexedDB.open('partstudio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); setTimeout(() => rej(new Error('timeout')), 3000); }); },
+  async tx(m, f) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('kv', m), r = f(t.objectStore('kv')); t.oncomplete = () => res(r.result); t.onerror = t.onabort = () => rej(t.error); }); },
+  get(k) { return this.tx('readonly', s => s.get(k)); }, set(k, v) { return this.tx('readwrite', s => s.put(v, k)); }
+};
 function loadProject(json) {
   const o = typeof json === 'string' ? JSON.parse(json) : json;
   if (!o || !Array.isArray(o.parts) || !o.parts.length) throw new Error('This is not a Part Studio project');
-  blobs = {}; for (const k in o.blobs || {}) { const u = b64.dec(o.blobs[k]); blobs[k] = new Float32Array(u.buffer); }
+  blobs = {}; for (const k in o.blobs || {}) { const v = o.blobs[k]; if (typeof v !== 'string') { blobs[k] = v; continue; } if (v.startsWith('u8:')) { blobs[k] = b64.dec(v.slice(3)); continue; } const u = b64.dec(v); blobs[k] = new Float32Array(u.buffer); }
   delete o.blobs;
-  o.asm = o.asm || { items: [] }; o.asm.mates = o.asm.mates || []; o.units = o.units || 'mm'; o.printer = o.printer || { name: 'Bambu Lab A1 mini', dims: [180, 180, 180] }; o.settings = { infill: 15, costKg: 25, currency: 'CAD', ...(o.settings || {}) };
+  o.asm = o.asm || { items: [] }; o.asm.mates = o.asm.mates || []; o.units = o.units || 'mm'; o.printer = o.printer || { name: 'Bambu Lab A1 mini', dims: [180, 180, 180] }; o.settings = { infill: 15, costKg: 25, currency: 'CAD', ...(o.settings || {}) }; o.settings.fits = o.settings.fits || {};
   o.dwg = { src: 'asm', sheet: 'ANSI-B', scale: 'auto', drawnBy: '', notes: 'General tolerances: ISO 2768-m\nAll dimensions in mm', views: { front: true, top: true, right: true, iso: true }, ...(o.dwg || {}) };
   if (!o.parts.find(p => p.id === o.active)) o.active = o.parts[0].id;
   P = o; undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
@@ -69,19 +76,21 @@ const K = {
   seq: 0, pending: new Map(),
   spawn() {
     this.w = window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' }))) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; this.pending.delete(e.data.id); e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data); };
+    this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
+      e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data);
+      if (e.data.out?.heap > 6e8 && !this.pending.size) this.restart(); };
     this.w.onerror = e => { e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); setStatus(m, 'bad'); };
   },
-  call(msg) { return new Promise((res, rej) => { const id = ++this.seq; this.pending.set(id, { res, rej, t: performance.now(), msg }); this.w.postMessage({ ...msg, id }); }); },
+  call(msg, retried) { if (msg.opts) msg.opts.fits = P.settings.fits; else msg.fits = P.settings.fits; return new Promise((res, rej) => { const id = ++this.seq; this.pending.set(id, { res, rej, t: performance.now(), msg, retried }); this.w.postMessage({ ...msg, id }); }); },
   restart() { this.w.terminate(); for (const p of this.pending.values()) p.rej(new Error('cancelled')); this.pending.clear(); this.spawn(); }
 };
 K.spawn();
 // If the engine never answers, say so instead of showing "Loading kernel…" forever.
-setTimeout(() => { if (/Loading kernel/.test($('#stBuild').textContent)) setStatus('The geometry engine has not started. This viewer may block it — open Part Studio in Chrome, Edge or Safari.', 'bad'); }, 20000);
+setTimeout(() => { if (/Loading kernel/.test($('#stBuild').textContent)) setStatus('The geometry engine has not started. This viewer may block it — open Part Studio in Chrome, Edge or Safari.', 'bad'); }, 60000);
 if (typeof WebAssembly !== 'object') setStatus('This browser has WebAssembly turned off, which the geometry engine needs.', 'bad');
-const meshesFor = d => { const m = {}; for (const f of d.features) if (f.type === 'stl' && blobs[f.id]) m[f.id] = { pos: blobs[f.id] }; return m; };
+const meshesFor = d => { const m = {}; for (const f of d.features) { if (f.type === 'stl' && blobs[f.id]) m[f.id] = { pos: blobs[f.id] }; if (f.type === 'step' && blobs[f.id]) m[f.id] = { raw: blobs[f.id] }; } return m; };
 let cache = {}, geoCache = {};
-const keyOf = (pt, cfg) => pt.kind === 'mesh' ? 'mesh:' + pt.id : JSON.stringify(docFor(pt, cfg));
+const keyOf = (pt, cfg) => pt.kind === 'mesh' ? 'mesh:' + pt.id : JSON.stringify(docFor(pt, cfg)) + JSON.stringify(P.settings.fits);
 const ck = (pt, cfg) => pt.id + '|' + (cfg && cfg !== activeCfg(pt) ? cfg : '');
 function meshStats(soup) {
   let v = 0, a = 0; const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
@@ -106,7 +115,7 @@ function geoFor(pt, out, cfg) {
   const key = keyOf(pt, cfg), id = ck(pt, cfg);
   if (geoCache[id]?.key === key) return geoCache[id];
   if (!out?.mesh) return null;
-  const geo = geoFromMesh(out.mesh); const g = { key, geo, edges: edgesFrom(geo), mesh: out.mesh, ed: null };
+  const geo = geoFromMesh(out.mesh); const g = { key, geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), mesh: out.mesh, ed: null };
   geoCache[id] = g; return g;
 }
 const edFor = g => g.ed || (g.ed = edgeData(g.mesh.pos, g.mesh.tri));
@@ -120,6 +129,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => V?.s
 V?.setTheme(isDark());
 function setStatus(t, cls = '') { const s = $('#stBuild'); s.textContent = t; s.className = 'pill ' + cls; }
 
+// If rebuilding killed the page last time, open with the features rolled back instead of crashing again.
+function crash(on) { try { on ? localStorage.setItem('partstudio.busy', String(1 + (+localStorage.getItem('partstudio.busy') || 0))) : localStorage.removeItem('partstudio.busy'); } catch (e) { } }
+function commitQuiet() { last = snapshot(); save(); }
 let needFit = true, buildSeq = 0, buildT = 0;
 function scheduleBuild(d = 150) { clearTimeout(buildT); buildT = setTimeout(buildActive, d); }
 let activeOut = null;
@@ -127,22 +139,25 @@ async function buildActive() {
   if (mode !== 'part') return;
   const pt = part(); const my = ++buildSeq;
   if (pt.kind === 'mesh') { activeOut = await outFor(pt); renderPartView(); renderTree(); renderCheck(); return; }
-  for (const p of K.pending.values()) if (p.msg.tag === 'active' && performance.now() - p.t > 1500) { K.restart(); break; }
-  setStatus('Rebuilding…', 'busy');
+  for (const p of K.pending.values()) if (p.msg.tag === 'active' && performance.now() - p.t > 15000) { K.restart(); break; }
+  setStatus(/Loading kernel/.test($('#stBuild').textContent) ? 'Loading kernel…' : 'Rebuilding…', 'busy'); crash(1);
   try {
     const r = await K.call({ kind: 'build', tag: 'active', doc: pt.doc, opts: { ghost: showTool ? sel : null, rollback, meshes: meshesFor(pt.doc) } });
-    if (my !== buildSeq) return;
-    activeOut = r.out;
+    crash(0); if (my !== buildSeq) return;
+    activeOut = r.out; let again = false;
+    for (const id in r.out.refs || {}) { const f = fOf(id), q = r.out.refs[id]; if (!f || f.p.picks?.length !== q.picks.length) continue; if (q.picks.some((v, i) => !Array.isArray(v) && Array.isArray(f.p.picks[i])) || q.drop.length) { f.p.picks = q.picks.filter((v, i) => !q.drop.includes(i)); again = again || q.drop.length > 0; commitQuiet(); } }
+    if (again) { renderProps(); return buildActive(); }
     if (rollback == null) { cache[ck(pt)] = { key: keyOf(pt), out: { ...r.out, ghost: null } }; delete geoCache[ck(pt)]; }
     const nErr = Object.keys(r.out.errors).length + Object.keys(r.out.varErrors).length;
-    setStatus(nErr ? `${nErr} problem${nErr > 1 ? 's' : ''} · ${r.out.ms} ms` : `Rebuilt in ${r.out.ms} ms`, nErr ? 'bad' : '');
+    setStatus(nErr ? `${nErr} problem${nErr > 1 ? 's' : ''} · ${r.out.ms} ms` : `Rebuilt in ${r.out.ms} ms${r.out.engine === 'mesh' ? ' · mesh engine' : ''}`, nErr ? 'bad' : '');
     renderPartView(); renderTree(); renderCheck(); renderPropsHints();
-  } catch (e) { if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
+  } catch (e) { crash(0); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
 }
 function renderPartView() {
   if (!V || mode !== 'part') return;
   const pt = part(); const out = activeOut; const items = [];
-  if (out?.mesh) { const geo = geoFromMesh(out.mesh); items.push({ id: 'part', geo, edges: edgesFrom(geo), color: pt.color }); }
+  if (out?.mesh) { const geo = geoFromMesh(out.mesh); items.push({ id: 'part', geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), color: pt.color }); }
+  if (out?.hl?.length) items.push({ id: 'hl', hl: linesFrom(out.hl) });
   if (out?.ghost) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
   V.setItems(items);
   const st = out?.stats; $('#stDims').textContent = st ? `${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid';
@@ -211,7 +226,7 @@ function featMenu(id, anchor) {
     ['Delete', () => delFeature(id)]
   ]);
 }
-function dupFeature(f) { const fs = doc().features; const c = JSON.parse(JSON.stringify(f)); c.id = uid(); c.name = f.name + ' copy'; if (f.type === 'stl' && blobs[f.id]) blobs[c.id] = blobs[f.id]; fs.splice(fs.indexOf(f) + 1, 0, c); sel = c.id; commit(); renderTree(); renderProps(); buildActive(); }
+function dupFeature(f) { const fs = doc().features; const c = JSON.parse(JSON.stringify(f)); c.id = uid(); c.name = f.name + ' copy'; if (blobs[f.id]) blobs[c.id] = blobs[f.id]; fs.splice(fs.indexOf(f) + 1, 0, c); sel = c.id; commit(); renderTree(); renderProps(); buildActive(); }
 function delFeature(id) {
   const fs = doc().features; const i = fs.findIndex(f => f.id === id); if (i < 0) return;
   fs.splice(i, 1); for (const f of fs) if (f.p.ref === id) f.p.ref = '';
@@ -246,7 +261,7 @@ function addFeature(type, init) {
   const fs = doc().features; const n = fs.filter(f => f.type === type).length + 1;
   const f = feat(type, DEFS[type].label + ' ' + n, null, init?.p, init?.sk);
   if (DEFS[type].g === 'Patterns' && type !== 'mirror') { const i = sel ? fs.findIndex(x => x.id === sel) : fs.length - 1; for (let k = i; k >= 0; k--) if (DEFS[fs[k]?.type]?.solid) { f.p.ref = fs[k].id; break; } }
-  if (type === 'hole' || type === 'thread') { const st = activeOut?.stats; if (st && type === 'hole') f.p.z = fx(st.bb.max[2], 2).replace(/\.?0+$/, ''); }
+  if (type === 'hole' || type === 'thread' || type === 'insert') { const st = activeOut?.stats; if (st && type !== 'thread') f.p.z = fx(st.bb.max[2], 2).replace(/\.?0+$/, ''); }
   const i = rollback != null ? rollback : sel ? fs.findIndex(x => x.id === sel) + 1 : fs.length;
   fs.splice(i, 0, f); if (rollback != null) rollback++;
   sel = f.id; commit(); renderTree(); renderProps(); buildActive(); if (narrow()) showTab('edit');
@@ -254,7 +269,7 @@ function addFeature(type, init) {
 }
 
 // ---------------- properties ----------------
-function scope() { return resolveVars(doc().vars).scope; }
+function scope() { return resolveVars(doc().vars, P.settings.fits).scope; }
 function hintFor(v) {
   const s = String(v ?? '').trim(); if (s === '' || /^-?\d*\.?\d+$/.test(s)) return ['', ''];
   try { return ['= ' + +evalExpr(s, scope()).toFixed(4), '']; } catch (e) { return [e.message, 'bad']; }
@@ -264,8 +279,9 @@ function fieldHTML(key, label, kind, opts, val, hint, pre = '') {
   if (kind === 's') return `<div class="f"><label for="${id}">${label}</label><select id="${id}" data-${pre ? 'sk' : 'k'}="${key}">${opts.map(o => `<option value="${esc(o[0])}" ${String(val) === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`;
   if (kind === 'c') return `<div class="f"><label for="${id}">${label}</label><input type="checkbox" id="${id}" data-${pre ? 'sk' : 'k'}="${key}" ${val ? 'checked' : ''} style="width:22px;height:22px"></div>`;
   const [h, cls] = kind === 't' ? ['', ''] : hintFor(val);
-  return `<div class="f"><label for="${id}">${label}</label><input id="${id}" class="ex" data-${pre ? 'sk' : 'k'}="${key}" value="${esc(val)}" autocomplete="off" spellcheck="false" ${kind === 't' ? '' : 'inputmode="text"'}><div class="hint ${cls}" data-h="${pre}${key}">${esc(h || hint || '')}</div></div>`;
+  return `<div class="f"><label for="${id}">${label}</label><input id="${id}" class="ex" data-${pre ? 'sk' : 'k'}="${key}" value="${esc(val)}" autocomplete="off" spellcheck="false" ${kind === 't' ? 'data-text="1"' : 'inputmode="text"'}><div class="hint ${cls}" data-h="${pre}${key}">${esc(h || hint || '')}</div></div>`;
 }
+const picking = f => f && ((['fillet', 'chamfer'].includes(f.type) && (f.p.rule || 'pick') === 'pick') || (f.type === 'shell' && f.p.open === 'pick'));
 function renderProps() {
   const box = $('#props'); const pt = part();
   if (pt.kind === 'mesh') { box.innerHTML = '<h2>Imported body</h2><p class="note">Reference mesh from a STEP, IGES or STL file. Press Make editable in the feature tree to use it as the base of a feature-built part.</p>'; return; }
@@ -299,16 +315,16 @@ function renderProps() {
   if (d.solid) {
     h += `<div class="grp">Position</div><div class="trio">${['x', 'y', 'z'].map(k => `<input class="ex" data-k="${k}" value="${esc(p[k] ?? '0')}" aria-label="${k.toUpperCase()}" placeholder="${k.toUpperCase()}">`).join('')}</div>`;
     h += `<div class="grp">Rotation ° (about X, then Y, then Z)</div><div class="trio">${['rx', 'ry', 'rz'].map(k => `<input class="ex" data-k="${k}" value="${esc(p[k] ?? '0')}" aria-label="${k}" placeholder="${k}">`).join('')}</div>`;
-    if (d.sketch || f.type === 'hole' || f.type === 'thread') h += `<div class="seg" id="pPlane" style="margin-top:8px"><button data-pl="XY">Top (XY)</button><button data-pl="XZ">Front (XZ)</button><button data-pl="YZ">Right (YZ)</button></div>`;
+    if (d.sketch || ['hole', 'thread', 'insert'].includes(f.type)) h += `<div class="seg" id="pPlane" style="margin-top:8px"><button data-pl="XY">Top (XY)</button><button data-pl="XZ">Front (XZ)</button><button data-pl="YZ">Right (YZ)</button></div>`;
   }
-  if ((f.type === 'fillet' || f.type === 'chamfer') && (p.rule || 'pick') === 'pick') h += `<div class="verdict mid" style="margin:8px 0">${(p.picks || []).length} edge pick${(p.picks || []).length === 1 ? '' : 's'}. Click near an edge in the 3D view to add it; click the same spot again to remove it.</div><button class="btn" id="pClrPicks">Clear picks</button>`;
+  if (picking(f)) h += `<div class="verdict mid" style="margin:8px 0">${(p.picks || []).length} ${f.type === 'shell' ? 'face' : 'edge'}${(p.picks || []).length === 1 ? '' : 's'} picked. Tap ${f.type === 'shell' ? 'a face' : 'near an edge'} in the 3D view to add it; tap it again to remove it.</div><button class="btn" id="pClrPicks">Clear picks</button>`;
   if (d.note) h += `<p class="note">${esc(d.note)}</p>`;
   h += `<div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="pDup">Duplicate</button><button class="btn" id="pOff">${f.off ? 'Unsuppress' : 'Suppress'}</button><button class="btn" id="pDel" style="color:var(--cut)">Delete</button></div>`;
   box.innerHTML = h;
 }
 function renderPropsHints() {
   for (const el of $$('#props [data-h]')) {
-    const inp = el.previousElementSibling; if (!inp) continue; const [t, c] = hintFor(inp.value); if (t || c) { el.textContent = t; el.className = 'hint ' + c; }
+    const inp = el.previousElementSibling; if (!inp || inp.dataset.text) continue; const [t, c] = hintFor(inp.value); if (t || c) { el.textContent = t; el.className = 'hint ' + c; }
   }
   const f = fOf(sel); const err = f && activeOut?.errors?.[f.id]; const eb = $('#props .errbox');
   if (err && !eb) renderProps(); else if (!err && eb) eb.remove(); else if (eb) eb.textContent = err;
@@ -319,7 +335,7 @@ props.addEventListener('input', e => {
   if (t.id === 'pName') { f.name = t.value; renderTree(); return; }
   if (t.type === 'checkbox' || t.tagName === 'SELECT') return;
   if (t.dataset.k) f.p[t.dataset.k] = t.value; else if (t.dataset.sk) f.sk[t.dataset.sk] = t.value; else return;
-  const h = t.nextElementSibling; if (h && h.dataset.h !== undefined) { const [x, c] = hintFor(t.value); h.textContent = x; h.className = 'hint ' + c; }
+  const h = t.nextElementSibling; if (h && !t.dataset.text && h.dataset.h !== undefined) { const [x, c] = hintFor(t.value); h.textContent = x; h.className = 'hint ' + c; }
   scheduleBuild(260);
 });
 props.addEventListener('change', e => {
@@ -339,7 +355,7 @@ props.addEventListener('click', e => {
   const q = e.target.closest('[data-quick]'); if (q) { addFeature(q.dataset.quick); return; }
   const f = fOf(sel); if (!f) return;
   const op = e.target.closest('[data-op]'); if (op) { f.op = op.dataset.op; commit(); renderProps(); renderTree(); buildActive(); return; }
-  const pl = e.target.closest('[data-pl]'); if (pl) { const m = { XY: ['0', '0', '0'], XZ: ['90', '0', '0'], YZ: ['90', '0', '90'] }[pl.dataset.pl]; [f.p.rx, f.p.ry, f.p.rz] = m; if (f.type === 'hole') { const hm = { XY: ['0', '0', '0'], XZ: ['-90', '0', '0'], YZ: ['0', '90', '0'] }[pl.dataset.pl]; [f.p.rx, f.p.ry, f.p.rz] = hm; } commit(); renderProps(); buildActive(); return; }
+  const pl = e.target.closest('[data-pl]'); if (pl) { const m = { XY: ['0', '0', '0'], XZ: ['90', '0', '0'], YZ: ['90', '0', '90'] }[pl.dataset.pl]; [f.p.rx, f.p.ry, f.p.rz] = m; if (f.type === 'hole' || f.type === 'insert') { const hm = { XY: ['0', '0', '0'], XZ: ['-90', '0', '0'], YZ: ['0', '90', '0'] }[pl.dataset.pl]; [f.p.rx, f.p.ry, f.p.rz] = hm; } commit(); renderProps(); buildActive(); return; }
   if (e.target.id === 'pSketch') editSketch(f);
   if (e.target.id === 'pClrPicks') { f.p.picks = []; commit(); renderProps(); buildActive(); }
   if (e.target.id === 'pDup') dupFeature(f);
@@ -382,19 +398,21 @@ function renderVars() {
   renderCfg();
   const d = doc(); const box = $('#vars');
   if (!d) { box.innerHTML = ''; return; }
-  const r = resolveVars(d.vars);
+  const r = resolveVars(d.vars, P.settings.fits);
   box.innerHTML = (d.vars.length ? '' : '<p class="empty">No variables. Add one, e.g. wall = 2.</p>') + d.vars.map((v, i) => {
     const err = r.errors[v.name]; return `<div class="row" data-i="${i}"><input class="ex" data-v="name" value="${esc(v.name)}" aria-label="Name" spellcheck="false"><input class="ex" data-v="expr" value="${esc(v.expr)}" aria-label="Value" spellcheck="false"><span class="val ${err ? 'bad' : ''}" title="${esc(err || '')}">${err ? 'error' : esc(fx(r.values[v.name], 3).replace(/\.?0+$/, ''))}</span><button class="ib" data-del="${i}" aria-label="Delete variable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
   }).join('');
   $('#sPrinter').value = PRINTERS[P.printer.name] ? P.printer.name : 'custom'; $('#sBed').value = P.printer.dims.join(' × '); $('#sBed').disabled = !!PRINTERS[P.printer.name];
+  $$('#fits input').forEach(i => { i.value = P.settings.fits[i.dataset.fit] ?? ''; });
   $('#sComp').value = d.holeComp ?? '0'; $('#sQual').value = d.quality || 'normal'; $('#sUnits').value = P.units; $('#sPU').value = d.units || 'mm';
 }
 $('#vars').addEventListener('input', e => { const row = e.target.closest('.row'); if (!row) return; doc().vars[+row.dataset.i][e.target.dataset.v] = e.target.value; scheduleBuild(300); });
 $('#vars').addEventListener('change', () => { commit(); updVarVals(); renderPropsHints(); });
-function updVarVals() { const d = doc(); const r = resolveVars(d.vars); $$('#vars .row').forEach(row => { const v = d.vars[+row.dataset.i]; if (!v) return; const err = r.errors[v.name]; const s = row.querySelector('.val'); s.className = 'val' + (err ? ' bad' : ''); s.title = err || ''; s.textContent = err ? 'error' : fx(r.values[v.name], 3).replace(/\.?0+$/, ''); }); }
+function updVarVals() { const d = doc(); const r = resolveVars(d.vars, P.settings.fits); $$('#vars .row').forEach(row => { const v = d.vars[+row.dataset.i]; if (!v) return; const err = r.errors[v.name]; const s = row.querySelector('.val'); s.className = 'val' + (err ? ' bad' : ''); s.title = err || ''; s.textContent = err ? 'error' : fx(r.values[v.name], 3).replace(/\.?0+$/, ''); }); }
 $('#vars').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; doc().vars.splice(+b.dataset.del, 1); commit(); renderVars(); buildActive(); });
 $('#bVar').onclick = () => { const d = doc(); let n = 1; while (d.vars.some(v => v.name === 'v' + n)) n++; d.vars.push({ name: 'v' + n, expr: '10' }); commit(); renderVars(); };
 $('#sComp').onchange = e => { doc().holeComp = e.target.value; commit(); buildActive(); };
+$('#fits').addEventListener('change', e => { const v = e.target.value.trim().replace(',', '.'); if (v !== '' && !(isFinite(+v) && Math.abs(+v) <= 2)) { toast('Enter the clearance per side in mm, for example 0.2'); e.target.value = P.settings.fits[e.target.dataset.fit] ?? ''; return; } P.settings.fits[e.target.dataset.fit] = v; commit(); updVarVals(); buildActive(); });
 $('#sPrinter').onchange = e => { const n = e.target.value; P.printer = n === 'custom' ? { name: 'Custom printer', dims: [...P.printer.dims] } : { name: n, dims: PRINTERS[n] }; V?.setBed(P.printer.name, P.printer.dims); commit(); renderVars(); renderCheck(); };
 $('#sBed').onchange = e => { const n = e.target.value.split(/[x×*, ]+/).map(Number).filter(v => v > 0); if (n.length === 3) { P.printer.dims = n; V?.setBed(P.printer.name, n); commit(); renderCheck(); } else toast('Enter the build volume as X × Y × Z in mm'); };
 $('#sUnits').onchange = e => { P.units = e.target.value; commit(); renderCheck(); renderPartView(); toast('Display units: ' + (P.units === 'in' ? 'inches' : 'millimetres') + '. Parts keep their own model units.'); };
@@ -482,9 +500,9 @@ if (V) V.onPick = hit => {
     return;
   }
   if (mode === 'part') {
-    const f = fOf(sel); if (!f || !hit || !['fillet', 'chamfer'].includes(f.type) || (f.p.rule || 'pick') !== 'pick') return;
+    const f = fOf(sel); if (!hit || !picking(f)) return;
     const u = doc().units === 'in' ? 25.4 : 1; const q = [hit.point.x / u, hit.point.y / u, hit.point.z / u].map(v => +v.toFixed(4));
-    f.p.picks = f.p.picks || []; const near = f.p.picks.findIndex(p => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 3 / u);
+    f.p.picks = f.p.picks || []; const near = activeOut?.engine === 'exact' ? -1 : f.p.picks.findIndex(p0 => { const p = Array.isArray(p0) ? p0 : p0.mid; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 3 / u; });
     if (near >= 0) f.p.picks.splice(near, 1); else f.p.picks.push(q);
     commit(); renderProps(); buildActive(); return;
   }
@@ -739,9 +757,21 @@ $('#bomSet').addEventListener('click', e => {
 const fileName = s => (s || 'part').replace(/[^\w\- ]+/g, '').trim() || 'part';
 async function partObj(pt, matrix, cfg) { const out = await outFor(pt, cfg); if (!out?.mesh) throw new Error(pt.name + ' has no solid'); return { name: pt.name, pos: out.mesh.pos, tri: out.mesh.tri, matrix: matrix ? matrix.elements : null }; }
 async function asmObjs() { const objs = []; for (const it of P.asm.items) { const pt = P.parts.find(p => p.id === it.part); if (pt) objs.push(await partObj(pt, mat4(it), it.cfg)); } if (!objs.length) throw new Error('Assembly is empty'); return objs; }
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+async function saveStep(asm) {
+  try {
+    if ((asm ? P.asm.items.map(i => P.parts.find(p => p.id === i.part)) : [part()]).some(p => p?.kind === 'mesh')) throw new Error('Imported meshes have no exact surfaces, so they cannot go into a STEP file');
+    let items; if (!asm) items = [{ doc: part().doc, meshes: meshesFor(part().doc), name: part().name, color: rgb(part().color) }];
+    else { const g = new Map(); for (const it of P.asm.items) { const pt = P.parts.find(p => p.id === it.part); if (!pt) continue; const k = ck(pt, it.cfg); if (!g.has(k)) g.set(k, { doc: docFor(pt, it.cfg), meshes: meshesFor(pt.doc), name: cfgLabel(pt, it.cfg), color: rgb(pt.color), places: [] }); g.get(k).places.push([it.x, it.y, it.z, it.rx, it.ry, it.rz].map(Number)); } items = [...g.values()]; if (!items.length) throw new Error('Assembly is empty'); }
+    toast('Writing STEP…'); const r = await K.call({ kind: 'exportStep', items, name: P.name }); saveFile(fileName(asm ? P.name : part().name) + '.step', new Blob([r.text], { type: 'model/step' }), toast);
+  } catch (er) { toast(er.message); }
+}
 $('#bExport').onclick = e => menu(e.currentTarget, [
+  [`${part().name} → STEP (exact, for CAD and machine shops)`, () => saveStep(false)],
   [`${part().name} → STL`, async () => { try { saveFile(fileName(part().name) + '.stl', new Blob([stl([await partObj(part())])]), toast); } catch (er) { toast(er.message); } }],
   [`${part().name} → 3MF`, async () => { try { saveFile(fileName(part().name) + '.3mf', threeMF([await partObj(part())]), toast); } catch (er) { toast(er.message); } }],
+  null,
+  ['Assembly → STEP (parts with names and colours)', () => saveStep(true)],
   ['Assembly → 3MF (one object per part)', async () => { try { saveFile(fileName(P.name) + '.3mf', threeMF(await asmObjs()), toast); } catch (er) { toast(er.message); } }],
   ['Assembly → STL (merged)', async () => { try { saveFile(fileName(P.name) + '.stl', new Blob([stl(await asmObjs())]), toast); } catch (er) { toast(er.message); } }]
 ]);
@@ -785,6 +815,17 @@ $('#fDxf').onchange = async e => {
 $('#fStep').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const fmt = /\.(igs|iges)$/i.test(f.name) ? 'iges' : 'step'; setStatus('Reading ' + f.name + '…', 'busy'); toast('Reading ' + f.name + ' — large files take a while');
+  if (fmt === 'step') {
+    try {
+      const r = await K.call({ kind: 'importStep', buffer: await f.arrayBuffer() });
+      if (!r.unavailable) {
+        const base = f.name.replace(/\.(step|stp)$/i, ''), many = r.solids.length > 1, ids = [];
+        r.solids.forEach((q, i) => { const ft = feat('step', 'Imported solid', 'add'); blobs[ft.id] = new Uint8Array(q.bytes); const p = newPart(q.name || (many ? `${base} ${i + 1}` : base), partDoc([], [ft], 'mm'), { color: q.color ? '#' + q.color.map(c => Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, '0')).join('') : '#9aa8b8' }); P.parts.push(p); ids.push(p.id); });
+        if (many) for (const id of ids) P.asm.items.push({ id: uid(), part: id, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 });
+        commit(); renderPartSel(); toast(`Imported ${many ? r.solids.length + ' exact solids' : 'an exact solid'} from ${f.name}`); if (many) { needFit = true; setMode('asm'); } else { setActive(ids[0]); setMode('part'); } return;
+      }
+    } catch (er) { toast(er.message); setStatus(er.message, 'bad'); return; }
+  }
   const w = window.__PS_STEP ? new Worker(URL.createObjectURL(new Blob([window.__PS_STEP], { type: 'text/javascript' }))) : new Worker(new URL('./step-worker.js', import.meta.url)); const buf = await f.arrayBuffer();
   w.onmessage = ev => {
     w.terminate(); const d = ev.data; if (d.error) { toast(d.error); setStatus(d.error, 'bad'); return; }
@@ -816,9 +857,12 @@ window.addEventListener('keydown', e => {
 function renderAll() { $('#docName').value = P.name; renderPartSel(); setMode(mode); }
 
 // ---------------- boot ----------------
-let boot = null; try { boot = localStorage.getItem('partstudio.project'); } catch (e) { }
-let startMode = 'asm';
+let boot = null, startMode = 'asm';
+try { const d = await DB.get('project'); if (d?.json) { boot = JSON.parse(d.json); boot.blobs = d.blobs; if (+localStorage.getItem('partstudio.time') > d.t + 5000) boot = null; } } catch (e) { }
+if (!boot) try { boot = localStorage.getItem('partstudio.project'); } catch (e) { }
 try { if (boot) { loadProject(boot); startMode = 'part'; } else loadProject(sampleProject()); } catch (e) { loadProject(sampleProject()); }
+try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
 $('#docName').value = P.name; V?.setBed(P.printer.name, P.printer.dims); renderPartSel(); setMode(startMode);
 window.__ps = { get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache };
 }

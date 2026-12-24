@@ -28,8 +28,9 @@ export function evalExpr(src, scope) {
   return v;
 }
 
-export function resolveVars(vars) {
+export function resolveVars(vars, fits) {
   const scope = { ...MATHS }, values = {}, errors = {};
+  for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c; }
   for (const v of vars || []) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
@@ -191,6 +192,8 @@ function place(m, p, ev) {
   return m;
 }
 
+function fitOf(env, k) { const c = env.fits?.[k]; if (c == null || String(c).trim() === '' || !isFinite(+c)) throw new Error('No value set for this fit yet. Set it in Variables → Fits for my printer'); return +c; }
+
 function toolFor(W, f, ev, env) {
   const { Manifold, CrossSection } = W;
   const p = f.p || {};
@@ -238,7 +241,7 @@ function toolFor(W, f, ev, env) {
       const s0 = SCREWS[p.std]; const ku = 1 / env.u;
       const scr = s0 ? { clr: s0.clr * ku, head: s0.head * ku, headH: s0.headH * ku, csk: s0.csk * ku } : null;
       const comp = (env.holeComp || 0) * ku;
-      const d = (scr ? scr.clr : ev(p.d, 'Diameter')) + comp;
+      const d = (scr ? scr.clr : ev(p.d, 'Diameter')) + comp + (p.fit && p.fit !== 'none' && !scr ? 2 * ku * fitOf(env, p.fit) : 0);
       if (!(d > 0)) throw new Error('Diameter must be above 0');
       const depth = String(p.depth ?? '').trim() === '' ? 1000 : ev(p.depth, 'Depth');
       const e = 0.01;
@@ -371,7 +374,7 @@ export function edgeSelect(edges, p, bb) {
   }
   // picks: nearest edge to each picked point
   const sel = new Set();
-  for (const q of p.picks || []) {
+  for (const q0 of p.picks || []) { const q = Array.isArray(q0) ? q0 : q0.mid;
     let best = -1, bd = Infinity;
     edges.forEach((e, i) => { const v = V3.sub(e.p1, e.p0), L2 = V3.dot(v, v) || 1; let t = V3.dot(V3.sub(q, e.p0), v) / L2; t = Math.max(0, Math.min(1, t)); const d = V3.len(V3.sub(q, V3.add(e.p0, V3.mul(v, t)))); if (d < bd) { bd = d; best = i; } });
     if (best >= 0 && bd < Math.max(3, 4 * (+p.r || 1))) sel.add(best);
@@ -387,8 +390,8 @@ export function build(W, doc, opts = {}) {
   const Q = { draft: [12, 1.5], normal: [6, 0.6], fine: [3, 0.3] }[q] || [6, 0.6];
   const u = doc.units === 'in' ? 25.4 : 1;
   W.setMinCircularAngle(Q[0]); W.setMinCircularEdgeLength(Q[1] / u);
-  const { scope, values, errors: varErrors } = resolveVars(doc.vars);
-  const env = { holeComp: Number(doc.holeComp) || 0, u };
+  const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits);
+  const env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {} };
   const tools = {}; const errors = {}; const timing = {};
   let body = null; let ghost = null;
   const garbage = [];
@@ -419,7 +422,7 @@ export function build(W, doc, opts = {}) {
         tools[f.id] = { m, op: f.op }; apply(f.op, m);
       } else if (!BODY_OPS.has(f.type)) {
         let m = keep(toolFor(W, f, ev, env));
-        if (!m) throw new Error('Unknown feature');
+        if (!m) throw new Error('This feature needs the exact engine. It cannot be used in a part that contains an imported mesh, or on a browser that is too old for it');
         m = keep(place(m, p, ev));
         if (m.isEmpty()) throw new Error('Feature has no volume');
         tools[f.id] = { m, op: f.op }; apply(f.op, m);
@@ -465,6 +468,7 @@ export function build(W, doc, opts = {}) {
           const ball = keep(Manifold.sphere(t, Math.max(8, Math.min(24, Math.round(t * 6)))));
           let inner = keep(body.minkowskiDifference(ball));
           if (inner.isEmpty()) throw new Error('Wall is thicker than the part');
+          if (p.open === 'pick') throw new Error('Opening picked faces needs the exact engine');
           if (p.open === 'top' || p.open === 'bottom') {
             const ib = inner.boundingBox(); const hi = ib.max[2] - ib.min[2];
             const need = 2 * t + 0.05, step = Math.min(need, hi * 0.9), sgn = p.open === 'top' ? 1 : -1;
@@ -511,12 +515,12 @@ export function build(W, doc, opts = {}) {
   return out;
 }
 
-export function interfere(W, items) {
+export function interfere(W, items, fits) {
   // items: [{key, doc, meshes, T:[x,y,z,rx,ry,rz], label}] -> overlapping pairs
   const cache = {}; const solids = []; const res = [];
   for (const it of items) {
     if (!cache[it.key]) {
-      const o = build(W, it.doc, { meshes: it.meshes, returnBody: true });
+      const o = build(W, it.doc, { meshes: it.meshes, fits, returnBody: true });
       cache[it.key] = o.body || null;
     }
     const b = cache[it.key]; if (!b) continue;

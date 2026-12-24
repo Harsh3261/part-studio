@@ -15,6 +15,7 @@ export function geoFromMesh(m) {
   c.computeBoundingBox(); c.computeBoundingSphere();
   return c;
 }
+export function linesFrom(a) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); return g; }
 export function edgesFrom(geo) { return new THREE.EdgesGeometry(geo, 28); }
 
 function plateTexture(dark) {
@@ -103,6 +104,7 @@ export class Viewer {
     for (const it of items) {
       const g = new THREE.Group(); g.userData.id = it.id;
       if (it.matrix) { g.matrixAutoUpdate = false; g.matrix.copy(it.matrix); }
+      if (it.hl) { const l = new THREE.LineSegments(it.hl, new THREE.LineBasicMaterial({ color: 0xff7a1a, depthTest: false, transparent: true })); l.renderOrder = 9; g.add(l); this.content.add(g); continue; }
       if (it.ghost) {
         const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ color: it.color, transparent: true, opacity: 0.22, depthWrite: false }));
         const e = new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: it.color, transparent: true, opacity: 0.85 }));

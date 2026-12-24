@@ -89,6 +89,8 @@ function profile2D(W, sk, ev, isRevolve) {
     if (!loops.length) throw new Error('Sketch has no closed outline yet');
     cs = new CrossSection(loops, 'EvenOdd');
     if (cs.isEmpty()) throw new Error('Sketch outline crosses itself or has no area');
+  } else if (kind === 'face') { throw new Error('Using a face outline needs the exact engine');
+  } else if (kind === 'text') { throw new Error('Text needs the exact engine');
   } else if (kind === 'dxf') {
     const loops = (sk.loops || []).filter(l => l.length >= 3);
     if (!loops.length) throw new Error('No closed outlines in this DXF');
@@ -128,13 +130,15 @@ function profile2D(W, sk, ev, isRevolve) {
 }
 
 import { solveSketch, CONS } from './solver.js';
+import { bulgeArc, splineSample } from './curves.js';
 // Sketch entities -> closed polygons. Entities: {t:'poly', pts:[[x,y,filletR]...]}, {t:'circle', c:[x,y], d}
 export function filletPoly(pts) {
-  const n = pts.length; if (n < 3) return pts.map(p => [p[0], p[1]]);
+  const n = pts.length, arc = i => Math.abs(pts[(i + n) % n][3] || 0) > 1e-6; if (n < 3 && !arc(0) && !arc(1)) return pts.map(p => [p[0], p[1]]);
   const out = [];
   for (let i = 0; i < n; i++) {
     const B = pts[i], A = pts[(i - 1 + n) % n], C = pts[(i + 1) % n], r = +B[2] || 0;
-    if (!(r > 0)) { out.push([B[0], B[1]]); continue; }
+    if (arc(i)) { out.push(...bulgeArc(B, C, B[3]).pts.slice(0, -1)); continue; }
+    if (!(r > 0) || arc(i - 1)) { out.push([B[0], B[1]]); continue; }
     const ux = A[0] - B[0], uy = A[1] - B[1], vx = C[0] - B[0], vy = C[1] - B[1];
     const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); if (lu < 1e-9 || lv < 1e-9) { out.push([B[0], B[1]]); continue; }
     const ang = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lu / lv)));
@@ -153,7 +157,8 @@ export function filletPoly(pts) {
 export function sketchLoops(sk) {
   const loops = [];
   for (const e of sk.ents || []) {
-    if (e.t === 'poly' && e.pts && e.pts.length >= 3) loops.push(filletPoly(e.pts));
+    if (e.t === 'poly' && e.pts && (e.pts.length >= 3 || (e.pts.length === 2 && e.pts.some(p => p[3])))) loops.push(filletPoly(e.pts));
+    else if (e.t === 'spline' && e.pts?.length >= 3) loops.push(splineSample(e.pts));
     else if (e.t === 'circle' && e.d > 0) {
       const N = Math.max(24, Math.min(160, Math.round(e.d * 3))); const L = [];
       for (let i = 0; i < N; i++) { const a = i / N * 2 * Math.PI; L.push([e.c[0] + e.d / 2 * Math.cos(a), e.c[1] + e.d / 2 * Math.sin(a)]); }
@@ -411,6 +416,7 @@ export function build(W, doc, opts = {}) {
     };
     try {
       const p = f.p || {};
+      if (p.on || (p.end && p.end !== 'blind') || p.thin || p.flip) throw new Error('Working on faces, end options and thin walls need the exact engine. They cannot be used in a part that contains an imported mesh');
       if (f.type === 'stl') {
         const mesh = (opts.meshes || {})[f.id];
         if (!mesh) throw new Error('Imported mesh is missing; import the STL again');

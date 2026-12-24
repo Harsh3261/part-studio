@@ -131,6 +131,28 @@ export function renderView(objs, name, pxPerMm, shaded, clip) {
   return { url, w: w + 2 * pad, h: h + 2 * pad, ext: { w, h } };
 }
 
+// ---------- dimensions placed by hand ----------
+// Points a dimension can hold on to: ends of lines and arcs, and circle centres
+export function anchors(view) {
+  const L = [], seen = new Set(), put = (p, k, r) => { const q = k + p.map(v => v.toFixed(3)); if (seen.has(q)) return; seen.add(q); L.push({ p, k, r }); };
+  for (const c of [...view.vis, ...view.hid]) { if (c.k === 'c') put(c.c, 'c', c.r); if (!c.full) { put(c.pts[0], 'e'); put(c.pts[c.pts.length - 1], 'e'); } } return L;
+}
+// find the same point again after the model changed; null when it is gone
+export function hold(ref, view, list) {
+  const b = view.bb, o = ref.bb, size = Math.hypot(b[2] - b[0], b[3] - b[1]); let best = null, bs = Infinity;
+  for (const c of list) { if (c.k !== ref.k) continue; let s = c.k === 'c' && ref.r ? 1e-3 * Math.abs(c.r - ref.r) : 0; for (let i = 0; i < 2; i++) { const p = ref.p[i], x = c.p[i], w = o[i + 2] - o[i] || 1; s += Math.min(Math.abs(x - p), Math.abs(x - b[i] - (p - o[i])), Math.abs(b[i + 2] - x - (o[i + 2] - p)), Math.abs(x - (b[i] + (p - o[i]) / w * (b[i + 2] - b[i])))); } if (s < bs) { bs = s; best = c; } }
+  return best && bs < 0.02 * size + 0.02 ? best : null;
+}
+export function dimText(d, v, f) {
+  const n = f(v), t = d.tol || {}, pre = (d.pre ? d.pre + ' ' : '') + (d.t === 'dia' ? 'Ø' : d.t === 'rad' ? 'R' : ''); const num = x => parseFloat(x), sg = x => (num(x) > 0 ? '+' : num(x) < 0 ? '' : '') + x;
+  if (t.k === 'sym' && t.up) return { main: `${pre}${n} ±${t.up}` }; if (t.k === 'dev' && (t.up || t.lo)) return { main: pre + n, up: sg(t.up || '0'), lo: sg(t.lo || '0') };
+  if (t.k === 'lim' && (t.up || t.lo)) { const dp = Math.max(...[n, t.up || '0', t.lo || '0'].map(s => (String(s).split('.')[1] || '').length)); const u = d.uf || 1; return { main: pre, up: (v / u + (num(t.up) || 0)).toFixed(dp), lo: (v / u + (num(t.lo) || 0)).toFixed(dp) }; }
+  return { main: d.style === 'ref' ? `(${pre}${n})` : pre + n };
+}
+const clipTo = (pts, c, r) => { // parts of a polyline inside a circle
+  const out = []; let cur = null; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - c[0], fy = a[1] - c[1], A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), C = fx * fx + fy * fy - r * r, D = B * B - 4 * A * C; if (A < 1e-14 || D <= 0) { cur = null; continue; } const s = Math.sqrt(D), t0 = Math.max(0, (-B - s) / 2 / A), t1 = Math.min(1, (-B + s) / 2 / A); if (t0 >= t1) { cur = null; continue; } const P = t => [a[0] + dx * t, a[1] + dy * t]; if (cur && t0 === 0) cur.push(P(t1)); else { cur = [P(t0), P(t1)]; out.push(cur); } if (t1 < 1) cur = null; } return out;
+};
+
 // ---------- sheet composition ----------
 const f1 = v => (Math.round(v * 10) / 10).toFixed(Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1);
 function dimH(ops, x1, x2, y, yRef, txt) { // horizontal dimension at height y, extension lines from yRef
@@ -149,11 +171,11 @@ function dimV(ops, y1, y2, x, xRef, txt) {
 // meta: {title, partNo, material, mass, drawnBy, date, notes, sheet, scale ('auto'|number), views:{front,top,right,iso}, bom:[{item,partNo,name,qty,material}] }
 export function composeSheet(objs, meta) {
   const [SW, SH] = SHEETS[meta.sheet] || SHEETS['ANSI-B']; const ops = [];
-  const uf = meta.uf || 1; const f1 = v => { v /= uf; return uf > 1 ? v.toFixed(3) : (Math.round(v * 10) / 10).toFixed(Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1); };
+  const uf = meta.uf || 1; const dec = meta.dec ?? (uf > 1 ? 3 : 2); const f1 = v => { v /= uf; return uf > 1 ? v.toFixed(dec) : String(+v.toFixed(dec)); }; const PR = meta.proj?.views, maps = {};
   const M = 10; ops.push({ t: 'rect', x: M, y: M, w: SW - 2 * M, h: SH - 2 * M, w2: 0.6 });
   const TBW = Math.min(180, SW * 0.45), TBH = 42; const tbx = SW - M - TBW, tby = SH - M - TBH;
   const bom = meta.bom || []; const rowH = 6; const bomH = bom.length ? (bom.length + 1) * rowH : 0;
-  const ext = n => viewExtent(objs, n);
+  const ext = n => PR?.[n] ? { w: PR[n].bb[2] - PR[n].bb[0], h: PR[n].bb[3] - PR[n].bb[1] } : viewExtent(objs, n);
   const fr = ext('front'), tp = ext('top'), rt = ext('right');
   const v = meta.views; const gap = 18;
   const areaW = SW - 2 * M - 20, areaH = SH - 2 * M - TBH - 16;
@@ -165,16 +187,18 @@ export function composeSheet(objs, meta) {
   const ppm = Math.min(9 * S, 2600 / Math.max(fr.w, tp.w, rt.w, fr.h, 1)); // render px per model mm
   const x0 = M + 10 + gap, yBase = M + 8 + (v.top ? tp.h * S + gap : 0) + gap; // front view top-left
   const fw = fr.w * S, fh = fr.h * S;
-  const place = (name, x, y, shaded) => { const r = renderView(objs, name, ppm, shaded); const pw = r.w * S, ph = r.h * S; ops.push({ t: 'img', x: x - (pw - r.ext.w * S) / 2, y: y - (ph - r.ext.h * S) / 2, w: pw, h: ph, src: r.url }); return r; };
-  if (v.front) { place('front', x0, yBase); dimH(ops, x0, x0 + fw, yBase + fh + 10, yBase + fh, f1(fr.w)); dimV(ops, yBase, yBase + fh, x0 - 10, x0, f1(fr.h)); ops.push({ t: 'text', x: x0 + fw / 2, y: yBase + fh + 19, s: 3, txt: 'FRONT', a: 'middle' }); }
-  if (v.top) { const ty = yBase - gap - tp.h * S; place('top', x0, ty); dimV(ops, ty, ty + tp.h * S, x0 - 10, x0, f1(tp.h)); ops.push({ t: 'text', x: x0 + tp.w * S / 2, y: ty - 4, s: 3, txt: 'TOP', a: 'middle' }); }
+  const vec = (V, x, y, only) => { const m = p => [x + (p[0] - V.bb[0]) * S, y + (V.bb[3] - p[1]) * S], put = (L, w, dash) => L.length && ops.push({ t: 'vec', w, dash, L: L.map(c => c.pts.map(m)) });
+    if (V.sec) V.sec.forEach((s, i) => ops.push({ t: 'hatch', L: s.loops.map(l => l.map(m)), a: s.i % 2 ? -45 : 45, gap: 2.2 + (s.i % 3) * 0.5 })); if (!only) put(V.hid, 0.25, '2.2 1'); put(V.smooth, 0.13); put(V.vis, 0.5); };
+  const place = (name, x, y, shaded) => { if (PR?.[name] && !shaded) { maps[name] = { x, y, S, bb: PR[name].bb }; vec(PR[name], x, y); return; } const r = renderView(objs, name, ppm, shaded); const pw = r.w * S, ph = r.h * S; ops.push({ t: 'img', x: x - (pw - r.ext.w * S) / 2, y: y - (ph - r.ext.h * S) / 2, w: pw, h: ph, src: r.url }); return r; };
+  const auto = meta.auto !== false; if (v.front) { place('front', x0, yBase); if (auto) { dimH(ops, x0, x0 + fw, yBase + fh + 10, yBase + fh, f1(fr.w)); dimV(ops, yBase, yBase + fh, x0 - 10, x0, f1(fr.h)); } ops.push({ t: 'text', x: x0 + fw / 2, y: yBase + fh + 19, s: 3, txt: 'FRONT', a: 'middle' }); }
+  if (v.top) { const ty = yBase - gap - tp.h * S; place('top', x0, ty); if (auto) dimV(ops, ty, ty + tp.h * S, x0 - 10, x0, f1(tp.h)); ops.push({ t: 'text', x: x0 + tp.w * S / 2, y: ty - 4, s: 3, txt: 'TOP', a: 'middle' }); }
   let rEnd = x0 + fw;
-  if (v.right) { const rx = x0 + fw + gap + 6; place('right', rx, yBase); dimH(ops, rx, rx + rt.w * S, yBase + fh + 10, yBase + fh, f1(rt.w)); ops.push({ t: 'text', x: rx + rt.w * S / 2, y: yBase + fh + 19, s: 3, txt: 'RIGHT', a: 'middle' }); rEnd = rx + rt.w * S; }
-  const tb = projectBox(objs, VIEWS.top), fb = projectBox(objs, VIEWS.front);
+  if (v.right) { const rx = x0 + fw + gap + 6; place('right', rx, yBase); if (auto) dimH(ops, rx, rx + rt.w * S, yBase + fh + 10, yBase + fh, f1(rt.w)); ops.push({ t: 'text', x: rx + rt.w * S / 2, y: yBase + fh + 19, s: 3, txt: 'RIGHT', a: 'middle' }); rEnd = rx + rt.w * S; }
+  const bx4 = (n, q) => PR?.[n] ? { x0: PR[n].bb[0], y0: PR[n].bb[1], x1: PR[n].bb[2], y1: PR[n].bb[3] } : projectBox(objs, VIEWS[n]); const tb = v.top || v.section ? bx4('top') : { x0: 0, y0: 0, x1: 0, y1: 0 };
   if (v.section) {
-    const yc = (tb.y0 + tb.y1) / 2; const sx = rEnd + gap + 6;
-    const r = renderView(objs, 'front', ppm, false, { n: [0, 1, 0], c: -yc }); const pw = r.w * S, ph = r.h * S;
-    ops.push({ t: 'img', x: sx - (pw - r.ext.w * S) / 2, y: yBase - (ph - r.ext.h * S) / 2, w: pw, h: ph, src: r.url });
+    const yc = meta.secPos ?? (tb.y0 + tb.y1) / 2; const sx = rEnd + gap + 6;
+    if (PR?.section) { maps.section = { x: sx, y: yBase, S, bb: PR.section.bb }; vec(PR.section, sx, yBase, true); } else { const r = renderView(objs, 'front', ppm, false, { n: [0, 1, 0], c: -yc }); const pw = r.w * S, ph = r.h * S;
+    ops.push({ t: 'img', x: sx - (pw - r.ext.w * S) / 2, y: yBase - (ph - r.ext.h * S) / 2, w: pw, h: ph, src: r.url }); }
     ops.push({ t: 'text', x: sx + fw / 2, y: yBase + fh + 19, s: 3.2, txt: 'SECTION A–A', a: 'middle', bold: true }); rEnd = sx + fw;
     if (v.top) { // cutting-plane line on the top view
       const ty = yBase - gap - tp.h * S; const ly = ty + (tb.y1 - yc) * S; const xa = x0 - 5, xb = x0 + tp.w * S + 5;
@@ -200,6 +224,21 @@ export function composeSheet(objs, meta) {
       k += lines.length > 1 ? 1.4 : 1;
     }
   }
+  // dimensions placed by hand, and detail views
+  const lost = [], at = (m, p) => [m.x + (p[0] - m.bb[0]) * m.S, m.y + (m.bb[3] - p[1]) * m.S];
+  (meta.dims || []).forEach((D, i) => {
+    const m = maps[D.v], V = PR?.[D.v]; if (!m || !V) return; const L = anchors(V), A = hold(D.a, V, L), B = D.b ? hold(D.b, V, L) : null; const bad = !A || (D.b && !B); if (bad) lost.push(i); const pa = (A || D.a).p, pb = D.b ? (B || D.b).p : null, a = at(m, pa), b = pb && at(m, pb), col = bad ? '#d3342b' : '#111';
+    ops.push({ t: 'gstart', id: 'dim' + i, col }); const txt = (x, y, val, rot, an) => { const T = dimText({ ...D, uf }, val, f1); if (bad) { T.main = '? ' + T.main; } ops.push({ t: 'dimtxt', x, y, s: 3.2, ...T, rot, an, box: D.style === 'basic', fill: col }); };
+    if (D.t === 'dia' || D.t === 'rad') { const r = (A?.r ?? D.a.r), k = r * m.S, tx = a[0] + (D.off?.[0] ?? k + 14), ty = a[1] + (D.off?.[1] ?? -k - 8), l = Math.hypot(tx - a[0], ty - a[1]) || 1, u = [(tx - a[0]) / l, (ty - a[1]) / l], e = [a[0] + u[0] * k, a[1] + u[1] * k], s = tx >= a[0] ? 1 : -1; ops.push({ t: 'line', x1: e[0], y1: e[1], x2: tx, y2: ty, w: 0.25 }, { t: 'line', x1: tx, y1: ty, x2: tx + 4 * s, y2: ty, w: 0.25 }, { t: 'arrow', x: e[0], y: e[1], dx: u[0], dy: u[1] }); txt(tx + 5 * s, ty + 1.1, D.t === 'dia' ? 2 * r : r, 0, s > 0 ? 'start' : 'end'); }
+    else if (D.t === 'h') { const y = a[1] + (D.off ?? 12), x1 = Math.min(a[0], b[0]), x2 = Math.max(a[0], b[0]); for (const q of [a, b]) { const s = Math.sign(y - q[1]) || 1; ops.push({ t: 'line', x1: q[0], y1: q[1] + s * 1, x2: q[0], y2: y + s * 1.5, w: 0.18 }); } const tight = x2 - x1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: tight ? x1 - 6 : x1, y1: y, x2: tight ? x2 + 6 : x2, y2: y, w: 0.25 }, { t: 'arrow', x: x1, y, dx: o, dy: 0 }, { t: 'arrow', x: x2, y, dx: -o, dy: 0 }); txt((x1 + x2) / 2, y - 1.2, Math.abs(pb[0] - pa[0]), 0, 'middle'); }
+    else if (D.t === 'v') { const x = a[0] + (D.off ?? 12), y1 = Math.min(a[1], b[1]), y2 = Math.max(a[1], b[1]); for (const q of [a, b]) { const s = Math.sign(x - q[0]) || 1; ops.push({ t: 'line', x1: q[0] + s * 1, y1: q[1], x2: x + s * 1.5, y2: q[1], w: 0.18 }); } const tight = y2 - y1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: x, y1: tight ? y1 - 6 : y1, x2: x, y2: tight ? y2 + 6 : y2, w: 0.25 }, { t: 'arrow', x, y: y1, dx: 0, dy: o }, { t: 'arrow', x, y: y2, dx: 0, dy: -o }); txt(x - 1.2, (y1 + y2) / 2, Math.abs(pb[1] - pa[1]), -90, 'middle'); }
+    else { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-u[1], u[0]], o = D.off ?? 12, p = [a[0] + n[0] * o, a[1] + n[1] * o], q = [b[0] + n[0] * o, b[1] + n[1] * o], s = Math.sign(o) || 1; for (const [f, g] of [[a, p], [b, q]]) ops.push({ t: 'line', x1: f[0] + n[0] * s, y1: f[1] + n[1] * s, x2: g[0] + n[0] * s * 1.5, y2: g[1] + n[1] * s * 1.5, w: 0.18 }); ops.push({ t: 'line', x1: p[0], y1: p[1], x2: q[0], y2: q[1], w: 0.25 }, { t: 'arrow', x: p[0], y: p[1], dx: u[0], dy: u[1] }, { t: 'arrow', x: q[0], y: q[1], dx: -u[0], dy: -u[1] }); let r = Math.atan2(u[1], u[0]) * 180 / Math.PI; if (r > 90 || r <= -90) r += 180; const ra = r * Math.PI / 180; txt((p[0] + q[0]) / 2 + Math.sin(ra) * 1.2, (p[1] + q[1]) / 2 - Math.cos(ra) * 1.2, Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), r, 'middle'); }
+    ops.push({ t: 'gend' });
+  });
+  (meta.details || []).forEach((D, i) => {
+    const m = maps[D.v], V = PR?.[D.v]; if (!m || !V) return; const c = at(m, D.c), r = D.r * m.S, k = D.s || 2, R = r * k, x = D.x ?? SW * 0.5, y = D.y ?? SH * 0.62, l = 'BCDEFGHJKLMN'[i] || '?'; ops.push({ t: 'circle', x: c[0], y: c[1], r, w: 0.3 }, { t: 'text', x: c[0] + r * 0.75 + 1, y: c[1] - r * 0.75 - 1, s: 4, txt: l, bold: true });
+    const g = p => [x + (p[0] - D.c[0]) * m.S * k, y - (p[1] - D.c[1]) * m.S * k]; ops.push({ t: 'gstart', id: 'det' + i }, { t: 'circle', x, y, r: R, w: 0.35, fill: '#fff' }); for (const [L, w, dash] of [[V.hid, 0.25, '2.2 1'], [V.vis, 0.5]]) { const q = L.flatMap(e => clipTo(e.pts, D.c, D.r)).map(P => P.map(g)); if (q.length && !(dash && D.v === 'section')) ops.push({ t: 'vec', w, dash, L: q }); } ops.push({ t: 'text', x, y: y + R + 5, s: 3.2, txt: `DETAIL ${l}  (${scaleLabel(+(S * k).toFixed(3))})`, a: 'middle', bold: true }, { t: 'gend' });
+  });
   // GD&T frames and datum symbols (draggable on screen)
   (meta.gdt || []).forEach((g, i) => {
     const x = g.x ?? M + 20, y = g.y ?? SH - M - TBH - 30 - i * 10; const H = 6.5;
@@ -216,7 +255,7 @@ export function composeSheet(objs, meta) {
     ops.push({ t: 'gstart', id: 'dat' + i }, { t: 'rect', x, y, w: 7, h: 7, w2: 0.35, fill: '#fff' }, { t: 'text', x: x + 3.5, y: y + 5.2, s: 4, txt: dt.l || 'A', a: 'middle', bold: true }, { t: 'line', x1: x + 3.5, y1: y + 7, x2: x + 3.5, y2: y + 11, w: 0.35 }, { t: 'tri', x: x + 3.5, y: y + 11 }, { t: 'gend' });
   });
   if (v.iso) {
-    const used = x0 + fw + (v.right ? gap + 6 + rt.w * S : 0) + gap;
+    const used = rEnd + gap;
     const bx = Math.max(used, SW * 0.58), bw = SW - M - 8 - bx, bh = (tby - (bom.length ? bomH + 8 : 0)) - M - 12;
     if (bw > 30 && bh > 30) {
       const ie = ext('iso'); const iS = Math.min(bw / ie.w, bh / ie.h); const r = renderView(objs, 'iso', Math.min(10, 2000 / Math.max(ie.w, ie.h)), true);
@@ -240,7 +279,7 @@ export function composeSheet(objs, meta) {
   const cell = (x, y, w, h, label, val, big) => { ops.push({ t: 'rect', x, y, w, h, w2: 0.25 }, { t: 'text', x: x + 1.5, y: y + 3.4, s: 2.1, txt: label, fill: '#5f6670' }, { t: 'text', x: x + 1.5, y: y + h - 2.2, s: big ? 5 : 3.1, txt: val, bold: big, clip: w - 3 }); };
   cell(tbx, tby, TBW, 14, 'TITLE', meta.title || 'Untitled', true);
   const c3 = TBW / 3;
-  cell(tbx, tby + 14, c3, 9.3, 'PART / DWG NO.', meta.partNo || '—'); cell(tbx + c3, tby + 14, c3, 9.3, 'MATERIAL', meta.material || '—'); cell(tbx + 2 * c3, tby + 14, c3, 9.3, 'MASS (EST.)', meta.mass || '—');
+  cell(tbx, tby + 14, c3, 9.3, meta.rev ? 'PART / DWG NO.  ·  REV ' + meta.rev : 'PART / DWG NO.', meta.partNo || '—'); cell(tbx + c3, tby + 14, c3, 9.3, 'MATERIAL', meta.material || '—'); cell(tbx + 2 * c3, tby + 14, c3, 9.3, 'MASS (EST.)', meta.mass || '—');
   cell(tbx, tby + 23.3, c3, 9.3, 'SCALE', scaleLabel(S)); cell(tbx + c3, tby + 23.3, c3, 9.3, 'UNITS', meta.ul === 'in' ? 'inch' : 'mm'); cell(tbx + 2 * c3, tby + 23.3, c3, 9.3, 'SHEET', (SHEETS[meta.sheet] || [])[2] || '');
   cell(tbx, tby + 32.6, c3, 9.4, 'DRAWN', meta.drawnBy || '—'); cell(tbx + c3, tby + 32.6, c3, 9.4, 'DATE', meta.date || '');
   // third-angle symbol
@@ -251,19 +290,23 @@ export function composeSheet(objs, meta) {
   // notes
   const notes = String(meta.notes || '').split('\n').filter(Boolean);
   notes.forEach((n, i) => ops.push({ t: 'text', x: M + 6, y: SH - M - 6 - (notes.length - 1 - i) * 5, s: 3, txt: (i === 0 ? 'NOTES:  ' : '              ') + n }));
-  ops.push({ t: 'text', x: M + 6, y: M + 6, s: 2.4, txt: 'VISIBLE EDGES ONLY', fill: '#5f6670' });
-  return { W: SW, H: SH, ops, scale: S };
+  if (!PR) ops.push({ t: 'text', x: M + 6, y: M + 6, s: 2.4, txt: 'VISIBLE EDGES ONLY', fill: '#5f6670' });
+  return { W: SW, H: SH, ops, scale: S, maps, lost };
 }
 
 const xe = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+let hid = 0, twx = null; const tw = (t, s) => { if (!t) return 0; twx ||= document.createElement('canvas').getContext('2d'); twx.font = '100px "IBM Plex Sans",Arial,sans-serif'; return twx.measureText(t).width * s / 100; };
 export function sheetSVG(sh) {
   const o = sh.ops.map(p => {
     if (p.t === 'line') return `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="#111" stroke-width="${p.w}"${p.dash ? ` stroke-dasharray="${p.dash}"` : ''}/>`;
-    if (p.t === 'gstart') return `<g data-drag="${p.id}" style="cursor:move">`;
+    if (p.t === 'gstart') return `<g data-drag="${p.id}" style="cursor:move;touch-action:none"${p.col === '#d3342b' ? ' class="lost"' : ''}>`;
+    if (p.t === 'vec') return `<path d="${p.L.map(l => 'M' + l.map(q => q[0].toFixed(3) + ' ' + q[1].toFixed(3)).join('L')).join('')}" fill="none" stroke="#111" stroke-width="${p.w}" stroke-linecap="round" stroke-linejoin="round"${p.dash ? ` stroke-dasharray="${p.dash}"` : ''}/>`;
+    if (p.t === 'hatch') { const id = 'h' + (hid++); return `<defs><pattern id="${id}" width="${p.gap}" height="${p.gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${p.a})"><line x1="0" y1="0" x2="0" y2="${p.gap}" stroke="#111" stroke-width="0.32"/></pattern></defs><path d="${p.L.map(l => 'M' + l.map(q => q[0].toFixed(3) + ' ' + q[1].toFixed(3)).join('L') + 'Z').join('')}" fill="url(#${id})" fill-rule="evenodd"/>`; }
+    if (p.t === 'dimtxt') { const ft = `font-family="IBM Plex Sans,Arial,sans-serif" fill="${p.fill}" paint-order="stroke" stroke="#fff" stroke-width="1.4"`, w = tw(p.main, p.s), w2 = p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0, x0 = p.an === 'middle' ? p.x - (w + w2) / 2 : p.an === 'end' ? p.x - w - w2 : p.x; return `<g${p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ''}><rect x="${x0 - 2}" y="${p.y - 6}" width="${w + w2 + 4}" height="9" fill="transparent"/><text x="${x0}" y="${p.y}" font-size="${p.s}" ${ft}>${xe(p.main)}</text>${p.up ? `<text x="${x0 + w + 0.8}" y="${p.y - 1.9}" font-size="${p.s * 0.8}" ${ft}>${xe(p.up)}</text><text x="${x0 + w + 0.8}" y="${p.y + 1}" font-size="${p.s * 0.8}" ${ft}>${xe(p.lo)}</text>` : ''}${p.box ? `<rect x="${x0 - 1}" y="${p.y - 3.5}" width="${w + w2 + 2}" height="4.8" fill="none" stroke="${p.fill}" stroke-width="0.25"/>` : ''}</g>`; }
     if (p.t === 'gend') return '</g>';
     if (p.t === 'tri') return `<polygon points="${p.x - 1.8},${p.y + 3} ${p.x + 1.8},${p.y + 3} ${p.x},${p.y}" fill="#111"/>`;
     if (p.t === 'rect') return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${p.fill || 'none'}" stroke="#111" stroke-width="${p.w2}"/>`;
-    if (p.t === 'circle') return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="none" stroke="#111" stroke-width="${p.w}"/>`;
+    if (p.t === 'circle') return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${p.fill || 'none'}" stroke="#111" stroke-width="${p.w}"/>`;
     if (p.t === 'poly') return `<polygon points="${p.pts.map(q => q.join(',')).join(' ')}" fill="none" stroke="#111" stroke-width="${p.w}"/>`;
     if (p.t === 'arrow') { const L = 3, W = 0.9; const ax = p.x + p.dx * L, ay = p.y + p.dy * L; return `<polygon points="${p.x},${p.y} ${ax - p.dy * W},${ay + p.dx * W} ${ax + p.dy * W},${ay - p.dx * W}" fill="#111"/>`; }
     if (p.t === 'img') return `<image href="${p.src}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="none"/>`;
@@ -282,9 +325,12 @@ export async function sheetCanvas(sh, dpi = 200) {
   for (const p of sh.ops) {
     x.strokeStyle = '#111'; x.fillStyle = p.fill || '#111';
     if (p.t === 'line') { x.lineWidth = p.w; x.setLineDash(p.dash ? p.dash.split(' ').map(Number) : []); x.beginPath(); x.moveTo(p.x1, p.y1); x.lineTo(p.x2, p.y2); x.stroke(); x.setLineDash([]); }
+    else if (p.t === 'vec') { x.lineWidth = p.w; x.lineJoin = 'round'; x.setLineDash(p.dash ? p.dash.split(' ').map(Number) : []); x.beginPath(); for (const l of p.L) l.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); x.setLineDash([]); }
+    else if (p.t === 'hatch') { x.save(); x.beginPath(); let a = Infinity, b = Infinity, c2 = -Infinity, d2 = -Infinity; for (const l of p.L) { l.forEach((q, i) => { i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); a = Math.min(a, q[0]); c2 = Math.max(c2, q[0]); b = Math.min(b, q[1]); d2 = Math.max(d2, q[1]); }); x.closePath(); } x.clip('evenodd'); x.lineWidth = 0.16; x.beginPath(); const H = d2 - b, st = p.gap * Math.SQRT2; for (let q = Math.floor((a - H) / st) * st; q < c2 + H; q += st) { if (p.a > 0) { x.moveTo(q, b); x.lineTo(q - H, d2); } else { x.moveTo(q, b); x.lineTo(q + H, d2); } } x.stroke(); x.restore(); }
+    else if (p.t === 'dimtxt') { x.save(); if (p.rot) { x.translate(p.x, p.y); x.rotate(p.rot * Math.PI / 180); x.translate(-p.x, -p.y); } const w = tw(p.main, p.s), w2 = p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0, x0 = p.an === 'middle' ? p.x - (w + w2) / 2 : p.an === 'end' ? p.x - w - w2 : p.x; x.textAlign = 'left'; const T = (t, a, b, s) => { x.font = `${s}px "IBM Plex Sans",Arial,sans-serif`; x.strokeStyle = '#fff'; x.lineWidth = 1.4; x.lineJoin = 'round'; x.strokeText(t, a, b); x.fillStyle = p.fill; x.fillText(t, a, b); }; T(p.main, x0, p.y, p.s); if (p.up) { T(p.up, x0 + w + 0.8, p.y - 1.9, p.s * 0.8); T(p.lo, x0 + w + 0.8, p.y + 1, p.s * 0.8); } if (p.box) { x.strokeStyle = p.fill; x.lineWidth = 0.25; x.strokeRect(x0 - 1, p.y - 3.5, w + w2 + 2, 4.8); } x.restore(); }
     else if (p.t === 'tri') { x.fillStyle = '#111'; x.beginPath(); x.moveTo(p.x - 1.8, p.y + 3); x.lineTo(p.x + 1.8, p.y + 3); x.lineTo(p.x, p.y); x.fill(); }
     else if (p.t === 'rect') { if (p.fill) { x.fillStyle = p.fill; x.fillRect(p.x, p.y, p.w, p.h); } x.lineWidth = p.w2; x.strokeRect(p.x, p.y, p.w, p.h); }
-    else if (p.t === 'circle') { x.lineWidth = p.w; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.stroke(); }
+    else if (p.t === 'circle') { x.lineWidth = p.w; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 2 * Math.PI); if (p.fill) { x.fillStyle = p.fill; x.fill(); } x.stroke(); }
     else if (p.t === 'poly') { x.lineWidth = p.w; x.beginPath(); p.pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.stroke(); }
     else if (p.t === 'arrow') { const L = 3, W = 0.9, ax = p.x + p.dx * L, ay = p.y + p.dy * L; x.fillStyle = '#111'; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(ax - p.dy * W, ay + p.dx * W); x.lineTo(ax + p.dy * W, ay - p.dx * W); x.fill(); }
     else if (p.t === 'img') x.drawImage(im.get(p), p.x, p.y, p.w, p.h);

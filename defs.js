@@ -18,7 +18,7 @@ export const PRINTERS = {
   'Prusa MINI+': [180, 180, 180], 'Prusa MK4 / MK4S': [250, 210, 220], 'Creality Ender-3 V2': [220, 220, 250]
 };
 
-const SHAPES = [['rect', 'Rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Regular polygon'], ['sketch', 'Custom sketch'], ['dxf', 'Imported DXF']];
+const SHAPES = [['rect', 'Rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Regular polygon'], ['sketch', 'Custom sketch'], ['text', 'Text'], ['face', 'Outline of a face'], ['dxf', 'Imported DXF']];
 const screwOpts = [['custom', 'Custom Ø'], ...Object.keys(SCREWS).map(k => [k, k + ' clearance'])];
 const threadOpts = [...Object.keys(COARSE).map(k => [k, k + ' × ' + COARSE[k]]), ...Object.keys(UNC).map(k => [k, k + ' UNC']), ['custom', 'Custom']];
 
@@ -30,12 +30,15 @@ export const DEFS = {
     fields: [['d', 'Diameter'], ['h', 'Height'], ['d2', 'Top Ø (cone)', 'e', null, null, 'Blank = same as bottom'], ['anchor', 'Origin', 's', [['bottom', 'Bottom centre'], ['center', 'Centre']]]] },
   sphere: { label: 'Sphere', g: 'Primitives', solid: true, def: { d: '20' }, fields: [['d', 'Diameter']] },
   tube: { label: 'Tube', g: 'Primitives', solid: true, def: { od: '20', id: '14', h: '10' }, fields: [['od', 'Outside Ø'], ['id', 'Inside Ø'], ['h', 'Height']] },
-  extrude: { label: 'Extrude', g: 'Sketch', solid: true, sketch: true, def: { h: '10', taper: '', twist: '0', mid: false },
+  extrude: { label: 'Extrude', g: 'Sketch', solid: true, sketch: true, def: { h: '10', end: 'blind', flip: false, taper: '', twist: '0', mid: false, thin: '', thinSide: 'in' },
     defSk: { shape: 'rect', w: '30', h: '20', d: '20', n: '6', across: 'flats', fillet: '0', cutouts: '', ents: [{ t: 'poly', pts: [[-15, -10, 0], [15, -10, 0], [15, 10, 0], [-15, 10, 0]] }] },
-    fields: [['h', 'Depth'], ['taper', 'Top size %', 'e', null, null, 'Blank = 100 (straight)'], ['twist', 'Twist °'], ['mid', 'Symmetric about sketch', 'c']] },
+    fields: [['end', 'Ends at', 's', [['blind', 'A set depth'], ['all', 'Through all'], ['to', 'A picked face']]], ['h', 'Depth', 'e', null, p => (p.end || 'blind') === 'blind'], ['flip', 'Reverse direction', 'c', null, p => !p.mid], ['mid', 'Both directions', 'c', null, p => p.end !== 'to'],
+      ['thin', 'Thin wall', 'e', null, null, 'Blank = solid. Walls follow the outline'], ['thinSide', 'Wall goes', 's', [['in', 'Inside'], ['out', 'Outside'], ['mid', 'Both sides']], p => String(p.thin ?? '').trim() !== ''],
+      ['taper', 'Top size %', 'e', null, p => (p.end || 'blind') === 'blind', 'Blank = 100 (straight)'], ['twist', 'Twist °', 'e', null, p => (p.end || 'blind') === 'blind']] },
   revolve: { label: 'Revolve', g: 'Sketch', solid: true, sketch: true, revolve: true, def: { angle: '360' },
     defSk: { shape: 'sketch', w: '10', h: '20', d: '10', n: '6', fillet: '0', cutouts: '', ents: [{ t: 'poly', pts: [[0, 0, 0], [12, 0, 0], [12, 4, 0], [6, 8, 0], [6, 20, 0], [0, 20, 0]] }] },
     fields: [['angle', 'Angle °']] },
+  plane: { label: 'Plane', g: 'Sketch', def: { base: 'XY', off: '20', ax: '0', ay: '0' }, fields: [['base', 'Start from', 's', [['XY', 'Top'], ['XZ', 'Front'], ['YZ', 'Right']], p => !p.on], ['off', 'Offset'], ['ax', 'Tilt about X °'], ['ay', 'Tilt about Y °']], place: 'face', note: 'A flat working plane to sketch on, extrude from or mirror about. Offset first, then tilt.' },
   sweep: { label: 'Sweep', g: 'Sketch', solid: true, sketch: true, def: { path: 'points', pts: '0,0,0; 0,0,30; 30,0,30', pr: '10', br: '30', ba: '90', cd: '20', pitch: '5', ch: '30', hand: 'right' },
     defSk: { shape: 'circle', w: '6', h: '6', d: '8', n: '6', across: 'flats', fillet: '0', cutouts: '', ents: [{ t: 'circle', c: [0, 0], d: 8 }] },
     fields: [['path', 'Path', 's', [['points', 'Straights with bends'], ['arc', 'Single bend'], ['helix', 'Coil (spring)']]],
@@ -62,8 +65,11 @@ export const DEFS = {
     fields: [['size', 'Size', 's', threadOpts], ['d', 'Major Ø', 'e', null, p => p.size === 'custom'], ['pitch', 'Pitch', 'e', null, null, 'Blank = standard coarse pitch. In inch parts: 1/20 for 20 TPI'],
       ['len', 'Length'], ['hand', 'Hand', 's', [['right', 'Right-hand'], ['left', 'Left-hand']]], ['clr', 'Radial clearance', 'e', null, (p, f) => f.op === 'cut', 'Internal threads only']],
     note: 'Helical ISO 68-1 style profile, made for printing — not gauge-accurate. Starts at the position point and runs up (+Z). External threads are chamfered at both ends. Below about M5 printed threads are weak; print large threads with 0.12–0.16 mm layers.' },
-  fillet: { label: 'Fillet', g: 'Features', def: { r: '2', rule: 'pick', curved: true, picks: [] },
-    fields: [['r', 'Radius'], ['rule', 'Edges', 's', [['pick', 'Picked on the model'], ['top', 'All top edges'], ['bottom', 'All bottom edges'], ['vertical', 'All vertical edges'], ['outside', 'All outside edges'], ['inside', 'All inside edges'], ['all', 'All edges']]], ['curved', 'Include curved edges', 'c', null, p => (p.rule || 'pick') !== 'pick' && p.rule !== 'vertical']],
+  rib: { label: 'Rib', g: 'Features', def: { t: '3', x1: '-10', y1: '0', x2: '10', y2: '0', walls: false, z: '10' }, place: 'full', fields: [['t', 'Thickness'], ['x1', 'Start X'], ['y1', 'Start Y'], ['x2', 'End X'], ['y2', 'End Y'], ['walls', 'Extend to walls', 'c']],
+    note: 'A thin web that starts at its position height and runs down until it meets the part. Set the position Z to the height of its top edge.' },
+  draft: { label: 'Draft', g: 'Features', def: { a: '3', open: 'sides', neutral: 'bottom', picks: [] }, fields: [['a', 'Angle °'], ['open', 'Faces', 's', [['sides', 'All flat upright sides'], ['pick', 'Picked on the model']]], ['neutral', 'Size stays the same at', 's', [['bottom', 'Bottom'], ['top', 'Top']]]], note: 'Tilts upright sides so a moulded or cast part releases. A negative angle leans them outward. Add draft before fillets.' },
+  fillet: { label: 'Fillet', g: 'Features', def: { r: '2', r2: '', rule: 'pick', curved: true, picks: [] },
+    fields: [['r', 'Radius'], ['r2', 'End radius', 'e', null, null, 'Blank = same all along'], ['rule', 'Edges', 's', [['pick', 'Picked on the model'], ['top', 'All top edges'], ['bottom', 'All bottom edges'], ['vertical', 'All vertical edges'], ['outside', 'All outside edges'], ['inside', 'All inside edges'], ['all', 'All edges']]], ['curved', 'Include curved edges', 'c', null, p => (p.rule || 'pick') !== 'pick' && p.rule !== 'vertical']],
     note: 'Rounds straight and curved edges, including hole rims. Tap near an edge in the 3D view to add it; tap it again to remove it. Edges that run smoothly into the picked one are rounded with it.' },
   chamfer: { label: 'Chamfer', g: 'Features', def: { r: '1', rule: 'pick', curved: true, picks: [] },
     fields: [['r', 'Size'], ['rule', 'Edges', 's', [['pick', 'Picked on the model'], ['top', 'All top edges'], ['bottom', 'All bottom edges'], ['vertical', 'All vertical edges'], ['outside', 'All outside edges'], ['inside', 'All inside edges'], ['all', 'All edges']]], ['curved', 'Include curved edges', 'c', null, p => (p.rule || 'pick') !== 'pick' && p.rule !== 'vertical']],
@@ -78,10 +84,10 @@ export const DEFS = {
     note: 'Cuts the solid with a flat plane — handy for splitting tall parts or test-printing a section.' },
   lpattern: { label: 'Linear pattern', g: 'Patterns', def: { ref: '', n: '3', dx: '10', dy: '0', dz: '0', n2: '1', ex: '0', ey: '10' },
     fields: [['ref', 'Feature to repeat', 'r'], ['n', 'Count (dir. 1)'], ['dx', 'Spacing X'], ['dy', 'Spacing Y'], ['dz', 'Spacing Z'], ['n2', 'Count (dir. 2)'], ['ex', 'Dir. 2 spacing X'], ['ey', 'Dir. 2 spacing Y']] },
-  cpattern: { label: 'Circular pattern', g: 'Patterns', def: { ref: '', n: '6', angle: '360', cx: '0', cy: '0' },
-    fields: [['ref', 'Feature to repeat', 'r'], ['n', 'Count'], ['angle', 'Total angle °'], ['cx', 'Axis X'], ['cy', 'Axis Y']], note: 'Repeats around a vertical (Z) axis.' },
+  cpattern: { label: 'Circular pattern', g: 'Patterns', def: { ref: '', n: '6', angle: '360', axis: 'Z', cx: '0', cy: '0' },
+    fields: [['ref', 'Feature to repeat', 'r'], ['n', 'Count'], ['angle', 'Total angle °'], ['axis', 'Around', 's', [['Z', 'Z axis'], ['X', 'X axis'], ['Y', 'Y axis']]], ['cx', 'Axis position 1'], ['cy', 'Axis position 2']], note: 'Axis position is X, Y for the Z axis; Y, Z for the X axis; X, Z for the Y axis.' },
   mirror: { label: 'Mirror', g: 'Patterns', def: { ref: 'body', plane: 'YZ', off: '0' },
-    fields: [['ref', 'Mirror', 'r', 'body'], ['plane', 'Mirror plane', 's', [['YZ', 'YZ (flip X)'], ['XZ', 'XZ (flip Y)'], ['XY', 'XY (flip Z)']]], ['off', 'Plane offset']] },
+    fields: [['ref', 'Mirror', 'r', 'body'], ['plane', 'Mirror plane', 's', [['YZ', 'YZ (flip X)'], ['XZ', 'XZ (flip Y)'], ['XY', 'XY (flip Z)']], null, null, 'planes'], ['off', 'Plane offset']] },
   scale: { label: 'Scale', g: 'Other', def: { sx: '100', sy: '', sz: '' }, fields: [['sx', 'Scale X %'], ['sy', 'Scale Y %', 'e', null, null, 'Blank = same as X'], ['sz', 'Scale Z %', 'e', null, null, 'Blank = same as X']],
     note: 'Scales the whole solid — use it for shrink compensation.' },
   step: { label: 'Imported solid', g: 'Other', solid: true, noAdd: true, def: {}, fields: [], note: 'Exact solid from a STEP file. You can cut, round and add to it, but its original sketches are not in the file.' },
@@ -96,6 +102,10 @@ export const ICONS = {
   tube: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3v12c0 1.7-3.1 3-7 3s-7-1.3-7-3z M9 6c0-.8 1.3-1.3 3-1.3s3 .5 3 1.3-1.3 1.3-3 1.3-3-.5-3-1.3',
   extrude: 'M4 15h10l6-4H10z M4 15V7l6-4h10v8 M14 15V7 M14 7l6-4 M4 7h10',
   revolve: 'M12 3v18 M8 5c-3 1-4 4-4 7s1 6 4 7 M16 5c3 1 4 4 4 7s-1 6-4 7 M17 3l-1 2 2 1',
+  plane: 'M4 9l9-4 7 6-9 4z M4 9v6l7 6 9-4v-6',
+  rib: 'M4 20V4h4v12h12v4z M8 8l8 8',
+  draft: 'M6 20L9 4h6l3 16z M3 20h18',
+  text: 'M5 6h14 M12 6v13 M9 19h6',
   sweep: 'M4 18c0-9 4-12 12-12 M8 18c0-6 2-8 8-8 M4 18h4 M16 6v4',
   loft: 'M3 19h18L15 6H9z M9 6h6',
   insert: 'M7 4h10v14H7z M7 8h10 M7 11h10 M7 14h10 M12 18v3',
@@ -112,9 +122,28 @@ export const ICONS = {
   mirror: 'M12 3v18 M9 6L4 12l5 6z M15 6l5 6-5 6z',
   scale: 'M4 20h7v-7H4z M4 4h16v16 M14 10l6-6 M15 4h5v5',
   stl: 'M4 18l8-14 8 14z M8 11h8',
-  part: 'M4 8l8-4 8 4v8l-8 4-8-4z'
+  part: 'M4 8l8-4 8 4v8l-8 4-8-4z',
+  boss: 'M3 17l7 4 11-5-7-4z M10 21v-9 M21 16V7l-7-4-11 5v9 M3 8l7 4 11-5 M12 8.6V5.4 M10.6 6.6L12 5.2l1.4 1.4',
+  cutx: 'M3 9l8-5 10 4v8l-9 5-9-4z M3 9l9 4 9-5 M12 13v8 M9.5 7.2l5 2 M9.5 9.2l5-2',
+  outline: 'M3 7l8-4 10 4-9 5z M12 12v9 M3 7v9l9 5 9-5V7 M7 7l4.3-2.1L17 7l-5 2.6z',
+  isoV: 'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12L4 7.5 M12 12v9',
+  topV: 'M12 3l8 4.5-8 4.5-8-4.5z|M4 7.5v9l8 4.5 8-4.5v-9 M12 12v9',
+  frontV: 'M4 7.5l8 4.5v9l-8-4.5z|M4 7.5L12 3l8 4.5v9L12 21 M12 12l8-4.5',
+  rightV: 'M20 7.5L12 12v9l8-4.5z|M20 7.5L12 3 4 7.5v9l8 4.5 M12 12L4 7.5',
+  fitV: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8.5 8.5h7v7h-7z',
+  sectionV: 'M4 8l8-4.5L20 8v8l-8 4.5L4 16z M12 3.5v17 M12 8l5-2.8 M12 12.5l8-4.5 M12 17l8-4.5',
+  measureV: 'M3 15.5L15.5 3 21 8.5 8.5 21z M7 11.5l2 2 M10 8.5l3 3 M13 5.5l2 2',
+  overV: 'M4 5h16v4H13v11H9V9H4z M16 12v5 M14.5 15.5L16 17l1.5-1.5',
+  edgesV: 'M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8',
+  planesV: 'M3 9l9-4 9 4-9 4z M3 15l9 4 9-4 M3 12l9 4 9-4',
+  bedV: 'M3 14l9-5 9 5-9 5z M3 14v2l9 5 9-5v-2 M12 3v4 M10 5l2 2 2-2',
+  moveV: 'M12 3v18 M3 12h18 M9.5 5.5L12 3l2.5 2.5 M9.5 18.5L12 21l2.5-2.5 M5.5 9.5L3 12l2.5 2.5 M18.5 9.5L21 12l-2.5 2.5',
+  sketchV: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3 M12 20h8',
+  origin: 'M12 12V4 M12 12l7 4 M12 12l-7 4 M10.8 5.2L12 4l1.2 1.2',
+  faceM: 'M3 5h7v14H3z M14 5h7v14h-7z M10 12h4', axisM: 'M12 2v20 M12 6a6 3 0 1 0 0 6a6 3 0 1 0 0-6 M12 14a4 2 0 1 0 0 4a4 2 0 1 0 0-4', parM: 'M6 20L12 4 M12 20l6-16', angM: 'M4 19h16 M4 19L16 6 M10 19a8 8 0 0 0-2-5',
+  clash: 'M4 4h10v10H4z M10 10h10v10H10z', insertC: 'M4 8l6-3 6 3v7l-6 3-6-3z M18 14v7 M14.5 17.5h7', dimV: 'M4 6v12 M20 6v12 M4 12h16 M7 9.5L4 12l3 2.5 M17 9.5l3 2.5-3 2.5', detailV: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12 M14.5 14.5L20 20 M7.5 10h5', frameV: 'M3 8h18v8H3z M9 8v8 M16 8v8 M6 10v4 M4.5 12h3', datumV: 'M7 4h10v8H7z M12 12v5 M9 20l3-3 3 3z', pdfV: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5'
 };
-export const icon = (t, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="${ICONS[t] || ICONS.part}"/></svg>`;
+export const icon = (t, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${(ICONS[t] || ICONS.part).split("|").map((d, i, a) => `<path d="${d}"${a.length > 1 && !i ? ' fill="currentColor" fill-opacity=".45"' : ""}/>`).join("")}</svg>`;
 
 export const SHAPE_OPTS = SHAPES;
 export const SKETCH_FIELDS = [
@@ -124,6 +153,9 @@ export const SKETCH_FIELDS = [
   ['n', 'Sides', 'e', null, s => s.shape === 'polygon'], ['d', 'Size', 'e', null, s => s.shape === 'polygon'],
   ['across', 'Size is across', 's', [['flats', 'Flats'], ['corners', 'Corners']], s => s.shape === 'polygon'],
   ['fillet', 'Corner radius', 'e', null, s => ['rect', 'slot', 'polygon'].includes(s.shape)],
+  ['text', 'Text', 't', null, s => s.shape === 'text'], ['th', 'Letter height', 'e', null, s => s.shape === 'text'], ['talign', 'Align', 's', [['center', 'Centre'], ['left', 'Left'], ['right', 'Right']], s => s.shape === 'text'],
+  ['fo', 'Offset', 'e', null, s => s.shape === 'face', 'Plus = larger, minus = smaller, blank = same size'], ['fh', 'Holes in that face', 's', [['keep', 'Leave open'], ['fill', 'Fill in']], s => s.shape === 'face'],
+  ['join', 'Overlapping outlines', 's', [['cut', 'Cut out where they overlap'], ['join', 'Join into one']], s => s.shape === 'sketch' && (s.ents || []).length > 1],
   ['cutouts', 'Round cut-outs', 't', null, s => ['rect', 'circle', 'slot', 'polygon'].includes(s.shape), 'x, y, Ø; x, y, Ø …']
 ];
 
@@ -225,7 +257,7 @@ export const TEMPLATES = [
   { id: 'bolt', name: 'Hex bolt M8', desc: 'Hex head with a printable M8 thread.', make: bolt },
   { id: 'nut', name: 'Hex nut M8', desc: 'Hex nut with an internal M8 thread.', make: nut },
   { id: 'knob', name: 'Knob', desc: 'Revolved knob with flutes and a D-shaft bore.', make: knob },
-  { id: 'blank', name: 'Blank part', desc: 'Empty feature tree.', make: () => newPart('Part', partDoc([], [feat('box', 'Box 1', 'add')])) }
+  { id: 'blank', name: 'Blank part', desc: 'Empty feature tree.', make: () => newPart('Part', partDoc([], [])) }
 ];
 
 export function sampleProject() {
@@ -244,4 +276,5 @@ export function sampleProject() {
     dwg: { src: 'asm', sheet: 'ANSI-B', scale: 'auto', drawnBy: '', notes: 'General tolerances: ISO 2768-m\nAll dimensions in mm', views: { front: true, top: true, right: true, iso: true, section: false }, gdt: [], datums: [] }
   };
 }
+export const blankProject = () => { const p = newPart('Part 1', partDoc([], [])); return { v: 1, name: 'Untitled', parts: [p], active: p.id, asm: { items: [] } }; };
 export { blank };

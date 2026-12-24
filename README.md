@@ -4,6 +4,13 @@ Browser-based parametric CAD for 3D printing. Runs entirely in the browser; noth
 
 Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-offline.html` and open it in Chrome or Edge on a computer to use it with no internet.
 
+- Work on the model: tap a face or edge for its tools, sketch on any flat face or plane, tap or drag a dimension to change it
+- Extrude to a depth, through all or up to a face; thin walls; text; a face's outline as the profile, with offset (convert and offset entities)
+- Sketcher with lines, arcs, splines, slots, polygons, relations, driving dimensions, convert edges, offset, mirror and circular copies
+- Reference planes, draft, ribs, end-to-end varying fillets, patterns about X, Y or Z
+- Measure faces, edges and corners: length, diameter, angle, area, axis and centre distances
+- Drawings with exact visible and hidden lines, hatched sections, detail views, placed dimensions with tolerances that follow the model and turn red when their feature is gone
+- Assembly mates: coincident, concentric, parallel, angle; move parts by dragging
 - Exact geometry (OpenCascade): true arcs, cylinders and curves; volumes and sizes are not limited by a mesh
 - Sketch constraints and driving dimensions linked to variables; configurations (variants) per part
 - Fillet and chamfer on straight and curved edges, picked edges follow size changes; sweep (pipes, coils) and loft; assembly mates (face to face, concentric)

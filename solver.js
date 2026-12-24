@@ -17,20 +17,21 @@ export const CONS = {
 
 function layout(ents) {
   const idx = []; let n = 0;
-  ents.forEach((e, k) => { if (e.t === 'poly') { idx[k] = n; n += e.pts.length * 2; } else { idx[k] = n; n += 3; } });
+  ents.forEach((e, k) => { if (e.pts) { idx[k] = n; n += e.pts.length * 2; } else { idx[k] = n; n += 3; } });
   return { idx, n };
 }
 function pack(ents, L) {
   const x = new Float64Array(L.n);
-  ents.forEach((e, k) => { const o = L.idx[k]; if (e.t === 'poly') e.pts.forEach((p, i) => { x[o + 2 * i] = p[0]; x[o + 2 * i + 1] = p[1]; }); else { x[o] = e.c[0]; x[o + 1] = e.c[1]; x[o + 2] = e.d; } });
+  ents.forEach((e, k) => { const o = L.idx[k]; if (e.pts) e.pts.forEach((p, i) => { x[o + 2 * i] = p[0]; x[o + 2 * i + 1] = p[1]; }); else { x[o] = e.c[0]; x[o + 1] = e.c[1]; x[o + 2] = e.d; } });
   return x;
 }
 function unpack(ents, L, x) {
-  return ents.map((e, k) => { const o = L.idx[k]; if (e.t === 'poly') return { ...e, pts: e.pts.map((p, i) => [x[o + 2 * i], x[o + 2 * i + 1], p[2] || 0]) }; return { ...e, c: [x[o], x[o + 1]], d: x[o + 2] }; });
+  return ents.map((e, k) => { const o = L.idx[k]; if (e.pts) return { ...e, pts: e.pts.map((p, i) => [x[o + 2 * i], x[o + 2 * i + 1], ...p.slice(2)]) }; return { ...e, c: [x[o], x[o + 1]], d: x[o + 2] }; });
 }
 export function valid(ref, ents) {
   if (!ref) return false; if (ref.k === 'org') return true; const e = ents[ref.e]; if (!e) return false;
-  if (ref.k === 'pt' || ref.k === 'seg') return e.t === 'poly' && ref.i >= 0 && ref.i < e.pts.length;
+  if (ref.k === 'pt') return !!e.pts && ref.i >= 0 && ref.i < e.pts.length;
+  if (ref.k === 'seg') return e.t === 'poly' && ref.i >= 0 && ref.i < e.pts.length;
   return e.t === 'circle';
 }
 

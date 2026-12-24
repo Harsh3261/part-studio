@@ -35,7 +35,7 @@ header .name:hover,header .name:focus{border-color:var(--line);background:var(--
 .btn.on{background:var(--accbg);border-color:var(--acc);color:var(--acc)}
 .btn:disabled{opacity:.45;cursor:default}
 .btn svg{width:17px;height:17px;flex:none}
-main{height:calc(100% - 96px);display:grid;grid-template-columns:270px minmax(0,1fr) 330px;grid-template-areas:"tree view edit"}
+main{height:calc(100% - 162px);display:grid;grid-template-columns:270px minmax(0,1fr) 330px;grid-template-areas:"tree view edit"}
 .col{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
 #colR{border-right:0;border-left:1px solid var(--line)}
 #colL{grid-area:tree}#colR{grid-area:edit}
@@ -90,7 +90,7 @@ main{height:calc(100% - 96px);display:grid;grid-template-columns:270px minmax(0,
 .vars .val{font:12px "IBM Plex Mono",monospace;color:var(--mute);text-align:right;overflow:hidden;text-overflow:ellipsis}
 .vars .val.bad{color:var(--cut)}
 .tools{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 20px)}
-.tools .btn{height:34px;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px);font-size:13px}
+.tools .btn{height:46px;flex-direction:column;gap:1px;padding:0 7px;min-width:50px;font-size:12px!important;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px);font-size:13px}
 .status{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:8px;align-items:flex-end;pointer-events:none;flex-wrap:wrap}
 .pill{background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--line);border-radius:16px;padding:4px 11px;font-size:12.5px;white-space:nowrap}
 .pill.busy{color:var(--acc)}.pill.bad{color:var(--cut)}
@@ -99,6 +99,19 @@ main{height:calc(100% - 96px);display:grid;grid-template-columns:270px minmax(0,
 .measure{position:absolute;right:10px;bottom:44px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font:13px "IBM Plex Mono",monospace;display:none;max-width:260px}
 .measure.show{display:block}
 .tabs{display:none}
+#skTools button{flex:none;min-width:0;padding:0 12px;white-space:nowrap}#skTools{display:flex;overflow-x:auto}.card>.hd h3{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.m-asm) #tMove,body:not(.m-part) #tPlanes{display:none}
+#dimSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}#dimSvg line{stroke:var(--acc);stroke-width:1.3}#dimSvg .x{stroke-width:.8;opacity:.65}#dimSvg path{fill:var(--acc)}
+#dimLay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dim{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;padding:0;cursor:pointer;touch-action:none}
+.dim span{background:var(--panel);color:var(--ink);border:1px solid var(--acc);font:500 13px "IBM Plex Mono",monospace;padding:2px 7px;border-radius:3px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.22)}.dim:hover span,.dim:focus-visible span{background:var(--acc);color:#fff}
+.ribbon{display:flex;gap:0;height:66px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;padding:0 4px}.ribbon::-webkit-scrollbar{display:none}.rg{display:flex;flex:none;padding:0 5px;border-right:1px solid var(--line)}.rg:last-child{border-right:0}
+.ribbon button{flex:none;width:68px;border:0;background:transparent;border-radius:4px;margin:3px 0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;line-height:1.12;cursor:pointer;color:var(--ink)}.ribbon button svg{width:24px;height:24px;color:var(--acc);flex:none}.ribbon button:hover{background:var(--panel2)}.ribbon button:active{background:var(--accbg)}
+.tree li.ref{min-height:32px;color:var(--mute)}.tree li.ref .ic{width:18px;height:18px}
+.dimed{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.3);padding:8px;width:216px;z-index:4}
+.dimed label{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}.dimed .r{display:flex;gap:6px}.dimed input{flex:1;min-width:0;height:44px;font:16px "IBM Plex Mono",monospace;border:1px solid var(--acc);border-radius:4px;background:var(--panel2);color:var(--ink);padding:0 8px}.dimed button{height:44px;min-width:44px}
+.tapbar{position:absolute;left:10px;right:10px;bottom:46px;display:none;gap:6px;align-items:center;overflow-x:auto;pointer-events:none}.tapbar.show{display:flex}.tapbar>*{flex:none;pointer-events:auto}.tapbar b{font-weight:500;font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 10px;height:44px;display:flex;align-items:center}.tapbar .btn{height:44px}
+.startp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.startp .btn{height:52px;justify-content:center}
 .menu{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:5px;min-width:190px}
 .menu button{display:flex;width:100%;height:40px;align-items:center;gap:8px;border:0;background:transparent;border-radius:6px;padding:0 10px;cursor:pointer;text-align:left}
 .menu button:hover{background:var(--panel2)}
@@ -130,7 +143,7 @@ header .name{font-weight:500}
 body.m-dwg #sheetWrap,body.m-bom #bomWrap{display:block}
 body.m-dwg #view>.tools,body.m-dwg #view>.status,body.m-bom #view>.tools,body.m-bom #view>.status,body.m-dwg #view>canvas,body.m-bom #view>canvas{display:none!important}
 body.m-dwg main,body.m-bom main{grid-template-columns:270px minmax(0,1fr) 0}
-body.m-dwg #colR,body.m-bom #colR{display:none}
+body.m-dwg #colR,body.m-bom #colR{display:none}body.m-bom main{height:calc(100% - 96px)}
 #sheet{background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.18);margin:0 auto;display:block;width:100%;max-width:1200px;height:auto}
 table.bom{border-collapse:collapse;width:100%;background:var(--panel);border-radius:10px;overflow:hidden;font-size:13.5px}
 table.bom th,table.bom td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
@@ -159,6 +172,7 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
  .hideN{display:none}
  .skwrap{grid-template-columns:1fr}#skc{height:46vh}.pts{max-height:none}
  header h1{display:none}
+ .tools{flex-wrap:nowrap!important;overflow-x:auto;right:0!important;padding-right:10px}.tools .btn{flex:none;height:46px}.modebar .seg button{min-width:0;padding:0 7px;font-size:13.5px;flex:none}.modebar .seg{flex:none}.modebar select{min-width:56px!important;padding:0 4px!important}.modebar #bNewPart{font-size:0;padding:0;width:36px;flex:none}.modebar #bNewPart::before{content:'+';font-size:20px}.modebar select{flex:1;min-width:64px;max-width:none}.modebar{gap:6px}.modebar .btn{padding:0 9px}.tree li.ref{min-height:40px}#mSketch .hd{flex-wrap:wrap}#mSketch .hd h3{flex:1 0 100%}#mSketch .hd .btn,#mSketch .hd .seg button,#skTools button{height:44px}#mSketch .hd .seg{flex:1}
 }
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
@@ -176,11 +190,12 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
 </header>
 <div class="modebar"><div class="seg" id="modes"><button data-m="part" class="on">Part</button><button data-m="asm">Assembly</button><button data-m="dwg">Drawing</button><button data-m="bom">BOM</button></div>
 <select id="partSel" aria-label="Active part"></select><button class="btn" id="bNewPart" style="height:36px">+ Part</button></div>
+<nav class="ribbon" id="ribbon" aria-label="Tools"></nav>
 <main>
   <section id="view" aria-label="3D model view">
     <div class="tools">
       <button class="btn" data-v="iso">Iso</button><button class="btn" data-v="top">Top</button><button class="btn" data-v="front">Front</button><button class="btn" data-v="right">Right</button><button class="btn" data-v="fit">Fit</button>
-      <button class="btn" id="tSec">Section</button><button class="btn" id="tMeas">Measure</button><button class="btn" id="tOver">Overhangs</button><button class="btn on" id="tEdge">Edges</button>
+      <button class="btn" id="tSec">Section</button><button class="btn" id="tMeas">Measure</button><button class="btn" id="tOver">Overhangs</button><button class="btn on" id="tEdge">Edges</button><button class="btn" id="tMove">Move parts</button><button class="btn" id="tPlanes">Planes</button><button class="btn" id="tBed">Print bed</button>
     </div>
     <div class="secbar" id="secbar">
       <div class="seg" id="secAx"><button data-a="X">X</button><button data-a="Y">Y</button><button data-a="Z" class="on">Z</button></div>
@@ -189,6 +204,8 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
       <label class="note"><input type="checkbox" id="secFlip"> Flip side</label>
     </div>
     <div class="measure" id="measBox"></div>
+    <svg id="dimSvg" aria-hidden="true"></svg><div id="dimLay"></div>
+    <div class="tapbar" id="tapbar"></div>
     <div class="status"><span class="pill" id="stBuild">Loading kernel…</span><span class="pill" id="stDims"></span></div>
     <div id="sheetWrap"></div><div id="bomWrap"></div>
   </section>
@@ -236,7 +253,7 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
       <div class="seg" id="skSnap" title="Grid snap"><button data-s="0.5">0.5</button><button data-s="1" class="on">1</button><button data-s="5">5</button><button data-s="0">Off</button></div>
       <button class="btn" id="skFit">Fit</button><button class="btn" id="skCancel">Cancel</button><button class="btn pri" id="skOk">Done</button></div>
     <div class="bd"><div class="seg" id="skTools" style="margin:0 0 8px;overflow-x:auto"></div><div class="skwrap"><canvas id="skc"></canvas>
-      <div class="pts"><p class="note" style="margin-top:0">Line: tap corner after corner, tap the first corner to close. Rectangle and Circle: two taps. Fillet: tap a corner. Dimension: tap a line or circle and type the size. Drag corners to move them; drag empty space to pan; scroll or pinch to zoom. Keys: L R C F D S, Esc, Delete, Ctrl+Z.</p>
+      <div class="pts"><p class="note" style="margin-top:0">Pick a tool and tap to draw. Tap a line, corner or circle with Select to edit it. Drag corners to move them; drag empty space to pan; pinch or scroll to zoom. Dimension: tap a line or circle and type the size.</p>
         <div style="display:flex;gap:6px;margin:8px 0;flex-wrap:wrap"><button class="btn" id="skDel">Delete point</button><button class="btn" id="skClear">Clear</button><button class="btn" id="skImg">Trace image</button></div>
         <div id="skImgSet" style="display:none"><div class="f"><label for="skImgW">Image width (mm)</label><input id="skImgW" inputmode="decimal" value="100"></div><div class="f"><label for="skImgO">Image opacity</label><input id="skImgO" type="range" min="10" max="100" value="50"></div><p class="note">Set the real width of the drawing shown in the image so the trace comes out to scale. Images are not saved with the project.</p></div>
         <div id="skPts"></div></div></div></div>

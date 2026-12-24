@@ -30,6 +30,10 @@ self.onmessage = async e => {
     const x = await exactEngine(); const t0 = performance.now(); const need = d => (d.features || []).some(f => f.type === 'stl' && !f.off);
     if (kind === 'hello') { self.postMessage({ id, engine: x ? 'exact' : 'mesh', why }); return; }
     if (kind === 'interfere') { if (x && !items.some(i => need(i.doc))) self.postMessage({ id, pairs: x.X.interfere(items, fits) }); else { const m = await meshEngine(); self.postMessage({ id, pairs: m.interfere(m.W, items, fits), approx: true }); } return; }
+    if (kind === 'probe') { self.postMessage({ id, hit: x && !need(doc) ? x.X.probe(doc, opts, e.data.q, e.data.tol) : null }); return; }
+    if (kind === 'measure') { self.postMessage({ id, ...x.X.measure(e.data.picks, fits) }); return; }
+    if (kind === 'faceRef') { self.postMessage({ id, face: x && !need(doc) ? x.X.faceRef(doc, e.data.meshes, e.data.pick, fits) : null, unavailable: !x || need(doc) }); return; }
+    if (kind === 'project') { if (!x || items.some(i => need(i.doc))) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.project(items, e.data.views, fits) }); return; }
     if (kind === 'exportStep') { if (!x) throw new Error('STEP needs the exact engine, which this browser cannot run'); self.postMessage({ id, text: x.X.exportStep(items, e.data.name, fits) }); return; }
     if (kind === 'importStep') { if (!x) { self.postMessage({ id, unavailable: true }); return; } const s = x.X.importStep(e.data.buffer); self.postMessage({ id, solids: s }, [...new Set(s.map(q => q.bytes.buffer))]); return; }
     let out; if (x && !need(doc)) out = x.X.build(doc, opts); else { const m = await meshEngine(); out = m.build(m.W, doc, opts); out.engine = 'mesh'; }

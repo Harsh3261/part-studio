@@ -212,21 +212,31 @@ export function composeSheet(objs, meta) {
     }
   }
   // centre marks and hole callouts on the top view
-  if (v.top && meta.holes?.length) {
+  if (v.top && (meta.holes?.length || meta.taps?.some(t => t.taper))) { meta.holes = meta.holes || [];
     const ty = yBase - gap - tp.h * S; const map = (X, Y) => [x0 + (X - tb.x0) * S, ty + (tb.y1 - Y) * S];
-    const sig = h => h.steps.map(s => s.d.toFixed(3) + '/' + (s.z1 - s.z0).toFixed(3)).join(';');
+    { // which hole feature made each hole: by position first, then by diameter if only one answer fits
+      const T = meta.taps || [], near = (t, h) => Math.hypot(t.x - h.x, t.y - h.y) < 0.05 && Math.abs(t.nz) > 0.999, dm = (t, h) => h.steps.some(s => Math.abs(s.d - t.d) < 0.06);
+      for (const h of meta.holes) { const a = T.find(t => t.x != null && near(t, h) && (t.taper || dm(t, h))); if (a) { h.spec = a; continue; } const c = T.filter(t => dm({ d: t.d }, { steps: [h.steps.reduce((p, q) => (p.d < q.d ? p : q))] })); h.spec = c.length && c.every(t => t.name === c[0].name && t.dep === c[0].dep && (t.sink?.cd === c[0].sink?.cd)) && (c[0].name || c[0].sink) ? c[0] : null; }
+      for (const t of T) if (t.taper && t.x != null && Math.abs(t.nz) > 0.999 && !meta.holes.some(h => near(t, h))) meta.holes.push({ x: t.x, y: t.y, thru: false, steps: [{ d: t.d, z0: t.z - 1, z1: t.z }], spec: t });
+    }
+    const sig = h => (h.spec?.name || '') + (h.spec?.sink ? 'V' : '') + h.steps.map(s => s.d.toFixed(3) + '/' + (s.z1 - s.z0).toFixed(3)).join(';');
     const groups = new Map(); for (const h of meta.holes) { const k = sig(h); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
     for (const h of meta.holes) { const [cx, cy] = map(h.x, h.y); const R = Math.max(...h.steps.map(s => s.d)) / 2 * S + 2; ops.push({ t: 'line', x1: cx - R, y1: cy, x2: cx + R, y2: cy, w: 0.18, dash: '4 1 1 1' }, { t: 'line', x1: cx, y1: cy - R, x2: cx, y2: cy + R, w: 0.18, dash: '4 1 1 1' }); }
-    let k = 0; const zMin = meta.bbz[0], zMax = meta.bbz[1]; const tx0 = x0 + tp.w * S + 12;
+    const tx0 = x0 + tp.w * S + 12, tags = [];
     for (const hs of groups.values()) {
-      const h = hs[0]; const main = h.steps.reduce((a, b) => (a.d < b.d ? a : b)); const lines = [];
+      const h = hs.reduce((a, b) => (b.x > a.x + 1e-6 || (Math.abs(b.x - a.x) < 1e-6 && b.y > a.y) ? b : a)); const main = h.steps.reduce((a, b) => (a.d < b.d ? a : b)); const lines = [];
       const lo = Math.min(...h.steps.map(s => s.z0)), hi = Math.max(...h.steps.map(s => s.z1)), thru = h.thru, near = h.steps.filter(s => Math.abs(s.d - main.d) < 0.02), mz = [Math.min(...near.map(s => s.z0)), Math.max(...near.map(s => s.z1))];
-      const tp = (meta.taps || []).find(t => Math.abs(t.d - main.d) < 0.06), nx = hs.length > 1 ? hs.length + '× ' : '', dr = `Ø${f1(tp ? tp.d : main.d)} ${thru ? 'THRU' : '↧ ' + f1(mz[1] - mz[0])}`; if (tp) lines.push(nx + tp.name + (tp.dep ? ' ↧ ' + f1(tp.dep) : thru ? ' THRU' : ''), dr); else lines.push(nx + dr);
-      for (const s of h.steps) if (s.d > main.d + 0.02 && (s.z1 >= hi - 0.05 || s.z0 <= lo + 0.05)) lines.push(`⌴ Ø${f1(s.d)} ↧ ${f1(s.z1 - s.z0)}`);
-      const [cx, cy] = map(h.x, h.y); const R = main.d / 2 * S; const ly = ty + 4 + k * 12; const ax = cx + R * 0.71, ay = cy - R * 0.71;
-      ops.push({ t: 'line', x1: ax, y1: ay, x2: tx0 - 1, y2: ly, w: 0.2 }, { t: 'line', x1: tx0 - 1, y1: ly, x2: tx0 + 2, y2: ly, w: 0.2 }, { t: 'arrow', x: ax, y: ay, dx: (tx0 - ax) / Math.hypot(tx0 - ax, ly - ay), dy: (ly - ay) / Math.hypot(tx0 - ax, ly - ay) });
-      lines.forEach((t, i) => ops.push({ t: 'text', x: tx0 + 3, y: ly + 1.2 + i * 4.2, s: 3, txt: t }));
-      k += lines.length > 1 ? 1.4 : 1;
+      const tp = h.spec, nx = hs.length > 1 ? hs.length + '× ' : '', dr = `Ø${f1(tp && !tp.port ? tp.d : main.d)} ${thru ? 'THRU' : '↧ ' + f1(mz[1] - mz[0])}`;
+      if (tp?.name) { lines.push(nx + tp.name + (tp.dep ? ' ↧ ' + f1(tp.dep) : tp.taper ? '' : thru ? ' THRU' : tp.bare ? ' ↧ ' + f1(mz[1] - mz[0]) : '')); if (!tp.bare && !tp.taper && !tp.port) lines.push(dr); } else lines.push(nx + dr); if (tp?.sink) lines.push(`⌵ Ø${f1(tp.sink.cd)} × ${tp.sink.ang}°`);
+      if (!tp?.port) for (const s of h.steps) if (s.d > main.d + 0.02 && (s.z1 >= hi - 0.05 || s.z0 <= lo + 0.05)) lines.push(`⌴ Ø${f1(s.d)} ↧ ${f1(s.z1 - s.z0)}`);
+      const [cx, cy] = map(h.x, h.y); tags.push({ cx, cy, R: main.d / 2 * S, lines, h: lines.length * 4.2 + 2.6 });
+    }
+    // one column beside the view, top hole first, kept above the view below. Leaders then cross as little as they can
+    tags.sort((a, b) => (a.cy - ty) / (tx0 - a.cx) - (b.cy - ty) / (tx0 - b.cx) || b.cx - a.cx); const sum = tags.reduce((q, t) => q + t.h, 0), room = yBase - 9 - 20, sq = Math.min(1, room / sum), H = sum * sq, top = Math.max(20, Math.min(yBase - 9 - H, ty + tp.h * S / 2 - H / 2)), fs = sq < 1 ? Math.max(2.2, 3 * sq) : 3; let y = top;
+    for (const t of tags) {
+      const ly = y + 2.4; y += t.h * sq; const l = Math.hypot(tx0 - 1 - t.cx, ly - t.cy) || 1, dx = (tx0 - 1 - t.cx) / l, dy = (ly - t.cy) / l, ax = t.cx + dx * t.R, ay = t.cy + dy * t.R;
+      ops.push({ t: 'line', x1: ax, y1: ay, x2: tx0 - 1, y2: ly, w: 0.2 }, { t: 'line', x1: tx0 - 1, y1: ly, x2: tx0 + 2, y2: ly, w: 0.2 }, { t: 'arrow', x: ax, y: ay, dx, dy });
+      t.lines.forEach((q, i) => ops.push({ t: 'text', x: tx0 + 3, y: ly + 1.2 + i * 4.2 * sq, s: fs, txt: q }));
     }
   }
   // dimensions placed by hand, and detail views

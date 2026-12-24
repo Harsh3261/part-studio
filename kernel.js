@@ -249,6 +249,7 @@ function toolFor(W, f, ev, env) {
       return cs.revolve(0, ang);
     }
     case 'hole': {
+      if (!['simple', 'cbore', 'csink', 'tap'].includes(p.kind || 'simple') || ['next', 'vertex', 'to', 'offset'].includes(p.end) || (p.end === 'all' && String(p.depth ?? '').trim() !== '') || p.more || p.tip || p.ns || p.hc || (p.std !== 'custom' && !SCREWS[p.std]) || (p.kind === 'tap' && !TAP[p.tsize || 'M6'])) throw new Error('This hole needs the exact engine. It cannot be used in a part that contains an imported mesh');
       const s0 = SCREWS[p.std]; const ku = 1 / env.u;
       const scr = s0 ? { clr: s0.clr * ku, head: s0.head * ku, headH: s0.headH * ku, csk: s0.csk * ku } : null;
       const comp = (env.holeComp || 0) * ku;
@@ -270,7 +271,7 @@ function toolFor(W, f, ev, env) {
       return m;
     }
     case 'thread': {
-      if (f.p.form === 'trap') throw new Error('Trapezoidal threads need the exact engine');
+      if (f.p.form === 'trap' || !(f.p.size === 'custom' || !f.p.size || f.p.size in COARSE || f.p.size in UNC)) throw new Error('This thread needs the exact engine');
       const size = p.size || 'M6'; const ku = 1 / env.u;
       const un = UNC[size];
       const D = size === 'custom' ? ev(p.d, 'Major Ø') : un ? un[0] * ku : parseFloat(size.slice(1)) * ku;
@@ -423,7 +424,7 @@ export function build(W, doc, opts = {}) {
     };
     try {
       const p = f.p || {};
-      if (p.on || (p.end && p.end !== 'blind') || p.thin || p.flip) throw new Error('Working on faces, end options and thin walls need the exact engine. They cannot be used in a part that contains an imported mesh');
+      if (p.on || (p.end && !['blind', 'mid'].includes(p.end)) || p.thin || p.flip || p.d2 || p.draft || (p.from && p.from !== 'plane')) throw new Error('Working on faces, end options and thin walls need the exact engine. They cannot be used in a part that contains an imported mesh');
       if (f.type === 'stl') {
         const mesh = (opts.meshes || {})[f.id];
         if (!mesh) throw new Error('Imported mesh is missing; import the STL again');

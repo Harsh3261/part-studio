@@ -1,7 +1,7 @@
-// Millimetres and inches. Switching units rewrites the numbers so the part keeps its real size, the way SolidWorks does.
+// Millimetres and inches. Switching units rewrites the numbers so the part keeps its real size.
 const LEN = {
-  box: 'w d h r', cylinder: 'd h d2', sphere: 'd', tube: 'od id h', extrude: 'h thin', plane: 'off', sweep: 'pr br cd pitch ch', loft: 'h w2 h2 d2 r2 ox oy',
-  insert: 'd depth lead', hole: 'tdep d depth cbd cbh csd', thread: 'd pitch len clr', rib: 't x1 y1 x2 y2', fillet: 'r r2', chamfer: 'r', shell: 't', round: 'r', planecut: 'off',
+  box: 'w d h r', cylinder: 'd h d2', sphere: 'd', tube: 'od id h', extrude: 'h thin h2 toff toff2 fo', plane: 'off', sweep: 'pr br cd pitch ch', loft: 'h w2 h2 d2 r2 ox oy',
+  insert: 'd depth lead', hole: 'tdep d depth cbd cbh csd sl ns hc toff sfd pass', thread: 'd pitch len clr', rib: 't x1 y1 x2 y2', fillet: 'r r2', chamfer: 'r', shell: 't', round: 'r', planecut: 'off',
   lpattern: 'dx dy dz ex ey', cpattern: 'cx cy', mirror: 'off'
 };
 const SKL = ['w', 'h', 'd', 'fillet', 'th', 'fo'], DIMS = ['len', 'dia', 'dist', 'dx', 'dy'], PLAIN = /^[-+]?(\d+\.?\d*|\.\d+)$/;
@@ -18,7 +18,7 @@ export function convertDoc(doc, to, nice) {
   const ent = e => { const q = { ...e }; if (e.pts) q.pts = e.pts.map(p => [n(p[0]), n(p[1]), n(p[2] || 0), ...p.slice(3)]); if (e.c) { q.c = pt3(e.c); q.d = n(e.d); } if (e.link) q.link = { ...e.link, off: (e.link.off || 0) * k, eb: e.link.eb.map(p => p.map(v => v * k)), bb: e.link.bb.map(p => p.map(v => v * k)), g: ent(e.link.g) }; return q; };
   for (const f of doc.features) {
     const p = f.p; for (const key of lengthKeys(f.type)) if (p[key] !== undefined) p[key] = ex(p[key]);
-    if (f.type === 'sweep' && p.pts) p.pts = list(p.pts); if (p.picks) p.picks = p.picks.map(ref); if (p.on?.face) p.on = { ...p.on, face: ref(p.on.face) }; if (p.to) p.to = ref(p.to); if (p.skip) p.skip = p.skip;
+    if (f.type === 'sweep' && p.pts) p.pts = list(p.pts); if (p.picks) p.picks = p.picks.map(ref); if (p.on?.face) p.on = { ...p.on, face: ref(p.on.face) }; for (const k of ['to', 'to2', 'vtx', 'vtx2', 'fpick']) if (p[k]) p[k] = ref(p[k]); if (f.type === 'hole' && p.more) p.more = list(p.more);
     const s = f.sk; if (s) { for (const key of SKL) if (s[key] !== undefined && key !== 'fo' || s[key]) s[key] = ex(s[key]); if (s.cutouts) s.cutouts = list(s.cutouts); if (s.ents) s.ents = s.ents.map(ent); if (s.loops) s.loops = s.loops.map(l => l.map(p => [n(p[0]), n(p[1]), ...p.slice(2)])); if (s.pts) s.pts = s.pts.map(p => [n(p[0]), n(p[1]), ...p.slice(2)]);
       if (s.cons) s.cons = s.cons.map(c => ({ ...c, ...(DIMS.includes(c.t) ? { v: ex(c.v) } : {}), ...(c.t === 'fix' ? { x: c.x * k, y: c.y * k } : {}) })); }
   }

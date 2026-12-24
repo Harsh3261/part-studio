@@ -1,0 +1,1985 @@
+{
+ "AISI 1018": {
+  "group": "Steel",
+  "density": 7.87,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AMES-D",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "AMES-D",
+    "ALSPI"
+   ]
+  },
+  "note": "density: AIMS prints 7.87 in one table and 7.85 in another",
+  "strength": {
+   "grade": "1018",
+   "condition": "Cold drawn",
+   "yield": 372,
+   "tensile": 441,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "SAE J403 chemistry — no mechanical spec for bar"
+  }
+ },
+ "AISI 1020": {
+  "group": "Steel",
+  "density": 7.87,
+  "E": 200,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AMES-D",
+   "ONSH",
+   "MECH",
+   "AMES-E"
+  ],
+  "pairs": {
+   "density": [
+    "AMES-D",
+    "ONSH"
+   ],
+   "E": [
+    "MECH",
+    "AMES-E"
+   ]
+  },
+  "note": "E: second source is a class-level row",
+  "strength": {
+   "grade": "1020",
+   "condition": "Cold drawn",
+   "yield": 352,
+   "tensile": 421,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "SAE J403 chemistry — no mechanical spec for bar"
+  }
+ },
+ "AISI 1026": {
+  "group": "Steel",
+  "density": null,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [],
+  "pairs": {},
+  "note": "",
+  "strength": {
+   "grade": "A513 DOM 1026",
+   "condition": "Stress relieved",
+   "yield": 448,
+   "tensile": 517,
+   "basis": "min-spec",
+   "st": "SPEC",
+   "spec": "ASTM A513 Type 5 (DOM)"
+  }
+ },
+ "AISI 1045": {
+  "group": "Steel",
+  "density": null,
+  "E": 200,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "MECH",
+   "AMES-E"
+  ],
+  "pairs": {
+   "E": [
+    "MECH",
+    "AMES-E"
+   ]
+  },
+  "note": "E: second source is a class-level row",
+  "strength": {
+   "grade": "1045",
+   "condition": "Cold drawn",
+   "yield": 531,
+   "tensile": 628,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "SAE J403 chemistry — no mechanical spec for bar"
+  }
+ },
+ "AISI 4130": {
+  "group": "Steel",
+  "density": 7.85,
+  "E": 200,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AMES-D",
+   "ONSH",
+   "MECH",
+   "AMES-E"
+  ],
+  "pairs": {
+   "density": [
+    "AMES-D",
+    "ONSH"
+   ],
+   "E": [
+    "MECH",
+    "AMES-E"
+   ]
+  },
+  "note": "density: MechaniCalc is within one unit of its last digit; E: second source is a class-level row",
+  "strength": {
+   "grade": "4130",
+   "condition": "Normalized 870 °C (1600 °F) — handbook",
+   "yield": 435,
+   "tensile": 670,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "SAE J404 chemistry — no mechanical spec for bar"
+  }
+ },
+ "AISI 4140": {
+  "group": "Steel",
+  "density": 7.85,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AMES-D",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "AMES-D",
+    "ALSPI"
+   ]
+  },
+  "note": "",
+  "strength": {
+   "grade": "4140",
+   "condition": "Q&T — quench from 845 °C, temper 540 °C (1000 °F)",
+   "yield": 903,
+   "tensile": 1055,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "SAE J404 chemistry — no mechanical spec for bar"
+  }
+ },
+ "AISI 4340": {
+  "group": "Steel",
+  "density": 7.85,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AMES-D",
+   "ONSH"
+  ],
+  "pairs": {
+   "density": [
+    "AMES-D",
+    "ONSH"
+   ]
+  },
+  "note": "",
+  "strength": {
+   "grade": "4340",
+   "condition": "Q&T — oil quench from 800 °C, temper 540 °C (1000 °F)",
+   "yield": 1145,
+   "tensile": 1207,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "SAE J404 chemistry — no mechanical spec for bar"
+  }
+ },
+ "12L14": {
+  "group": "Steel",
+  "density": null,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [],
+  "pairs": {},
+  "note": "",
+  "strength": {
+   "grade": "12L14",
+   "condition": "Cold drawn",
+   "yield": 414,
+   "tensile": 538,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "SAE J403 chemistry (leaded)"
+  }
+ },
+ "ASTM A36": {
+  "group": "Steel",
+  "density": 7.85,
+  "E": 200,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AMES-D",
+   "ALSPI",
+   "MECH",
+   "ONSH"
+  ],
+  "pairs": {
+   "density": [
+    "AMES-D",
+    "ALSPI"
+   ],
+   "E": [
+    "MECH",
+    "ONSH"
+   ]
+  },
+  "note": "",
+  "strength": {
+   "grade": "A36",
+   "condition": "As rolled",
+   "yield": 250,
+   "tensile": "400–550",
+   "basis": "min-spec",
+   "st": "SPEC",
+   "spec": "ASTM A36/A36M-19"
+  }
+ },
+ "S355": {
+  "group": "Steel",
+  "density": 7.85,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "EC3",
+   "AIMS"
+  ],
+  "pairs": {
+   "density": [
+    "EC3",
+    "AIMS"
+   ]
+  },
+  "note": "density: second source is an unsourced distributor chart",
+  "strength": {
+   "grade": "S355J2",
+   "condition": "As rolled (+AR) or +N, t ≤16 mm",
+   "yield": 355,
+   "tensile": "470–630",
+   "basis": "min-spec ReH (t ≤16 mm)",
+   "st": "SPEC",
+   "spec": "EN 10025-2 (hot-rolled structural steel)"
+  }
+ },
+ "303": {
+  "group": "Stainless",
+  "density": 7.9,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "EUROINOX",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "EUROINOX",
+    "ALSPI"
+   ]
+  },
+  "note": "density: Onshape's 8.00 is outside rounding",
+  "strength": {
+   "grade": "303",
+   "condition": "Annealed (Condition A)",
+   "yield": null,
+   "tensile": null,
+   "basis": "n/a — A582 sets hardness only",
+   "st": "SPEC",
+   "spec": "ASTM A582 (free-machining bar)"
+  }
+ },
+ "304": {
+  "group": "Stainless",
+  "density": null,
+  "E": null,
+  "nu": 0.29,
+  "cte": null,
+  "src": [
+   "MECH",
+   "ONSH"
+  ],
+  "pairs": {
+   "nu": [
+    "MECH",
+    "ONSH"
+   ]
+  },
+  "note": "",
+  "strength": {
+   "grade": "304",
+   "condition": "Annealed (Condition A) — hot-finished bar",
+   "yield": 205,
+   "tensile": 515,
+   "basis": "min-spec (0.2% offset)",
+   "st": "SPEC",
+   "spec": "ASTM A276 (bar)"
+  }
+ },
+ "316": {
+  "group": "Stainless",
+  "density": 8.0,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "EUROINOX",
+   "AMES-D"
+  ],
+  "pairs": {
+   "density": [
+    "EUROINOX",
+    "AMES-D"
+   ]
+  },
+  "note": "density: all readings agree",
+  "strength": {
+   "grade": "316",
+   "condition": "Annealed (Condition A) — hot-finished bar",
+   "yield": 205,
+   "tensile": 515,
+   "basis": "min-spec (0.2% offset)",
+   "st": "SPEC",
+   "spec": "ASTM A276 (bar)"
+  }
+ },
+ "410": {
+  "group": "Stainless",
+  "density": 7.7,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "EUROINOX",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "EUROINOX",
+    "ALSPI"
+   ]
+  },
+  "note": "density: MechaniCalc is 0.1 higher",
+  "strength": {
+   "grade": "410",
+   "condition": "Annealed (Condition A) — hot-finished bar",
+   "yield": 275,
+   "tensile": 480,
+   "basis": "min-spec (0.2% offset)",
+   "st": "SPEC",
+   "spec": "ASTM A276 (bar)"
+  }
+ },
+ "416": {
+  "group": "Stainless",
+  "density": 7.7,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "EUROINOX",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "EUROINOX",
+    "ALSPI"
+   ]
+  },
+  "note": "density: Onshape is 0.1 higher",
+  "strength": {
+   "grade": "416",
+   "condition": "Annealed (Condition A)",
+   "yield": null,
+   "tensile": null,
+   "basis": "n/a — A582 sets hardness only",
+   "st": "SPEC",
+   "spec": "ASTM A582 (free-machining bar)"
+  }
+ },
+ "17-4 PH": {
+  "group": "Stainless",
+  "density": 7.8,
+  "E": null,
+  "nu": 0.27,
+  "cte": 10.9,
+  "src": [
+   "EUROINOX",
+   "AMES-D",
+   "MECH",
+   "ONSH",
+   "BSSA"
+  ],
+  "pairs": {
+   "density": [
+    "EUROINOX",
+    "AMES-D"
+   ],
+   "nu": [
+    "MECH",
+    "ONSH"
+   ],
+   "cte": [
+    "BSSA",
+    "EUROINOX"
+   ]
+  },
+  "note": "cte: aged condition can differ slightly",
+  "strength": {
+   "grade": "17-4 PH",
+   "condition": "Aged H900 (480 °C / 900 °F, 1 h)",
+   "yield": 1172,
+   "tensile": 1310,
+   "basis": "min-spec",
+   "st": "SPEC",
+   "spec": "ASTM A564"
+  }
+ },
+ "ASTM A48 Class 30 grey iron": {
+  "group": "Cast iron",
+  "density": null,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [],
+  "pairs": {},
+  "note": "",
+  "strength": null
+ },
+ "ASTM A536 65-45-12 ductile iron": {
+  "group": "Cast iron",
+  "density": 7.09,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "MECH",
+   "ONSH"
+  ],
+  "pairs": {
+   "density": [
+    "MECH",
+    "ONSH"
+   ]
+  },
+  "note": "density: WEAK: both equal 0.256 lb/in3 exactly, so they may share an origin",
+  "strength": {
+   "grade": "65-45-12",
+   "condition": "As supplied (ferritic-pearlitic; subcritical anneal optional)",
+   "yield": 310,
+   "tensile": 448,
+   "basis": "min-spec",
+   "st": "MFR",
+   "spec": "ASTM A536 — grade designation = minimums"
+  }
+ },
+ "6061-T6": {
+  "group": "Aluminium",
+  "density": 2.7,
+  "E": 68.9,
+  "nu": 0.33,
+  "cte": null,
+  "src": [
+   "NIST-AL",
+   "ALSPI",
+   "ONSH",
+   "MECH"
+  ],
+  "pairs": {
+   "density": [
+    "NIST-AL",
+    "ALSPI"
+   ],
+   "E": [
+    "NIST-AL",
+    "ONSH"
+   ],
+   "nu": [
+    "NIST-AL",
+    "MECH"
+   ]
+  },
+  "note": "",
+  "strength": {
+   "grade": "6061",
+   "condition": "T6 / T651 — sheet 0.021–0.249 in band",
+   "yield": 241,
+   "tensile": 290,
+   "basis": "min-spec",
+   "st": "SPEC",
+   "spec": "ASTM B209 (sheet/plate)"
+  }
+ },
+ "6082-T6": {
+  "group": "Aluminium",
+  "density": null,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [],
+  "pairs": {},
+  "note": "",
+  "strength": {
+   "grade": "6082",
+   "condition": "T6 — bar 20 < D ≤ 150 mm",
+   "yield": 260,
+   "tensile": 310,
+   "basis": "min-spec (Rp0.2)",
+   "st": "SPEC",
+   "spec": "EN 755-2 (extrusions)"
+  }
+ },
+ "5083": {
+  "group": "Aluminium",
+  "density": 2.66,
+  "E": null,
+  "nu": 0.33,
+  "cte": null,
+  "src": [
+   "ALSPI",
+   "MECH",
+   "EFUNDA"
+  ],
+  "pairs": {
+   "density": [
+    "ALSPI",
+    "MECH"
+   ],
+   "nu": [
+    "MECH",
+    "EFUNDA"
+   ]
+  },
+  "note": "nu: second source is a class-level value",
+  "strength": null
+ },
+ "7075-T6": {
+  "group": "Aluminium",
+  "density": 2.8,
+  "E": 71.0,
+  "nu": 0.33,
+  "cte": null,
+  "src": [
+   "NIST-AL",
+   "ALSPI",
+   "MECH"
+  ],
+  "pairs": {
+   "density": [
+    "NIST-AL",
+    "ALSPI"
+   ],
+   "E": [
+    "NIST-AL",
+    "MECH"
+   ],
+   "nu": [
+    "NIST-AL",
+    "MECH"
+   ]
+  },
+  "note": "",
+  "strength": {
+   "grade": "7075",
+   "condition": "T6 — bare sheet 0.040–0.125 in band",
+   "yield": 469,
+   "tensile": 538,
+   "basis": "min-spec",
+   "st": "SPEC",
+   "spec": "ASTM B209 (sheet)"
+  }
+ },
+ "2024-T3": {
+  "group": "Aluminium",
+  "density": 2.77,
+  "E": 72.4,
+  "nu": 0.33,
+  "cte": null,
+  "src": [
+   "NIST-AL",
+   "MECH"
+  ],
+  "pairs": {
+   "density": [
+    "NIST-AL",
+    "MECH"
+   ],
+   "E": [
+    "NIST-AL",
+    "MECH"
+   ],
+   "nu": [
+    "NIST-AL",
+    "MECH"
+   ]
+  },
+  "note": "E: all readings agree",
+  "strength": {
+   "grade": "2024",
+   "condition": "T3 (solution treated, cold worked, naturally aged)",
+   "yield": 345,
+   "tensile": 483,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "ASTM B209 basis (typical quoted)"
+  }
+ },
+ "A356-T6": {
+  "group": "Aluminium",
+  "density": 2.68,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AIMS",
+   "ONSH"
+  ],
+  "pairs": {
+   "density": [
+    "AIMS",
+    "ONSH"
+   ]
+  },
+  "note": "density: only AIMS names A356; the others are 356 family rows",
+  "strength": {
+   "grade": "A356.0",
+   "condition": "T6 (solution heat treated, artificially aged) — separately cast test bars",
+   "yield": 165,
+   "tensile": 235,
+   "basis": "min-spec",
+   "st": "SPEC",
+   "spec": "ASTM B26 (sand castings)"
+  }
+ },
+ "C36000 brass": {
+  "group": "Copper alloy",
+  "density": 8.49,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "ALSPI",
+   "AIMS"
+  ],
+  "pairs": {
+   "density": [
+    "ALSPI",
+    "AIMS"
+   ]
+  },
+  "note": "",
+  "strength": {
+   "grade": "C36000",
+   "condition": "H02 half-hard — rod over ½ to 1 in",
+   "yield": 172,
+   "tensile": 379,
+   "basis": "min-spec (0.5% extension under load)",
+   "st": "SPEC",
+   "spec": "ASTM B16 (rod/bar)"
+  }
+ },
+ "C93200 bronze": {
+  "group": "Copper alloy",
+  "density": 8.91,
+  "E": 100,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "CDA-7014",
+   "ALSPI",
+   "AMES-E"
+  ],
+  "pairs": {
+   "density": [
+    "CDA-7014",
+    "ALSPI"
+   ],
+   "E": [
+    "CDA-7014",
+    "AMES-E"
+   ]
+  },
+  "note": "density: WEAK: identical figures, the list may derive from CDA data; E: WEAK: identical figures, may derive from CDA data",
+  "strength": {
+   "grade": "C93200",
+   "condition": "As cast",
+   "yield": 138,
+   "tensile": 241,
+   "basis": "min-spec (0.5% extension under load)",
+   "st": "SPEC",
+   "spec": "ASTM B505 (continuous castings)"
+  }
+ },
+ "C95400 aluminium bronze": {
+  "group": "Copper alloy",
+  "density": 7.45,
+  "E": 107,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "CDA-7014",
+   "ALSPI",
+   "MECH"
+  ],
+  "pairs": {
+   "density": [
+    "CDA-7014",
+    "ALSPI"
+   ],
+   "E": [
+    "CDA-7014",
+    "MECH"
+   ]
+  },
+  "note": "density: WEAK: identical figures, the list may derive from CDA data. MakeItFrom's 8.2 and AIMS's 7.65 disagree with CDA; E: WEAK: second row does not name C95400",
+  "strength": {
+   "grade": "C95400",
+   "condition": "As cast",
+   "yield": 221,
+   "tensile": 586,
+   "basis": "min-spec (0.5% extension under load)",
+   "st": "SPEC",
+   "spec": "ASTM B505 (continuous castings)"
+  }
+ },
+ "C11000 copper": {
+  "group": "Copper alloy",
+  "density": 8.91,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "CDA-C110",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "CDA-C110",
+    "ALSPI"
+   ]
+  },
+  "note": "density: the other two readings sit at the ends of CDA's own printed range",
+  "strength": {
+   "grade": "C11000",
+   "condition": "H02 half-hard",
+   "yield": 276,
+   "tensile": 310,
+   "basis": "typical",
+   "st": "TYP",
+   "spec": "ASTM B152 (sheet/strip/plate) — typicals only"
+  }
+ },
+ "Ti-6Al-4V": {
+  "group": "Titanium",
+  "density": 4.43,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "ALSPI",
+   "MECH"
+  ],
+  "pairs": {
+   "density": [
+    "ALSPI",
+    "MECH"
+   ]
+  },
+  "note": "density: all readings agree",
+  "strength": null
+ },
+ "PTFE": {
+  "group": "Plastic",
+  "density": 2.16,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "ALSPI",
+   "PIED"
+  ],
+  "pairs": {
+   "density": [
+    "ALSPI",
+    "PIED"
+   ]
+  },
+  "note": "density: typical; two other tables print 2.20 (1.9% higher)",
+  "strength": null
+ },
+ "Acetal copolymer (POM-C)": {
+  "group": "Plastic",
+  "density": 1.41,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AIMS",
+   "PIED"
+  ],
+  "pairs": {
+   "density": [
+    "AIMS",
+    "PIED"
+   ]
+  },
+  "note": "density: WEAK: neither row names the copolymer; Piedmont's flexural modulus matches Curbell's homopolymer figure",
+  "strength": null
+ },
+ "Nylon 6/6": {
+  "group": "Plastic",
+  "density": 1.14,
+  "E": 3.3,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AIMS",
+   "PIED",
+   "PROPLAS"
+  ],
+  "pairs": {
+   "density": [
+    "AIMS",
+    "PIED"
+   ],
+   "E": [
+    "PROPLAS",
+    "PIED"
+   ]
+  },
+  "note": "density: typical; E: spread 11%; moisture condition not stated by any source",
+  "strength": null
+ },
+ "PEEK": {
+  "group": "Plastic",
+  "density": 1.32,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AIMS",
+   "PIED"
+  ],
+  "pairs": {
+   "density": [
+    "AIMS",
+    "PIED"
+   ]
+  },
+  "note": "density: typical; all readings agree",
+  "strength": null
+ },
+ "Polycarbonate": {
+  "group": "Plastic",
+  "density": 1.2,
+  "E": 2.38,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "ALSPI",
+   "PIED",
+   "ONSH"
+  ],
+  "pairs": {
+   "density": [
+    "ALSPI",
+    "PIED"
+   ],
+   "E": [
+    "PIED",
+    "ONSH"
+   ]
+  },
+  "note": "density: typical; E: all readings within 2%",
+  "strength": null
+ },
+ "UHMW-PE": {
+  "group": "Plastic",
+  "density": 0.93,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AIMS",
+   "PIED"
+  ],
+  "pairs": {
+   "density": [
+    "AIMS",
+    "PIED"
+   ]
+  },
+  "note": "density: typical",
+  "strength": null
+ },
+ "ABS moulded": {
+  "group": "Plastic",
+  "density": 1.05,
+  "E": 2.31,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AIMS",
+   "ONSH",
+   "ETB-TP"
+  ],
+  "pairs": {
+   "density": [
+    "AIMS",
+    "ONSH"
+   ],
+   "E": [
+    "ONSH",
+    "ETB-TP"
+   ]
+  },
+  "note": "density: typical; no source says 'moulded'; E: spread 14.5%, just inside the 15% limit",
+  "strength": null
+ },
+ "PMMA acrylic": {
+  "group": "Plastic",
+  "density": 1.19,
+  "E": 2.76,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "PIED",
+   "AIMS",
+   "ONSH"
+  ],
+  "pairs": {
+   "density": [
+    "PIED",
+    "AIMS"
+   ],
+   "E": [
+    "PIED",
+    "ONSH"
+   ]
+  },
+  "note": "density: typical; E: spread 6%",
+  "strength": null
+ },
+ "HDPE": {
+  "group": "Plastic",
+  "density": 0.95,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "AIMS",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "AIMS",
+    "ALSPI"
+   ]
+  },
+  "note": "density: typical",
+  "strength": null
+ },
+ "NBR 70 Shore A": {
+  "group": "Rubber",
+  "density": null,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [],
+  "pairs": {},
+  "note": "",
+  "strength": null
+ },
+ "FKM 75 Shore A": {
+  "group": "Rubber",
+  "density": 1.81,
+  "E": null,
+  "nu": null,
+  "cte": null,
+  "src": [
+   "ONSH",
+   "ALSPI"
+  ],
+  "pairs": {
+   "density": [
+    "ONSH",
+    "ALSPI"
+   ]
+  },
+  "note": "density: WEAK: typical FKM; neither source states 75 Shore A or a compound",
+  "strength": null
+ },
+ "blank": [
+  {
+   "material": "AISI 1018",
+   "property": "E",
+   "reason": "only a class-level row found, nothing for 1018 itself",
+   "readings": [
+    "AMES-E: 200 GPa, row 'Carbon and Low Alloy Steel'"
+   ]
+  },
+  {
+   "material": "AISI 1018",
+   "property": "nu",
+   "reason": "no grade-specific source found",
+   "readings": []
+  },
+  {
+   "material": "AISI 1018",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "AISI 1020",
+   "property": "nu",
+   "reason": "sources disagree",
+   "readings": [
+    "MECH: 0.32",
+    "ONSH: 0.29"
+   ]
+  },
+  {
+   "material": "AISI 1020",
+   "property": "cte",
+   "reason": "second source gives values at a temperature, not a 20-100 C mean",
+   "readings": [
+    "AMES-CTE: 11.7e-6/K (0-100 C, annealed)",
+    "BALSEAL: 6.5e-6/F at 32 F, 7.11e-6/F at 200 F (= 11.7 and 12.8e-6/K)"
+   ]
+  },
+  {
+   "material": "AISI 1026",
+   "property": "density",
+   "reason": "only one source names 1026; the generic steel-bar figure differs by 0.02",
+   "readings": [
+    "ALSPI: 7.87 g/cm3",
+    "ALRO: 0.2836 lb/in3 (= 7.85 g/cm3), all steel bar"
+   ]
+  },
+  {
+   "material": "AISI 1026",
+   "property": "E",
+   "reason": "only a class-level row found",
+   "readings": [
+    "AMES-E: 200 GPa, row 'Carbon and Low Alloy Steel'"
+   ]
+  },
+  {
+   "material": "AISI 1026",
+   "property": "nu",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "AISI 1026",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "AISI 1045",
+   "property": "density",
+   "reason": "sources split between 7.84 and 7.87",
+   "readings": [
+    "AMES-D: 7.87 g/cm3",
+    "ALSPI: 7.84 g/cm3",
+    "MECH: 0.283 lb/in3 (= 7.83 g/cm3)",
+    "AIMS: 7.85 g/cm3"
+   ]
+  },
+  {
+   "material": "AISI 1045",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "MECH: 0.32"
+   ]
+  },
+  {
+   "material": "AISI 1045",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "AMES-CTE: 11.6e-6/K (0-100 C, annealed)"
+   ]
+  },
+  {
+   "material": "AISI 4130",
+   "property": "nu",
+   "reason": "sources disagree",
+   "readings": [
+    "MECH: 0.32",
+    "ONSH: 0.29"
+   ]
+  },
+  {
+   "material": "AISI 4130",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "AISI 4140",
+   "property": "E",
+   "reason": "sources disagree (205 against a class-level 200)",
+   "readings": [
+    "MECH: 29.7e6 psi (= 204.8 GPa)",
+    "AMES-E: 200 GPa, row 'Carbon and Low Alloy Steel'"
+   ]
+  },
+  {
+   "material": "AISI 4140",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "MECH: 0.32"
+   ]
+  },
+  {
+   "material": "AISI 4140",
+   "property": "cte",
+   "reason": "second source gives values at a temperature, not a 20-100 C mean",
+   "readings": [
+    "AMES-CTE: 12.3e-6/K (0-100 C, oil hardened and tempered)",
+    "BALSEAL: 6.8e-6/F at 32 F, 7.61e-6/F at 200 F (= 12.2 and 13.7e-6/K)"
+   ]
+  },
+  {
+   "material": "AISI 4340",
+   "property": "E",
+   "reason": "sources disagree",
+   "readings": [
+    "ONSH: 192 GPa",
+    "AMES-E: 200 GPa, row 'Carbon and Low Alloy Steel'"
+   ]
+  },
+  {
+   "material": "AISI 4340",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.29"
+   ]
+  },
+  {
+   "material": "AISI 4340",
+   "property": "cte",
+   "reason": "second source gives values at a temperature, not a 20-100 C mean",
+   "readings": [
+    "AMES-CTE: 12.3e-6/K (20-100 C, tempered at 600 C)",
+    "BALSEAL: 6.8e-6/F at 32 F, 7.61e-6/F at 200 F (= 12.2 and 13.7e-6/K)"
+   ]
+  },
+  {
+   "material": "12L14",
+   "property": "density",
+   "reason": "no source read that lists 12L14",
+   "readings": []
+  },
+  {
+   "material": "12L14",
+   "property": "E",
+   "reason": "only a class-level row found",
+   "readings": [
+    "AMES-E: 200 GPa, row 'Carbon and Low Alloy Steel'"
+   ]
+  },
+  {
+   "material": "12L14",
+   "property": "nu",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "12L14",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "ASTM A36",
+   "property": "nu",
+   "reason": "sources disagree",
+   "readings": [
+    "MECH: 0.3",
+    "ONSH: 0.26"
+   ]
+  },
+  {
+   "material": "ASTM A36",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "S355",
+   "property": "E",
+   "reason": "sources disagree (Eurocode design value 210 against a US class-level 200)",
+   "readings": [
+    "EC3: 210 GPa",
+    "AMES-E: 200 GPa, row 'Carbon and Low Alloy Steel'"
+   ]
+  },
+  {
+   "material": "S355",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "EC3: 0.3"
+   ]
+  },
+  {
+   "material": "S355",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "EC3: 12e-6/K (EN 1993-1-1 design value)"
+   ]
+  },
+  {
+   "material": "303",
+   "property": "E",
+   "reason": "EN 10088-1 and US figures disagree",
+   "readings": [
+    "EUROINOX: 200 GPa",
+    "ONSH: 193 GPa",
+    "AMES-E: 193 GPa, row 'Stainless Steel'"
+   ]
+  },
+  {
+   "material": "303",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.25"
+   ]
+  },
+  {
+   "material": "303",
+   "property": "cte",
+   "reason": "no pair on the same 20-100 C basis",
+   "readings": [
+    "EUROINOX: 16.5e-6/K (20-200 C)",
+    "BALSEAL: 9.3, 9.6, 9.9e-6/F, temperatures unclear"
+   ]
+  },
+  {
+   "material": "304",
+   "property": "density",
+   "reason": "US tables give 8.00; EN 10088-1 gives 7.9, supported by 7.94",
+   "readings": [
+    "AMES-D: 8.0 g/cm3",
+    "MECH: 0.289 lb/in3 (= 8.00 g/cm3)",
+    "ONSH: 8.03 g/cm3",
+    "AIMS: 8.0 g/cm3",
+    "EUROINOX: 7.9 g/cm3",
+    "ALSPI: 7.94 g/cm3"
+   ]
+  },
+  {
+   "material": "304",
+   "property": "E",
+   "reason": "US 193 against EN 10088-1 200",
+   "readings": [
+    "MECH: 28.0e6 psi (= 193.1 GPa)",
+    "ONSH: 193 GPa",
+    "AMES-E: 193 GPa, row 'Stainless Steel'",
+    "EUROINOX: 200 GPa"
+   ]
+  },
+  {
+   "material": "304",
+   "property": "cte",
+   "reason": "ASM-based and EN 10088-1 figures disagree",
+   "readings": [
+    "AMES-CTE: 17.2e-6/K (0-100 C)",
+    "BSSA: 16.0e-6/K (20-100 C)"
+   ]
+  },
+  {
+   "material": "316",
+   "property": "E",
+   "reason": "US 193 against EN 10088-1 200",
+   "readings": [
+    "MECH: 28.0e6 psi (= 193.1 GPa)",
+    "ONSH: 193 GPa",
+    "EUROINOX: 200 GPa"
+   ]
+  },
+  {
+   "material": "316",
+   "property": "nu",
+   "reason": "sources disagree",
+   "readings": [
+    "MECH: 0.26",
+    "ONSH: 0.29"
+   ]
+  },
+  {
+   "material": "316",
+   "property": "cte",
+   "reason": "second source is for a different range",
+   "readings": [
+    "AMES-CTE: 15.9e-6/K (0-100 C)",
+    "EUROINOX: 16.5e-6/K (20-200 C)"
+   ]
+  },
+  {
+   "material": "410",
+   "property": "E",
+   "reason": "sources disagree (215 against 200)",
+   "readings": [
+    "EUROINOX: 215 GPa",
+    "MECH: 29.0e6 psi (= 199.9 GPa)"
+   ]
+  },
+  {
+   "material": "410",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "MECH: 0.28"
+   ]
+  },
+  {
+   "material": "410",
+   "property": "cte",
+   "reason": "sources disagree",
+   "readings": [
+    "BSSA: 10.5e-6/K (20-100 C)",
+    "BALSEAL: 5.5e-6/F at 32 F, 5.6e-6/F at 200 F (= 9.9 and 10.1e-6/K)"
+   ]
+  },
+  {
+   "material": "416",
+   "property": "E",
+   "reason": "sources disagree",
+   "readings": [
+    "EUROINOX: 215 GPa",
+    "ONSH: 200 GPa"
+   ]
+  },
+  {
+   "material": "416",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.282"
+   ]
+  },
+  {
+   "material": "416",
+   "property": "cte",
+   "reason": "no pair on the same 20-100 C basis",
+   "readings": [
+    "EUROINOX: 11.0e-6/K (20-200 C)",
+    "BALSEAL: 5.5e-6/F at 32 F, 5.6e-6/F at 200 F (= 9.9 and 10.1e-6/K)"
+   ]
+  },
+  {
+   "material": "17-4 PH",
+   "property": "E",
+   "reason": "US 197 against EN 10088-1 200",
+   "readings": [
+    "MECH: 28.5e6 psi (= 196.5 GPa)",
+    "ONSH: 197 GPa",
+    "EUROINOX: 200 GPa"
+   ]
+  },
+  {
+   "material": "ASTM A48 Class 30 grey iron",
+   "property": "density",
+   "reason": "sources run from 6.97 to 7.31 and none names Class 30 (MechaniCalc row is G3000)",
+   "readings": [
+    "AIMS: 7.15 g/cm3 (grey iron, no class)",
+    "AMES-M: 7.08 g/cm3 (grey iron, no class)",
+    "ALSPI: 6.97 g/cm3 (Class 35)",
+    "MECH: 0.264 lb/in3 (= 7.31 g/cm3)"
+   ]
+  },
+  {
+   "material": "ASTM A48 Class 30 grey iron",
+   "property": "E",
+   "reason": "both sources print a range, not one value, and for G3000",
+   "readings": [
+    "AMES-E: 90-113 GPa (G3000)",
+    "MECH: 13-16.4e6 psi (= 90-113 GPa) (G3000)"
+   ]
+  },
+  {
+   "material": "ASTM A48 Class 30 grey iron",
+   "property": "nu",
+   "reason": "only one source found, for G3000",
+   "readings": [
+    "MECH: 0.26"
+   ]
+  },
+  {
+   "material": "ASTM A48 Class 30 grey iron",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "ASTM A536 65-45-12 ductile iron",
+   "property": "E",
+   "reason": "sources disagree",
+   "readings": [
+    "MECH: 24.5e6 psi (= 168.9 GPa)",
+    "ONSH: 154 GPa"
+   ]
+  },
+  {
+   "material": "ASTM A536 65-45-12 ductile iron",
+   "property": "nu",
+   "reason": "sources disagree",
+   "readings": [
+    "MECH: 0.3",
+    "ONSH: 0.283"
+   ]
+  },
+  {
+   "material": "ASTM A536 65-45-12 ductile iron",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "6061-T6",
+   "property": "cte",
+   "reason": "second source does not state a 20-100 C mean",
+   "readings": [
+    "NIST-AL: 23.6e-6/K (20-100 C)",
+    "BALSEAL: 13.1e-6/F at 68 F, 14.0e-6/F at 212 F (= 23.6 and 25.2e-6/K)"
+   ]
+  },
+  {
+   "material": "6082-T6",
+   "property": "density",
+   "reason": "no source read that lists 6082",
+   "readings": []
+  },
+  {
+   "material": "6082-T6",
+   "property": "E",
+   "reason": "no source read that lists 6082",
+   "readings": []
+  },
+  {
+   "material": "6082-T6",
+   "property": "nu",
+   "reason": "only a class-level value found",
+   "readings": [
+    "EFUNDA: 0.33 (all aluminium alloys)"
+   ]
+  },
+  {
+   "material": "6082-T6",
+   "property": "cte",
+   "reason": "no source read that lists 6082",
+   "readings": []
+  },
+  {
+   "material": "5083",
+   "property": "E",
+   "reason": "only one source found",
+   "readings": [
+    "MECH: 10.3e6 psi (= 71.0 GPa)"
+   ]
+  },
+  {
+   "material": "5083",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "7075-T6",
+   "property": "cte",
+   "reason": "second source does not state a 20-100 C mean",
+   "readings": [
+    "NIST-AL: 23.4e-6/K (20-100 C)",
+    "BALSEAL: 13.1e-6/F at 68 F (= 23.6e-6/K)"
+   ]
+  },
+  {
+   "material": "2024-T3",
+   "property": "cte",
+   "reason": "sources disagree and the second does not state a 20-100 C mean",
+   "readings": [
+    "NIST-AL: 22.9e-6/K (20-100 C)",
+    "BALSEAL: 12.9e-6/F at 68 F (= 23.2e-6/K)"
+   ]
+  },
+  {
+   "material": "A356-T6",
+   "property": "E",
+   "reason": "sources disagree",
+   "readings": [
+    "AMES-E: 72.4 GPa (356.0)",
+    "ONSH: 70.3 GPa (356)"
+   ]
+  },
+  {
+   "material": "A356-T6",
+   "property": "nu",
+   "reason": "both read .33, but neither names A356",
+   "readings": [
+    "ONSH: 0.33",
+    "EFUNDA: 0.33 (all aluminium alloys)"
+   ]
+  },
+  {
+   "material": "A356-T6",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "BALSEAL: 11.9e-6/F at 68 F (= 21.4e-6/K)"
+   ]
+  },
+  {
+   "material": "C36000 brass",
+   "property": "E",
+   "reason": "only one source found",
+   "readings": [
+    "AMES-E: 97 GPa"
+   ]
+  },
+  {
+   "material": "C36000 brass",
+   "property": "nu",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "C36000 brass",
+   "property": "cte",
+   "reason": "no grade-specific pair for 20-100 C found",
+   "readings": []
+  },
+  {
+   "material": "C93200 bronze",
+   "property": "nu",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "C93200 bronze",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "CDA-7014: 18.0e-6/K (temperature range unclear)"
+   ]
+  },
+  {
+   "material": "C95400 aluminium bronze",
+   "property": "nu",
+   "reason": "sources disagree",
+   "readings": [
+    "MIF: 0.34",
+    "MECH: 0.316"
+   ]
+  },
+  {
+   "material": "C95400 aluminium bronze",
+   "property": "cte",
+   "reason": "sources disagree",
+   "readings": [
+    "CDA-7014: 16.2e-6/K (temperature range unclear)",
+    "MIF: 18e-6/K"
+   ]
+  },
+  {
+   "material": "C11000 copper",
+   "property": "E",
+   "reason": "sources disagree",
+   "readings": [
+    "CDA-C110: 17,000 ksi (= 117 GPa)",
+    "AMES-E: 115 GPa"
+   ]
+  },
+  {
+   "material": "C11000 copper",
+   "property": "nu",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "C11000 copper",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "CDA-C110: 9.4e-6/F, 68-212 F (= 16.9e-6/K, 20-100 C)"
+   ]
+  },
+  {
+   "material": "Ti-6Al-4V",
+   "property": "E",
+   "reason": "sources disagree (114 against 110)",
+   "readings": [
+    "AMES-E: 114 GPa",
+    "MECH: 16.0e6 psi (= 110.3 GPa)"
+   ]
+  },
+  {
+   "material": "Ti-6Al-4V",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "MECH: 0.31"
+   ]
+  },
+  {
+   "material": "Ti-6Al-4V",
+   "property": "cte",
+   "reason": "only one source, and its temperatures are unclear",
+   "readings": [
+    "BALSEAL: 1.3, 4.8, 5.1e-6/F, temperatures unclear"
+   ]
+  },
+  {
+   "material": "PTFE",
+   "property": "E",
+   "reason": "published range is far wider than 15%",
+   "readings": [
+    "PROPLAS: 0.3-0.8 GPa",
+    "ONSH: 0.599 GPa"
+   ]
+  },
+  {
+   "material": "PTFE",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.46"
+   ]
+  },
+  {
+   "material": "PTFE",
+   "property": "cte",
+   "reason": "sources disagree",
+   "readings": [
+    "PIED: 8.9e-5/F (= 160e-6/K)",
+    "BALSEAL: 143.3e-6/K at 77 F"
+   ]
+  },
+  {
+   "material": "Acetal copolymer (POM-C)",
+   "property": "E",
+   "reason": "one tensile range and one flexural value, not a like-for-like pair",
+   "readings": [
+    "PROPLAS: 2.3-2.8 GPa (POM-C)",
+    "CURB: flexural 370,000 psi (= 2.55 GPa) (copolymer)"
+   ]
+  },
+  {
+   "material": "Acetal copolymer (POM-C)",
+   "property": "nu",
+   "reason": "only one source, for Delrin",
+   "readings": [
+    "ONSH: 0.363"
+   ]
+  },
+  {
+   "material": "Acetal copolymer (POM-C)",
+   "property": "cte",
+   "reason": "only one source, not specific to the copolymer",
+   "readings": [
+    "PIED: 6.8e-5/F (= 122e-6/K) ('Acetal')"
+   ]
+  },
+  {
+   "material": "Nylon 6/6",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.39"
+   ]
+  },
+  {
+   "material": "Nylon 6/6",
+   "property": "cte",
+   "reason": "sources disagree",
+   "readings": [
+    "PIED: 4.5e-5/F (= 81e-6/K)",
+    "BALSEAL: 90.0e-6/K at 77 F ('Nylon')"
+   ]
+  },
+  {
+   "material": "PEEK",
+   "property": "E",
+   "reason": "spread is just over 15%",
+   "readings": [
+    "PROPLAS: 3.7-4.0 GPa",
+    "ONSH: 3.93 GPa",
+    "PIED: tensile 490,000 psi (= 3.38 GPa)"
+   ]
+  },
+  {
+   "material": "PEEK",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.4"
+   ]
+  },
+  {
+   "material": "PEEK",
+   "property": "cte",
+   "reason": "sources disagree",
+   "readings": [
+    "PIED: 2.6e-5/F (= 47e-6/K)",
+    "BALSEAL: 50.0e-6/K at 77 F"
+   ]
+  },
+  {
+   "material": "Polycarbonate",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.37"
+   ]
+  },
+  {
+   "material": "Polycarbonate",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "PIED: 3.8e-5/F (= 68e-6/K)"
+   ]
+  },
+  {
+   "material": "UHMW-PE",
+   "property": "E",
+   "reason": "only a sixfold range found",
+   "readings": [
+    "PROPLAS: 0.2-1.2 GPa"
+   ]
+  },
+  {
+   "material": "UHMW-PE",
+   "property": "nu",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "UHMW-PE",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "PIED: 11.1e-5/F (= 200e-6/K)"
+   ]
+  },
+  {
+   "material": "ABS moulded",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.364"
+   ]
+  },
+  {
+   "material": "ABS moulded",
+   "property": "cte",
+   "reason": "sources disagree",
+   "readings": [
+    "PIED: 5.6e-5/F (= 101e-6/K)",
+    "ETB-TP: 60e-6/F (= 108e-6/K)"
+   ]
+  },
+  {
+   "material": "PMMA acrylic",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.35"
+   ]
+  },
+  {
+   "material": "PMMA acrylic",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "PIED: 4e-5/F (= 72e-6/K)"
+   ]
+  },
+  {
+   "material": "HDPE",
+   "property": "E",
+   "reason": "published range is far wider than 15%",
+   "readings": [
+    "ONSH: 0.959 GPa",
+    "PROPLAS: 0.5-1.2 GPa"
+   ]
+  },
+  {
+   "material": "HDPE",
+   "property": "nu",
+   "reason": "only one source found",
+   "readings": [
+    "ONSH: 0.46"
+   ]
+  },
+  {
+   "material": "HDPE",
+   "property": "cte",
+   "reason": "only one source found",
+   "readings": [
+    "PIED: 9e-5/F (= 162e-6/K)"
+   ]
+  },
+  {
+   "material": "NBR 70 Shore A",
+   "property": "density",
+   "reason": "only one nitrile value found; compound dependent",
+   "readings": [
+    "ONSH: 1.35 g/cm3 ('Nitrile')",
+    "AIMS: 1.10-1.40 g/cm3 (filled industrial rubber)"
+   ]
+  },
+  {
+   "material": "NBR 70 Shore A",
+   "property": "E",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "NBR 70 Shore A",
+   "property": "nu",
+   "reason": "no source found (Onshape prints 0, a placeholder)",
+   "readings": []
+  },
+  {
+   "material": "NBR 70 Shore A",
+   "property": "cte",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "FKM 75 Shore A",
+   "property": "E",
+   "reason": "no source found",
+   "readings": []
+  },
+  {
+   "material": "FKM 75 Shore A",
+   "property": "nu",
+   "reason": "no source found (Onshape prints 0, a placeholder)",
+   "readings": []
+  },
+  {
+   "material": "FKM 75 Shore A",
+   "property": "cte",
+   "reason": "no source found",
+   "readings": []
+  }
+ ],
+ "sources": {
+  "AMES-D": {
+   "title": "AMESWeb, Density of Steel (cites ASM Metals Handbook Desk Edition, 1998)",
+   "url": "https://amesweb.info/Materials/Density_of_Steel.aspx"
+  },
+  "AMES-CTE": {
+   "title": "AMESWeb, Linear Thermal Expansion Coefficient of Steel (cites ASM Ready Reference: Thermal Properties of Metals, 2002)",
+   "url": "https://amesweb.info/Materials/Linear_Thermal_Expansion_Coefficient_of_Steel.aspx"
+  },
+  "AMES-E": {
+   "title": "AMESWeb, Modulus of Elasticity of Metals (no reference shown on the page)",
+   "url": "https://amesweb.info/Materials/Modulus-of-Elasticity-Metals.aspx"
+  },
+  "AMES-M": {
+   "title": "AMESWeb, Density of Metals (generic rows, no reference shown)",
+   "url": "https://amesweb.info/Materials/Density-of-Metals.aspx"
+  },
+  "MECH": {
+   "title": "MechaniCalc, Tables of Material Properties (US units; no primary source cited)",
+   "url": "https://mechanicalc.com/reference/material-properties-tables"
+  },
+  "ONSH": {
+   "title": "Onshape Material Library (CAD vendor table; no source stated)",
+   "url": "https://cad.onshape.com/help/Content/Library/onshape_material_library.htm"
+  },
+  "ALSPI": {
+   "title": "alspi.com alloys.pdf, density list by UNS number ('for general reference only')",
+   "url": "https://www.alspi.com/alloys.pdf"
+  },
+  "AIMS": {
+   "title": "AIMS Industrial, Material Density Chart (distributor; states about +/-1%, no source)",
+   "url": "https://aimsindustrial.com.au/blogs/product-guides/material-density-chart"
+  },
+  "EUROINOX": {
+   "title": "Euro Inox, Tables of Technical Properties, 2nd ed. 2007 (EN 10088-1:2005; 17-4 PH expansion from the AISI manual)",
+   "url": "https://www.cedinox.es/export/sites/cedinox/.galleries/publicaciones-tecnicas/Tables_TechnicalProperties_EN.pdf"
+  },
+  "BSSA": {
+   "title": "Materials & Welding blog reprint of the BSSA table (BS EN 10088-1)",
+   "url": "https://materials-welding.blogspot.com/2017/05/ambient-temperature-physical-properties.html"
+  },
+  "EC3": {
+   "title": "EurocodeApplied, steel design properties (EN 1993-1-1 3.2.6; EN 1991-1-1 Table A.4)",
+   "url": "https://eurocodeapplied.com/design/en1993/steel-design-properties"
+  },
+  "NIST-AL": {
+   "title": "Properties of Wrought Aluminum, PDF in the NIST materials data repository",
+   "url": "https://materialsdata.nist.gov/bitstream/handle/11115/179/Properties%20of%20Wrought%20Aluminum.pdf?sequence=3"
+  },
+  "EFUNDA": {
+   "title": "eFunda, Typical Properties of Aluminum Alloys (one value for all alloys)",
+   "url": "https://www.efunda.com/materials/alloys/aluminum/properties.cfm"
+  },
+  "CDA-7014": {
+   "title": "Copper Development Association, Copper Casting Alloys (pub. 7014), Table 4",
+   "url": "https://copper.org/publications/pub_list/pdf/7014.pdf"
+  },
+  "CDA-C110": {
+   "title": "Copper Development Association, C11000 alloy page",
+   "url": "https://alloys.copper.org/alloy/C11000"
+  },
+  "MIF": {
+   "title": "MakeItFrom, UNS C95400",
+   "url": "https://www.makeitfrom.com/material-properties/UNS-C95400-Aluminum-Bronze"
+  },
+  "BALSEAL": {
+   "title": "Bal Seal TR-18, Coefficients of Thermal Expansion (cites MatWeb and Engineering ToolBox)",
+   "url": "https://www.balseal.com/wp-content/uploads/2021/10/Coeffcients_Of_Thermal_Expansion_For_Hardware_And_Seal_MaterialsTR_18.pdf"
+  },
+  "PIED": {
+   "title": "Piedmont Plastics, Plastics Properties Table",
+   "url": "https://www.piedmontplastics.com/plastics-properties-table"
+  },
+  "PROPLAS": {
+   "title": "Professional Plastics, Mechanical Properties of Plastics",
+   "url": "https://www.professionalplastics.com/professionalplastics/content/downloads/MechanicalPropertiesofPlastics.pdf"
+  },
+  "CURB": {
+   "title": "Curbell, Plastic Material Selection Guide (flexural modulus only)",
+   "url": "https://www.curbellplastics.com/wp-content/uploads/2023/02/Plastic-Material-Selection-Guide.pdf"
+  },
+  "ETB-TP": {
+   "title": "Engineering ToolBox, Thermoplastics - Physical Properties",
+   "url": "https://www.engineeringtoolbox.com/physical-properties-thermoplastics-d_808.html"
+  },
+  "ETB-D": {
+   "title": "Engineering ToolBox, Metals and Alloys - Densities",
+   "url": "https://www.engineeringtoolbox.com/metal-alloys-densities-d_50.html"
+  },
+  "ALRO": {
+   "title": "Alro Metals Guide, Reference section",
+   "url": "https://c-2209-20170213-www-alro-com.i.icims.com/Resources/WebResources/AlroCom/MetalsGuideCatalog/PDFs/011-Reference.pdf"
+  },
+  "ATLAS": {
+   "title": "Materials Atlas const DATA (strength only)",
+   "url": "/home/claude/harsh3261/materials-atlas/index.html"
+  }
+ }
+}

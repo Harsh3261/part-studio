@@ -42,10 +42,13 @@ export class Viewer {
     host.prepend(r.domElement);
     this.scene = new THREE.Scene();
     const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.camera = new THREE.PerspectiveCamera(35, 1, 0.5, 20000);
+    this.camera = this.pcam = new THREE.PerspectiveCamera(35, 1, 0.5, 20000); this.ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); this.ohh = 100; this.style = 'edges'; this.hist = [];
     this.controls = new OrbitControls(this.camera, r.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.12; this.controls.screenSpacePanning = true;
-    this.controls.addEventListener('change', () => this.render());
+    this.controls.addEventListener('change', () => this.render()); this.controls.addEventListener('start', () => this.keep()); this.controls.zoomToCursor = true;
+    // mouse: left or middle drag turns, Ctrl + middle or right drag slides, Shift + middle zooms, wheel zooms at the pointer
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+    r.domElement.addEventListener('pointerdown', e => { if (e.button === 1) { e.preventDefault(); this.controls.mouseButtons.MIDDLE = e.shiftKey ? THREE.MOUSE.DOLLY : THREE.MOUSE.ROTATE; } }, true); r.domElement.addEventListener('wheel', () => { const t = performance.now(); if (t - (this._wh || 0) > 600) this.keep(); this._wh = t; }, { capture: true, passive: true });
     this.key = new THREE.DirectionalLight(0xffffff, 1.6); this.key.castShadow = true;
     this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.6;
     this.scene.add(this.key, this.key.target, new THREE.HemisphereLight(0xffffff, 0x444a55, 0.5));
@@ -69,12 +72,37 @@ export class Viewer {
     r.domElement.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || this.moveMode) return; if (am) { clearTimeout(am.t); if (am.on) aim.classList.remove('on'); this.controls.enabled = true; am = null; return; } am = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, on: false }; am.t = setTimeout(() => { if (!am) return; am.on = true; this.controls.enabled = false; aim.classList.add('on'); showAim(); }, 380); });
     r.domElement.addEventListener('pointermove', e => { if (!am || e.pointerId !== am.id) return; am.x = e.clientX; am.y = e.clientY; if (am.on) showAim(); else if (Math.hypot(am.x - am.sx, am.y - am.sy) > 8) { clearTimeout(am.t); am = null; } });
     const lift = e => { if (!am || e.pointerId !== am.id) return; clearTimeout(am.t); const a = am; am = null; if (!a.on) return; aim.classList.remove('on'); this.controls.enabled = true; down = null; if (e.type === 'pointerup') { const q = { clientX: a.cx, clientY: a.cy }; this.onPick && this.onPick(this.raycast(q), q); } }; r.domElement.addEventListener('pointerup', lift); r.domElement.addEventListener('pointercancel', lift); r.domElement.addEventListener('contextmenu', e => e.preventDefault());
+    // a touch must not turn into a second, late click on whatever has just appeared under the finger
+    r.domElement.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); r.domElement.addEventListener('pointerdown', () => { const a = document.activeElement; if (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) a.blur(); }, true);
     let down = null;
     r.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
     r.domElement.addEventListener('pointerup', e => {
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (e.pointerType === 'mouse' ? 5 : 12)) return; // fingers wobble
+      if (e.button === 1) return; if (e.button === 2) { this.onMenu && this.onMenu(this.raycast(e), e); return; } if (this.areaOn) return;
       const hit = this.raycast(e); this.onPick && this.onPick(hit, e);
     });
+  }
+  // ---- camera: perspective or parallel, earlier views, zoom to an area, small turns ----
+  get persp() { return this.camera === this.pcam; }
+  setPersp(on) {
+    if (on === this.persp) return; const from = this.camera, to = on ? this.pcam : this.ocam, t = this.controls.target, d = from.position.clone().sub(t), dist = d.length() || 1, k = Math.tan(this.pcam.fov * Math.PI / 360); d.normalize();
+    if (on) { const D = this.ohh / this.ocam.zoom / k; to.position.copy(t).addScaledVector(d, D); to.near = D / 200; to.far = D * 20; } else { this.ohh = dist * k; this.ocam.zoom = 1; const D = Math.max(dist, (this.span || 60) * 6); to.position.copy(t).addScaledVector(d, D); to.near = 0.01; to.far = D * 6; }
+    to.up.copy(from.up); this.camera = to; this.controls.object = to; this.resize(); this.controls.update(); this.render();
+  }
+  state() { return { p: this.camera.position.clone(), t: this.controls.target.clone(), z: this.camera.zoom, h: this.ohh, o: !this.persp }; }
+  keep() { const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
+  prev() { const s = this.hist.pop(); if (!s) return false; if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
+  zoomBy(k) { this.keep(); if (this.persp) { const t = this.controls.target; this.camera.position.sub(t).multiplyScalar(1 / k).add(t); } else { this.camera.zoom *= k; this.camera.updateProjectionMatrix(); } this.controls.update(); this.render(); }
+  turn(a, b, roll = 0) { // degrees: around the vertical, up and down, around the line of sight
+    this.keep(); const t = this.controls.target, s = new THREE.Spherical(), q = new THREE.Quaternion().setFromUnitVectors(this.camera.up, new THREE.Vector3(0, 1, 0)), d = this.camera.position.clone().sub(t).applyQuaternion(q); s.setFromVector3(d); s.theta -= a * Math.PI / 180; s.phi = Math.max(1e-4, Math.min(Math.PI - 1e-4, s.phi - b * Math.PI / 180)); this.camera.position.copy(t).add(d.setFromSpherical(s).applyQuaternion(q.invert())); this.controls.update(); this.render();
+  }
+  slide(dx, dy) { this.keep(); const k = this.mmPerPx(this.controls.target), v = new THREE.Vector3(-dx * k, dy * k, 0).applyQuaternion(this.camera.quaternion); this.camera.position.add(v); this.controls.target.add(v); this.controls.update(); this.render(); }
+  area(done) { // drag a box, and it fills the view
+    if (this.areaOn) return; this.areaOn = true; this.controls.enabled = false; const el = this.renderer.domElement, box = document.createElement('div'); box.className = 'zbox'; this.host.append(box); el.style.cursor = 'zoom-in'; let s = null; const at = e => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    const dn = e => { s = at(e); el.setPointerCapture(e.pointerId); }, mv = e => { if (!s) return; const q = at(e); box.style.cssText = `display:block;left:${Math.min(s[0], q[0])}px;top:${Math.min(s[1], q[1])}px;width:${Math.abs(q[0] - s[0])}px;height:${Math.abs(q[1] - s[1])}px`; };
+    const end = () => { el.removeEventListener('pointerdown', dn); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); removeEventListener('keydown', esc, true); box.remove(); el.style.cursor = ''; this.controls.enabled = true; setTimeout(() => { this.areaOn = false; done && done(); }, 0); }, esc = e => { if (e.key === 'Escape') { e.stopPropagation(); end(); } };
+    const up = e => { if (!s) return; const q = at(e), w = Math.abs(q[0] - s[0]), h = Math.abs(q[1] - s[1]); if (w > 6 && h > 6) { const W = this.host.clientWidth, H = this.host.clientHeight; this.slide(W / 2 - (s[0] + q[0]) / 2, H / 2 - (s[1] + q[1]) / 2); this.hist.pop(); const st = this.state(); this.zoomBy(Math.min(W / w, H / h)); this.hist.pop(); this.hist.push(st); } end(); };
+    el.addEventListener('pointerdown', dn); el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); addEventListener('keydown', esc, true); return end;
   }
   setBed(name, dims, on) { BEDNAME = name; BED = dims; if (on !== undefined) this.bedOn = on; this.makeBed(); this.render(); }
   // open space: a floor grid sized to the model, the three axes, and the Top, Front and Right planes when asked for
@@ -89,7 +117,7 @@ export class Viewer {
     const s = Math.max(20, (this.span || 60) * 0.6), add = (id, name, col, set, sel) => { const g = new THREE.Group(); set(g); const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: sel ? 0.28 : 0.13, side: THREE.DoubleSide, depthWrite: false })); m.userData.plane = id; m.userData.name = name; const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9 })); g.add(m, e); this.planes.add(g); };
     if (on) for (const k in PLANES) add(k, PLANES[k].n, PLANES[k].c, g => g.rotation.set(...PLANES[k].r)); for (const q of extra) add('pl:' + q.id, q.name, 0xb98cf0, g => { const m = q.m; g.matrixAutoUpdate = false; g.matrix.set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], 0, 0, 0, 1); }, q.sel); this.render();
   }
-  mmPerPx(p) { return 2 * this.camera.position.distanceTo(p) * Math.tan(this.camera.fov * Math.PI / 360) / (this.host.clientHeight || 1); }
+  mmPerPx(p) { if (!this.persp) return 2 * this.ohh / this.ocam.zoom / (this.host.clientHeight || 1); return 2 * this.camera.position.distanceTo(p) * Math.tan(this.camera.fov * Math.PI / 360) / (this.host.clientHeight || 1); }
   toScreen(p) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera); return [(v.x + 1) / 2 * this.host.clientWidth, (1 - v.y) / 2 * this.host.clientHeight, v.z]; }
   glow(a, col = 0xff7a1a) { const l = new THREE.LineSegments(linesFrom(new Float32Array(a)), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); l.renderOrder = 11; this.overlay.add(l); this.render(); }
   setTheme(dark) { if (dark === this.dark) return; this.dark = dark; this.makeBed(); this.render(); }
@@ -111,7 +139,7 @@ export class Viewer {
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
-    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.render();
+    this.renderer.setSize(w, h, false); this.pcam.aspect = w / h; this.pcam.updateProjectionMatrix(); const o = this.ocam; o.top = this.ohh; o.bottom = -this.ohh; o.right = this.ohh * w / h; o.left = -o.right; o.updateProjectionMatrix(); this.render();
   }
   render() {
     if (this._raf) return;
@@ -149,17 +177,27 @@ export class Viewer {
         g.add(m, e); this.content.add(g); continue;
       }
       let geo = it.geo;
-      const see = it.glass || this.xray; const mat = this.material(it.color, it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {});
+      const see = it.glass || this.xray; const mat = this.material(it.color, { ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
       if (see) { mat.transparent = true; mat.opacity = 0.22; mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
-      if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
-      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = !see; mesh.receiveShadow = !see; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
+      const line = !see && !this.overhang && ['hidden', 'dashed', 'wire'].includes(this.style); if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
+      const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: this.style !== 'wire', depthWrite: this.style !== 'wire' }) : mat); mesh.castShadow = !see && !line; mesh.receiveShadow = !see && !line; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
       g.add(mesh); this.pickables.push(mesh);
       if (this.clipOn && !see) this.cap(it, g, bbAll);
-      if (this.showEdges && it.edges) g.add(new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] })));
+      if (line) {
+        const ink = it.sel ? 0x2a6fd6 : this.dark ? 0xe6e8eb : 0x15181c, cp = this.clipOn ? [this.clip] : [];
+        if (it.edges) { g.add(new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: ink, clippingPlanes: cp }))); if (this.style === 'dashed') { const h = new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: cp })); h.renderOrder = 2; g.add(h); } }
+        if (this.style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cp)); g.add(m); }
+      } else if (this.style !== 'shaded' && this.showEdges && it.edges) g.add(new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] })));
       this.content.add(g); this.items.push(it);
     }
     const bb = this.bounds(); this.span = bb.isEmpty() ? 60 : Math.max(10, ...['x', 'y', 'z'].flatMap(k => [Math.abs(bb.min[k]), Math.abs(bb.max[k])]).map(q => q * 2)); if (!this.bedOn && [1, 2, 5, 10, 20, 50, 100, 200, 500].find(q => this.span / q <= 14) !== this.gridKey) this.makeBed();
     this.updateLight(); this.render();
+  }
+  // outline of round shapes, which have no edge of their own there: the back faces drawn a hair larger
+  rim(col, planes) {
+    const m = new THREE.MeshBasicMaterial({ color: col, side: THREE.BackSide, clippingPlanes: planes });
+    m.onBeforeCompile = s => { s.uniforms.px = { get value() { return m.userData.px; } }; s.vertexShader = 'uniform vec2 px;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec3 nn = normalize(normalMatrix * normal); vec2 o = length(nn.xy) > 1e-4 ? normalize(nn.xy) : vec2(0.0); gl_Position.xy += o * px * gl_Position.w;'); };
+    m.userData.px = new THREE.Vector2(2.4 / (this.host.clientWidth || 1), 2.4 / (this.host.clientHeight || 1)); return m;
   }
   overhangGeo(geo, matrix) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -192,12 +230,12 @@ export class Viewer {
   view(name) {
     const b = this.bounds(); const empty = b.isEmpty();
     const c = empty ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3());
-    const rad = empty ? 60 : Math.max(8, b.getSize(new THREE.Vector3()).length() / 2);
-    const dirs = { iso: [1, -1.15, 0.85], top: [0, -0.0001, 1], front: [0, -1, 0], right: [1, 0, 0], back: [0, 1, 0], bottom: [0, 0.0001, -1] };
+    const rad = empty ? 40 : Math.max(8, b.getSize(new THREE.Vector3()).length() / 2);
+    const dirs = { iso: [1, -1.15, 0.85], top: [0, -0.0001, 1], front: [0, -1, 0], right: [1, 0, 0], back: [0, 1, 0], left: [-1, 0, 0], bottom: [0, 0.0001, -1] };
     const d = new THREE.Vector3(...(dirs[name] || dirs.iso)).normalize();
-    const dist = rad / Math.sin(this.camera.fov * Math.PI / 360) * (this.camera.aspect < 1 ? 1.25 / this.camera.aspect : 1.1);
+    this.keep(); const as = this.pcam.aspect, dist = rad / Math.sin(this.pcam.fov * Math.PI / 360) * (as < 1 ? 1.25 / as : 1.1);
     if (name === 'fit') { const cur = this.camera.position.clone().sub(this.controls.target).normalize(); d.copy(cur); }
-    this.controls.target.copy(c); this.camera.position.copy(c).addScaledVector(d, dist);
+    this.controls.target.copy(c); if (!this.persp) { const D = Math.max(rad * 12, 100); this.ohh = rad * (as < 1 ? 1.12 / as : 1.12); this.ocam.zoom = 1; this.ocam.near = 0.01; this.ocam.far = D * 4; this.ocam.position.copy(c).addScaledVector(d, D); this.resize(); this.controls.update(); return; } this.camera.position.copy(c).addScaledVector(d, dist);
     this.camera.near = dist / 200; this.camera.far = dist * 20; this.camera.updateProjectionMatrix(); this.controls.update(); this.render();
   }
   // turn to look straight at a face

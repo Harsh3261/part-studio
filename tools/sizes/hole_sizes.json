@@ -1,0 +1,1784 @@
+{
+ "tap": {
+  "M8x1": {
+   "d": 7.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M10x1": {
+   "d": 9.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "M10x1.25": {
+   "d": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M12x1.25": {
+   "d": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M12x1.5": {
+   "d": 10.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "M14x1.5": {
+   "d": 12.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "M16x1.5": {
+   "d": 14.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M18x1.5": {
+   "d": 16.5,
+   "unit": "mm",
+   "src": [
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M20x1.5": {
+   "d": 18.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M22x1.5": {
+   "d": 20.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M24x2": {
+   "d": 22.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M27x2": {
+   "d": 25.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M30x2": {
+   "d": 28.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "M33x2": {
+   "d": 31.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "M1.6": {
+   "d": 1.25,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M2": {
+   "d": 1.6,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M14": {
+   "d": 12.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M18": {
+   "d": 15.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M22": {
+   "d": 19.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M27": {
+   "d": 24.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+   ]
+  },
+  "M30": {
+   "d": 26.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "M33": {
+   "d": 29.5,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "M36": {
+   "d": 32.0,
+   "unit": "mm",
+   "src": [
+    "A",
+    "B",
+    "C",
+    "D"
+   ]
+  },
+  "#4-40": {
+   "d": 0.089,
+   "unit": "in",
+   "drill": "#43",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "#6-32": {
+   "d": 0.1065,
+   "unit": "in",
+   "drill": "#36",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "#8-32": {
+   "d": 0.136,
+   "unit": "in",
+   "drill": "#29",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "9/16-12": {
+   "d": 0.4844,
+   "unit": "in",
+   "drill": "31/64",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "7/8-9": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "1-8": {
+   "d": 0.875,
+   "unit": "in",
+   "drill": "7/8",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "#4-48": {
+   "d": 0.0935,
+   "unit": "in",
+   "drill": "#42",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "#6-40": {
+   "d": 0.113,
+   "unit": "in",
+   "drill": "#33",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "#8-36": {
+   "d": 0.136,
+   "unit": "in",
+   "drill": "#29",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "#10-32": {
+   "d": 0.159,
+   "unit": "in",
+   "drill": "#21",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "1/4-28": {
+   "d": 0.213,
+   "unit": "in",
+   "drill": "#3",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "5/16-24": {
+   "d": 0.272,
+   "unit": "in",
+   "drill": "I",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "3/8-24": {
+   "d": 0.332,
+   "unit": "in",
+   "drill": "Q",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "7/16-20": {
+   "d": 0.3906,
+   "unit": "in",
+   "drill": "25/64",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "1/2-20": {
+   "d": 0.4531,
+   "unit": "in",
+   "drill": "29/64",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "9/16-18": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "5/8-18": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "3/4-16": {
+   "d": 0.6875,
+   "unit": "in",
+   "drill": "11/16",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "7/8-14": {
+   "d": 0.8125,
+   "unit": "in",
+   "drill": "13/16",
+   "src": [
+    "C",
+    "E",
+    "F"
+   ]
+  },
+  "1-12": {
+   "d": 0.9219,
+   "unit": "in",
+   "drill": "59/64",
+   "src": [
+    "E",
+    "F"
+   ]
+  },
+  "NPT 1/16": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "NPT 1/8": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "NPT 1/4": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "NPT 3/8": {
+   "d": 0.5625,
+   "unit": "in",
+   "drill": "9/16",
+   "src": [
+    "G",
+    "H"
+   ]
+  },
+  "NPT 1/2": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "NPT 3/4": {
+   "d": 0.90625,
+   "unit": "in",
+   "drill": "29/32",
+   "src": [
+    "G",
+    "H"
+   ]
+  },
+  "NPT 1": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "NPT 1-1/4": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "NPT 1-1/2": {
+   "d": 1.71875,
+   "unit": "in",
+   "drill": "1-23/32",
+   "src": [
+    "G",
+    "H"
+   ]
+  },
+  "NPT 2": {
+   "d": null,
+   "unit": "in",
+   "src": []
+  },
+  "G 1/8": {
+   "d": 8.8,
+   "unit": "mm",
+   "src": [
+    "D",
+    "I"
+   ]
+  },
+  "G 1/4": {
+   "d": 11.8,
+   "unit": "mm",
+   "src": [
+    "D",
+    "I"
+   ]
+  },
+  "G 3/8": {
+   "d": 15.25,
+   "unit": "mm",
+   "src": [
+    "D",
+    "I"
+   ]
+  },
+  "G 1/2": {
+   "d": 19.0,
+   "unit": "mm",
+   "src": [
+    "D",
+    "I"
+   ]
+  },
+  "G 3/4": {
+   "d": 24.5,
+   "unit": "mm",
+   "src": [
+    "D",
+    "I"
+   ]
+  },
+  "G 1": {
+   "d": 30.75,
+   "unit": "mm",
+   "src": [
+    "D",
+    "I"
+   ]
+  }
+ },
+ "clear": {
+  "M1.6": {
+   "fine": 1.7,
+   "medium": 1.8,
+   "coarse": 2,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M2": {
+   "fine": 2.2,
+   "medium": 2.4,
+   "coarse": 2.6,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M2.5": {
+   "fine": 2.7,
+   "medium": 2.9,
+   "coarse": 3.1,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M3": {
+   "fine": 3.2,
+   "medium": 3.4,
+   "coarse": 3.6,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M4": {
+   "fine": 4.3,
+   "medium": 4.5,
+   "coarse": 4.8,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M5": {
+   "fine": 5.3,
+   "medium": 5.5,
+   "coarse": 5.8,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M6": {
+   "fine": 6.4,
+   "medium": 6.6,
+   "coarse": 7,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M8": {
+   "fine": 8.4,
+   "medium": 9,
+   "coarse": 10,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M10": {
+   "fine": 10.5,
+   "medium": 11,
+   "coarse": 12,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M12": {
+   "fine": 13,
+   "medium": 13.5,
+   "coarse": 14.5,
+   "unit": "mm",
+   "src": [
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M14": {
+   "fine": 15,
+   "medium": 15.5,
+   "coarse": 16.5,
+   "unit": "mm",
+   "src": [
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M16": {
+   "fine": 17,
+   "medium": 17.5,
+   "coarse": 18.5,
+   "unit": "mm",
+   "src": [
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M18": {
+   "fine": 19,
+   "medium": 20,
+   "coarse": 21,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J"
+   ]
+  },
+  "M20": {
+   "fine": 21,
+   "medium": 22,
+   "coarse": 24,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M22": {
+   "fine": 23,
+   "medium": 24,
+   "coarse": 26,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J"
+   ]
+  },
+  "M24": {
+   "fine": 25,
+   "medium": 26,
+   "coarse": 28,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M27": {
+   "fine": 28,
+   "medium": 30,
+   "coarse": 32,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J"
+   ]
+  },
+  "M30": {
+   "fine": 31,
+   "medium": 33,
+   "coarse": 35,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "K",
+    "L"
+   ]
+  },
+  "M33": {
+   "fine": 34,
+   "medium": 36,
+   "coarse": 38,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J"
+   ]
+  },
+  "M36": {
+   "fine": 37,
+   "medium": 39,
+   "coarse": 42,
+   "unit": "mm",
+   "src": [
+    "B",
+    "J",
+    "L"
+   ]
+  },
+  "#4": {
+   "close": 0.12,
+   "normal": 0.128,
+   "loose": 0.144,
+   "unit": "in",
+   "src": [
+    "L",
+    "M",
+    "N"
+   ]
+  },
+  "#6": {
+   "close": 0.154,
+   "normal": 0.17,
+   "loose": 0.185,
+   "unit": "in",
+   "src": [
+    "L",
+    "M",
+    "N"
+   ]
+  },
+  "#8": {
+   "close": 0.18,
+   "normal": 0.196,
+   "loose": 0.213,
+   "unit": "in",
+   "src": [
+    "L",
+    "M",
+    "N"
+   ]
+  },
+  "#10": {
+   "close": 0.206,
+   "normal": 0.221,
+   "loose": 0.238,
+   "unit": "in",
+   "src": [
+    "L",
+    "M",
+    "N"
+   ]
+  },
+  "1/4": {
+   "close": 0.266,
+   "normal": 0.281,
+   "loose": 0.297,
+   "unit": "in",
+   "src": [
+    "L",
+    "M",
+    "N"
+   ]
+  },
+  "5/16": {
+   "close": 0.328,
+   "normal": 0.344,
+   "loose": 0.359,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  },
+  "3/8": {
+   "close": 0.391,
+   "normal": 0.406,
+   "loose": 0.422,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  },
+  "7/16": {
+   "close": 0.453,
+   "normal": 0.469,
+   "loose": 0.484,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  },
+  "1/2": {
+   "close": 0.531,
+   "normal": 0.562,
+   "loose": 0.609,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  },
+  "5/8": {
+   "close": 0.656,
+   "normal": 0.688,
+   "loose": 0.734,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  },
+  "3/4": {
+   "close": 0.781,
+   "normal": 0.812,
+   "loose": 0.906,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  },
+  "7/8": {
+   "close": 0.906,
+   "normal": 0.938,
+   "loose": 1.031,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  },
+  "1": {
+   "close": 1.031,
+   "normal": 1.094,
+   "loose": 1.156,
+   "unit": "in",
+   "src": [
+    "L",
+    "N"
+   ]
+  }
+ },
+ "shcs": {
+  "M1.6": {
+   "head": 3,
+   "height": 1.6,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M2": {
+   "head": 3.8,
+   "height": 2,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M2.5": {
+   "head": 4.5,
+   "height": 2.5,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M3": {
+   "head": 5.5,
+   "height": 3,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M4": {
+   "head": 7,
+   "height": 4,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M5": {
+   "head": 8.5,
+   "height": 5,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M6": {
+   "head": 10,
+   "height": 6,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M8": {
+   "head": 13,
+   "height": 8,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M10": {
+   "head": 16,
+   "height": 10,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M12": {
+   "head": 18,
+   "height": 12,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M14": {
+   "head": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M16": {
+   "head": 24,
+   "height": 16,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M18": {
+   "head": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M20": {
+   "head": 30,
+   "height": 20,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M22": {
+   "head": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M24": {
+   "head": 36,
+   "height": 24,
+   "unit": "mm",
+   "src": [
+    "O",
+    "Q"
+   ]
+  },
+  "M27": {
+   "head": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M30": {
+   "head": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M33": {
+   "head": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M36": {
+   "head": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "#4": {
+   "head": 0.183,
+   "height": 0.112,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "#6": {
+   "head": 0.226,
+   "height": 0.138,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "#8": {
+   "head": 0.27,
+   "height": 0.164,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "#10": {
+   "head": 0.312,
+   "height": 0.19,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "1/4": {
+   "head": 0.375,
+   "height": 0.25,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "5/16": {
+   "head": 0.469,
+   "height": 0.312,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "3/8": {
+   "head": 0.562,
+   "height": 0.375,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "7/16": {
+   "head": 0.656,
+   "height": 0.438,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "1/2": {
+   "head": 0.75,
+   "height": 0.5,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "5/8": {
+   "head": 0.938,
+   "height": 0.625,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "3/4": {
+   "head": 1.125,
+   "height": 0.75,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "7/8": {
+   "head": 1.312,
+   "height": 0.875,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "1": {
+   "head": 1.5,
+   "height": 1.0,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  }
+ },
+ "csk": {
+  "M3": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M4": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M5": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M6": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M8": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M10": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M12": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M14": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M16": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "M20": {
+   "head": null,
+   "angle": 90,
+   "unit": "mm",
+   "src": []
+  },
+  "#4": {
+   "head": 0.255,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "#6": {
+   "head": 0.307,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "#8": {
+   "head": 0.359,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "#10": {
+   "head": 0.411,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "1/4": {
+   "head": 0.531,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "5/16": {
+   "head": 0.656,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "3/8": {
+   "head": 0.781,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "7/16": {
+   "head": 0.844,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "1/2": {
+   "head": 0.938,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "5/8": {
+   "head": 1.188,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "3/4": {
+   "head": 1.438,
+   "angle": 82,
+   "unit": "in",
+   "src": [
+    "O",
+    "P"
+   ]
+  },
+  "7/8": {
+   "head": null,
+   "angle": 82,
+   "unit": "in",
+   "src": []
+  },
+  "1": {
+   "head": null,
+   "angle": 82,
+   "unit": "in",
+   "src": []
+  }
+ },
+ "hex": {
+  "M3": {
+   "af": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M4": {
+   "af": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M5": {
+   "af": 8,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M6": {
+   "af": 10,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M8": {
+   "af": 13,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M10": {
+   "af": 16,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M12": {
+   "af": 18,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M14": {
+   "af": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M16": {
+   "af": 24,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M18": {
+   "af": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M20": {
+   "af": 30,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M22": {
+   "af": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M24": {
+   "af": 36,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M27": {
+   "af": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M30": {
+   "af": 46,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "M33": {
+   "af": null,
+   "height": null,
+   "unit": "mm",
+   "src": []
+  },
+  "M36": {
+   "af": 55,
+   "height": null,
+   "unit": "mm",
+   "src": [
+    "L",
+    "R"
+   ]
+  },
+  "1/4": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "5/16": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "3/8": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "7/16": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "1/2": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "5/8": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "3/4": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "7/8": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  },
+  "1": {
+   "af": null,
+   "height": null,
+   "unit": "in",
+   "src": []
+  }
+ },
+ "blank": [
+  {
+   "item": "tap M10x1.25",
+   "why": "sources disagree: A 8.8; B 8.75; C 8.8; D 8.8; E 8.7. Three of five give 8.8, which is also the DIN 336 figure."
+  },
+  {
+   "item": "tap M12x1.25",
+   "why": "sources disagree: B 10.75; C 10.8; D 10.8; E 10.8. Three of four give 10.8, which is also the DIN 336 figure."
+  },
+  {
+   "item": "tap 7/8-9",
+   "why": "sources disagree: F 0.7656; E 0.7677. C and F both name 49/64; E names a 19.50 mm drill (row pairing read from extracted PDF text, not confirmed on the printed chart)."
+  },
+  {
+   "item": "tap 9/16-18",
+   "why": "sources disagree: F 0.5156; E 0.5118. C and F both name 33/64; E names a 13.00 mm drill (row pairing read from extracted PDF text, not confirmed on the printed chart)."
+  },
+  {
+   "item": "tap 5/8-18",
+   "why": "sources disagree: F 0.5781; E 0.5709. C and F both name 37/64; E names a 14.50 mm drill (row pairing read from extracted PDF text, not confirmed on the printed chart)."
+  },
+  {
+   "item": "tap NPT 1/16",
+   "why": "sources disagree: H C 0.242; E D 0.246. G has no 1/16 row."
+  },
+  {
+   "item": "tap NPT 1/8",
+   "why": "sources disagree, both labelled without reaming: G 21/64; H Q 0.332."
+  },
+  {
+   "item": "tap NPT 1/4",
+   "why": "sources disagree, both labelled without reaming: G 27/64; H 7/16."
+  },
+  {
+   "item": "tap NPT 1/2",
+   "why": "sources disagree, both labelled without reaming: G 11/16; H 45/64."
+  },
+  {
+   "item": "tap NPT 1",
+   "why": "sources disagree, both labelled without reaming: G 1-1/8; H 1-9/64."
+  },
+  {
+   "item": "tap NPT 1-1/4",
+   "why": "sources disagree, both labelled without reaming: G 1-15/32; H 1-31/64."
+  },
+  {
+   "item": "tap NPT 2",
+   "why": "sources disagree, both labelled without reaming: G 2-3/16; H 2-7/32."
+  },
+  {
+   "item": "shcs M14",
+   "why": "only one source: Q 21 / 14."
+  },
+  {
+   "item": "shcs M18",
+   "why": "size not listed in either source (Q lists no M18, M22, M27 or M33)."
+  },
+  {
+   "item": "shcs M22",
+   "why": "size not listed in either source (Q lists no M18, M22, M27 or M33)."
+  },
+  {
+   "item": "shcs M27",
+   "why": "size not listed in either source (Q lists no M18, M22, M27 or M33)."
+  },
+  {
+   "item": "shcs M30",
+   "why": "only one source: Q 45 / 30."
+  },
+  {
+   "item": "shcs M33",
+   "why": "size not listed in either source (Q lists no M18, M22, M27 or M33)."
+  },
+  {
+   "item": "shcs M36",
+   "why": "only one source: Q 54 / 36."
+  },
+  {
+   "item": "csk M3",
+   "why": "no ISO 10642 source found; one ASME B18.3.5M figure only: O 6.72."
+  },
+  {
+   "item": "csk M4",
+   "why": "no ISO 10642 source found; one ASME B18.3.5M figure only: O 8.96."
+  },
+  {
+   "item": "csk M5",
+   "why": "no ISO 10642 source found; one ASME B18.3.5M figure only: O 11.20."
+  },
+  {
+   "item": "csk M6",
+   "why": "no ISO 10642 source found; one ASME B18.3.5M figure only: O 13.44."
+  },
+  {
+   "item": "csk M8",
+   "why": "no ISO 10642 source found; one ASME B18.3.5M figure only: O 17.92."
+  },
+  {
+   "item": "csk M10",
+   "why": "no ISO 10642 source found; one ASME B18.3.5M figure only: O 22.40."
+  },
+  {
+   "item": "csk M12",
+   "why": "no source found."
+  },
+  {
+   "item": "csk M14",
+   "why": "no source found."
+  },
+  {
+   "item": "csk M16",
+   "why": "no source found."
+  },
+  {
+   "item": "csk M20",
+   "why": "no source found."
+  },
+  {
+   "item": "csk 7/8",
+   "why": "both source tables (O and P) stop at 3/4."
+  },
+  {
+   "item": "csk 1",
+   "why": "both source tables (O and P) stop at 3/4."
+  },
+  {
+   "item": "hex M3 af and height",
+   "why": "only one source: R af 5.5, height 2.125 (basis not stated)."
+  },
+  {
+   "item": "hex M4 af and height",
+   "why": "only one source: R af 7, height 2.925 (basis not stated)."
+  },
+  {
+   "item": "hex M5 height",
+   "why": "R lists 3.65 without saying nominal, max or min; L lists a maximum of 3.65 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M6 height",
+   "why": "R lists 4.15 without saying nominal, max or min; L lists a maximum of 4.15 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M8 height",
+   "why": "R lists 5.45 without saying nominal, max or min; L lists a maximum of 5.5 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M10 height",
+   "why": "R lists 6.58 without saying nominal, max or min; L lists a maximum of 6.63 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M12 height",
+   "why": "R lists 7.68 without saying nominal, max or min; L lists a maximum of 7.76 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M14 af and height",
+   "why": "only one source: L af max 21, height max 9.09 (ASME B18.2.3.1M, not ISO 4014)."
+  },
+  {
+   "item": "hex M16 height",
+   "why": "R lists 10.18 without saying nominal, max or min; L lists a maximum of 10.32 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M18 af and height",
+   "why": "size absent from both sources (L and R)."
+  },
+  {
+   "item": "hex M20 height",
+   "why": "R lists 12.715 without saying nominal, max or min; L lists a maximum of 12.88 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M22 af and height",
+   "why": "size absent from both sources (L and R)."
+  },
+  {
+   "item": "hex M24 height",
+   "why": "R lists 15.215 without saying nominal, max or min; L lists a maximum of 15.44 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M27 af and height",
+   "why": "size absent from both sources (L and R)."
+  },
+  {
+   "item": "hex M30 height",
+   "why": "R lists 19.12 without saying nominal, max or min; L lists a maximum of 19.48 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex M33 af and height",
+   "why": "size absent from both sources (L and R)."
+  },
+  {
+   "item": "hex M36 height",
+   "why": "R lists 22.92 without saying nominal, max or min; L lists a maximum of 23.38 for a different standard (ASME B18.2.3.1M). No nominal ISO height found."
+  },
+  {
+   "item": "hex 1/4 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 7/16, height 11/64."
+  },
+  {
+   "item": "hex 5/16 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 1/2, height 7/32."
+  },
+  {
+   "item": "hex 3/8 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 9/16, height 1/4."
+  },
+  {
+   "item": "hex 7/16 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 5/8, height 19/64."
+  },
+  {
+   "item": "hex 1/2 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 3/4, height 11/32."
+  },
+  {
+   "item": "hex 5/8 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 15/16, height 27/64."
+  },
+  {
+   "item": "hex 3/4 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 1-1/8, height 1/2."
+  },
+  {
+   "item": "hex 7/8 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 1-5/16, height 37/64."
+  },
+  {
+   "item": "hex 1 af and height",
+   "why": "only one source before the 40-call limit: L (ASME B18.2.1) af 1-1/2, height 43/64."
+  }
+ ],
+ "sources": {
+  "A": "Engineers Edge, Metric ISO tap drill chart, https://www.engineersedge.com/manufacturing/metric-iso-tap-drill-chart.htm",
+  "B": "Optimas, Tapping sizes (clearance columns do not name ISO 273), https://optimas.com/technical-resources/tapping-sizes/",
+  "C": "CustomPartNet, Tap size chart (drill names only, no decimals for inch), https://www.custompartnet.com/tap-size-chart",
+  "D": "Hartner, core hole poster 2025 (DIN 336), https://www.hartner.de/wp-content/uploads/2025/07/HAR_Plakat_Kernlochdurchmesser_Bohren_2025_EN.pdf",
+  "E": "Haas CNC, Tap sizes chart, 1-part and 2-part PDFs, https://www.haascnc.com/content/dam/haascnc/videos/bonus-content/leave-the-chips-behind!-with-form-tapping/TapSizes_11x17_1part.pdf and ..._2part.pdf",
+  "F": "Tameson, Tap drill size charts, https://tameson.com/pages/tap-drill-chart",
+  "G": "Engineering ToolBox, NPT taps and drill sizes (direct tapping without reaming), https://www.engineeringtoolbox.com/amp/briggs-standard-pipe-taps-d_1125.html",
+  "H": "Fractory, National Pipe Threads tap drill chart (direct tapping without reaming), https://fractory.com/?p=21626",
+  "I": "Engineers Edge, Whitworth pipe thread tap drill table (DIN ISO 228), https://engineersedge.com/hardware/DIN-ISO-228.htm",
+  "J": "IS 1821:1987, identical with ISO 273:1979 (standard text, scan read by eye), https://law.resource.org/pub/in/bis/S01/is.1821.1987.pdf",
+  "K": "Albany County Fasteners, Clearance hole chart (metric table titled ISO 273), https://www.albanycountyfasteners.com/media/6b/b8/g0/1764944339/clearance-hole-chart.pdf",
+  "L": "MechaniCalc, Fastener size tables (clearance: ASME B18.2.8; metric hex: ASME B18.2.3.1M, not ISO 4014), https://mechanicalc.com/reference/fastener-size-tables",
+  "M": "Omni Calculator, Clearance hole (ASME B18.2.8), https://www.omnicalculator.com/construction/clearance-hole",
+  "N": "AmesWeb, Clearance hole chart (ASME B18.2.8-1999), https://amesweb.info/Screws/Clearance-Hole-Chart.aspx",
+  "O": "Stanley Engineered Fastening, Socket Screw Tech Manual Rev 2024 (inch: ASME B18.3; metric: ASME B18.3.1M with ISO 4762 also listed), https://www.stanleyengineeredfastening.com/-/media/Web/SEF/Resources/Docs/Other/Socket_Screw_Tech_Manual_Rev2024.pdf",
+  "P": "AFT Fasteners, Socket cap screws dimensions (ASME B18.3-2003), https://www.aftfasteners.com/socket-cap-screws-dimensions-and-mechanical-properties/",
+  "Q": "fasten.it, DIN EN ISO 4762 dimensions, https://fasten.it/norms/norm/din_en_iso_4762",
+  "R": "Engineers Edge, ISO hex head screw (ISO 4014/4016/4017/4018), https://engineersedge.com/iso_hex_head_screw.htm"
+ }
+}

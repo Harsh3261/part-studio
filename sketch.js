@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 const fmt = v => (Math.round(v * 1000) / 1000).toString();
 
-export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, refs, loops: faceLoops }) {
+export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, onDraft, ev, refs, loops: faceLoops }) {
   faceLoops = faceLoops || [];
   refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, loupeC = null;
   const flat = (pts, open) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; if (open && i === pts.length - 1) return [[p[0], p[1]]]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
@@ -16,7 +16,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
   $('#skT').textContent = title;
   let ents = clone(sk.ents || []);
   for (const e of ents) if (e.pts) e.pts = e.pts.map(p => [p[0], p[1], p[2] || 0, ...(p[3] ? [p[3]] : [])]);
-  let tool = 'select', snap = 1, sel = null, draft = null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null;
+  const inch = unit === 'in'; let tool = 'select', snap = inch ? 0.125 : 1, sel = null, draft = sk.draft ? clone(sk.draft) : null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null;
   const near = v => finger ? v * 1.8 : v; // fingers need bigger targets
   let cons = clone(sk.cons || []), picks = [], stat = { dof: null, ok: true };
   const evx = v => { try { return ev ? ev(v) : parseFloat(v); } catch (e) { return NaN; } };
@@ -24,20 +24,23 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
   const V = { s: 4, ox: 0, oy: 0 }; // px per mm, origin in px
   let img = null, imgW = parseFloat($('#skImgW').value) || 100, imgO = 0.5;
   const ctx = cv.getContext('2d');
-  const hist = []; const push = () => { hist.push(JSON.stringify({ ents, cons })); if (hist.length > 80) hist.shift(); };
+  const hist = []; let future = []; const now = () => JSON.stringify({ ents, cons, draft }), push = () => { hist.push(now()); future = []; if (hist.length > 80) hist.shift(); };
+  const back = (from, to) => { if (!from.length) return; to.push(now()); const h = JSON.parse(from.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = h.draft || null; solve(); refresh(); };
+  // undo takes back the last point of a line being drawn before it touches anything finished
+  const undo = () => { if (draft) { if (draft.t === 'line') { if (draft.mid) draft.mid = null; else { draft.pts.pop(); const l = draft.pts[draft.pts.length - 1]; if (l) l.length = Math.min(l.length, 3); else draft = null; } } else draft = null; refresh(); return; } back(hist, future); }, redo = () => { if (!draft) back(future, hist); };
 
   // ----- click a dimension on the drawing to change it, a relation to remove it -----
   let hits = [], curC = -1, mod = null;
   const tagAt = (x, y) => { let b = null, bd = Infinity; for (const h of hits) { if (tool === 'dim' && !h.dim) continue; const q = !h.dim ? 1 : finger ? 13 : 3, dx = Math.abs(x - h.x) - h.w / 2, dy = Math.abs(y - h.y) - 9; if (dx < q && dy < q) { const d = Math.hypot(x - h.x, y - h.y); if (d < bd) { bd = d; b = h; } } } return b; };
   function openMod(i) {
     closeMod(true); const c = cons[i], D = c && CONS[c.t]; if (!D) return; const box = document.createElement('div'), card = modal.querySelector('.card'), h = hits.find(q => q.i === i); box.className = 'mod'; mod = { i, c, was: c.v, box, before: JSON.stringify({ ents, cons }) };
-    box.innerHTML = D.dim ? `<label for="modIn">${D.label}</label><div class="r"><button class="btn" data-m="-1" aria-label="Smaller">−</button><input id="modIn" value="${String(c.v).replace(/"/g, '&quot;')}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" data-m="1" aria-label="Larger">+</button></div><div class="hint"></div><div class="r"><button class="btn ok" data-m="ok">OK</button><button class="btn no" data-m="no">Cancel</button><button class="btn" data-m="del">Delete</button></div>` : `<label>${D.label}</label><div class="r"><button class="btn no" data-m="del">Delete relation</button><button class="btn" data-m="no">Close</button></div>`;
+    box.innerHTML = D.dim ? `<label for="modIn">${D.label}</label><div class="r"><button class="btn" data-m="-1" aria-label="Smaller">−</button><input id="modIn" value="${String(c.v).replace(/"/g, '&quot;')}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" data-m="1" aria-label="Larger">+</button></div><div class="hint"></div><div class="r"><button class="btn ok" data-m="ok">OK</button><button class="btn no" data-m="no">Cancel</button><button class="btn" data-m="del">Delete</button></div>${tool === 'dim' && c.t === 'len' && !ents[c.a.e].link ? '<button class="btn" data-m="to" style="width:100%;margin-top:6px">Measure to another edge instead</button>' : ''}` : `<label>${D.label}</label><div class="r"><button class="btn no" data-m="del">Delete relation</button><button class="btn" data-m="no">Close</button></div>`;
     card.append(box); const cr = cv.getBoundingClientRect(), k = card.getBoundingClientRect(), W = box.offsetWidth, H = box.offsetHeight, px = cr.left - k.left + (h ? h.x : cr.width / 2), py = cr.top - k.top + (h ? h.y : cr.height / 2); box.style.left = Math.max(cr.left - k.left + 6, Math.min(cr.right - k.left - W - 6, px - W / 2)) + 'px'; box.style.top = (phone() ? cr.top - k.top + 10 : Math.max(cr.top - k.top + 6, py + 18 + H > cr.bottom - k.top ? py - H - 18 : py + 18)) + 'px';
     const inp = box.querySelector('input'), hint = box.querySelector('.hint'), say = (t, bad) => { if (hint) { hint.textContent = t; hint.className = 'hint' + (bad ? ' bad' : ''); } };
     const tryIt = v => { const x = evx(v); if (!isFinite(x)) { say('Not a number', true); return false; } const old = JSON.stringify({ ents, v: c.v }); c.v = v; solve(); if (!stat.ok) { const o = JSON.parse(old); ents = o.ents; c.v = o.v; solve(); say('The other relations do not allow that', true); return false; } say(/^-?[\d.]+$/.test(v) ? '' : '= ' + fmt(x)); draw(); return true; };
     mod.tryIt = tryIt; mod.inp = inp; if (inp) { inp.focus({ preventScroll: true }); inp.select(); inp.oninput = () => tryIt(inp.value.trim()); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); closeMod(true); } if (e.key === 'Escape') closeMod(false); if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step((e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1)); } }; }
     const step = n => { const x = evx(inp.value); if (!isFinite(x)) return; const v = fmt(x + n * (D.label.startsWith('Angle') ? 1 : snap || 1)); if (tryIt(v)) inp.value = v; };
-    box.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; if (m === 'ok') closeMod(true); else if (m === 'no') closeMod(false); else if (m === 'del') { const s = mod; mod = null; box.remove(); hist.push(s.before); cons.splice(i, 1); solve(); refresh(); } else step(+m); }; draw();
+    box.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; if (m === 'ok') closeMod(true); else if (m === 'no') closeMod(false); else if (m === 'to') { const s = mod; mod = null; box.remove(); const a = s.c.a; cons.splice(i, 1); solve(); picks = [a]; refresh(); toastS('Now tap the other edge, corner or centre'); } else if (m === 'del') { const s = mod; mod = null; box.remove(); hist.push(s.before); cons.splice(i, 1); solve(); refresh(); } else step(+m); }; draw();
   }
   function closeMod(ok) {
     if (!mod) return; const s = mod; mod = null; s.box.remove(); if (ok && s.inp && !s.tryIt(s.inp.value.trim())) ok = false; const now = JSON.stringify({ ents, cons }); if (!ok && s.c.v !== undefined) { const o = JSON.parse(s.before); ents = o.ents; cons = o.cons; solve(); } else if (now !== s.before) hist.push(s.before); refresh(); if (ok && now !== s.before) keepVisible();
@@ -49,7 +52,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
   const IC = { select: 'M6 3l12 9-6 1 3 7-3 1-3-7-3 4z', line: 'M5 19L19 5 M3.500 19a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0 M17.500 5a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0', arc: 'M4 18C5 9 12 5 20 6', rect: 'M4 6h16v12H4z', crect: 'M4 6h16v12H4z M12 10v4 M10 12h4', circle: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2', slot: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z', polygon: 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z', spline: 'M3 17C7 3 11 21 15 11s5-5 6-6', fillet: 'M4 20V12a8 8 0 0 1 8-8h8', trim: 'M4 4l16 16 M20 4l-6.500 6.500 M10.500 13.500L4 20 M4 12h4 M16 12h4', dim: 'M4 6v12 M20 6v12 M4 12h16 M7 9.500L4 12l3 2.500 M17 9.500l3 2.500-3 2.500', relate: 'M7 4v16 M4 20h16 M7 14h6v6', convert: 'M4 8l8-4 8 4-8 4z M4 15l8 4 8-4 M12 12v7', undo: 'M9 7L4 12l5 5 M4 12h10a6 6 0 0 1 0 8' };
   const btn = (k, l) => `<button data-tool="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[k]}"/></svg><span>${l}</span></button>`;
   bar.innerHTML = TOOLS.map(t => btn(t[0], t[1])).join('') + btn('undo', 'Undo');
-  const setTool = t => { closeMod(true); if (t === 'undo') { if (hist.length) { const h = JSON.parse(hist.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = null; solve(); refresh(); } return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) toastS('Trim was not finished, so the outlines are back as they were'); trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); const on = bar.querySelector('.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: 'smooth' }); refresh(); };
+  const setTool = t => { closeMod(true); if (t === 'undo') { undo(); return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) toastS('Trim was not finished, so the outlines are back as they were'); trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); const on = bar.querySelector('.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: 'smooth' }); refresh(); };
   bar.onclick = e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); };
 
   const sz = () => { const r = cv.getBoundingClientRect(); const d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); return r; };
@@ -61,13 +64,13 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
   let lastR = null; const resized = () => { const o = lastR, r = sz(); if (o && r.width && (o.width !== r.width || o.height !== r.height)) { V.ox += (r.width - o.width) / 2; if (r.width !== o.width) V.oy += (r.height - o.height) / 2; } lastR = r; draw(); };
   function fit() {
     const r = sz(); const L = sketchLoops({ ents }).flat(); if (draft && draft.pts) L.push(...draft.pts);
-    if (refs.length) L.push(...refs.flat()); if (!L.length) L.push([-20, -20], [20, 20]);
+    if (refs.length) L.push(...refs.flat()); if (!L.length) L.push(...(inch ? [[-1, -1], [1, 1]] : [[-20, -20], [20, 20]]));
     if (revolve) L.push([0, 0]);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of L) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-    const w = Math.max(10, x1 - x0), h = Math.max(10, y1 - y0);
+    const lo = inch ? 0.4 : 10, w = Math.max(lo, x1 - x0), h = Math.max(lo, y1 - y0);
     const wide = r.width > r.height * 1.5 && phone(), H = r.height - (phone() && !wide ? 130 : 0), W = r.width - (wide ? 290 : 0); V.s = Math.min(W / (w * 1.4), H / (h * 1.4)); V.ox = W / 2 - (x0 + x1) / 2 * V.s; V.oy = H / 2 + (y0 + y1) / 2 * V.s; draw();
   }
-  function gridStep() { const raw = 40 / V.s; const st = [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200]; return st.find(s => s >= raw) || 500; }
+  function gridStep() { const raw = 40 / V.s; const st = inch ? [0.0625, 0.125, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100] : [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200]; return st.find(s => s >= raw) || 500; }
   const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
   const cssCache = {}; const css = n => cssCache[n] || (probe.style.color = `var(${n})`, cssCache[n] = getComputedStyle(probe).color);
   function draw() {
@@ -82,7 +85,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
     ctx.strokeStyle = '#e0524a'; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(W, oy); ctx.stroke();
     ctx.strokeStyle = revolve ? '#4a8fe0' : '#4cbf6e'; ctx.setLineDash(revolve ? [8, 5] : []); ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(ox, H); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = css('--mute'); ctx.font = '12px "IBM Plex Mono",monospace'; ctx.fillText(revolve ? 'axis' : 'Y', ox + 5, 14); ctx.fillText('X', W - 14, oy - 5);
-    ctx.fillText(`grid ${st} mm`, 8, H - 8);
+    ctx.fillText(`grid ${st} ${unit}`, 8, H - 8);
     // the face being drawn on
     if (refs.length) { ctx.strokeStyle = 'rgba(128,140,155,.9)'; ctx.lineWidth = 1.5; for (const l of refs) { ctx.beginPath(); l.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); } }
     // profile fill
@@ -111,8 +114,8 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
     // relations and dimensions
     const Pw = r => r.k === 'org' ? [0, 0] : r.k === 'ctr' || r.k === 'circ' ? ents[r.e].c : ents[r.e].pts[r.i];
     const Sw = r => { const e = ents[r.e]; return [e.pts[r.i], e.pts[(r.i + 1) % e.pts.length]]; };
-    const tag = (x, y, t, dim) => { ctx.font = (dim ? '600 ' : '') + '11.5px "IBM Plex Mono",monospace'; const w = ctx.measureText(t).width + 8; if (curC >= 0) hits.push({ x, y, w, i: curC, dim }); const lit = mod && mod.i === curC; ctx.fillStyle = lit ? css('--acc') : dim ? 'rgba(255,122,26,.92)' : css('--panel'); ctx.strokeStyle = dim ? 'transparent' : css('--line'); ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 9, w, 18, 4) : ctx.rect(x - w / 2, y - 9, w, 18); ctx.fill(); ctx.stroke(); ctx.fillStyle = dim || lit ? '#fff' : css('--ink'); ctx.textAlign = 'center'; ctx.fillText(t, x, y + 4); ctx.textAlign = 'start'; };
-    const segMid = (r, off) => { const [p, q] = Sw(r); const [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]); const nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny) || 1; return [(x1 + x2) / 2 + nx / nl * off, (y1 + y2) / 2 + ny / nl * off]; };
+    const tag = (x, y, t, dim) => { ctx.font = (dim ? '600 ' : '') + '11.5px "IBM Plex Mono",monospace'; const w = ctx.measureText(t).width + 8; if (curC >= 0) hits.push({ x, y, w, i: curC, dim }); const lit = mod && mod.i === curC; ctx.fillStyle = lit ? css('--acc') : dim ? '#b04a00' : css('--panel'); ctx.strokeStyle = dim ? 'transparent' : css('--line'); ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 9, w, 18, 4) : ctx.rect(x - w / 2, y - 9, w, 18); ctx.fill(); ctx.stroke(); ctx.fillStyle = dim || lit ? '#fff' : css('--ink'); ctx.textAlign = 'center'; ctx.fillText(t, x, y + 4); ctx.textAlign = 'start'; };
+    const segMid = (r, off, t = 0.5) => { const [p, q] = Sw(r); const [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]); const nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny) || 1; return [x1 + (x2 - x1) * t + nx / nl * off, y1 + (y2 - y1) * t + ny / nl * off]; };
     const placed = {}; hits = [];
     cons.forEach((c, ci) => { curC = ci;
       if (!valid(c.a, ents) || (c.b && !valid(c.b, ents))) return;
@@ -126,11 +129,12 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
         ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,122,26,.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
         tag((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - (c.t === 'dx' ? 12 : 0), val, true); return;
       }
+      if (c.t === 'pl') { const p = Pw(c.a), [m, n] = Sw(c.b), l2 = (n[0] - m[0]) ** 2 + (n[1] - m[1]) ** 2 || 1, t = ((p[0] - m[0]) * (n[0] - m[0]) + (p[1] - m[1]) * (n[1] - m[1])) / l2, a = toS(p[0], p[1]), b = toS(m[0] + t * (n[0] - m[0]), m[1] + t * (n[1] - m[1])); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,122,26,.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]); tag((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, val, true); return; }
       if (c.t === 'ang2') { const [x, y] = segMid(c.b, 18); tag(x, y, val + '°', true); return; }
-      let x, y; if (c.a.k === 'seg') [x, y] = segMid(c.a, 16); else { const p = Pw(c.a); [x, y] = toS(p[0], p[1]); x += 14; y += 14; }
+      let x, y; if (c.a.k === 'seg') [x, y] = segMid(c.a, 16, 0.24); else { const p = Pw(c.a); [x, y] = toS(p[0], p[1]); x += 14; y += 14; }
       const key = Math.round(x / 8) + ',' + Math.round(y / 8); placed[key] = (placed[key] || 0) + 1; x += (placed[key] - 1) * 20;
       tag(x, y, D.sym, false);
-      if (c.b && c.b.k === 'seg') { const [x2, y2] = segMid(c.b, 16); tag(x2, y2, D.sym, false); }
+      if (c.b && c.b.k === 'seg') { const [x2, y2] = segMid(c.b, 16, 0.24); tag(x2, y2, D.sym, false); }
     });
     curC = -1;
     for (const p of picks) {
@@ -139,7 +143,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
       else if (p.k === 'circ' && valid(p, ents)) { const e = ents[p.e]; const [x, y] = toS(e.c[0], e.c[1]); ctx.beginPath(); ctx.arc(x, y, e.d / 2 * V.s, 0, 7); ctx.stroke(); }
       else if (valid(p, ents)) { const q = Pw(p); const [x, y] = toS(q[0], q[1]); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); }
     }
-    if (cons.length) { const t = !stat.ok ? 'Conflict' : stat.dof === 0 ? 'Fully defined' : `${stat.dof} DOF`; ctx.font = '600 12px "IBM Plex Sans",sans-serif'; const w = ctx.measureText(t).width + 16; ctx.fillStyle = !stat.ok ? '#d9534a' : stat.dof === 0 ? '#2f9e5b' : '#c98a1b'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W - w - 8, 8, w, 22, 11) : ctx.rect(W - w - 8, 8, w, 22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, W - w, 23); }
+    if (cons.length) { const t = !stat.ok ? 'Conflict' : stat.dof === 0 ? 'Fully defined' : `${stat.dof} DOF`; ctx.font = '600 12px "IBM Plex Sans",sans-serif'; const w = ctx.measureText(t).width + 16; ctx.fillStyle = !stat.ok ? '#d9534a' : stat.dof === 0 ? '#23804b' : '#8a5a00'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W - w - 8, 8, w, 22, 11) : ctx.rect(W - w - 8, 8, w, 22); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(t, W - w, 23); }
     // draft
     if (draft) {
       ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 2; ctx.beginPath();
@@ -155,7 +159,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
       const R = 52, k = 2, d = devicePixelRatio || 1, [lx, ly] = loupe, cx = Math.max(R + 6, Math.min(W - R - 6, lx)), cy = ly - 105 > R ? ly - 105 : ly + 105; loupeC = loupeC || document.createElement('canvas'); loupeC.width = loupeC.height = 2 * R * d; const g = loupeC.getContext('2d'); g.fillStyle = css('--panel'); g.fillRect(0, 0, 2 * R * d, 2 * R * d); g.drawImage(cv, (lx - R / k) * d, (ly - R / k) * d, 2 * R / k * d, 2 * R / k * d, 0, 0, 2 * R * d, 2 * R * d);
       ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip(); ctx.drawImage(loupeC, cx - R, cy - R, 2 * R, 2 * R); ctx.restore(); ctx.strokeStyle = css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
     }
-    if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${fmt(hover[0])}, ${fmt(hover[1])}`, x + 10, y + 18); }
+    if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${fmt(hover[0])}, ${fmt(hover[1])}`, x + 10, y + 18); if (live) { ctx.font = '600 13px "IBM Plex Mono",monospace'; ctx.fillStyle = css('--acc'); ctx.fillText(live, x + 10, y + 34); } }
   }
 
   // ----- hit testing -----
@@ -260,7 +264,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
       if (draft) draw(); return;
     }
     const d = drag; drag = null; loupe = null; lay(false); if (!d) return;
-    if (d.kind === 'pt') { if (!d.moved) hist.pop(); refresh(); return; }
+    if (d.kind === 'pt') { if (!d.moved) hist.pop(); else if (cons.length) settle(); refresh(); return; }
     if (d.moved || d.only) return; if (d.tg) { openMod(d.tg.i); return; }
     tap(d.x, d.y, d.h);
   };
@@ -294,7 +298,8 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
         const dx = Math.abs(pb[0] - pa[0]), dy = Math.abs(pb[1] - pa[1]); const t = dy < 1e-6 ? 'dx' : dx < 1e-6 ? 'dy' : dx >= dy ? 'dx' : 'dy';
         picks = []; addCons({ t, a, b: h, v: fmt(t === 'dx' ? dx : dy) }, true); return;
       }
-      if (h.k === 'seg' && picks.length && picks[0].k === 'seg') { const A = picks[0]; picks = []; addCons({ t: 'ang2', a: A, b: h, v: between(A, h) }, true); return; }
+      if (h.k === 'seg' && picks.length && picks[0].k === 'seg') { const A = picks[0]; if (A.e === h.e && A.i === h.i) return; picks = []; if (+between(A, h) < 0.01) { const a = { k: 'pt', e: A.e, i: A.i }; addCons({ t: 'pl', a, b: h, v: fmt(toLine(a, h)) }, true); } else addCons({ t: 'ang2', a: A, b: h, v: between(A, h) }, true); return; }
+      if (h.k === 'seg' && picks.length && picks[0].k !== 'circ') { const a = picks[0]; if (a.k === 'pt' && a.e === h.e && (a.i === h.i || a.i === (h.i + 1) % ents[h.e].pts.length)) { toastS('That corner is on this line'); return; } picks = []; addCons({ t: 'pl', a, b: h, v: fmt(toLine(a, h)) }, true); return; }
       return;
     }
     if (tool === 'fillet') { if (h && h.k === 'pt') { sel = h; const pt = ents[h.e].pts[h.i]; if (!(pt[2] > 0)) { push(); pt[2] = Math.max(snap || 1, 1); } refresh(); setTimeout(() => { const i = side.querySelector('[data-k=r]'); i && (i.focus(), i.select()); }, 30); } return; }
@@ -322,10 +327,13 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
     }
   }
 
+  // after a drag: round off what the solver left over, as long as every relation still holds
+  function settle() { const keep = JSON.stringify(ents), g = snap || 0.01, rd = v => { const q = Math.round(v / g) * g; return Math.abs(q - v) < 0.012 * (inch ? 0.04 : 1) ? +q.toFixed(6) : v; }; for (const e of ents) { if (e.pts) for (const p of e.pts) { p[0] = rd(p[0]); p[1] = rd(p[1]); } else { e.c = e.c.map(rd); e.d = rd(e.d); } } const want = JSON.stringify(ents); solve(); if (!stat.ok) { ents = JSON.parse(keep); solve(); } return want; }
   const between = (a, b) => { const d = r => { const e = ents[r.e], p = e.pts[r.i], q = e.pts[(r.i + 1) % e.pts.length]; return [q[0] - p[0], q[1] - p[1]]; }, u = d(a), v = d(b); return fmt(Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), Math.abs(u[0] * v[0] + u[1] * v[1])) * 180 / Math.PI); }; // the acute angle, which is what the relation holds
+  const toLine = (r, l) => { const p = r.k === 'org' ? [0, 0] : r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i], e = ents[l.e], a = e.pts[l.i], b = e.pts[(l.i + 1) % e.pts.length], x = b[0] - a[0], y = b[1] - a[1]; return Math.abs((p[0] - a[0]) * y - (p[1] - a[1]) * x) / (Math.hypot(x, y) || 1); };
   function addCons(c, focus) {
-    push(); if (c.t === 'fix') { const r = c.a; const p = r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i]; c.x = p[0]; c.y = p[1]; }
-    cons.push(c); solve(); if (!stat.ok) { toastS('That relation conflicts with existing ones — removed'); cons.pop(); solve(); }
+    const free = stat.dof; push(); if (c.t === 'fix') { const r = c.a; const p = r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i]; c.x = p[0]; c.y = p[1]; }
+    cons.push(c); solve(); if (!stat.ok) { toastS('That relation conflicts with existing ones — removed'); cons.pop(); solve(); } else if (CONS[c.t].dim && free != null && stat.dof === free) { toastS('The other sizes already set that one, so it was not added'); cons.pop(); hist.pop(); solve(); }
     picks = []; refresh();
     if (focus && CONS[c.t].dim && cons[cons.length - 1] === c) openMod(cons.length - 1);
   }
@@ -336,26 +344,26 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
     if (picks.length === 1) { const p = picks[0]; if (p.k === 'seg') o.push('h', 'v', 'len', 'ang'); if (p.k === 'pt' || p.k === 'ctr') o.push('fix'); if (p.k === 'circ') o.push('dia'); }
     if (picks.length === 2) {
       const [a, b] = picks;
-      if (a.k === 'seg' && b.k === 'seg') o.push('par', 'perp', 'eq', 'ang2');
-      if (isP(a) && isP(b)) o.push('coin', 'hv', 'vv', 'dist', 'dx', 'dy');
+      if (a.k === 'seg' && b.k === 'seg') o.push('par', 'perp', 'eq', +between(a, b) < 0.01 ? 'pl' : 'ang2');
+      if (isP(a) && isP(b)) o.push('coin', 'hv', 'vv', 'dist', 'dx', 'dy', ...(a.k !== 'org' && b.k !== 'org' ? ['sy', 'sx'] : []));
       if (k === 'circ,circ') o.push('conc', 'eq');
       if (k === 'circ,seg') o.push('tan');
-      if ((isP(a) && b.k === 'seg') || (isP(b) && a.k === 'seg')) o.push('mid');
+      if ((isP(a) && b.k === 'seg') || (isP(b) && a.k === 'seg')) o.push('mid', 'pl');
     }
     return o;
   }
   function makeRel(t) {
     let [a, b] = picks; const isP = r => r.k === 'pt' || r.k === 'ctr' || r.k === 'org';
     if (t === 'tan' && a.k === 'circ') [a, b] = [b, a];
-    if (t === 'mid' && a.k === 'seg') [a, b] = [b, a];
+    if ((t === 'mid' || t === 'pl') && a.k === 'seg') { if (b.k === 'seg') a = { k: 'pt', e: a.e, i: a.i }; else [a, b] = [b, a]; }
     if (t === 'conc') { a = { k: 'ctr', e: a.e }; b = { k: 'ctr', e: b.e }; }
-    if (isP(a) && a.k === 'org' && b) [a, b] = [b, a];
+    if (isP(a) && a.k === 'org' && b && b.k !== 'seg') [a, b] = [b, a];
     const P = r => r.k === 'org' ? [0, 0] : r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i];
     let v;
     if (t === 'len') { const e = ents[a.e], p = e.pts[a.i], q = e.pts[(a.i + 1) % e.pts.length]; v = fmt(Math.hypot(q[0] - p[0], q[1] - p[1])); }
     if (t === 'ang') { const e = ents[a.e], p = e.pts[a.i], q = e.pts[(a.i + 1) % e.pts.length]; v = fmt(Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI); }
     if (t === 'dia') v = fmt(ents[a.e].d);
-    if (t === 'ang2') v = between(a, b);
+    if (t === 'ang2') v = between(a, b); if (t === 'pl') v = fmt(toLine(a, b));
     if (t === 'dist') { const p = P(a), q = P(b); v = fmt(Math.hypot(q[0] - p[0], q[1] - p[1])); }
     if (t === 'dx' || t === 'dy') { const p = P(a), q = P(b); v = fmt(Math.abs(q[t === 'dx' ? 0 : 1] - p[t === 'dx' ? 0 : 1])); }
     addCons({ t, a, b, v }, true);
@@ -437,7 +445,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
 
   // ----- header controls -----
   for (const b of $('#skSnap').children) { b.classList.toggle('on', +b.dataset.s === snap); b.onclick = () => { snap = +b.dataset.s; for (const c of $('#skSnap').children) c.classList.toggle('on', c === b); }; }
-  $('#skFit').onclick = fit; $('#skUndo').onclick = () => setTool('undo'); const SN = [1, 5, 0, 0.5], showSnap = () => { $('#skGrid').textContent = snap ? 'Grid ' + snap : 'Grid off'; }; showSnap(); $('#skGrid').onclick = () => { snap = SN[(SN.indexOf(snap) + 1) % SN.length]; showSnap(); for (const b of $('#skSnap').children) b.classList.toggle('on', +b.dataset.s === snap); };
+  $('#skFit').onclick = fit; $('#skUndo').onclick = () => setTool('undo'); const SN = inch ? [0.125, 0.25, 0.5, 1, 0, 0.0625] : [1, 5, 0, 0.5], showSnap = () => { $('#skGrid').textContent = snap ? 'Grid ' + snap : 'Grid off'; }; showSnap(); $('#skGrid').onclick = () => { snap = SN[(SN.indexOf(snap) + 1) % SN.length]; showSnap(); for (const b of $('#skSnap').children) b.classList.toggle('on', +b.dataset.s === snap); };
   $('#skMore').onclick = () => { modal.classList.toggle('more'); $('#skMore').textContent = modal.classList.contains('more') ? 'Less' : 'More'; };
   $('#skDel').onclick = () => { if (!sel) return; const b = side.querySelector('[data-act=delpt]') || side.querySelector('[data-act=delent]'); b && b.click(); };
   $('#skClear').onclick = () => { push(); ents = []; cons = []; sel = null; picks = []; draft = null; solve(); refresh(); };
@@ -445,25 +453,27 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, onDraft, ev, 
   $('#fImg').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { img = im; $('#skImgSet').style.display = 'block'; draw(); }; im.src = URL.createObjectURL(f); e.target.value = ''; };
   $('#skImgW').oninput = e => { imgW = parseFloat(e.target.value) || 100; draw(); };
   $('#skImgO').oninput = e => { imgO = e.target.value / 100; draw(); };
-  const close = ok => {
+  let sure = false; const first = now(), close = ok => {
+    if (ok && draft && !closable()) { toastS(draft.t === 'line' ? 'This line does not make a closed outline yet. Add points, or press Undo to remove it' : 'Finish the shape first, or press Undo to remove it'); return; }
+    if (!ok && now() !== first && !sure) { sure = true; const b = $('#skCancel'), t = b.textContent; b.textContent = 'Throw away?'; setTimeout(() => { sure = false; b.textContent = t; }, 3500); return; }
     closeMod(ok);
     finishDraft(); if (ok && trim?.cut) { toastS('Finish trimming first: tap the loose pieces, or pick another tool to cancel'); return; }
     clearInterval(draftT); modal.classList.remove('show'); window.removeEventListener('keydown', key); ro.disconnect(); vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); modal.style.height = modal.style.top = ''; modal.classList.remove('kb', 'more', 'drawing'); document.documentElement.classList.remove('sketching');
-    for (const e of ents) if (e.link && !isLinked(e)) delete e.link; if (ok) onDone({ ...sk, shape: 'sketch', ents, cons }); else onCancel && onCancel();
+    for (const e of ents) if (e.link && !isLinked(e)) delete e.link; if (ok) onDone({ ...sk, draft: undefined, shape: 'sketch', ents, cons }); else onCancel && onCancel();
   };
   $('#skOk').onclick = () => close(true); $('#skCancel').onclick = () => close(false);
   const key = e => {
     if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') e.target.blur(); return; }
-    if (e.key === 'Escape') { if (draft) { draft = null; refresh(); } else setTool('select'); }
+    if (e.key === 'Escape') { if (closable()) { finishDraft(); toastS('Outline closed. Undo opens it again'); refresh(); } else if (draft) { draft = null; refresh(); } else setTool('select'); }
     if (e.key === 'Enter' && !draft && !e.target.closest?.('button')) { e.preventDefault(); $('#skOk').click(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') $('#skDel').click();
-    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); setTool('undo'); }
+    if ((e.ctrlKey || e.metaKey) && ['z', 'Z', 'y'].includes(e.key)) { e.preventDefault(); e.key === 'y' || e.shiftKey ? redo() : undo(); }
     const m = { l: 'line', a: 'arc', r: 'rect', c: 'circle', f: 'fillet', d: 'dim', s: 'select', k: 'relate' }[e.key]; if (m && !e.ctrlKey && !e.metaKey) setTool(m);
   };
-  let lastDraft = JSON.stringify([ents, cons]); const draftT = setInterval(() => { const j = JSON.stringify([ents, cons]); if (j === lastDraft) return; lastDraft = j; onDraft && onDraft({ ents, cons }); }, 1200); // kept in case the page closes
+  let lastDraft = now(); const draftT = setInterval(() => { const j = now(); if (j === lastDraft) return; lastDraft = j; onDraft && onDraft({ ents, cons, ...(draft?.t === 'line' ? { draft: clone(draft) } : {}) }); }, 1200); // kept in case the page closes
   window.addEventListener('keydown', key); const ro = new ResizeObserver(resized); ro.observe(cv);
   // keep the size boxes above the phone's keyboard
   const vv = window.visualViewport, kb = () => { if (!phone()) return; const up = window.innerHeight - vv.height > 120; modal.classList.toggle('kb', up); modal.style.height = up ? vv.height + 'px' : ''; modal.style.top = up ? vv.offsetTop + 'px' : ''; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); document.documentElement.classList.add('sketching');
   window.__sk = { toS, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; } };
-  modal.classList.add('show'); setTool(ents.length ? 'select' : 'rect'); requestAnimationFrame(fit);
+  modal.classList.add('show'); setTool(draft ? draft.sp ? 'spline' : 'line' : ents.length ? 'select' : 'rect'); requestAnimationFrame(fit);
 }

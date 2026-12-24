@@ -1172,46 +1172,74 @@
  },
  "csk": {
   "M3": {
-   "head": null,
+   "head": 6.72,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M4": {
-   "head": null,
+   "head": 8.96,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M5": {
-   "head": null,
+   "head": 11.2,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M6": {
-   "head": null,
+   "head": 13.44,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M8": {
-   "head": null,
+   "head": 17.92,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M10": {
-   "head": null,
+   "head": 22.4,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M12": {
-   "head": null,
+   "head": 26.88,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M14": {
    "head": null,
@@ -1220,16 +1248,24 @@
    "src": []
   },
   "M16": {
-   "head": null,
+   "head": 33.6,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "M20": {
-   "head": null,
+   "head": 40.32,
    "angle": 90,
    "unit": "mm",
-   "src": []
+   "src": [
+    "WESTFIELD ScrewBolt-SHCsk-M",
+    "ENGEDGE bs_en_iso_10642_14583",
+    "UNBRAKO US product guide"
+   ]
   },
   "#4": {
    "head": 0.255,

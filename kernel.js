@@ -44,8 +44,8 @@ export function resolveVars(vars, fits, units) {
 
 // ISO 273 medium clearance holes; ISO 4762 socket head and ISO 10642 countersunk head diameters.
 export const SCREWS = {
-  M2: { clr: 2.4, head: 3.8, headH: 2, csk: 4.4 },
-  'M2.5': { clr: 2.9, head: 4.5, headH: 2.5, csk: 5.5 },
+  M2: { clr: 2.4, head: 3.8, headH: 2 },
+  'M2.5': { clr: 2.9, head: 4.5, headH: 2.5 },
   M3: { clr: 3.4, head: 5.5, headH: 3, csk: 6.72 },
   M4: { clr: 4.5, head: 7, headH: 4, csk: 8.96 },
   M5: { clr: 5.5, head: 8.5, headH: 5, csk: 11.2 },
@@ -83,6 +83,7 @@ function profile2D(W, sk, ev, isRevolve) {
     const R = sk.across === 'flats' ? d / 2 / Math.cos(Math.PI / n) : d / 2;
     const pts = []; for (let i = 0; i < n; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / n; pts.push([R * Math.cos(a), R * Math.sin(a)]); }
     cs = new CrossSection([pts]);
+  } else if (kind === 'gear') { throw new Error('Gear teeth need the exact engine');
   } else if (kind === 'sketch') {
     let ents = sk.ents;
     if (sk.cons && sk.cons.length) {
@@ -249,7 +250,7 @@ function toolFor(W, f, ev, env) {
       return cs.revolve(0, ang);
     }
     case 'hole': {
-      if (!['simple', 'cbore', 'csink', 'tap'].includes(p.kind || 'simple') || ['next', 'vertex', 'to', 'offset'].includes(p.end) || (p.end === 'all' && String(p.depth ?? '').trim() !== '') || p.more || p.tip || p.ns || p.hc || (p.std !== 'custom' && !SCREWS[p.std]) || (p.kind === 'tap' && !TAP[p.tsize || 'M6'])) throw new Error('This hole needs the exact engine. It cannot be used in a part that contains an imported mesh');
+      if (!['simple', 'cbore', 'csink', 'tap'].includes(p.kind || 'simple') || ['next', 'vertex', 'to', 'offset'].includes(p.end) || (p.end === 'all' && String(p.depth ?? '').trim() !== '') || p.more || p.tip || p.ns || p.hc || (p.fitc && p.fitc !== 'normal' && p.std !== 'custom') || (p.kind === 'csink' && p.std !== 'custom' && !SCREWS[p.std]?.csk) || (p.std !== 'custom' && !SCREWS[p.std]) || (p.kind === 'tap' && !TAP[p.tsize || 'M6'])) throw new Error('This hole needs the exact engine. It cannot be used in a part that contains an imported mesh');
       const s0 = SCREWS[p.std]; const ku = 1 / env.u;
       const scr = s0 ? { clr: s0.clr * ku, head: s0.head * ku, headH: s0.headH * ku, csk: s0.csk * ku } : null;
       const comp = (env.holeComp || 0) * ku;

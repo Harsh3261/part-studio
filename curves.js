@@ -94,3 +94,19 @@ export function relink(ents, L) {
 }
 // while solving, linked outlines are held still
 export const holdLinks = (ents, cons) => [...cons, ...ents.flatMap((e, i) => !isLinked(e) ? [] : e.pts ? e.pts.map((p, k) => ({ t: 'fix', a: { e: i, k: 'pt', i: k }, x: p[0], y: p[1], auto: 1 })) : [{ t: 'fix', a: { e: i, k: 'ctr' }, x: e.c[0], y: e.c[1], auto: 1 }, { t: 'dia', a: { e: i, k: 'circ' }, v: String(e.d), auto: 1 }])];
+
+// ---- spur gear outline ----
+// Full-depth involute teeth: addendum 1 module, dedendum 1.25 modules. A tooth sits on +X. Each flank is drawn as arcs within a few microns of the true involute.
+// b is the play between a pair of these gears, measured along the pitch circle; each gear gives up half of it.
+export function gearPts(m, z, alpha = 20, b = 0) {
+  z = Math.round(z); if (!(m > 0)) throw new Error('Module must be above 0'); if (!(z >= 6 && z <= 400)) throw new Error('Teeth must be 6 to 400'); if (!(alpha >= 10 && alpha <= 35)) throw new Error('Pressure angle must be 10 to 35');
+  const al = alpha * Math.PI / 180, rp = m * z / 2, rb = rp * Math.cos(al), ra = rp + m, rf = rp - 1.25 * m, inv = t => Math.tan(t) - t, half = Math.PI / (2 * z) - b / 4 / rp + inv(al), at = r => half - inv(Math.acos(Math.min(1, rb / r)));
+  if (!(rf > 0)) throw new Error('Too few teeth for this module'); if (!(at(ra) > 0.02 * m / ra)) throw new Error('These teeth come to a point. Use more teeth or a smaller pressure angle'); if (!(b >= 0 && b < m)) throw new Error('Backlash must be 0 or more and less than the module');
+  const r0 = Math.max(rb, rf), N = 3, R = Array.from({ length: 2 * N + 1 }, (_, i) => { const u = i / (2 * N), q = Math.sqrt(Math.max(0, r0 * r0 - rb * rb)), w = Math.sqrt(ra * ra - rb * rb), l = q + (w - q) * u; return Math.sqrt(rb * rb + l * l); }), P = (r, a) => [r * Math.cos(a), r * Math.sin(a)], out = [];
+  const pitch = 2 * Math.PI / z, low = at(r0), dip = rf < r0 - 1e-9; if (pitch - 2 * low <= 0) throw new Error('The teeth touch at the root. Use a smaller pressure angle');
+  for (let k = 0; k < z; k++) { const c = k * pitch, add = (p, g = 0) => out.push([p[0], p[1], 0, ...(g ? [g] : [])]);
+    if (dip) add(P(rf, c - low)); for (let i = 0; i < N; i++) { const p = [0, 1, 2].map(j => P(R[2 * i + j], c - at(R[2 * i + j]))); add(p[0], bulgeThrough(...p)); }
+    add(P(ra, c - at(ra)), Math.tan(at(ra) / 2)); for (let i = N; i > 0; i--) { const p = [0, 1, 2].map(j => P(R[2 * i - j], c + at(R[2 * i - j]))); add(p[0], bulgeThrough(...p)); }
+    if (dip) add(P(r0, c + low)); add(P(rf < r0 ? rf : r0, c + low), Math.tan((pitch - 2 * low) / 4)); }
+  return out;
+}

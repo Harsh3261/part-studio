@@ -5,7 +5,7 @@ import { evalExpr, resolveVars, COARSE, UNC, sketchLoops } from './kernel.js';
 import { holeSpec, morePoints, threadOf } from './holes.js';
 import { solveSketch, CONS } from './solver.js';
 import { GLYPHS } from './glyphs.js';
-import { splineBez, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
+import { gearPts, splineBez, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
 const O = { x: 0, y: 0, z: 0 }, ZD = { x: 0, y: 0, z: 1 };
@@ -49,6 +49,13 @@ const circleLoop = (x, y, r) => ({ circle: [x, y, r], poly: Array.from({ length:
 const inside = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 const segX = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < -1e-12 && o(c, d, a) * o(c, d, b) < -1e-12; };
 const crosses = (p, q) => { for (let i = 0; i < p.length; i++) for (let j = 0; j < q.length; j++) if (segX(p[i], p[(i + 1) % p.length], q[j], q[(j + 1) % q.length])) return true; return false; };
+// outlines that cross, or only just touch: at a corner, along a shared line, or a circle against anything
+const ptSeg = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y); };
+const meets = (m, n) => {
+  const e = 1e-6; if (m.circle && n.circle) { const d = Math.hypot(m.circle[0] - n.circle[0], m.circle[1] - n.circle[1]); return d < m.circle[2] + n.circle[2] + e && d > Math.abs(m.circle[2] - n.circle[2]) - e; }
+  if (m.circle || n.circle) { const [c, l] = m.circle ? [m.circle, n] : [n.circle, m], P = l.poly, q = [c[0], c[1]]; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if (ptSeg(q, a, b) < c[2] + e && Math.max(Math.hypot(a[0] - c[0], a[1] - c[1]), Math.hypot(b[0] - c[0], b[1] - c[1])) > c[2] - e) return true; } return false; }
+  if (crosses(m.poly, n.poly)) return true; const near = (P, Q) => P.length * Q.length < 60000 && P.some(p => Q.some((a, j) => ptSeg(p, a, Q[(j + 1) % Q.length]) < e)); return near(m.poly, n.poly) || near(n.poly, m.poly);
+};
 const selfX = p => { for (let i = 0; i < p.length; i++) for (let j = i + 2; j < p.length; j++) if (!(i === 0 && j === p.length - 1) && segX(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) return true; return false; };
 
 export function profileLoops(sk, ev, isRevolve) {
@@ -68,6 +75,8 @@ export function profileLoops(sk, ev, isRevolve) {
     const n = Math.round(ev(sk.n, 'Sides')), d = ev(sk.d, 'Size'); if (!(n >= 3 && n <= 200)) throw new Error('Sides must be 3 to 200'); if (!(d > 0)) throw new Error('Size must be above 0');
     const R = sk.across === 'flats' ? d / 2 / Math.cos(Math.PI / n) : d / 2;
     loops = [polyLoop(Array.from({ length: n }, (_, i) => { const a = Math.PI / 2 + i * TAU / n; return [R * Math.cos(a), R * Math.sin(a), r]; }))];
+  } else if (kind === 'gear') {
+    loops = [sk.flat ? circleLoop(0, 0, ev(sk.gm, 'Module') * (Math.round(ev(sk.gz, 'Teeth')) / 2 + 1)) : polyLoop(gearPts(ev(sk.gm, 'Module'), ev(sk.gz, 'Teeth'), blank(sk.ga) ? 20 : ev(sk.ga, 'Pressure angle'), blank(sk.gb) ? 0 : ev(sk.gb, 'Backlash')))];
   } else if (kind === 'sketch') {
     let ents = sk.ents || [];
     if (sk.cons && sk.cons.length) {
@@ -88,7 +97,7 @@ export function profileLoops(sk, ev, isRevolve) {
   for (const l of loops) if (l.segs && l.poly.length < 400 && selfX(l.poly)) throw new Error('Sketch outline crosses itself');
   for (const part of String(sk.cutouts || '').split(';')) {
     if (!part.trim()) continue; const q = part.split(',').map(t => ev(t.trim(), 'Cut-out'));
-    if (q.length !== 3 || !(q[2] > 0)) throw new Error('Cut-outs are written x, y, diameter; separated by ;'); loops.push(circleLoop(q[0], q[1], q[2] / 2));
+    if (q.length !== 3 || !(q[2] > 0)) throw new Error('Cut-outs are written x, y, diameter; separated by ;'); loops.push({ ...circleLoop(q[0], q[1], q[2] / 2), cut: true });
   }
   if (isRevolve) for (const l of loops) { const mn = l.circle ? l.circle[0] - l.circle[2] : Math.min(...l.poly.map(p => p[0])); if (mn < -1e-6) throw new Error('Revolve profile must stay on the right of the axis (x ≥ 0)'); }
   return loops;
@@ -108,14 +117,17 @@ export class Exact {
   }
   // even-odd nesting: [{outer, holes: []}], or null when outlines cross each other
   nest(loops) {
-    for (let i = 0; i < loops.length; i++) for (let j = i + 1; j < loops.length; j++) if (crosses(loops[i].poly, loops[j].poly)) return null;
+    for (let i = 0; i < loops.length; i++) for (let j = i + 1; j < loops.length; j++) if (meets(loops[i], loops[j])) return null;
     const area = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a) / 2; };
     const within = (a, b) => a !== b && area(a.poly) < area(b.poly) && a.poly.filter(p => inside(p, b.poly)).length * 2 > a.poly.length;
     const info = loops.map(l => ({ l, up: loops.filter(o => within(l, o)) }));
     return info.filter(i => i.up.length % 2 === 0).map(i => ({ outer: i.l, holes: info.filter(h => h.up.length === i.up.length + 1 && h.up.includes(i.l)).map(h => h.l) }));
   }
   faces(loops, at) {
-    const K = this.K, g = this.nest(loops);
+    const K = this.K, C = loops.filter(l => l.cut); let g = this.nest(loops);
+    if (C.length) { // a cut-out only ever removes. Plain holes well inside stay holes; anything else is cut out
+      const B = loops.filter(l => !l.cut), odd = l => B.filter(b => inside(l.poly[0], b.poly)).length % 2 === 1; if (!g || !C.every(c => odd(c) && !C.some(o => o !== c && inside(c.poly[0], o.poly)))) {
+        const F = this.faces(B, at), T = C.map(l => K.makeFace(this.wire(l, at))), out = F.flatMap(f => { const q = K.cutAll(f, T); return K.getSubShapes(q, 'face'); }); if (!out.length) throw new Error('The cut-outs remove the whole outline'); return out; } }
     if (g) return g.map(q => { const f = K.makeFace(this.wire(q.outer, at)); return q.holes.length ? K.addHolesInFace(f, q.holes.map(h => this.wire(h, at))) : f; });
     if (this.merge) { const F = loops.map(l => K.makeFace(this.wire(l, at))); return K.getSubShapes(K.unifySameDomain(K.fuseAll(F)), 'face'); }
     let acc = null; for (const l of loops) { const f = K.makeFace(this.wire(l, at)); acc = acc == null ? f : K.fuse(K.cut(acc, f), K.cut(f, acc)); }
@@ -138,8 +150,10 @@ export class Exact {
   // where a feature sits: on the part axes, on a plane feature, or on a picked flat face
   base(on, body, env) {
     if (!on) return null; if (on.plane) { const m = env.planes[on.plane]; if (!m) throw new Error('The plane this sits on is missing, or is below it in the tree'); return m; }
-    if (body == null) throw new Error('There is no face to sit on yet'); const r = this.oneFace(body, on.face, env, 'The face this sits on no longer matches the model after a change. Pick it again'); env.on = r.ref; const M = this.frameFrom(r.g.n[0], r.g.mid); if (env.wantFace) env.face = this.K.transform(this.K.getSubShapes(body, 'face')[r.g.i], inv34(M)); return M;
+    if (body == null) throw new Error('There is no face to sit on yet'); const r = this.oneFace(body, on.face, env, 'The face this sits on no longer matches the model after a change. Pick it again'); env.on = r.ref; const X = this.flatOf(body, r.g), M = this.frameFrom(X.n, X.p); if (env.wantFace) env.face = this.K.transform(this.K.getSubShapes(body, 'face')[r.g.i], inv34(M)); return M;
   }
+  // exact plane of a flat face: the display mesh is only good to single precision
+  flatOf(body, g) { const D = this.K.surfaceData(this.K.getSubShapes(body, 'face')[g.i]); if (D.kind !== 'plane') return { n: g.n[0], p: g.mid }; let n = norm(V3a(D.normal)); if (dot(n, g.n[0]) < 0) n = mul(n, -1); n = n.map(v => Math.abs(v) < 1e-13 ? 0 : v); const L = V3a(D.location); return { n, p: sub(g.mid, mul(n, dot(sub(g.mid, L), n))) }; }
   oneFace(body, pick, env, lost) {
     const { list, A, bb } = this.faceList(body, env), r = this.match(list, [pick], bb, Math.max(0.5, 0.02 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error(lost); if (!r.hit[0].n) throw new Error('That face is not flat. Pick a flat face'); return { g: r.hit[0], ref: r.refs[0], A };
   }
@@ -183,14 +197,17 @@ export class Exact {
           const l = q.slot * ku, a = blank(p.sa) ? 0 : ev(p.sa) * RAD, side = pr.slice(1, -1), F = this.faces([polyLoop([[-side[0][0], side[0][1]], ...side, ...side.slice().reverse().slice(0, -1).map(v => [-v[0], v[1]])])], (x, z) => v3(0, x, z));
           const mid = F.map(s => K.translate(K.extrude(s, l, 0, 0), -l / 2, 0, 0)), all = this.join([K.translate(L[0], -l / 2, 0, 0), K.translate(L[0], l / 2, 0, 0), ...mid]), c = Math.cos(a), t = Math.sin(a); L = a ? all.map(s => K.transform(s, [c, -t, 0, 0, t, c, 0, 0, 0, 0, 1, 0])) : all;
         }
-        const more = morePoints(p.more).map(m => [ev(m[0], 'Position X') - ev(p.x || 0), ev(m[1], 'Position Y') - ev(p.y || 0)]); env.pts = [[0, 0], ...more]; return [...L, ...more.flatMap(m => L.map(s => K.translate(s, m[0], m[1], 0)))];
+        const more = morePoints(p.more).map(m => [ev(m[0], 'Position X') - ev(p.x || 0), ev(m[1], 'Position Y') - ev(p.y || 0)]); env.pts = [[0, 0], ...more]; let all = [L, ...more.map(m => L.map(s => K.translate(s, m[0], m[1], 0)))];
+        if (H.next) { // up to next: each one stops where the whole drill has come out of what it met first
+          const b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), far = env.R; all = all.map(T => { const parts = T.flatMap(s => this.solids(K.common(s, b))).map(s => this.bb(s)).sort((m, n) => n.max[2] - m.max[2]); if (!parts.length) throw new Error('There is nothing to drill here'); let low = parts[0].min[2]; for (const q of parts) if (q.max[2] > low - 1e-6 * far) low = Math.min(low, q.min[2]); return T.flatMap(s => this.solids(K.common(s, K.halfSpace(v3(0, 0, low - 1e-3 * far), v3(0, 0, 1))))); }); }
+        return all.flat();
       }
       case 'insert': {
         const d = ev(p.d, 'Hole Ø'), h = ev(p.depth, 'Hole depth'), c = blank(p.lead) ? 0 : ev(p.lead, 'Lead-in'), e = 0.01 * ku; if (!(d > 0)) throw new Error('Enter the hole Ø from the insert maker’s datasheet'); if (!(h > 0)) throw new Error('Enter the hole depth from the insert maker’s datasheet');
         if (c >= h) throw new Error('Lead-in must be smaller than the depth');
         return [this.turned(c > 0 ? [[0, -h], [d / 2, -h], [d / 2, -c], [d / 2 + c, 0], [d / 2 + c, e], [0, e]] : [[0, -h], [d / 2, -h], [d / 2, e], [0, e]])];
       }
-      case 'thread': return this.thread(f, ev, ku);
+      case 'thread': { const T = this.thread(f, ev, ku); return f.op === 'cut' && p.on?.face && Math.abs(Math.abs(ev(p.rx || 0)) - 180) > 1 ? T.map(s => K.transform(s, [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0])) : T; }
       default: return null;
     }
   }
@@ -199,7 +216,7 @@ export class Exact {
     const K = this.K, end = p.end || (blank(p.depth) ? 'all' : 'blind'), far = env.R || 1000 / env.u; if (p.kind === 'port') return { depth: far, through: false }; if (end === 'all') return { depth: far, through: true };
     if (end === 'blind') { const d = ev(p.depth, 'Depth'); if (!(d > 0)) throw new Error('Depth must be above 0'); return { depth: d, through: false }; } if (env.prev == null) throw new Error('This end needs a solid to reach');
     if (end === 'vertex') { if (!p.vtx) throw new Error('Tap the corner to stop level with'); const d = -this.cornerZ(p.vtx, 'vtx', env); if (!(d > 1e-6)) throw new Error('That corner is not below the hole'); return { depth: d, through: false }; }
-    if (end === 'next') { const b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), r = 1e-3 * far, S = this.solids(K.common(this.cyl(r, far, -far), b)).map(s => this.bb(s)).sort((m, n) => n.max[2] - m.max[2]); if (!S.length) throw new Error('There is nothing to drill here'); return { depth: -S[0].min[2], through: true }; }
+    if (end === 'next') return { depth: far, through: true, next: true };
     if (!p.to) throw new Error('Tap the face to stop at'); const g = this.stopFace(p.to, 'to', env), off = end === 'offset' ? ev(p.toff, 'Offset') * (p.trev ? -1 : 1) : 0; if (!g.plane) throw new Error('Pick a flat face for a hole to stop at'); if (Math.abs(g.n[2]) < 1e-6) throw new Error('That face runs along the hole, so it can never be reached'); const z = dot(g.n, g.p) / g.n[2]; if (!(-z - off > 1e-6)) throw new Error('That face is not below the hole'); return { depth: -z - off, through: false };
   }
   // ----- extrude: a profile pushed one or two ways, each with its own end -----
@@ -214,7 +231,7 @@ export class Exact {
       let F = face ? this.fromFace(f, ev, env, tp, tw, thin) : thin > 0 ? loops.map(l => this.ring(l, thin, p.thinSide || 'in', 0)) : this.faces(loops, (x, y) => v3(x, y, 0)); if (z0) F = F.map(q => K.translate(q, 0, 0, z0));
       const go = (dir, h, a) => F.flatMap(q => this.push(q, dir * h, a)), out = p.dout ? 1 : -1;
       if (mid) { const h = depth('h', 'Depth') / 2, a = angle('draft') * out; if (a) return this.join([...go(1, h, a), ...go(-1, h, a)]); return F.map(q => K.extrude(K.translate(q, 0, 0, -h), 0, 0, 2 * h)); }
-      if (both) { const R = this.far(env); return F.map(q => K.extrude(K.translate(q, 0, 0, -R), 0, 0, 2 * R)); }
+      if (both) { if (f.op !== 'cut' && env.prev != null) { const b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), B = this.bb(b), lo = Math.min(B.min[2], z0), hi = Math.max(B.max[2], z0); if (!(hi - lo > 1e-6)) throw new Error('There is nothing to reach in either direction'); return F.map(q => K.extrude(K.translate(q, 0, 0, lo - z0), 0, 0, hi - lo)); } const R = this.far(env) + Math.abs(z0); return F.map(q => K.extrude(K.translate(q, 0, 0, -R), 0, 0, 2 * R)); }
       const a1 = angle('draft') * out; if (two && end === 'blind' && (p.end2 || 'blind') === 'blind' && !a1 && !angle('draft2')) { const h = depth('h', 'Depth'), h2 = depth('h2', 'Depth 2'); return F.map(q => K.extrude(K.translate(q, 0, 0, sg > 0 ? -h2 : -h), 0, 0, h + h2)); } // one piece, no seam
       const one = this.ended(F, z0, sg, f, '', ev, env, depth, a1); if (!two) return one;
       return this.join([...one, ...this.ended(F, z0, -sg, f, '2', ev, env, depth, angle('draft2') * (p.dout2 ? 1 : -1))]);
@@ -223,7 +240,7 @@ export class Exact {
   join(L) { return this.solids(this.K.unifySameDomain(this.K.fuseAll(L))); }
   far(env) { if (env.R == null) throw new Error('This end needs a solid to reach'); return env.R; }
   // push a flat face along Z; a positive angle spreads the sides outward
-  push(F, h, a) { const K = this.K; if (!a) return [K.extrude(F, 0, 0, h)]; let r; try { r = K.draftPrism(F, 0, 0, h, -a); } catch (e) { if (/memory/i.test(e.message)) throw e; r = null; } const L = r == null ? [] : this.solids(r); if (!L.length || L.some(q => !K.isValid(q))) throw new Error('This draft is too steep for the outline and depth'); return L; }
+  push(F, h, a) { const K = this.K; if (!a) return [K.extrude(F, 0, 0, h)]; if (a < 0) { const E = K.getSubShapes(F, 'edge').map(e => K.curveData(e)); if (E.length === 1 && E[0].kind === 'circle' && Math.abs(h) * Math.tan(-a * RAD) >= E[0].radius - 1e-7) throw new Error('This draft closes the circle to a point before the full depth. Use less draft or depth'); } let r; try { r = K.draftPrism(F, 0, 0, h, -a); } catch (e) { if (/memory/i.test(e.message)) throw e; r = null; } const L = r == null ? [] : this.solids(r); if (!L.length || L.some(q => !K.isValid(q))) throw new Error('This draft is too steep for the outline and depth'); return L; }
   // the sketch can start away from its plane: by a distance, or level with a corner or a parallel face
   startAt(p, ev, env) {
     if (!p.from || p.from === 'plane') return 0; if (p.from === 'offset') return ev(p.fo || 0, 'Start offset'); if (!p.fpick) throw new Error(p.from === 'vertex' ? 'Tap the corner to start level with' : 'Tap the face to start from');
@@ -232,19 +249,19 @@ export class Exact {
   // height of a picked corner above the sketch plane
   cornerZ(pick, key, env) {
     const K = this.K, b = env.prev; if (b == null) throw new Error('There is no solid with corners yet'); const bb = this.bb(b), C = K.getSubShapes(b, 'vertex').map(h => { const q = K.vertexPosition(h), m = [q.x, q.y, q.z]; return { k: 'vtx', mid: m, dist: t => len(sub(t, m)) }; });
-    const r = this.match(C, [pick], bb, Math.max(1, 0.03 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error('The corner picked no longer matches the model after a change. Pick it again'); (env.more ||= {})[key] = r.refs[0]; return ixf(env.M, r.hit[0].mid)[2];
+    const r = this.match(C, [pick], bb, Math.max(1, 0.03 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error(Array.isArray(pick) ? 'There is no corner that close. Tap nearer to a corner' : 'The corner picked no longer matches the model after a change. Pick it again'); (env.more ||= {})[key] = r.refs[0]; return ixf(env.M, r.hit[0].mid)[2];
   }
   // a picked face as something to stop at, in the sketch's own axes
   stopFace(pick, key, env) {
     const K = this.K, b = env.prev; if (b == null) throw new Error('There is no solid to reach yet'); const { list, bb } = this.faceList(b, env), r = this.match(list, [pick], bb, Math.max(0.5, 0.02 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error('The face to extrude to no longer matches the model after a change. Pick it again'); (env.more ||= {})[key] = r.refs[0]; const g = r.hit[0], N = v => sub(ixf(env.M, v), ixf(env.M, [0, 0, 0]));
-    if (g.n) return { plane: true, p: ixf(env.M, g.mid), n: N(g.n[0]) }; const S = K.surfaceData(K.getSubShapes(b, 'face')[g.i]); if (S.kind === 'cylinder') return { cyl: true, p: ixf(env.M, V3a(S.location)), n: norm(N(V3a(S.axis))), r: S.radius }; if (S.kind === 'sphere') return { ball: true, p: ixf(env.M, V3a(S.location)), r: S.radius };
+    if (g.n) { const X = this.flatOf(b, g); return { plane: true, p: ixf(env.M, X.p), n: N(X.n) }; } const S = K.surfaceData(K.getSubShapes(b, 'face')[g.i]); if (S.kind === 'cylinder') return { cyl: true, p: ixf(env.M, V3a(S.location)), n: norm(N(V3a(S.axis))), r: S.radius }; if (S.kind === 'sphere') return { ball: true, p: ixf(env.M, V3a(S.location)), r: S.radius };
     throw new Error('Pick a flat, cylindrical or ball-shaped face to stop at');
   }
   ended(F, z0, dir, f, x, ev, env, depth, a) {
     const K = this.K, p = f.p, end = (x ? p.end2 : p.end) || 'blind', cut = f.op === 'cut';
     if (end === 'blind') { const h = depth('h' + x, x ? 'Depth 2' : 'Depth'); return F.flatMap(q => this.push(q, dir * h, a)); }
-    const R = this.far(env) + Math.abs(z0), long = () => F.flatMap(q => this.push(q, dir * R, a)), b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), zr = q => { const B = this.bb(q); return dir > 0 ? [B.min[2] - z0, B.max[2] - z0] : [z0 - B.max[2], z0 - B.min[2]]; };
-    if (end === 'all') return long();
+    const full = this.far(env) + Math.abs(z0), b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), zr0 = this.bb(b), top0 = dir > 0 ? zr0.max[2] - z0 : z0 - zr0.min[2], R = a ? Math.max(1e-3 * full, top0 + 1e-3 * full) : full, long = () => F.flatMap(q => this.push(q, dir * R, a)), zr = q => { const B = this.bb(q); return dir > 0 ? [B.min[2] - z0, B.max[2] - z0] : [z0 - B.max[2], z0 - B.min[2]]; };
+    if (end === 'all') { if (cut) return long(); if (!(top0 > 1e-6 * full)) throw new Error('There is nothing to go through in this direction. Turn Reverse direction on or off'); return F.flatMap(q => this.push(q, dir * top0, a)); }
     if (end === 'vertex') { const k = 'vtx' + x; if (!p[k]) throw new Error('Tap the corner to stop level with'); const h = (this.cornerZ(p[k], k, env) - z0) * dir; if (!(h > 1e-6)) throw new Error('That corner is behind the sketch. Turn Reverse direction on or off'); return F.flatMap(q => this.push(q, dir * h, a)); }
     if (end === 'next') { // a boss stops at the first thing in its way; a cut stops where it first comes out again
       const e = 1e-5 * R, parts = long().flatMap(q => this.solids(cut ? K.common(q, b) : K.cut(q, b))).map(q => ({ q, z: zr(q) })).sort((m, n) => m.z[0] - n.z[0]); if (!parts.length) throw new Error(cut ? 'There is nothing to cut in this direction' : 'The outline starts inside the solid. Turn Reverse direction on or off');
@@ -375,19 +392,20 @@ export class Exact {
     const size = sub(bb.max, bb.min), refs = [], hit = [], lost = [];
     picks.forEach((q, qi) => {
       if (Array.isArray(q)) { let b = null, bd = Infinity; for (const c of cands) { const d = c.dist(q); if (d < bd) { bd = d; b = c; } } if (b && bd < tol) { hit.push(b); refs.push({ k: b.k, mid: b.mid, dir: b.dir, n: b.n, len: b.len, rad: b.rad, eb: b.eb, cv: b.cv, bb: [bb.min, bb.max] }); } else { lost.push(qi); refs.push(q); hit.push(null); } return; }
-      const [m0, m1] = q.bb; let best = null, bs = Infinity, next = Infinity;
+      const [m0, m1] = q.bb, still = len(sub(m0, bb.min)) + len(sub(m1, bb.max)) < 1e-6; let best = null, bs = Infinity, next = Infinity;
       // how far a coordinate is from where it would be if it stayed put, kept its distance to either end, or scaled with the part
       const off = (i, x, o) => { const w = m1[i] - m0[i] || 1; return Math.min(Math.abs(x - o), Math.abs(x - bb.min[i] - (o - m0[i])), Math.abs(bb.max[i] - x - (m1[i] - o)), Math.abs(x - (bb.min[i] + (o - m0[i]) / w * size[i]))); };
       for (const c of cands) {
         if (c.k !== q.k || (q.cv !== undefined && c.cv !== undefined && c.cv !== q.cv)) continue; if (q.dir && Math.abs(dot(c.dir, q.dir)) < 0.99) continue;
-        const nm = q.n && c.n ? Math.min(...[[0, 1], [1, 0]].map(o => o.reduce((s, j, i) => s + (q.n[j] && c.n[i] ? 1 - dot(q.n[j], c.n[i]) : 0), 0))) : 0; if (nm > 0.3) continue;
+        const nm = q.n && c.n ? q.n.length === 1 || c.n.length === 1 ? 1 - dot(q.n[0], c.n[0]) : Math.min(...[[0, 1], [1, 0]].map(o => o.reduce((s, j, i) => s + (q.n[j] && c.n[i] ? 1 - dot(q.n[j], c.n[i]) : 0), 0))) : 0; if (nm > 0.3) continue;
         const curved = q.k === 'curve' && q.eb && c.eb; let s = nm + (q.len ? (curved ? 1e-6 : 1e-4) * Math.abs(c.len - q.len) : 0);
-          for (let i = 0; i < 3; i++) { const E = q.eb && c.eb ? (off(i, c.eb[0][i], q.eb[0][i]) + off(i, c.eb[1][i], q.eb[1][i])) / 2 : 0; s += curved ? E : off(i, c.mid[i], q.mid[i]) + 0.01 * E; }
+          for (let i = 0; i < 3; i++) { const E = q.eb && c.eb ? (off(i, c.eb[0][i], q.eb[0][i]) + off(i, c.eb[1][i], q.eb[1][i])) / 2 : 0; s += curved ? E : off(i, c.mid[i], q.mid[i]) + (q.k === 'flat' ? 0.5 : 0.01) * E; }
+        s += 1e-7 * Math.min(100, len(sub(c.mid, q.mid))); // of two that fit equally well, the one that has not moved
         if (s < bs) { next = bs; bs = s; best = c; } else if (s < next) next = s;
       }
-      if (bs > 1e-3 && next - bs < 1e-7) { best = null; bs = Infinity; } // two equally good answers: ask rather than guess
+      if (bs > 1e-3 && next - bs < 1e-9) { best = null; bs = Infinity; } // two equally good answers: ask rather than guess
       // moved further than any size change explains: still safe when only one candidate has the same form
-      if (!(best && bs < 0.03 * len(size) + 0.05)) { const T = cands.filter(c => c.k === q.k && (q.rad ? Math.abs((c.rad || 0) - q.rad) < 1e-6 : q.len ? Math.abs(c.len - q.len) < 1e-4 * q.len + 1e-6 : !!q.n) && (!q.dir || Math.abs(dot(c.dir, q.dir)) > 0.9999) && (!(q.n?.length === 1) || dot(q.n[0], c.n[0]) > 0.9999)); if (T.length === 1 && !(q.cv !== undefined && T[0].cv !== q.cv)) { best = T[0]; bs = 0; } }
+      if (!(best && bs < 0.03 * len(size) + 0.05)) { const T = cands.filter(c => c.k === q.k && (q.rad ? Math.abs((c.rad || 0) - q.rad) < 1e-6 : q.len ? Math.abs(c.len - q.len) < 1e-4 * q.len + 1e-6 : !!q.n) && (!q.dir || Math.abs(dot(c.dir, q.dir)) > 0.9999) && (!(q.n?.length === 1) || dot(q.n[0], c.n[0]) > 0.9999)); if (T.length === 1 && !(q.cv !== undefined && T[0].cv !== q.cv) && !(still && len(sub(T[0].mid, q.mid)) > 0.35 * len(size))) { best = T[0]; bs = 0; } else if (best && bs < 0.2 * len(size) && next > 2 * bs + 0.03 * len(size)) bs = 0; } // or nothing else comes close
       if (best && bs < 0.03 * len(size) + 0.05) hit.push(best); else { hit.push(null); lost.push(qi); } refs.push(q);
     });
     return { hit, refs, lost };
@@ -475,7 +493,7 @@ export class Exact {
   build(doc, opts = {}) {
     const K = this.K, u = doc.units === 'in' ? 25.4 : 1, q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; this.trail = [];
     const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
-    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}; let body = null, ghost = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
+    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}; let body = null, ghost = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
     const stop = opts.rollback ?? doc.features.length, ev = (x, l) => { try { return evalExpr(x, scope); } catch (e) { throw new Error((l ? l + ': ' : '') + e.message); } };
     for (let i = 0; i < doc.features.length && i < stop; i++) {
       const f = doc.features[i]; if (f.off) continue; const t0 = performance.now(), js = JSON.stringify([f.id, f.type, f.op, f.p, f.sk]);
@@ -486,12 +504,13 @@ export class Exact {
         const mark = K.checkpoint(); c = { body, tool: null, err: null, refs: null, hl: null, own: [], frame: null, ents: null }; env.refs = null; env.hl = null; env.on = null; env.more = null; env.face = null; env.wantFace = f.sk?.shape === 'face'; env.ext = null; ev.ents = null;
         try {
           const p = f.p || {}, apply = (op, L) => {
-            if (body == null) { if (op === 'add') c.body = this.one(L); else c.err = 'Nothing to cut yet; this feature is skipped until a solid exists before it'; return; }
+            if (body == null) { if (op === 'add') { const q = this.one(L); if (q == null || ((!K.isValid(q) || f.sk) && this.analyse(q, env.q).open)) throw new Error('This outline touches itself, or two outlines meet at a point, so it does not make a proper solid. Move one of them slightly'); c.body = q; } else c.err = 'Nothing to cut yet; this feature is skipped until a solid exists before it'; return; }
             const fit = z => this.tidy(K.booleanOp(op === 'cut' ? 1 : op === 'intersect' ? 2 : 0, [body], op === 'intersect' ? [this.one(L)] : L, { fuzzyValue: z / u }).result, op === 'add'), sound = q => q == null || K.isValid(q);
             let r = op === 'cut' ? this.tidy(K.cutAll(body, L)) : op === 'intersect' ? this.tidy(K.common(body, this.one(L))) : this.tidy(K.fuseAll([body, ...L]), f.type !== 'thread');
             // edges that land within a rounding error of a face can leave a broken solid: try again with a looser fit, and never keep a broken one quietly
-            if (f.type !== 'thread' && !sound(r) && K.isValid(body)) { let g = null; for (const z of [1e-4, 1e-3]) { try { const q = fit(z); if (q != null && K.isValid(q)) { g = q; break; } } catch (e) { if (/memory/i.test(e.message)) throw e; } } if (g) r = g; else if (this.analyse(r, env.q).open) throw new Error('This step meets the solid exactly on an edge and leaves a broken shape. Change a size or position slightly'); }
-            if (r == null) throw new Error('This removes the whole part'); if (!(K.getVolume(r) > 0)) throw new Error('This step did not make a valid solid'); c.body = r;
+            const odd = q => op === 'cut' && q != null && K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && Math.abs(K.getVolume(q) - K.getVolume(body)) < 1e-9 * K.getVolume(body);
+            if (f.type !== 'thread' && (!sound(r) || odd(r)) && K.isValid(body)) { let g = null; for (const z of [1e-4, 1e-3]) { try { const q = fit(z); if (q != null && K.isValid(q) && !odd(q)) { g = q; break; } } catch (e) { if (/memory/i.test(e.message)) throw e; } } if (g) r = g; else if (this.analyse(r, env.q).open) throw new Error('This step meets the solid exactly on an edge and leaves a broken shape. Change a size or position slightly'); }
+            if (r == null) throw new Error('This removes the whole part'); if (!(K.getVolume(r) > 0)) throw new Error('This step did not make a valid solid'); if (op === 'cut' && K.subShapeCount(r, 'face') === K.subShapeCount(body, 'face') && Math.abs(K.getVolume(r) - K.getVolume(body)) < 1e-9 * K.getVolume(body)) c.warn = 'This takes nothing away: it does not touch the solid. Check its position and direction'; c.body = r;
           };
           if (f.type === 'step') { const L = this.move([this.imported(f.id, opts.meshes?.[f.id]?.raw)], this.matrix(p, ev)); if (u !== 1) L[0] = K.scale(L[0], O, 1 / u); const L2 = L.flatMap(s => this.solids(s)); c.tool = { L: L2, op: f.op }; apply(f.op, L2); }
           else if (f.type === 'plane') { let m = p.on ? this.base(p.on, body, env) : { XY: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], XZ: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0], YZ: [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0] }[p.base || 'XY']; c.frame = mat34(m, poseMatrix([0, 0, ev(p.off || 0, 'Offset')], [ev(p.ax || 0) * RAD, ev(p.ay || 0) * RAD, 0])); }
@@ -515,10 +534,10 @@ export class Exact {
         if (env.on || env.more) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, x: env.more }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }
         this.cache.set(key, c);
       }
-      c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
+      c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; else if (c.warn) warns[f.id] = c.warn; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
       if (opts.ghost === f.id) { if (c.tool) ghost = c.tool.L; hl = c.hl; frame = c.frame; ents = c.ents; before = prev; }
     }
-    this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
+    this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
     if (body != null) {
       const A = this.analyse(body, env.q), S = a => { if (u !== 1) for (let i = 0; i < a.length; i++) a[i] *= u; return a; }, so = this.solids(body), b = this.bb(body);
       out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines);
@@ -594,12 +613,16 @@ export class Exact {
   project(items, views, fits) { return this.holding(() => this._project(items, views, fits)); }
   _project(items, views, fits) {
     const K = this.K, mark = K.checkpoint(), S = []; for (const it of items) { const b = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }).body; if (b == null) continue; it.places.forEach(T => S.push({ i: it.i, s: K.transform(b, poseMatrix(T.slice(0, 3), T.slice(3).map(a => a * RAD))) })); } if (!S.length) throw new Error('Nothing to draw');
+    // round faces give the drawing its centre lines and centre marks
+    const cy = new Map(), rounds = []; for (const it of items) { const b = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }).body; if (b == null || cy.has(it.i)) continue; const L = []; for (const f of K.getSubShapes(b, 'face')) { const D = K.surfaceData(f); if (D.kind !== 'cylinder' && D.kind !== 'cone') continue; const c = V3a(D.location), n = norm(V3a(D.axis)); let t0 = Infinity, t1 = -Infinity, r = 0; for (const e of K.getSubShapes(f, 'edge')) { const W = K.wireframe(e, { deflection: 0.05 }).points; for (let i = 0; i < W.length; i += 3) { const q = sub([W[i], W[i + 1], W[i + 2]], c), t = dot(q, n); t0 = Math.min(t0, t); t1 = Math.max(t1, t); r = Math.max(r, len(sub(q, mul(n, t)))); } } if (!(t1 > t0) || !(r > 0.4)) continue; if (D.kind === 'cylinder' && K.getSurfaceArea(f) / (r * (t1 - t0)) < 2.8) continue; const tip = (it.tips || []).find(q => Math.abs(q[0] - r) < 1e-4); L.push({ c, n, t0, t1, r, ...(tip ? { rp: tip[1] } : {}) }); } cy.set(it.i, { it, L }); }
+    for (const { it, L } of cy.values()) for (const T of it.places) { const M = poseMatrix(T.slice(0, 3), T.slice(3).map(a => a * RAD)), rot = v => [0, 4, 8].map(i => M[i] * v[0] + M[i + 1] * v[1] + M[i + 2] * v[2]); for (const q of L) rounds.push({ ...q, c: xf(M, q.c), n: rot(q.n) }); }
+    const centres = (d, x, y) => { const L = [], X = []; for (const q of rounds) { const e = dot(q.n, d), c = [dot(q.c, x), dot(q.c, y)]; if (Math.abs(e) > 0.99999) { if (!X.some(p => p.k === 'x' && Math.hypot(p.c[0] - c[0], p.c[1] - c[1]) < 1e-3 && (p.r = Math.max(p.r, q.r)))) X.push({ k: 'x', c, r: q.r }); if (q.rp && !X.some(p => p.k === 'p' && Math.abs(p.r - q.rp) < 1e-6 && Math.hypot(p.c[0] - c[0], p.c[1] - c[1]) < 1e-3)) X.push({ k: 'p', c, r: q.rp }); } else if (Math.abs(e) < 1e-5) { let u = [dot(q.n, x), dot(q.n, y)], s = 1; if (u[0] < -1e-9 || (Math.abs(u[0]) < 1e-9 && u[1] < 0)) { u = [-u[0], -u[1]]; s = -1; } const o = c[0] * -u[1] + c[1] * u[0], b = c[0] * u[0] + c[1] * u[1], t = [b + s * q.t0, b + s * q.t1].sort((m, n) => m - n), g = L.find(p => Math.abs(p.o - o) < 1e-3 && Math.abs(p.u[0] - u[0]) + Math.abs(p.u[1] - u[1]) < 1e-5 && t[0] < p.t[1] + 25 && t[1] > p.t[0] - 25); if (g) { g.t = [Math.min(g.t[0], t[0]), Math.max(g.t[1], t[1])]; g.r = Math.max(g.r, q.r); } else L.push({ u, o, t, r: q.r }); if (q.rp) for (const d of [q.rp, -q.rp]) L.push({ u, o: o + d, t, r: q.r }); } } return [...X, ...L.map(p => ({ k: 'l', r: p.r, a: [p.u[0] * p.t[0] - p.u[1] * p.o, p.u[1] * p.t[0] + p.u[0] * p.o], b: [p.u[0] * p.t[1] - p.u[1] * p.o, p.u[1] * p.t[1] + p.u[0] * p.o] }))]; };
     const all = S.length > 1 ? K.makeCompound(S.map(q => q.s)) : S[0].s, B = this.bb(all), out = {}; const DIR = { front: [[0, -1, 0], [1, 0, 0]], back: [[0, 1, 0], [-1, 0, 0]], top: [[0, 0, 1], [1, 0, 0]], bottom: [[0, 0, -1], [1, 0, 0]], right: [[1, 0, 0], [0, 1, 0]], left: [[-1, 0, 0], [0, -1, 0]], iso: [norm([1, -1, 1]), norm([1, 1, 0])] };
     const curves = c => { if (!c) return []; const L = []; for (const e of K.getSubShapes(c, 'edge')) { const D = K.curveData(e), w = K.wireframe(e, { deflection: 0.02 }), P = []; for (let i = 0; i < w.points.length; i += 3) P.push([w.points[i], w.points[i + 1]]); if (P.length < 2) continue; let l = 0; for (let i = 1; i < P.length; i++) l += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (l < 1e-5) continue; const a = P[0], b = P[P.length - 1], ch = Math.hypot(b[0] - a[0], b[1] - a[1]); if (D.kind === 'circle') L.push({ k: 'c', c: [D.center.x, D.center.y], r: D.radius, full: Math.abs(D.last - D.first) > TAU - 1e-6, pts: P }); else if (ch > 1e-9 && P.every(p => Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / ch < 1e-5)) { const t = P.map(p => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / ch), lo = P[t.indexOf(Math.min(...t))], hi = P[t.indexOf(Math.max(...t))]; L.push({ k: 'l', pts: [lo, hi] }); } else L.push({ k: 'p', pts: P }); } return L; };
     for (const v of views) {
       let shape = all, sec = null, name = v.name; const [d, x] = DIR[name === 'section' ? (v.axis === 'X' ? 'right' : v.axis === 'Z' ? 'top' : 'front') : name], y = cross(d, x);
-      if (name === 'section') { const at = mul(d, v.pos * (d[0] + d[1] + d[2] > 0 ? 1 : -1)), p0 = v3(...at), nb = v3(...mul(d, -1)); sec = []; const parts = []; for (const q of S) { const h = this.solids(K.common(q.s, K.halfSpace(p0, nb))); parts.push(...h); for (const s of h) for (const f of K.getSubShapes(s, 'face')) { const D = K.surfaceData(f); if (D.kind !== 'plane') continue; const l = V3a(D.location); if (Math.abs(Math.abs(dot(V3a(D.normal), d)) - 1) > 1e-6 || Math.abs(dot(sub(l, at), d)) > 1e-5) continue; const loops = K.getSubShapes(f, 'wire').map(w => chain(K.getSubShapes(w, 'edge').map(e => { const W = K.wireframe(e, { deflection: 0.02 }), P = []; for (let i = 0; i < W.points.length; i += 3) { const a = [W.points[i], W.points[i + 1], W.points[i + 2]]; P.push([dot(a, x), dot(a, y)]); } return P; }).filter(P => P.length > 1))); sec.push({ i: q.i, loops }); } } if (!parts.length) throw new Error('The section plane misses the part'); shape = parts.length > 1 ? K.makeCompound(parts) : parts[0]; }
-      const P = K.projectEdges(shape, O, v3(...d), v3(...x)); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const vis = [...curves(P.visibleSharp), ...curves(P.visibleOutline)], hid = v.hidden ? [...curves(P.hiddenSharp), ...curves(P.hiddenOutline)] : [], smooth = v.tangent ? curves(P.visibleSmooth) : []; for (const c of vis) for (const p of c.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } out[v.id || name] = { vis, hid, smooth, sec, bb: [x0, y0, x1, y1] };
+      if (name === 'section') { const at = mul(d, v.pos * (d[0] + d[1] + d[2] > 0 ? 1 : -1)), p0 = v3(...at), nb = v3(...mul(d, -1)); sec = []; const parts = [], whole = new Set(v.whole || []); for (const q of S) { if (whole.has(q.i)) { const w = this.bb(q.s), k = d.findIndex(c => Math.abs(c) > 0.5); if (d[k] > 0 ? w.min[k] < v.pos - 1e-4 : w.max[k] > v.pos + 1e-4) parts.push(q.s); continue; } const h = this.solids(K.common(q.s, K.halfSpace(p0, nb))); parts.push(...h); for (const s of h) for (const f of K.getSubShapes(s, 'face')) { const D = K.surfaceData(f); if (D.kind !== 'plane') continue; const l = V3a(D.location); if (Math.abs(Math.abs(dot(V3a(D.normal), d)) - 1) > 1e-6 || Math.abs(dot(sub(l, at), d)) > 1e-5) continue; const loops = K.getSubShapes(f, 'wire').map(w => chain(K.getSubShapes(w, 'edge').map(e => { const W = K.wireframe(e, { deflection: 0.02 }), P = []; for (let i = 0; i < W.points.length; i += 3) { const a = [W.points[i], W.points[i + 1], W.points[i + 2]]; P.push([dot(a, x), dot(a, y)]); } return P; }).filter(P => P.length > 1))); sec.push({ i: q.i, loops }); } } if (!parts.length) throw new Error('The section plane misses the part'); shape = parts.length > 1 ? K.makeCompound(parts) : parts[0]; }
+      const P = K.projectEdges(shape, O, v3(...d), v3(...x)); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const vis = [...curves(P.visibleSharp), ...curves(P.visibleOutline)], hid = v.hidden ? [...curves(P.hiddenSharp), ...curves(P.hiddenOutline)] : [], smooth = v.tangent ? curves(P.visibleSmooth) : []; for (const c of vis) for (const p of c.pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } out[v.id || name] = { vis, hid, smooth, sec, ax: centres(d, x, y), bb: [x0, y0, x1, y1] };
     }
     this.free(mark); return { views: out, bb: B };
   }
@@ -610,12 +633,16 @@ export class Exact {
     const K = this.K, cache = {}, S = [], res = []; const mark = K.checkpoint();
     for (const it of items) { if (!(it.key in cache)) cache[it.key] = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }).body ?? null; if (cache[it.key] == null) continue; const [x, y, z, a, b, c] = it.T; const m = K.transform(cache[it.key], poseMatrix([x, y, z], [a * RAD, b * RAD, c * RAD])); S.push({ m, bb: this.bb(m), it }); }
     // Same two parts in the same relative position are worked out once. Pairs with many faces (threads) go to a fine mesh check: exact surfaces take minutes there.
-    const done = new Map(), nf = new Map(), faces = it => { if (!nf.has(it.key)) nf.set(it.key, K.subShapeCount(cache[it.key], 'face')); return nf.get(it.key); }, mesh = [], pose = it => poseMatrix(it.T.slice(0, 3), it.T.slice(3).map(a => a * RAD)), rec = (A, B, v) => res.push({ a: A.it.id, b: B.it.id, la: A.it.label, lb: B.it.label, v });
+    const done = new Map(), nf = new Map(), faces = it => { if (!nf.has(it.key)) nf.set(it.key, K.subShapeCount(cache[it.key], 'face')); return nf.get(it.key); }, mesh = [], vols = new Map(), vol = it => { if (!vols.has(it.key)) vols.set(it.key, K.getVolume(cache[it.key])); return vols.get(it.key); }, pose = it => poseMatrix(it.T.slice(0, 3), it.T.slice(3).map(a => a * RAD)), rec = (A, B, v) => res.push({ a: A.it.id, b: B.it.id, la: A.it.label, lb: B.it.label, v });
     for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
       const A = S[i], B = S[j]; if ([0, 1, 2].some(k => A.bb.max[k] <= B.bb.min[k] + 1e-6 || B.bb.max[k] <= A.bb.min[k] + 1e-6)) continue;
       const k = A.it.key + '#' + B.it.key + '#' + mat34(inv34(pose(A.it)), pose(B.it)).map(v => Math.round(v * 1e4) + 0).join(); if (done.has(k)) { const d = done.get(k); if (typeof d === 'number') { if (d > 0.001) rec(A, B, d); } else d.also.push([A, B]); continue; }
       if (faces(A.it) + faces(B.it) > 90) { const d = { A: A.it, B: B.it, also: [[A, B]] }; done.set(k, d); mesh.push(d); continue; }
-      const v = K.getVolume(K.common(A.m, B.m)); done.set(k, v); if (v > 0.001) rec(A, B, v);
+      // worked out in the first part's own axes, so parts that only touch stay exactly touching whichever way the assembly is turned
+      const R = mat34(inv34(pose(A.it)), pose(B.it)).map((v, i) => { const n = i % 4 === 3 ? Math.round(v * 1e5) / 1e5 : Math.abs(v) < 2e-7 ? 0 : Math.abs(Math.abs(v) - 1) < 2e-7 ? Math.sign(v) : v; return Math.abs(n - v) < 6e-6 ? n : v; });
+      const v = K.getVolume(K.common(cache[A.it.key], K.transform(cache[B.it.key], R)));
+      if (v > 0.001 && v > 0.5 * Math.min(vol(A.it), vol(B.it))) { const d = { A: A.it, B: B.it, also: [[A, B]] }; done.set(k, d); mesh.push(d); continue; } // nearly all of a part inside another: check it a second way before saying so
+      done.set(k, v); if (v > 0.001) rec(A, B, v);
     }
     if (mesh.length) { const M = {}, need = new Set(mesh.flatMap(d => [d.A.key, d.B.key])); for (const k of need) { const a = this.analyse(K.copy(cache[k]), [0.008, 0.12]); M[k] = { pos: a.pos, tri: a.tri }; } res.mesh = { M, pairs: mesh.map(d => ({ a: d.A.key, b: d.B.key, TA: d.A.T, TB: d.B.T, also: d.also.map(([x, y]) => ({ a: x.it.id, b: y.it.id, la: x.it.label, lb: y.it.label })) })) }; }
     this.free(mark); return res;

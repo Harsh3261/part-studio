@@ -12,7 +12,8 @@ export const CONS = {
   hv: { label: 'Align horizontally', sym: '—' }, vv: { label: 'Align vertically', sym: '|' },
   len: { label: 'Length', dim: true }, dia: { label: 'Diameter', dim: true }, ang: { label: 'Angle', dim: true },
   dist: { label: 'Distance', dim: true }, dx: { label: 'Horizontal distance', dim: true }, dy: { label: 'Vertical distance', dim: true },
-  ang2: { label: 'Angle between', dim: true }
+  ang2: { label: 'Angle between', dim: true }, pl: { label: 'Distance to line', dim: true },
+  sy: { label: 'Mirrored left and right', sym: '⇹' }, sx: { label: 'Mirrored up and down', sym: '⇳' }
 };
 
 function layout(ents) {
@@ -70,6 +71,9 @@ export function solveSketch(ents, cons, ev, opts = {}) {
         case 'dist': { const p = P(c.a, X), q = P(c.b, X); R.push(Math.hypot(q[0] - p[0], q[1] - p[1]) - v); break; }
         case 'dx': { const p = P(c.a, X), q = P(c.b, X); R.push(Math.abs(q[0] - p[0]) - Math.abs(v)); break; }
         case 'dy': { const p = P(c.a, X), q = P(c.b, X); R.push(Math.abs(q[1] - p[1]) - Math.abs(v)); break; }
+        case 'pl': { const p = P(c.a, X), [a, b] = S(c.b, X), ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy) || 1e-9; R.push(Math.abs((p[0] - a[0]) * uy - (p[1] - a[1]) * ux) / l - Math.abs(v)); break; }
+        case 'sy': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] + q[0], p[1] - q[1]); break; }
+        case 'sx': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] - q[0], p[1] + q[1]); break; }
         case 'mid': { const p = P(c.a, X); const [a, b] = S(c.b, X); R.push(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2); break; }
         case 'tan': { const [a, b] = S(c.a, X); const q = P(c.b, X); const ux = b[0] - a[0], uy = b[1] - a[1], l = Math.hypot(ux, uy) || 1e-9; R.push(Math.abs((q[0] - a[0]) * uy - (q[1] - a[1]) * ux) / l - D(c.b, X) / 2); break; }
       }

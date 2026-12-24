@@ -89,7 +89,8 @@ export class Viewer {
     if (on) { const D = this.ohh / this.ocam.zoom / k; to.position.copy(t).addScaledVector(d, D); to.near = D / 200; to.far = D * 20; } else { this.ohh = dist * k; this.ocam.zoom = 1; const D = Math.max(dist, (this.span || 60) * 6); to.position.copy(t).addScaledVector(d, D); to.near = 0.01; to.far = D * 6; }
     to.up.copy(from.up); this.camera = to; this.controls.object = to; this.resize(); this.controls.update(); this.render();
   }
-  state() { return { p: this.camera.position.clone(), t: this.controls.target.clone(), z: this.camera.zoom, h: this.ohh, o: !this.persp }; }
+  tick = 0;
+  state() { return { at: ++this.tick, p: this.camera.position.clone(), t: this.controls.target.clone(), z: this.camera.zoom, h: this.ohh, o: !this.persp }; }
   keep() { const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
   prev() { const s = this.hist.pop(); if (!s) return false; if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
   zoomBy(k) { this.keep(); if (this.persp) { const t = this.controls.target; this.camera.position.sub(t).multiplyScalar(1 / k).add(t); } else { this.camera.zoom *= k; this.camera.updateProjectionMatrix(); } this.controls.update(); this.render(); }
@@ -101,7 +102,7 @@ export class Viewer {
     if (this.areaOn) return; this.areaOn = true; this.controls.enabled = false; const el = this.renderer.domElement, box = document.createElement('div'); box.className = 'zbox'; this.host.append(box); el.style.cursor = 'zoom-in'; let s = null; const at = e => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     const dn = e => { s = at(e); el.setPointerCapture(e.pointerId); }, mv = e => { if (!s) return; const q = at(e); box.style.cssText = `display:block;left:${Math.min(s[0], q[0])}px;top:${Math.min(s[1], q[1])}px;width:${Math.abs(q[0] - s[0])}px;height:${Math.abs(q[1] - s[1])}px`; };
     const end = () => { el.removeEventListener('pointerdown', dn); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); removeEventListener('keydown', esc, true); box.remove(); el.style.cursor = ''; this.controls.enabled = true; setTimeout(() => { this.areaOn = false; done && done(); }, 0); }, esc = e => { if (e.key === 'Escape') { e.stopPropagation(); end(); } };
-    const up = e => { if (!s) return; const q = at(e), w = Math.abs(q[0] - s[0]), h = Math.abs(q[1] - s[1]); if (w > 6 && h > 6) { const W = this.host.clientWidth, H = this.host.clientHeight; this.slide(W / 2 - (s[0] + q[0]) / 2, H / 2 - (s[1] + q[1]) / 2); this.hist.pop(); const st = this.state(); this.zoomBy(Math.min(W / w, H / h)); this.hist.pop(); this.hist.push(st); } end(); };
+    const up = e => { if (!s) return; const q = at(e), w = Math.abs(q[0] - s[0]), h = Math.abs(q[1] - s[1]); if (w > 6 && h > 6) { const W = this.host.clientWidth, H = this.host.clientHeight; this.keep(); const st = this.hist.pop(); this.slide(W / 2 - (s[0] + q[0]) / 2, H / 2 - (s[1] + q[1]) / 2); this.zoomBy(Math.min(W / w, H / h)); while (this.hist.length && this.hist[this.hist.length - 1].at > st.at) this.hist.pop(); this.hist.push(st); } end(); };
     el.addEventListener('pointerdown', dn); el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); addEventListener('keydown', esc, true); return end;
   }
   setBed(name, dims, on) { BEDNAME = name; BED = dims; if (on !== undefined) this.bedOn = on; this.makeBed(); this.render(); }
@@ -151,7 +152,7 @@ export class Viewer {
     this.items = []; this.pickables = []; this.clearMeasure();
   }
   material(color, opts = {}) {
-    return new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.FrontSide,
+    return new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.FrontSide, clipShadows: true,
       clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });
   }
   // Cut faces: count back and front faces in the stencil buffer, then fill what is inside the solid with its own colour and hatching
@@ -251,9 +252,9 @@ export class Viewer {
   }
   raycast(e) {
     const rect = this.renderer.domElement.getBoundingClientRect();
-    const v = new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
-    const rc = new THREE.Raycaster(); rc.setFromCamera(v, this.camera);
-    const hits = rc.intersectObjects(this.pickables, false).filter(h => !this.clipOn || this.clip.distanceToPoint(h.point) >= 0);
+    const rc = new THREE.Raycaster(), cast = (dx, dy) => { rc.setFromCamera(new THREE.Vector2((e.clientX + dx - rect.left) / rect.width * 2 - 1, -(e.clientY + dy - rect.top) / rect.height * 2 + 1), this.camera); return rc.intersectObjects(this.pickables, false).filter(h => !this.clipOn || this.clip.distanceToPoint(h.point) >= 0); };
+    let hits = cast(0, 0); // edges and corners on the outline: look a little way around the pointer too
+    for (const r of e.pointerType === 'touch' ? [4, 8, 12] : [2.5, 5]) for (let k = 0; k < 8 && !hits.length; k++) hits = cast(r * Math.cos(k * Math.PI / 4), r * Math.sin(k * Math.PI / 4)); if (!hits.length) cast(0, 0);
     if (!hits.length && this.planes.children.length) { const h = rc.intersectObjects(this.planes.children.flatMap(g => g.children.filter(c => c.isMesh)), false)[0]; if (h) return { plane: h.object.userData.plane, name: h.object.userData.name, point: h.point }; }
     // a tap goes through a transparent component to the solid one behind it
     return hits.find(h => !h.object.userData.glass) || hits[0] || null;

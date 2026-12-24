@@ -1,8 +1,8 @@
 // 2D drawings: third-angle orthographic views with visible edges and silhouettes, overall dimensions, title block, BOM table.
 import * as THREE from 'three';
 
-export const SHEETS = { 'ANSI-A': [279.4, 215.9, 'ANSI A (11 × 8.5 in)'], 'ANSI-B': [431.8, 279.4, 'ANSI B (17 × 11 in)'], A4: [297, 210, 'A4'], A3: [420, 297, 'A3'] };
-const SCALES = [10, 5, 4, 2, 1, 0.5, 0.25, 0.2, 0.1, 0.05];
+export const SHEETS = { 'ANSI-A': [279.4, 215.9, 'ANSI A (11 × 8.5 in)'], 'ANSI-B': [431.8, 279.4, 'ANSI B (17 × 11 in)'], 'ANSI-C': [558.8, 431.8, 'ANSI C (22 × 17 in)'], A4: [297, 210, 'A4'], A3: [420, 297, 'A3'], A2: [594, 420, 'A2'] };
+const SCALES = [10, 5, 4, 3, 2, 1, 0.5, 1 / 3, 0.25, 0.2, 0.1, 0.05];
 export const scaleLabel = s => s >= 1 ? `${s}:1` : `1:${+(1 / s).toFixed(2)}`;
 
 // Weld vertices, find edges, keep sharp ones and the face normals needed for silhouettes.
@@ -75,6 +75,8 @@ export function findHoles(ed) {
   const holes = [];
   for (const c of cyl.filter(c => c.hole)) { let h = holes.find(h => Math.hypot(h.x - c.x, h.y - c.y) < 0.02); if (!h) { h = { x: c.x, y: c.y, steps: [] }; holes.push(h); } h.steps.push(c); }
   for (const h of holes) h.steps.sort((a, b) => b.z1 - a.z1);
+  const pierce = (x, y) => { const Z = []; for (let t = 0; t < tv.length / 3; t++) { const [a, b, c] = [0, 1, 2].map(k => { const v = tv[3 * t + k]; return [P[3 * v] - x, P[3 * v + 1] - y, P[3 * v + 2]]; }), w = (a, b) => a[0] * b[1] - a[1] * b[0], u = w(b, c), v = w(c, a), q = w(a, b), D = u + v + q; if (Math.abs(D) < 1e-12 || u / D < -1e-9 || v / D < -1e-9 || q / D < -1e-9) continue; Z.push((u * a[2] + v * b[2] + q * c[2]) / D); } return Z; };
+  for (const h of [...holes]) if (h.steps.length > 1) { const Z = pierce(h.x, h.y); for (let i = 1; i < h.steps.length; i++) if (Z.some(z => z < h.steps[i - 1].z0 + 1e-6 && z > h.steps[i].z1 - 1e-6)) { holes.push({ x: h.x, y: h.y, steps: h.steps.splice(i) }); break; } }
   // a hole is through when nothing solid crosses its axis within it or just past its ends (far enough to see a drill point)
   if (holes.length) for (const h of holes) {
     const z0 = Math.min(...h.steps.map(s => s.z0)), z1 = Math.max(...h.steps.map(s => s.z1)), e = 0.35 * Math.min(...h.steps.map(s => s.d)) + 0.05; h.thru = true;
@@ -139,17 +141,17 @@ export function renderView(objs, name, pxPerMm, shaded, clip) {
 // ---------- dimensions placed by hand ----------
 // Points a dimension can hold on to: ends of lines and arcs, and circle centres
 export function anchors(view) {
-  const L = [], seen = new Set(), put = (p, k, r) => { const q = k + p.map(v => v.toFixed(3)); if (seen.has(q)) return; seen.add(q); L.push({ p, k, r }); };
-  for (const c of [...view.vis, ...view.hid]) { if (c.k === 'c') put(c.c, 'c', c.r); if (!c.full) { put(c.pts[0], 'e'); put(c.pts[c.pts.length - 1], 'e'); } } return L;
+  const L = [], seen = new Set(), put = (p, k, r) => { const q = k + (r ? r.toFixed(3) : '') + p.map(v => v.toFixed(3)); if (seen.has(q)) return; seen.add(q); L.push({ p, k, r }); };
+  for (const c of [...view.vis, ...view.hid]) { if (c.k === 'c') { put(c.c, 'c', c.r); for (let i = 0; i < 4; i++) { const u = [[1, 0], [0, 1], [-1, 0], [0, -1]][i], q = [c.c[0] + c.r * u[0], c.c[1] + c.r * u[1]]; if (c.full || c.pts.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.12 * c.r)) put(q, 'e'); } } if (!c.full) { put(c.pts[0], 'e'); put(c.pts[c.pts.length - 1], 'e'); } } return L;
 }
 // find the same point again after the model changed; null when it is gone
 export function hold(ref, view, list) {
-  const b = view.bb, o = ref.bb, size = Math.hypot(b[2] - b[0], b[3] - b[1]); let best = null, bs = Infinity;
-  for (const c of list) { if (c.k !== ref.k) continue; let s = c.k === 'c' && ref.r ? 1e-3 * Math.abs(c.r - ref.r) : 0; for (let i = 0; i < 2; i++) { const p = ref.p[i], x = c.p[i], w = o[i + 2] - o[i] || 1; s += Math.min(Math.abs(x - p), Math.abs(x - b[i] - (p - o[i])), Math.abs(b[i + 2] - x - (o[i + 2] - p)), Math.abs(x - (b[i] + (p - o[i]) / w * (b[i + 2] - b[i])))); } if (s < bs) { bs = s; best = c; } }
+  const b = view.bb, o = ref.bb || b, size = Math.hypot(b[2] - b[0], b[3] - b[1]); let best = null, bs = Infinity;
+  for (const c of list) { if (ref.k && c.k !== ref.k) continue; let s = c.k === 'c' && ref.r ? 1e-3 * Math.abs(c.r - ref.r) : 0; for (let i = 0; i < 2; i++) { const p = ref.p[i], x = c.p[i], w = o[i + 2] - o[i] || 1; s += Math.min(Math.abs(x - p), Math.abs(x - b[i] - (p - o[i])), Math.abs(b[i + 2] - x - (o[i + 2] - p)), Math.abs(x - (b[i] + (p - o[i]) / w * (b[i + 2] - b[i])))); } if (s < bs) { bs = s; best = c; } }
   return best && bs < 0.02 * size + 0.02 ? best : null;
 }
 export function dimText(d, v, f) {
-  const n = f(v), t = d.tol || {}, pre = (d.pre ? d.pre + ' ' : '') + (d.t === 'dia' ? 'Ø' : d.t === 'rad' ? 'R' : ''); const num = x => parseFloat(x), sg = x => (num(x) > 0 ? '+' : num(x) < 0 ? '' : '') + x;
+  const n = f(v), t = d.tol || {}, pre = (d.pre ? d.pre + (/[ØR]$/.test(d.pre) ? '' : ' ') : '') + (d.t === 'dia' ? 'Ø' : d.t === 'rad' ? 'R' : ''); const num = x => parseFloat(x), sg = x => (num(x) > 0 ? '+' : num(x) < 0 ? '' : '') + x;
   if (t.k === 'sym' && t.up) return { main: `${pre}${n} ±${t.up}` }; if (t.k === 'dev' && (t.up || t.lo)) return { main: pre + n, up: sg(t.up || '0'), lo: sg(t.lo || '0') };
   if (t.k === 'lim' && (t.up || t.lo)) { const dp = Math.max(...[n, t.up || '0', t.lo || '0'].map(s => (String(s).split('.')[1] || '').length)); const u = d.uf || 1; return { main: pre, up: (v / u + (num(t.up) || 0)).toFixed(dp), lo: (v / u + (num(t.lo) || 0)).toFixed(dp) }; }
   return { main: d.style === 'ref' ? `(${pre}${n})` : pre + n };
@@ -157,6 +159,11 @@ export function dimText(d, v, f) {
 const clipTo = (pts, c, r) => { // parts of a polyline inside a circle
   const out = []; let cur = null; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - c[0], fy = a[1] - c[1], A = dx * dx + dy * dy, B = 2 * (fx * dx + fy * dy), C = fx * fx + fy * fy - r * r, D = B * B - 4 * A * C; if (A < 1e-14 || D <= 0) { cur = null; continue; } const s = Math.sqrt(D), t0 = Math.max(0, (-B - s) / 2 / A), t1 = Math.min(1, (-B + s) / 2 / A); if (t0 >= t1) { cur = null; continue; } const P = t => [a[0] + dx * t, a[1] + dy * t]; if (cur && t0 === 0) cur.push(P(t1)); else { cur = [P(t0), P(t1)]; out.push(cur); } if (t1 < 1) cur = null; } return out;
 };
+
+// where a size sits, measured from its view's top left corner. e: distances run outwards from that side of the view; m: along the part, in model mm
+const dimAt = (D, a, w, h, S) => { const o = D.off, k = (D.a.r || 0) * S; if (D.t === 'h') return [a[0], D.e === 'b' ? h + o : D.e === 't' ? -o : a[1] + (o ?? 12)]; if (D.t === 'v') return [(D.e === 'l' ? -o : D.e === 'r' ? w + o : a[0] + (o ?? 12)) + (D.m || 0) * S, a[1]]; const x = o?.[0] ?? k + 14, y = o?.[1] ?? -k - 8; return [D.e === 'r' ? w + x : D.e === 'l' ? -x : a[0] + x, D.ey === 'b' ? h + y : D.e === 't' ? -y : D.e === 'b' ? h + y : a[1] + y]; };
+// moving one by hand
+export function dimShift(D, dx, dy, S) { const k = (D.a.r || 0) * S; if (D.b) { if (D.t === 'h') D.off = (D.off ?? 12) + (D.e === 't' ? -dy : dy); else D.off = (D.off ?? 12) + (D.e === 'l' ? -dx : dx); return; } const o = [D.off?.[0] ?? k + 14, D.off?.[1] ?? -k - 8]; D.off = [o[0] + (D.e === 'l' ? -dx : dx), o[1] + (D.e === 't' ? -dy : dy)]; }
 
 // ---------- sheet composition ----------
 const f1 = v => (Math.round(v * 10) / 10).toFixed(Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1);
@@ -181,39 +188,59 @@ export function composeSheet(objs, meta) {
   const TBW = Math.min(180, SW * 0.45), TBH = 42; const tbx = SW - M - TBW, tby = SH - M - TBH;
   const bom = meta.bom || []; const rowH = 6; const bomH = bom.length ? (bom.length + 1) * rowH : 0;
   const ext = n => PR?.[n] ? { w: PR[n].bb[2] - PR[n].bb[0], h: PR[n].bb[3] - PR[n].bb[1] } : viewExtent(objs, n);
-  const fr = ext('front'), tp = ext('top'), rt = ext('right');
-  const v = meta.views; const gap = 18;
-  const areaW = SW - 2 * M - 20, areaH = SH - 2 * M - TBH - 16;
-  const needW = (v.front || v.top ? fr.w : 0) + (v.right ? rt.w : 0) + (v.section ? fr.w : 0) , needH = (v.front || v.right ? fr.h : 0) + (v.top ? tp.h : 0);
-  const nGapW = 1 + (v.right ? 1 : 0) + (v.section ? 1 : 0) + 1, nGapH = 1 + (v.top ? 1 : 0) + 1;
-  const isoShare = v.iso ? (v.section ? 0.8 : 0.74) : 1;
-  const fitS = Math.min((areaW * isoShare - nGapW * gap) / Math.max(needW, 1), (areaH - nGapH * gap) / Math.max(needH, 1));
-  const S = meta.scale === 'auto' ? (SCALES.find(s => s <= fitS) || 0.02) : +meta.scale;
-  const ppm = Math.min(9 * S, 2600 / Math.max(fr.w, tp.w, rt.w, fr.h, 1)); // render px per model mm
-  const x0 = M + 10 + gap, yBase = M + 8 + (v.top ? tp.h * S + gap : 0) + gap; // front view top-left
-  const fw = fr.w * S, fh = fr.h * S;
-  const vec = (V, x, y, only) => { const m = p => [x + (p[0] - V.bb[0]) * S, y + (V.bb[3] - p[1]) * S], put = (L, w, dash) => L.length && ops.push({ t: 'vec', w, dash, L: L.map(c => c.pts.map(m)) });
-    if (V.sec) V.sec.forEach((s, i) => ops.push({ t: 'hatch', L: s.loops.map(l => l.map(m)), a: s.i % 2 ? -45 : 45, gap: 2.2 + (s.i % 3) * 0.5 })); if (!only) put(V.hid, 0.25, '2.2 1'); put(V.smooth, 0.13); put(V.vis, 0.5); };
-  const place = (name, x, y, shaded) => { if (PR?.[name] && !shaded) { maps[name] = { x, y, S, bb: PR[name].bb }; vec(PR[name], x, y); return; } const r = renderView(objs, name, ppm, shaded); const pw = r.w * S, ph = r.h * S; ops.push({ t: 'img', x: x - (pw - r.ext.w * S) / 2, y: y - (ph - r.ext.h * S) / 2, w: pw, h: ph, src: r.url }); return r; };
-  const auto = meta.auto !== false; if (v.front) { place('front', x0, yBase); if (auto) { dimH(ops, x0, x0 + fw, yBase + fh + 10, yBase + fh, f2(fr.w)); dimV(ops, yBase, yBase + fh, x0 - 10, x0, f2(fr.h)); } ops.push({ t: 'text', x: x0 + fw / 2, y: yBase + fh + 19, s: 3, txt: 'FRONT', a: 'middle' }); }
-  if (v.top) { const ty = yBase - gap - tp.h * S; place('top', x0, ty); if (auto) dimV(ops, ty, ty + tp.h * S, x0 - 10, x0, f2(tp.h)); ops.push({ t: 'text', x: x0 + tp.w * S / 2, y: ty - 4, s: 3, txt: 'TOP', a: 'middle' }); }
-  let rEnd = x0 + fw;
-  if (v.right) { const rx = x0 + fw + gap + 6; place('right', rx, yBase); if (auto) dimH(ops, rx, rx + rt.w * S, yBase + fh + 10, yBase + fh, f2(rt.w)); ops.push({ t: 'text', x: rx + rt.w * S / 2, y: yBase + fh + 19, s: 3, txt: 'RIGHT', a: 'middle' }); rEnd = rx + rt.w * S; }
-  const bx4 = (n, q) => PR?.[n] ? { x0: PR[n].bb[0], y0: PR[n].bb[1], x1: PR[n].bb[2], y1: PR[n].bb[3] } : projectBox(objs, VIEWS[n]); const tb = v.top || v.section ? bx4('top') : { x0: 0, y0: 0, x1: 0, y1: 0 };
-  if (v.section) {
-    const yc = meta.secPos ?? (tb.y0 + tb.y1) / 2; const sx = rEnd + gap + 6;
-    if (PR?.section) { maps.section = { x: sx, y: yBase, S, bb: PR.section.bb }; vec(PR.section, sx, yBase, true); } else { const r = renderView(objs, 'front', ppm, false, { n: [0, 1, 0], c: -yc }); const pw = r.w * S, ph = r.h * S;
-    ops.push({ t: 'img', x: sx - (pw - r.ext.w * S) / 2, y: yBase - (ph - r.ext.h * S) / 2, w: pw, h: ph, src: r.url }); }
-    ops.push({ t: 'text', x: sx + fw / 2, y: yBase + fh + 19, s: 3.2, txt: 'SECTION A–A', a: 'middle', bold: true }); rEnd = sx + fw;
-    if (v.top) { // cutting-plane line on the top view
-      const ty = yBase - gap - tp.h * S; const ly = ty + (tb.y1 - yc) * S; const xa = x0 - 5, xb = x0 + tp.w * S + 5;
-      ops.push({ t: 'line', x1: xa, y1: ly, x2: xb, y2: ly, w: 0.45, dash: '6 1.5 1.5 1.5' });
-      for (const xx of [xa, xb]) { ops.push({ t: 'line', x1: xx, y1: ly, x2: xx, y2: ly - 6, w: 0.35 }, { t: 'arrow', x: xx, y: ly - 6, dx: 0, dy: 1 }, { t: 'text', x: xx, y: ly - 8, s: 3.5, txt: 'A', a: 'middle', bold: true }); }
-    }
+  const tp = { get w() { return SZ.top[0]; }, get h() { return SZ.top[1]; } };
+  const v = meta.views, pos = meta.pos || {}, secAx = meta.secAxis || 'Y', auto = meta.auto !== false, NM = ['front', 'top', 'right', 'section'], secLike = secAx === 'Z' ? 'top' : secAx === 'X' ? 'right' : 'front', secOn = secAx === 'Y' ? 'top' : 'front';
+  const BB = {}, bbOf = n => BB[n] ||= PR?.[n]?.bb || (n === 'section' ? bbOf(secLike) : (q => [q.x0, q.y0, q.x1, q.y1])(projectBox(objs, VIEWS[n])));
+  const size = n => { const q = bbOf(n); return [Math.max(0.01, q[2] - q[0]), Math.max(0.01, q[3] - q[1])]; }, SZ = Object.fromEntries(NM.map(n => [n, v[n] ? size(n) : [0, 0]]));
+  const lostB = meta.spots?.length ? bom.filter(b => !meta.spots.some(q => q.n === b.item)).map(b => b.item) : [], notes = [...String(meta.notes || '').split('\n').filter(Boolean), ...(lostB.length ? [`Item${lostB.length > 1 ? 's' : ''} ${lostB.join(', ')} cannot be seen in these views`] : [])], spotsOn = n => (meta.spots || []).filter(q => q.v === n).length;
+  // how far sizes, notes, balloons, callouts and the cutting line reach past each view at scale S, in mm on the sheet
+  const vs = n => meta.vs?.[n] || 1; // one view can be drawn larger or smaller than the sheet's scale
+  const reach = S0 => { const R = {}; for (const n of NM) { const S = S0 * vs(n), [w, h] = SZ[n].map(q => q * S), g = R[n] = { l: 4, t: 4, r: 4, b: 4 }, put = (x0, y0, x1 = x0, y1 = y0) => { g.l = Math.max(g.l, -x0 + 2); g.r = Math.max(g.r, x1 - w + 2); g.t = Math.max(g.t, -y0 + 2); g.b = Math.max(g.b, y1 - h + 2); }; if (!v[n]) continue;
+      if (auto) { if (n === 'front') put(-14, 0, 0, h + 12); if (n === 'top') put(-14, 0); if (n === 'right') put(0, 0, 0, h + 12); }
+      if (v.section && n === secOn) secAx === 'X' ? put(-8, -9, 0, h + 9) : put(-10, -6, w + 10, h + 6);
+      if (n === 'top' && (meta.holes?.length || meta.taps?.some(t => t.taper))) put(0, 0, w + 48);
+      const k = spotsOn(n); if (k) put(k > 5 ? -balloonX(n) - 5 : 0, 0, w + 18);
+      for (const D of meta.dims || []) if (D.v === n) { const q = bbOf(n), a = [(D.a.p[0] - q[0]) * S, (q[3] - D.a.p[1]) * S], c = D.b && [(D.b.p[0] - q[0]) * S, (q[3] - D.b.p[1]) * S], p = dimAt(D, a, w, h, S); if (D.t === 'h') put(Math.min(a[0], c[0]), p[1] - 5, Math.max(a[0], c[0]), p[1] + 2); else if (D.t === 'v') put(p[0] - 5, Math.min(a[1], c[1]), p[0] + 2, Math.max(a[1], c[1])); else if (D.t === 'bc') continue; else if (D.t === 'surf') put(a[0], a[1] - 6, a[0] + 12, a[1]); else if (!D.b) { const L = D.t === 'note' ? String(D.txt || '').split('\n') : [f1(D.a.r * 2) + (D.pre || '') + 'Ø' + (D.tol ? '±00.00' : '')], tw = Math.max(...L.map(t => t.length)) * 1.75 + 7, s = p[0] >= a[0]; put(s ? p[0] : p[0] - tw, p[1] - 4, s ? p[0] + tw : p[0], p[1] + 2 + 4.2 * (L.length - 1)); } }
+      for (const q of [...(meta.gdt || []).map(g => ({ ...g, w: 34 + 7 * String(g.dat || '').split(/[|,\s]+/).filter(Boolean).length, h: 7 })), ...(meta.datums || []).map(g => ({ ...g, w: 8, h: 8 }))]) if (q.at?.v === n && q.off) { const bb = bbOf(n), x = (q.at.a.p[0] - bb[0] + (q.at.d?.[0] || 0)) * S + q.off[0], y = (bb[3] - q.at.a.p[1] - (q.at.d?.[1] || 0)) * S + q.off[1]; put(x, y, x + q.w, y + q.h); }
+      n === 'top' ? g.t += 6 : g.b += 6; } return R; };
+  const balloonX = n => auto && (n === 'front' || n === 'top') ? 24 : 13;
+  // the views need this much room. Two arrangements are tried: across the sheet above the title block, or down the full height beside it
+  // Every view has a place: one column with the view from above over the front view, others to the right. A section takes the place of the view it looks like when that one is off
+  const secIn = secAx === 'Z' && !v.top ? 'up' : secAx === 'Y' && !v.front ? 'mid' : 'side', UP = v.top ? 'top' : v.section && secIn === 'up' ? 'section' : '', MID = v.front ? 'front' : v.section && secIn === 'mid' ? 'section' : '', EX = v.section && secIn === 'side' ? 'section' : '';
+  const iso = v.iso && ext('iso'), plan = (S, side) => { const g = reach(S), W = n => n ? SZ[n][0] * S * vs(n) : 0, H = n => n ? SZ[n][1] * S * vs(n) : 0, G = (n, k) => n ? g[n][k] : 0, col = UP || MID, C = Math.max(W(UP), W(MID)), dU = (C - W(UP)) / 2, dM = (C - W(MID)) / 2, L0 = Math.max(G(UP, 'l') - dU, G(MID, 'l') - dM), R0 = Math.max(G(UP, 'r') - dU, G(MID, 'r') - dM), row = [MID, v.right ? 'right' : '', EX].filter(Boolean), mx = k => Math.max(0, ...row.map(n => g[n][k])), rh = Math.max(0, ...row.map(H));
+    let R = R0; if (UP && MID && row.length > 1) R = Math.max(G(MID, 'r') - dM, G(UP, 'r') - dU > 40 ? 4 : G(UP, 'r') - dU); const w = (col ? L0 + C + R : 0) + (v.right ? g.right.l + W('right') + g.right.r : 0) + (EX ? g.section.l + W('section') + g.section.r : 0), top = UP ? G(UP, 't') + H(UP) + G(UP, 'b') : 0, h = top + (row.length ? mx('t') + rh + mx('b') : 0);
+    const aw = SW - 2 * M - 6 - (side ? TBW + 4 : 0), ah = SH - 2 * M - 6 - (side ? (notes.length ? notes.length * 5 + 4 : 0) : TBH + 2 + (bom.length ? bomH + 4 : 0)), ox = M + 3 + Math.max(0, (aw - w) / 2) * (side ? 1 : 0.7), oy = M + 3 + Math.max(0, (ah - h) / 2) * (side ? 0.8 : 0.5);
+    const at = {}, p = { S, side, g, w, h, fit: w <= aw && h <= ah, at }, y1 = oy + top + mx('t'); if (UP) at[UP] = [ox + L0 + dU, oy + G(UP, 't')]; if (MID) at[MID] = [ox + L0 + dM, y1]; let x = ox + (col ? L0 + C + R : 0); if (v.right) { at.right = [x + g.right.l, y1]; x += g.right.l + W('right') + g.right.r; } if (EX) at.section = [x + g.section.l, y1]; p.row = y1; p.up = UP;
+    // the shaded picture goes in the largest free corner
+    const free = []; if (side) free.push([SW - M - TBW, M + 5, SW - M - 4, tby - (bom.length ? bomH + 8 : 4) - 5]); else { const lo = tby - (bom.length ? bomH + 8 : 4) - 5; if (UP && row.length) free.push([ox + L0 + C + R0 + 4, M + 5, SW - M - 5, Math.min(lo, p.row - mx('t') - 6)]); free.push([ox + Math.max(w, UP ? L0 + C + R0 : 0) + 4, M + 5, SW - M - 5, lo]); }
+    if (!col && !row.length) { const b = spotsOn('iso') ? 20 : 0; free.length = 0; free.push(side ? [M + 6 + b, M + 6, SW - M - TBW - 6 - b, SH - M - 6 - (notes.length ? notes.length * 5 + 4 : 0)] : [M + 6 + b, M + 6, SW - M - 6 - b, tby - (bom.length ? bomH + 8 : 4) - 4]); }
+    p.iso = null; if (iso) for (const q of free) { const bw = q[2] - q[0], bh = q[3] - q[1], k = Math.min(bw / iso.w, bh / iso.h); if (bw > 32 && bh > 32 && k > (p.iso?.k || 0)) p.iso = { x: q[0], y: q[1], w: bw, h: bh, k }; } return p; };
+  const pick = L => L.reduce((a, b) => (!a || b.S > a.S * 1.001 || (b.S > a.S * 0.999 && (b.iso?.k || 0) > (a.iso?.k || 0) * 1.1) ? b : a), null);
+  const L = meta.scale === 'auto' ? [pick(SCALES.flatMap(S => [plan(S, false), plan(S, true)]).filter(p => p.fit && (!iso || p.iso?.k * Math.max(iso.w, iso.h) > 42))) || pick(SCALES.flatMap(S => [plan(S, false), plan(S, true)]).filter(p => p.fit)) || plan(0.02, false)] : (q => [pick(q.filter(p => p.fit)) || q[0]])([plan(+meta.scale, false), plan(+meta.scale, true)]), A = L[0], S = A.S;
+  const ppm = Math.min(9 * S, 2600 / Math.max(1, ...NM.flatMap(n => SZ[n]))), yBase = MID ? A.at[MID][1] : 1e9, tb = (q => ({ x0: q[0], y1: q[3] }))(v.top ? bbOf('top') : [0, 0, 0, 0]);
+  const vec = (V, x, y, S) => { const m = p => [x + (p[0] - V.bb[0]) * S, y + (V.bb[3] - p[1]) * S], put = (L, w, dash) => L.length && ops.push({ t: 'vec', w, dash, L: L.map(c => c.pts.map(m)) });
+    if (V.sec) V.sec.forEach(s => ops.push({ t: 'hatch', L: s.loops.map(l => l.map(m)), a: s.i % 2 ? -45 : 45, gap: 2.2 + (s.i % 3) * 0.5 })); put(V.hid, 0.25, '2.2 1'); put(V.smooth, 0.13); put(V.vis, V.vis.length > 400 ? 0.3 : 0.42);
+    // centre lines and centre marks, left out where they would be too small to read
+    if (meta.centres !== false) for (const c of V.ax || []) { if (c.r * S < 1.1) continue; if (c.k === 'p') { if (!V.vis.some(q => q.k === 'c' && q.r > c.r && q.r < c.r * 1.4 && Math.hypot(q.c[0] - c.c[0], q.c[1] - c.c[1]) < 1e-3)) continue; const p = m(c.c), n = 90; ops.push({ t: 'vec', w: 0.18, dash: '7 1.2 1.2 1.2', L: [Array.from({ length: n + 1 }, (_, j) => [p[0] + c.r * S * Math.cos(j / n * 2 * Math.PI), p[1] + c.r * S * Math.sin(j / n * 2 * Math.PI)])] }); } else if (c.k === 'x') { if (!V.vis.some(q => q.k === 'c' && q.full && Math.hypot(q.c[0] - c.c[0], q.c[1] - c.c[1]) < 1e-3)) continue; const p = m(c.c), R = c.r * S + 2; ops.push({ t: 'line', x1: p[0] - R, y1: p[1], x2: p[0] + R, y2: p[1], w: 0.18, dash: '4 1 1 1' }, { t: 'line', x1: p[0], y1: p[1] - R, x2: p[0], y2: p[1] + R, w: 0.18, dash: '4 1 1 1' }); } else { const p = m(c.a), q = m(c.b), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / l * 3, (q[1] - p[1]) / l * 3]; ops.push({ t: 'line', x1: p[0] - u[0], y1: p[1] - u[1], x2: q[0] + u[0], y2: q[1] + u[1], w: 0.18, dash: '7 1.2 1.2 1.2' }); } } };
+  const sp = meta.secPos ?? (v.section ? (b0 => secAx === 'X' ? (b0[0] + b0[2]) / 2 : (b0[1] + b0[3]) / 2)(bbOf(secOn)) : 0), clipSec = { n: secAx === 'X' ? [-1, 0, 0] : secAx === 'Z' ? [0, 0, -1] : [0, 1, 0], c: secAx === 'Y' ? -sp : sp };
+  const box = {}, view = (n, x, y, label) => { const o = pos[n] || [0, 0], k = S * vs(n), [w, h] = SZ[n].map(q => q * k); x += o[0]; y += o[1]; box[n] = { x, y, w, h }; ops.push({ t: 'gstart', id: 'vw' + n }, { t: 'hit', x: x - 3, y: y - 3, w: w + 6, h: h + 6 });
+    if (PR?.[n]) { maps[n] = { x, y, S: k, bb: PR[n].bb }; vec(PR[n], x, y, k); } else { const r = renderView(objs, n === 'section' ? secLike : n, ppm, false, n === 'section' ? clipSec : null), pw = r.w * k, ph = r.h * k; ops.push({ t: 'img', x: x - (pw - r.ext.w * k) / 2, y: y - (ph - r.ext.h * k) / 2, w: pw, h: ph, src: r.url }); }
+    if (auto) { if (n === 'front') { dimH(ops, x, x + w, y + h + 10, y + h, f2(SZ.front[0])); dimV(ops, y, y + h, x - 10, x, f2(SZ.front[1])); } if (n === 'top') dimV(ops, y, y + h, x - 10, x, f2(SZ.top[1])); if (n === 'right') dimH(ops, x, x + w, y + h + 10, y + h, f2(SZ.right[0])); }
+    if (meta.names !== false || n === 'section' || vs(n) !== 1) ops.push({ t: 'text', x: x + w / 2, y: n === 'top' ? y - A.g.top.t + 4.5 : y + h + A.g[n].b - 1, s: n === 'section' ? 3.6 : 2.8, txt: label + (vs(n) !== 1 ? '  SCALE ' + scaleLabel(+k.toFixed(4)) : ''), a: 'middle', bold: n === 'section', fill: n === 'section' ? null : '#5f6670' }); ops.push({ t: 'gend' }); };
+  for (const n of NM) if (v[n]) view(n, ...A.at[n], n === 'section' ? 'SECTION A–A' : n.toUpperCase());
+  let mapI = null;
+  if (A.iso) {
+    const q = A.iso, o = pos.iso || [0, 0], r = renderView(objs, 'iso', Math.min(10, 2000 / Math.max(iso.w, iso.h)), true), pw = r.w * q.k, ph = r.h * q.k, x = q.x + (q.w - pw) / 2 + o[0], y = q.y + (q.h - ph) / 2 + o[1];
+    { const b = projectBox(objs, VIEWS.iso); mapI = { x: x + (pw - (b.x1 - b.x0) * q.k) / 2, y: y + (ph - (b.y1 - b.y0) * q.k) / 2, S: q.k, bb: [b.x0, b.y0, b.x1, b.y1] }; } ops.push({ t: 'gstart', id: 'vwiso' }, { t: 'img', x, y, w: pw, h: ph, src: r.url }, { t: 'gend' });
+  }
+  if (v.section && box[secOn]) { // the cutting line, with arrows showing which way the section looks
+    const m = box[secOn], b0 = bbOf(secOn), S = A.S * vs(secOn), T = (x, y, dx, dy) => ops.push({ t: 'line', x1: x, y1: y, x2: x + dx * 6, y2: y + dy * 6, w: 0.35 }, { t: 'arrow', x: x + dx * 6, y: y + dy * 6, dx: -dx, dy: -dy }, { t: 'text', x: x + dx * 9.5, y: y + dy * 8 + (dy > 0 ? 3 : dx ? 1.2 : 0), s: 3.8, txt: 'A', a: 'middle', bold: true });
+    if (secAx === 'X') { const lx = m.x + (sp - b0[0]) * S, a = m.y - 6, b = m.y + m.h + 6; ops.push({ t: 'line', x1: lx, y1: a, x2: lx, y2: b, w: 0.45, dash: '6 1.5 1.5 1.5' }); T(lx, a, -1, 0); T(lx, b, -1, 0); }
+    else { const ly = m.y + (b0[3] - sp) * S, a = m.x - 6, b = m.x + m.w + 6, dy = secAx === 'Y' ? -1 : 1; ops.push({ t: 'line', x1: a, y1: ly, x2: b, y2: ly, w: 0.45, dash: '6 1.5 1.5 1.5' }); T(a, ly, 0, dy); T(b, ly, 0, dy); }
   }
   // centre marks and hole callouts on the top view
-  if (v.top && (meta.holes?.length || meta.taps?.some(t => t.taper))) { meta.holes = meta.holes || [];
-    const ty = yBase - gap - tp.h * S; const map = (X, Y) => [x0 + (X - tb.x0) * S, ty + (tb.y1 - Y) * S];
+  if (v.top && (meta.holes?.length || meta.taps?.some(t => t.taper))) { meta.holes = meta.holes || []; const S = A.S * vs('top');
+    const TB = box.top, ty = TB.y, x0 = TB.x, map = (X, Y) => [x0 + (X - tb.x0) * S, ty + (tb.y1 - Y) * S];
     { // which hole feature made each hole: by position first, then by diameter if only one answer fits
       const T = meta.taps || [], near = (t, h) => Math.hypot(t.x - h.x, t.y - h.y) < 0.05 && Math.abs(t.nz) > 0.999, dm = (t, h) => h.steps.some(s => Math.abs(s.d - t.d) < 0.06);
       for (const h of meta.holes) { const a = T.find(t => t.x != null && near(t, h) && (t.taper || dm(t, h))); if (a) { h.spec = a; continue; } const c = T.filter(t => dm({ d: t.d }, { steps: [h.steps.reduce((p, q) => (p.d < q.d ? p : q))] })); h.spec = c.length && c.every(t => t.name === c[0].name && t.dep === c[0].dep && (t.sink?.cd === c[0].sink?.cd)) && (c[0].name || c[0].sink) ? c[0] : null; }
@@ -221,7 +248,7 @@ export function composeSheet(objs, meta) {
     }
     const sig = h => (h.spec?.name || '') + (h.spec?.sink ? 'V' : '') + h.steps.map(s => s.d.toFixed(3) + '/' + (s.z1 - s.z0).toFixed(3)).join(';');
     const groups = new Map(); for (const h of meta.holes) { const k = sig(h); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
-    for (const h of meta.holes) { const [cx, cy] = map(h.x, h.y); const R = Math.max(...h.steps.map(s => s.d)) / 2 * S + 2; ops.push({ t: 'line', x1: cx - R, y1: cy, x2: cx + R, y2: cy, w: 0.18, dash: '4 1 1 1' }, { t: 'line', x1: cx, y1: cy - R, x2: cx, y2: cy + R, w: 0.18, dash: '4 1 1 1' }); }
+    for (const h of meta.holes) { const [cx, cy] = map(h.x, h.y); const R = Math.max(...h.steps.map(s => s.d)) / 2 * S + 2; if (!PR?.top?.ax) ops.push({ t: 'line', x1: cx - R, y1: cy, x2: cx + R, y2: cy, w: 0.18, dash: '4 1 1 1' }, { t: 'line', x1: cx, y1: cy - R, x2: cx, y2: cy + R, w: 0.18, dash: '4 1 1 1' }); }
     const tx0 = x0 + tp.w * S + 12, tags = [];
     for (const hs of groups.values()) {
       const h = hs.reduce((a, b) => (b.x > a.x + 1e-6 || (Math.abs(b.x - a.x) < 1e-6 && b.y > a.y) ? b : a)); const main = h.steps.reduce((a, b) => (a.d < b.d ? a : b)); const lines = [];
@@ -232,7 +259,7 @@ export function composeSheet(objs, meta) {
       const [cx, cy] = map(h.x, h.y); tags.push({ cx, cy, R: main.d / 2 * S, lines, h: lines.length * 4.2 + 2.6 });
     }
     // one column beside the view, top hole first, kept above the view below. Leaders then cross as little as they can
-    tags.sort((a, b) => (a.cy - ty) / (tx0 - a.cx) - (b.cy - ty) / (tx0 - b.cx) || b.cx - a.cx); const sum = tags.reduce((q, t) => q + t.h, 0), room = yBase - 9 - 20, sq = Math.min(1, room / sum), H = sum * sq, top = Math.max(20, Math.min(yBase - 9 - H, ty + tp.h * S / 2 - H / 2)), fs = sq < 1 ? Math.max(2.2, 3 * sq) : 3; let y = top;
+    tags.sort((a, b) => (a.cy - ty) / (tx0 - a.cx) - (b.cy - ty) / (tx0 - b.cx) || b.cx - a.cx); const sum = tags.reduce((q, t) => q + t.h, 0), space = (v.front ? yBase - 7 : TB.y + TB.h + 30) - (M + 4), sq = Math.min(1, space / sum), H = sum * sq, top = Math.max(M + 4, Math.min((v.front ? yBase - 7 : 1e9) - H, ty + tp.h * S / 2 - H / 2)), fs = sq < 1 ? Math.max(2.2, 3 * sq) : 3; let y = top;
     for (const t of tags) {
       const ly = y + 2.4; y += t.h * sq; const l = Math.hypot(tx0 - 1 - t.cx, ly - t.cy) || 1, dx = (tx0 - 1 - t.cx) / l, dy = (ly - t.cy) / l, ax = t.cx + dx * t.R, ay = t.cy + dy * t.R;
       ops.push({ t: 'line', x1: ax, y1: ay, x2: tx0 - 1, y2: ly, w: 0.2 }, { t: 'line', x1: tx0 - 1, y1: ly, x2: tx0 + 2, y2: ly, w: 0.2 }, { t: 'arrow', x: ax, y: ay, dx, dy });
@@ -240,20 +267,23 @@ export function composeSheet(objs, meta) {
     }
   }
   // dimensions placed by hand, and detail views
-  const lost = [], at = (m, p) => [m.x + (p[0] - m.bb[0]) * m.S, m.y + (m.bb[3] - p[1]) * m.S];
-  { // balloons: numbers matching the parts list, in a column beside the side view (or the front view)
-    const vn = maps.right ? 'right' : maps.front ? 'front' : null, m = maps[vn]; if (m && meta.spots?.length) {
-      const h = vn === 'right' ? 1 : 0, P = meta.spots.map(s => { const u = (s.min[h] + s.max[h]) / 2, off = (s.max[h] - s.min[h]) * 0.3, z = (s.min[2] + s.max[2]) / 2; return { n: s.n, p: at(m, [u + off, z]) }; }).sort((a, b) => a.p[1] - b.p[1]);
-      const X = m.x + (m.bb[2] - m.bb[0]) * m.S + 13, y0 = m.y, H = (m.bb[3] - m.bb[1]) * m.S, st = Math.max(8.5, H / P.length), top = y0 + H / 2 - st * (P.length - 1) / 2;
-      P.forEach((q, i) => { const y = top + i * st, d = Math.hypot(X - q.p[0], y - q.p[1]) || 1; ops.push({ t: 'line', x1: q.p[0], y1: q.p[1], x2: X - (X - q.p[0]) / d * 3.6, y2: y - (y - q.p[1]) / d * 3.6, w: 0.18 }, { t: 'circle', x: q.p[0], y: q.p[1], r: 0.5, w: 0.5 }, { t: 'circle', x: X, y, r: 3.6, w: 0.25 }, { t: 'text', x: X, y: y + 1.1, s: 3.1, txt: String(q.n), a: 'middle' }); });
-    }
+  const labels = [], lost = [], at = (m, p) => [m.x + (p[0] - m.bb[0]) * m.S, m.y + (m.bb[3] - p[1]) * m.S];
+  { // balloons: numbers matching the parts list, in columns either side of the view where each part can be seen
+    const by = {}; for (const q of meta.spots || []) (by[q.v] ||= []).push(q);
+    for (const n in by) { const m = n === 'iso' ? mapI : maps[n]; if (!m) continue; const P = by[n].map(q => ({ n: q.n, p: at(m, q.p) })), w = (m.bb[2] - m.bb[0]) * m.S, h = (m.bb[3] - m.bb[1]) * m.S, cx = m.x + w / 2, L = P.sort((a, b) => a.p[0] - b.p[0]), cap = Math.max(Math.ceil(P.length / 2), Math.floor(h / 8.4)), half = Math.max(P.length - cap, Math.min(cap, L.filter(q => q.p[0] < cx).length));
+      for (const [side, G] of [[-1, L.slice(0, P.length > 5 ? half : 0)], [1, L.slice(P.length > 5 ? half : 0)]]) { G.sort((a, b) => a.p[1] - b.p[1]); const X = side < 0 ? m.x - balloonX(n) : m.x + w + 13, st = Math.max(8.4, Math.min(16, h / Math.max(1, G.length))), top = m.y + h / 2 - st * (G.length - 1) / 2; const Y = i => top + i * st, cut = (i, j) => { const f = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), a = G[i].p, b = [X, Y(i)], c = G[j].p, d = [X, Y(j)]; return f(a, b, c) * f(a, b, d) < 0 && f(c, d, a) * f(c, d, b) < 0; }; for (let k = 0, go = true; go && k < 200; k++) { go = false; for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) if (cut(i, j)) { [G[i], G[j]] = [G[j], G[i]]; go = true; } } G.forEach((q, i) => { const y = top + i * st, d = Math.hypot(X - q.p[0], y - q.p[1]) || 1; ops.push({ t: 'line', x1: q.p[0], y1: q.p[1], x2: X - (X - q.p[0]) / d * 3.6, y2: y - (y - q.p[1]) / d * 3.6, w: 0.18 }, { t: 'circle', x: q.p[0], y: q.p[1], r: 0.5, w: 0.5 }, { t: 'circle', x: X, y, r: 3.6, w: 0.25, fill: '#fff' }, { t: 'text', x: X, y: y + 1.1, s: 3.1, txt: String(q.n), a: 'middle' }); }); } }
   }
   (meta.dims || []).forEach((D, i) => {
     const m = maps[D.v], V = PR?.[D.v]; if (!m || !V) return; const L = anchors(V), A = hold(D.a, V, L), B = D.b ? hold(D.b, V, L) : null; const bad = !A || (D.b && !B); if (bad) lost.push(i); const pa = (A || D.a).p, pb = D.b ? (B || D.b).p : null, a = at(m, pa), b = pb && at(m, pb), col = bad ? '#d3342b' : '#111';
-    ops.push({ t: 'gstart', id: 'dim' + i, col }); const txt = (x, y, val, rot, an) => { const T = dimText({ ...D, uf }, val, f1); if (meta.dual && D.t !== 'ang' && !D.tol && !D.style) T.main += f2(val).slice(f1(val).length); if (bad) { T.main = '? ' + T.main; } ops.push({ t: 'dimtxt', x, y, s: 3.2, ...T, rot, an, box: D.style === 'basic', fill: col }); };
-    if (D.t === 'dia' || D.t === 'rad') { const r = (A?.r ?? D.a.r), k = r * m.S, tx = a[0] + (D.off?.[0] ?? k + 14), ty = a[1] + (D.off?.[1] ?? -k - 8), l = Math.hypot(tx - a[0], ty - a[1]) || 1, u = [(tx - a[0]) / l, (ty - a[1]) / l], e = [a[0] + u[0] * k, a[1] + u[1] * k], s = tx >= a[0] ? 1 : -1; ops.push({ t: 'line', x1: e[0], y1: e[1], x2: tx, y2: ty, w: 0.25 }, { t: 'line', x1: tx, y1: ty, x2: tx + 4 * s, y2: ty, w: 0.25 }, { t: 'arrow', x: e[0], y: e[1], dx: u[0], dy: u[1] }); txt(tx + 5 * s, ty + 1.1, D.t === 'dia' ? 2 * r : r, 0, s > 0 ? 'start' : 'end'); }
-    else if (D.t === 'h') { const y = a[1] + (D.off ?? 12), x1 = Math.min(a[0], b[0]), x2 = Math.max(a[0], b[0]); for (const q of [a, b]) { const s = Math.sign(y - q[1]) || 1; ops.push({ t: 'line', x1: q[0], y1: q[1] + s * 1, x2: q[0], y2: y + s * 1.5, w: 0.18 }); } const tight = x2 - x1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: tight ? x1 - 6 : x1, y1: y, x2: tight ? x2 + 6 : x2, y2: y, w: 0.25 }, { t: 'arrow', x: x1, y, dx: o, dy: 0 }, { t: 'arrow', x: x2, y, dx: -o, dy: 0 }); txt((x1 + x2) / 2, y - 1.2, Math.abs(pb[0] - pa[0]), 0, 'middle'); }
-    else if (D.t === 'v') { const x = a[0] + (D.off ?? 12), y1 = Math.min(a[1], b[1]), y2 = Math.max(a[1], b[1]); for (const q of [a, b]) { const s = Math.sign(x - q[0]) || 1; ops.push({ t: 'line', x1: q[0] + s * 1, y1: q[1], x2: x + s * 1.5, y2: q[1], w: 0.18 }); } const tight = y2 - y1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: x, y1: tight ? y1 - 6 : y1, x2: x, y2: tight ? y2 + 6 : y2, w: 0.25 }, { t: 'arrow', x, y: y1, dx: 0, dy: o }, { t: 'arrow', x, y: y2, dx: 0, dy: -o }); txt(x - 1.2, (y1 + y2) / 2, Math.abs(pb[1] - pa[1]), -90, 'middle'); }
+    ops.push({ t: 'gstart', id: 'dim' + i, col }); const txt = (x, y, val, rot, an) => { const T = dimText({ ...D, uf }, val, f1); if (meta.dual && D.t !== 'ang' && !D.tol && !D.style) T.main += f2(val).slice(f1(val).length); labels[i] ||= T.main + (T.up ? ` ${T.up} / ${T.lo}` : ''); if (bad) { T.main = '? ' + T.main; } ops.push({ t: 'dimtxt', x, y, s: 3.2, ...T, rot, an, box: D.style === 'basic', fill: col }); };
+    const at0 = dimAt({ ...D, a: A || D.a }, [a[0] - m.x, a[1] - m.y], (m.bb[2] - m.bb[0]) * m.S, (m.bb[3] - m.bb[1]) * m.S, m.S); at0[0] += m.x; at0[1] += m.y;
+    if (D.t === 'bc') labels[i] = 'Bolt circle Ø' + f1(2 * D.r); if (D.t === 'surf' || D.t === 'note') labels[i] = String(D.txt || '').split('\n')[0];
+    if (D.t === 'bc') { const n = 72, R = D.r * m.S; ops.push({ t: 'vec', w: 0.18, dash: '7 1.2 1.2 1.2', L: [Array.from({ length: n + 1 }, (_, j) => [a[0] + R * Math.cos(j / n * 2 * Math.PI), a[1] + R * Math.sin(j / n * 2 * Math.PI)])] }, { t: 'gend' }); return; }
+    if (D.t === 'surf') { const [x, y] = D.d ? [a[0] + D.d[0] * m.S, a[1] - D.d[1] * m.S] : a, up = D.up ?? 1, X = (u, v) => up ? [x + u, y - v] : [x + v, y - u], L = [[-1.7, 2.9], [0, 0], [3.4, 5.8]].map(q => X(...q)), B = [[-1.7, 2.9], [1.7, 2.9]].map(q => X(...q)); ops.push({ t: 'vec', w: 0.3, L: [L, B, [[3.4, 5.8], [11, 5.8]].map(q => X(...q))] }); const T = X(4, 3.1); ops.push({ t: 'dimtxt', x: T[0], y: T[1], s: 2.6, main: D.txt || '', rot: up ? 0 : -90, an: 'start', fill: col }, { t: 'gend' }); return; }
+    if (D.t === 'note') { const k = A?.k === 'c' ? A.r * m.S : 0, [tx, ty] = at0, p = D.d ? [a[0] + D.d[0] * m.S, a[1] - D.d[1] * m.S] : a, l = Math.hypot(tx - p[0], ty - p[1]) || 1, u = [(tx - p[0]) / l, (ty - p[1]) / l], q = [p[0] + u[0] * k, p[1] + u[1] * k], s = tx >= p[0] ? 1 : -1; ops.push({ t: 'line', x1: q[0], y1: q[1], x2: tx, y2: ty, w: 0.2 }, { t: 'line', x1: tx, y1: ty, x2: tx + 3 * s, y2: ty, w: 0.2 }, { t: 'arrow', x: q[0], y: q[1], dx: u[0], dy: u[1] }); String(D.txt || '').split('\n').forEach((t, j) => ops.push({ t: 'dimtxt', x: tx + 4 * s, y: ty + 1.1 + j * 4.2, s: 3, main: (bad && !j ? '? ' : '') + t, an: s > 0 ? 'start' : 'end', fill: col })); }
+    else if (D.t === 'dia' || D.t === 'rad') { const r = (A?.r ?? D.a.r), k = r * m.S, [tx, ty] = at0, l = Math.hypot(tx - a[0], ty - a[1]) || 1, u = [(tx - a[0]) / l, (ty - a[1]) / l], e = [a[0] + u[0] * k, a[1] + u[1] * k], s = tx >= a[0] ? 1 : -1; ops.push({ t: 'line', x1: e[0], y1: e[1], x2: tx, y2: ty, w: 0.25 }, { t: 'line', x1: tx, y1: ty, x2: tx + 4 * s, y2: ty, w: 0.25 }, { t: 'arrow', x: e[0], y: e[1], dx: u[0], dy: u[1] }); txt(tx + 5 * s, ty + 1.1, D.t === 'dia' ? 2 * r : r, 0, s > 0 ? 'start' : 'end'); }
+    else if (D.t === 'h') { const y = at0[1], x1 = Math.min(a[0], b[0]), x2 = Math.max(a[0], b[0]); for (const q of [a, b]) { const s = Math.sign(y - q[1]) || 1; ops.push({ t: 'line', x1: q[0], y1: q[1] + s * 1, x2: q[0], y2: y + s * 1.5, w: 0.18 }); } const tight = x2 - x1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: tight ? x1 - 6 : x1, y1: y, x2: tight ? x2 + 6 : x2, y2: y, w: 0.25 }, { t: 'arrow', x: x1, y, dx: o, dy: 0 }, { t: 'arrow', x: x2, y, dx: -o, dy: 0 }); tight && x2 - x1 < 7 ? txt(x2 + 7, y + 1.1, Math.abs(pb[0] - pa[0]), 0, 'start') : txt((x1 + x2) / 2, y - 1.2, Math.abs(pb[0] - pa[0]), 0, 'middle'); }
+    else if (D.t === 'v') { const x = at0[0], y1 = Math.min(a[1], b[1]), y2 = Math.max(a[1], b[1]); for (const q of [a, b]) { const s = Math.sign(x - q[0]) || 1; ops.push({ t: 'line', x1: q[0] + s * 1, y1: q[1], x2: x + s * 1.5, y2: q[1], w: 0.18 }); } const tight = y2 - y1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: x, y1: tight ? y1 - 6 : y1, x2: x, y2: tight ? y2 + 6 : y2, w: 0.25 }, { t: 'arrow', x, y: y1, dx: 0, dy: o }, { t: 'arrow', x, y: y2, dx: 0, dy: -o }); tight && y2 - y1 < 7 ? txt(x + 1.1, y1 - 7, Math.abs(pb[1] - pa[1]), -90, 'start') : txt(x - 1.2, (y1 + y2) / 2, Math.abs(pb[1] - pa[1]), -90, 'middle'); }
     else { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-u[1], u[0]], o = D.off ?? 12, p = [a[0] + n[0] * o, a[1] + n[1] * o], q = [b[0] + n[0] * o, b[1] + n[1] * o], s = Math.sign(o) || 1; for (const [f, g] of [[a, p], [b, q]]) ops.push({ t: 'line', x1: f[0] + n[0] * s, y1: f[1] + n[1] * s, x2: g[0] + n[0] * s * 1.5, y2: g[1] + n[1] * s * 1.5, w: 0.18 }); ops.push({ t: 'line', x1: p[0], y1: p[1], x2: q[0], y2: q[1], w: 0.25 }, { t: 'arrow', x: p[0], y: p[1], dx: u[0], dy: u[1] }, { t: 'arrow', x: q[0], y: q[1], dx: -u[0], dy: -u[1] }); let r = Math.atan2(u[1], u[0]) * 180 / Math.PI; if (r > 90 || r <= -90) r += 180; const ra = r * Math.PI / 180; txt((p[0] + q[0]) / 2 + Math.sin(ra) * 1.2, (p[1] + q[1]) / 2 - Math.cos(ra) * 1.2, Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), r, 'middle'); }
     ops.push({ t: 'gend' });
   });
@@ -261,30 +291,22 @@ export function composeSheet(objs, meta) {
     const m = maps[D.v], V = PR?.[D.v]; if (!m || !V) return; const c = at(m, D.c), r = D.r * m.S, k = D.s || 2, R = r * k, x = D.x ?? SW * 0.5, y = D.y ?? SH * 0.62, l = 'BCDEFGHJKLMN'[i] || '?'; ops.push({ t: 'circle', x: c[0], y: c[1], r, w: 0.3 }, { t: 'text', x: c[0] + r * 0.75 + 1, y: c[1] - r * 0.75 - 1, s: 4, txt: l, bold: true });
     const g = p => [x + (p[0] - D.c[0]) * m.S * k, y - (p[1] - D.c[1]) * m.S * k]; ops.push({ t: 'gstart', id: 'det' + i }, { t: 'circle', x, y, r: R, w: 0.35, fill: '#fff' }); for (const [L, w, dash] of [[V.hid, 0.25, '2.2 1'], [V.vis, 0.5]]) { const q = L.flatMap(e => clipTo(e.pts, D.c, D.r)).map(P => P.map(g)); if (q.length && !(dash && D.v === 'section')) ops.push({ t: 'vec', w, dash, L: q }); } ops.push({ t: 'text', x, y: y + R + 5, s: 3.2, txt: `DETAIL ${l}  (${scaleLabel(+(S * k).toFixed(3))})`, a: 'middle', bold: true }, { t: 'gend' });
   });
-  // GD&T frames and datum symbols (draggable on screen)
+  // GD&T frames and datum symbols (draggable on screen). at: the point on a view they belong to
+  const lead = q => { if (!q) return null; const m = maps[q.v], V = PR?.[q.v]; if (!m || !V) return null; const c = hold(q.a, V, anchors(V)); if (!c) return null; const p = at(m, c.p); if (c.k === 'c' && q.a.r) { const g = q.th ?? -0.8, R = c.r * m.S; return [p[0] + R * Math.cos(g), p[1] + R * Math.sin(g)]; } return q.d ? [p[0] + q.d[0] * m.S, p[1] - q.d[1] * m.S] : p; };
   (meta.gdt || []).forEach((g, i) => {
-    const x = g.x ?? M + 20, y = g.y ?? SH - M - TBH - 30 - i * 10; const H = 6.5;
+    const tip = lead(g.at), x = tip && g.off ? tip[0] + g.off[0] : g.x ?? M + 20, y = tip && g.off ? tip[1] + g.off[1] : g.y ?? SH - M - TBH - 30 - i * 10; const H = 6.5;
     const tolTxt = (g.dia ? 'Ø' : '') + (g.tol || '') + (g.mod ? ' ' + g.mod : ''); const tw = Math.max(12, tolTxt.length * 2.1 + 4);
     const dats = String(g.dat || '').split(/[|,\s]+/).filter(Boolean);
-    let cx = x; ops.push({ t: 'gstart', id: 'gdt' + i });
+    let cx = x; ops.push({ t: 'gstart', id: 'gdt' + i }); const fw = 8 + tw + 7 * dats.length; if (tip) { const L = tip[0] < x + fw / 2, sx = L ? x : x + fw, sy = y + H / 2, kx = sx + (L ? -4 : 4), l = Math.hypot(kx - tip[0], sy - tip[1]) || 1; ops.push({ t: 'line', x1: sx, y1: sy, x2: kx, y2: sy, w: 0.25 }, { t: 'line', x1: kx, y1: sy, x2: tip[0], y2: tip[1], w: 0.25 }, { t: 'arrow', x: tip[0], y: tip[1], dx: (kx - tip[0]) / l, dy: (sy - tip[1]) / l }); }
     ops.push({ t: 'rect', x: cx, y, w: 8, h: H, w2: 0.3, fill: '#fff' }, { t: 'text', x: cx + 4, y: y + 4.7, s: 4.2, txt: g.sym || '⌖', a: 'middle', sym: true }); cx += 8;
     ops.push({ t: 'rect', x: cx, y, w: tw, h: H, w2: 0.3, fill: '#fff' }, { t: 'text', x: cx + tw / 2, y: y + 4.5, s: 3.2, txt: tolTxt, a: 'middle', sym: true }); cx += tw;
     for (const dd of dats) { ops.push({ t: 'rect', x: cx, y, w: 7, h: H, w2: 0.3, fill: '#fff' }, { t: 'text', x: cx + 3.5, y: y + 4.5, s: 3.2, txt: dd, a: 'middle', sym: true }); cx += 7; }
     ops.push({ t: 'gend' });
   });
   (meta.datums || []).forEach((dt, i) => {
-    const x = dt.x ?? M + 20 + i * 14, y = dt.y ?? SH - M - TBH - 8;
-    ops.push({ t: 'gstart', id: 'dat' + i }, { t: 'rect', x, y, w: 7, h: 7, w2: 0.35, fill: '#fff' }, { t: 'text', x: x + 3.5, y: y + 5.2, s: 4, txt: dt.l || 'A', a: 'middle', bold: true }, { t: 'line', x1: x + 3.5, y1: y + 7, x2: x + 3.5, y2: y + 11, w: 0.35 }, { t: 'tri', x: x + 3.5, y: y + 11 }, { t: 'gend' });
+    const tip = lead(dt.at), x = tip && dt.off ? tip[0] + dt.off[0] : dt.x ?? M + 20 + i * 14, y = tip && dt.off ? tip[1] + dt.off[1] : dt.y ?? SH - M - TBH - 8;
+    ops.push({ t: 'gstart', id: 'dat' + i }); if (tip) { const l = Math.hypot(x + 3.5 - tip[0], y + 3.5 - tip[1]) || 1, u = [(x + 3.5 - tip[0]) / l, (y + 3.5 - tip[1]) / l]; ops.push({ t: 'line', x1: tip[0] + u[0] * 2.6, y1: tip[1] + u[1] * 2.6, x2: x + 3.5, y2: y + 3.5, w: 0.35 }, { t: 'fill', pts: [[tip[0] - u[1] * 1.6, tip[1] + u[0] * 1.6], [tip[0] + u[1] * 1.6, tip[1] - u[0] * 1.6], [tip[0] + u[0] * 2.8, tip[1] + u[1] * 2.8]] }); } else ops.push({ t: 'line', x1: x + 3.5, y1: y + 7, x2: x + 3.5, y2: y + 11, w: 0.35 }, { t: 'tri', x: x + 3.5, y: y + 11 }); ops.push({ t: 'rect', x, y, w: 7, h: 7, w2: 0.35, fill: '#fff' }, { t: 'text', x: x + 3.5, y: y + 5.2, s: 4, txt: dt.l || 'A', a: 'middle', bold: true }, { t: 'gend' });
   });
-  if (v.iso) {
-    const used = rEnd + gap;
-    const bx = Math.max(used, SW * 0.58), bw = SW - M - 8 - bx, bh = (tby - (bom.length ? bomH + 8 : 0)) - M - 12;
-    if (bw > 30 && bh > 30) {
-      const ie = ext('iso'); const iS = Math.min(bw / ie.w, bh / ie.h); const r = renderView(objs, 'iso', Math.min(10, 2000 / Math.max(ie.w, ie.h)), true);
-      const pw = r.w * iS, ph = r.h * iS; ops.push({ t: 'img', x: bx + (bw - pw) / 2, y: M + 8 + (bh - ph) / 2, w: pw, h: ph, src: r.url });
-      ops.push({ t: 'text', x: bx + bw / 2, y: M + 8 + bh + 2, s: 3, txt: 'ISOMETRIC (NOT TO SCALE)', a: 'middle' });
-    }
-  }
   // BOM table above title block
   if (bom.length) {
     const cols = [['ITEM', 12], ['PART NO.', 28], ['DESCRIPTION', TBW - 12 - 28 - 12 - 34], ['QTY', 12], ['MATERIAL', 34]];
@@ -302,7 +324,7 @@ export function composeSheet(objs, meta) {
   cell(tbx, tby, TBW, 14, 'TITLE', meta.title || 'Untitled', true);
   const c3 = TBW / 3;
   cell(tbx, tby + 14, c3, 9.3, meta.rev ? 'PART / DWG NO.  ·  REV ' + meta.rev : 'PART / DWG NO.', meta.partNo || '—'); cell(tbx + c3, tby + 14, c3, 9.3, 'MATERIAL', meta.material || '—'); cell(tbx + 2 * c3, tby + 14, c3, 9.3, 'MASS (EST.)', meta.mass || '—');
-  cell(tbx, tby + 23.3, c3, 9.3, 'SCALE', scaleLabel(S)); cell(tbx + c3, tby + 23.3, c3, 9.3, 'UNITS', meta.ul === 'in' ? 'inch' : 'mm'); cell(tbx + 2 * c3, tby + 23.3, c3, 9.3, 'SHEET', (SHEETS[meta.sheet] || [])[2] || '');
+  cell(tbx, tby + 23.3, c3, 9.3, 'SCALE', scaleLabel(S)); cell(tbx + c3, tby + 23.3, c3, 9.3, 'UNITS', meta.ul === 'in' ? 'inch' : 'mm'); cell(tbx + 2 * c3, tby + 23.3, c3, 9.3, 'SHEET', (meta.no ? `${meta.no[0]} of ${meta.no[1]}  ·  ` : '') + ((SHEETS[meta.sheet] || [])[2] || '').replace(/ \(.*/, ''));
   cell(tbx, tby + 32.6, c3, 9.4, 'DRAWN', meta.drawnBy || '—'); cell(tbx + c3, tby + 32.6, c3, 9.4, 'DATE', meta.date || '');
   // third-angle symbol
   const sx = tbx + 2 * c3 + 6, sy = tby + 37.3;
@@ -310,10 +332,9 @@ export function composeSheet(objs, meta) {
   ops.push({ t: 'poly', pts: [[sx + 24, sy - 3], [sx + 34, sy - 4.5], [sx + 34, sy + 4.5], [sx + 24, sy + 3]], w: 0.3 });
   ops.push({ t: 'circle', x: sx + 44, y: sy, r: 4.5, w: 0.3 }, { t: 'circle', x: sx + 44, y: sy, r: 2.2, w: 0.3 });
   // notes
-  const notes = String(meta.notes || '').split('\n').filter(Boolean);
   notes.forEach((n, i) => ops.push({ t: 'text', x: M + 6, y: SH - M - 6 - (notes.length - 1 - i) * 5, s: 3, txt: (i === 0 ? 'NOTES:  ' : '              ') + n }));
   if (!PR) ops.push({ t: 'text', x: M + 6, y: M + 6, s: 2.4, txt: 'VISIBLE EDGES ONLY', fill: '#5f6670' });
-  return { W: SW, H: SH, ops, scale: S, maps, lost };
+  return { W: SW, H: SH, ops, scale: S, maps, box, lost, labels };
 }
 
 const xe = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -326,6 +347,8 @@ export function sheetSVG(sh) {
     if (p.t === 'hatch') { const id = 'h' + (hid++); return `<defs><pattern id="${id}" width="${p.gap}" height="${p.gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(${p.a})"><line x1="0" y1="0" x2="0" y2="${p.gap}" stroke="#111" stroke-width="0.32"/></pattern></defs><path d="${p.L.map(l => 'M' + l.map(q => q[0].toFixed(3) + ' ' + q[1].toFixed(3)).join('L') + 'Z').join('')}" fill="url(#${id})" fill-rule="evenodd"/>`; }
     if (p.t === 'dimtxt') { const ft = `font-family="IBM Plex Sans,Arial,sans-serif" fill="${p.fill}" paint-order="stroke" stroke="#fff" stroke-width="1.4"`, w = tw(p.main, p.s), w2 = p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0, x0 = p.an === 'middle' ? p.x - (w + w2) / 2 : p.an === 'end' ? p.x - w - w2 : p.x; return `<g${p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ''}><rect x="${x0 - 2}" y="${p.y - 6}" width="${w + w2 + 4}" height="9" fill="transparent"/><text x="${x0}" y="${p.y}" font-size="${p.s}" ${ft}>${xe(p.main)}</text>${p.up ? `<text x="${x0 + w + 0.8}" y="${p.y - 1.9}" font-size="${p.s * 0.8}" ${ft}>${xe(p.up)}</text><text x="${x0 + w + 0.8}" y="${p.y + 1}" font-size="${p.s * 0.8}" ${ft}>${xe(p.lo)}</text>` : ''}${p.box ? `<rect x="${x0 - 1}" y="${p.y - 3.5}" width="${w + w2 + 2}" height="4.8" fill="none" stroke="${p.fill}" stroke-width="0.25"/>` : ''}</g>`; }
     if (p.t === 'gend') return '</g>';
+    if (p.t === 'hit') return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="transparent"/>`;
+    if (p.t === 'fill') return `<polygon points="${p.pts.map(q => q.join(',')).join(' ')}" fill="#111"/>`;
     if (p.t === 'tri') return `<polygon points="${p.x - 1.8},${p.y + 3} ${p.x + 1.8},${p.y + 3} ${p.x},${p.y}" fill="#111"/>`;
     if (p.t === 'rect') return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${p.fill || 'none'}" stroke="#111" stroke-width="${p.w2}"/>`;
     if (p.t === 'circle') return `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${p.fill || 'none'}" stroke="#111" stroke-width="${p.w}"/>`;
@@ -346,6 +369,7 @@ export async function sheetCanvas(sh, dpi = 200) {
   const im = new Map(imgs);
   for (const p of sh.ops) {
     x.strokeStyle = '#111'; x.fillStyle = p.fill || '#111';
+    if (p.t === 'fill') { x.fillStyle = '#111'; x.beginPath(); p.pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); continue; }
     if (p.t === 'line') { x.lineWidth = p.w; x.setLineDash(p.dash ? p.dash.split(' ').map(Number) : []); x.beginPath(); x.moveTo(p.x1, p.y1); x.lineTo(p.x2, p.y2); x.stroke(); x.setLineDash([]); }
     else if (p.t === 'vec') { x.lineWidth = p.w; x.lineJoin = 'round'; x.setLineDash(p.dash ? p.dash.split(' ').map(Number) : []); x.beginPath(); for (const l of p.L) l.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); x.setLineDash([]); }
     else if (p.t === 'hatch') { x.save(); x.beginPath(); let a = Infinity, b = Infinity, c2 = -Infinity, d2 = -Infinity; for (const l of p.L) { l.forEach((q, i) => { i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); a = Math.min(a, q[0]); c2 = Math.max(c2, q[0]); b = Math.min(b, q[1]); d2 = Math.max(d2, q[1]); }); x.closePath(); } x.clip('evenodd'); x.lineWidth = 0.16; x.beginPath(); const H = d2 - b, st = p.gap * Math.SQRT2; for (let q = Math.floor((a - H) / st) * st; q < c2 + H; q += st) { if (p.a > 0) { x.moveTo(q, b); x.lineTo(q - H, d2); } else { x.moveTo(q, b); x.lineTo(q + H, d2); } } x.stroke(); x.restore(); }
@@ -367,3 +391,53 @@ export async function sheetCanvas(sh, dpi = 200) {
   return c;
 }
 export async function sheetPNG(sh, dpi = 200) { const c = await sheetCanvas(sh, dpi); return new Promise(res => c.toBlob(res, 'image/png')); }
+
+// ---------- sizes placed by the program ----------
+// A first set of dimensions from what the views show: steps and lengths of a turned part, or edges, hole centres, diameters and radii of a block. Each size goes on one view only.
+export function autoDims(views, show, S, tags = []) {
+  const out = [], used = { X: [], Y: [], Z: [] }, AX = { front: ['X', 'Z'], top: ['X', 'Y'], right: ['Y', 'Z'] }, near = (a, b) => Math.abs(a - b) < 0.02, uniq = L => L.filter((v, i) => L.findIndex(w => near(v, w)) === i);
+  const ref = (V, c) => ({ p: c.p, k: c.k, r: c.r, bb: V.bb }), pick = (V, i, val, lo) => anchors({ vis: V.vis, hid: [] }).filter(c => near(c.p[i], val)).sort((a, b) => (a.p[1 - i] - b.p[1 - i]) * (lo ? 1 : -1))[0];
+  const stack = (n, V, i, vals, lo, max = 7) => { // a baseline stack: every size from the same edge, shortest nearest the part. Edges closer than about 1.5 mm on the sheet (chamfers) are left to a note
+    const a = pick(V, i, V.bb[i], lo); if (!a) return; let k = 0; const e = Math.max(0.05, 1.5 / S), all = vals.filter(v => v > V.bb[i] + e && v < V.bb[i + 2] - e).sort((p, q) => p - q).filter((v, j, L) => !j || v - L[j - 1] > Math.min(e, 1)), keep = all.length > max ? all.filter((_, j) => j % Math.ceil(all.length / max) === 0) : all;
+    for (const v of [...keep, V.bb[i + 2]]) { const b = pick(V, i, v, lo); if (b) out.push({ v: n, t: i ? 'v' : 'h', a: ref(V, a), b: ref(V, b), e: i ? (lo ? 'l' : 'r') : lo ? 'b' : 't', off: 10 + 7 * k++ }); } };
+  const main = show.front ? 'front' : show.top ? 'top' : 'right', M = views[main]; if (!M) return out;
+  const f0 = v => String(+v.toFixed(2)), bevel = (n, V) => { const L = V.vis.filter(c => c.k === 'l' && Math.abs(Math.abs(c.pts[0][0] - c.pts[1][0]) - Math.abs(c.pts[0][1] - c.pts[1][1])) < 1e-4 && Math.abs(c.pts[0][0] - c.pts[1][0]) * S < 3), c = L.sort((a, b) => b.pts[0][0] + b.pts[0][1] - a.pts[0][0] - a.pts[0][1])[0]; if (c) { const w = Math.abs(c.pts[0][0] - c.pts[1][0]), P = c.pts[0][1] > c.pts[1][1] ? c.pts[0] : c.pts[1]; out.push({ v: n, t: 'note', a: { p: P, k: 'e', bb: V.bb }, txt: `${f0(w)} × 45°`, off: [7, -7] }); } };
+  // hole callouts that belong to a view, in a column to its right
+  const callouts = (n, V, full, seen) => { const drop = (c, x) => out.push({ v: n, a: { p: c.c, k: 'c', r: c.r, bb: V.bb }, ...x }); let j = 0; const row = (c, lines = 1) => { const y = -(V.bb[3] - c.c[1]) * S - 4 + j; j += 4.4 * lines + 3; return [8, y]; }; if (n === 'top' && !tags.some(t => t.v === 'top')) return;
+    for (const t of tags.filter(t => t.v === n)) { const G = full.filter(c => t.at.some(p => Math.hypot(p[0] - c.c[0], p[1] - c.c[1]) < 0.05)), c = G.sort((a, b) => b.c[0] + b.c[1] - a.c[0] - a.c[1] || a.r - b.r)[0]; if (!c) continue; seen.push(...G.map(q => q.r)); const B = bolt(full, G); if (B) { drop({ c: B.c, r: B.R }, { t: 'bc', r: B.R }); out[out.length - 1].a = { p: B.c, k: 'c', bb: V.bb }; } const txt = t.txt + (B ? `\non Ø${f0(2 * B.R)} bolt circle${B.n > 1 ? ', ' + B.n + ' places' : ''}` : ''); drop(c, { t: 'note', txt, e: 'r', off: row(c, txt.split('\n').length) }); }
+    if (n !== 'top') for (const r of uniq(full.map(c => c.r)).sort((a, b) => b - a).filter(r => !seen.some(q => near(q, r))).slice(0, 7)) { const G = full.filter(c => near(c.r, r)), c = G.sort((a, b) => b.c[0] + b.c[1] - a.c[0] - a.c[1])[0], cnt = uniq(G.map(q => q.c[0] * 1e4 + q.c[1])).length; const B = G.length > 2 && bolt(full, G); if (B && r * S > 0.8) { drop({ c: B.c }, { t: 'bc', r: B.R }); out[out.length - 1].a = { p: B.c, k: 'c', bb: V.bb }; drop(c, { t: 'note', e: 'r', txt: `${cnt}× Ø${f0(2 * r)}\non Ø${f0(2 * B.R)} bolt circle`, off: row(c, 2) }); continue; } if (r * S > 0.8 && !out.some(d => d.pre === 'Ø' && near(Math.abs(d.a.p[1] - d.b.p[1]), 2 * r))) drop(c, { t: 'dia', pre: cnt > 1 ? cnt + '×' : '', e: 'r', off: row(c) }); } };
+  // three or more small circles at one distance from the middle of a bigger one
+  const bolt = (full, G) => { const P = G.filter((c, i) => G.findIndex(q => Math.hypot(q.c[0] - c.c[0], q.c[1] - c.c[1]) < 0.01) === i); let best = null, n = 0; for (const b of full.filter((b, i) => full.findIndex(q => Math.hypot(q.c[0] - b.c[0], q.c[1] - b.c[1]) < 0.01) === i)) { if (P.some(c => Math.hypot(c.c[0] - b.c[0], c.c[1] - b.c[1]) < 0.01)) continue; const D = P.map(c => Math.hypot(c.c[0] - b.c[0], c.c[1] - b.c[1])).sort((a, b) => a - b); for (let i = 0; i + 2 < D.length; i++) if (D[i + 2] - D[i] < 0.02 && D.filter(d => Math.abs(d - D[i]) < 0.02).length >= 3) { const q = { c: b.c, R: D[i], k: D.filter(d => Math.abs(d - D[i]) < 0.02).length }; if (!best || q.R < best.R - 0.02) best = q; break; } } if (best) best.n = 1; return best; };
+  const yc = (M.bb[1] + M.bb[3]) / 2, wide = M.bb[2] - M.bb[0], flat = M.vis.filter(c => c.k === 'l' && Math.abs(c.pts[0][1] - c.pts[1][1]) < 1e-6).map(c => ({ y: c.pts[0][1], a: Math.min(c.pts[0][0], c.pts[1][0]), b: Math.max(c.pts[0][0], c.pts[1][0]) })), axis = (M.ax || []).find(c => c.k === 'l' && Math.abs(c.a[1] - yc) < 1e-3 && Math.abs(c.b[1] - yc) < 1e-3 && c.b[0] - c.a[0] > 0.85 * wide);
+  const upper = flat.filter(l => l.y > yc + 0.3 && l.b - l.a > 0.4), outer = l => { const c = (l.a + l.b) / 2; return !upper.some(q => q.y > l.y + 0.02 && q.a < c && q.b > c); }, steps = axis ? upper.filter(l => outer(l) && flat.some(q => Math.abs(q.y + l.y - 2 * yc) < 1e-3 && q.a < l.b && q.b > l.a)) : [], radii = uniq(steps.map(l => l.y - yc));
+  if (axis && radii.length >= 2 && wide > (M.bb[3] - M.bb[1]) * 0.8) { // turned: diameters across the steps, lengths from the left end
+    for (const r of radii) { const L = steps.filter(l => near(l.y - yc, r)).sort((p, q) => (q.b - q.a) - (p.b - p.a))[0]; if ((L.b - L.a) * S < 4.5) continue; const P = anchors({ vis: M.vis, hid: [] }), up = P.find(c => near(c.p[0], L.a) && near(c.p[1], yc + r)), dn = up && P.filter(c => near(c.p[1], yc - r)).sort((p, q) => Math.abs(p.p[0] - L.a) - Math.abs(q.p[0] - L.a))[0]; if (dn) out.push({ v: main, t: 'v', pre: 'Ø', a: ref(M, up), b: ref(M, dn), m: +((L.b - L.a) / 2).toFixed(4), off: 0 }); }
+    stack(main, M, 0, uniq(steps.flatMap(l => [l.a, l.b])), true, 8); bevel(main, M); for (const n of ['top', 'right']) if (views[n] && show[n]) callouts(n, views[n], views[n].vis.filter(c => c.k === 'c' && c.full), []); return out;
+  }
+  for (const n of ['front', 'top', 'right']) { const V = views[n]; if (!V || !show[n]) continue; const H = V.bb[3] - V.bb[1], W = V.bb[2] - V.bb[0], full = V.vis.filter(c => c.k === 'c' && c.full);
+    // holes on a bolt circle are placed by it; the sides of round bosses are placed by their centre and diameter
+    const onB = new Set(); for (const r of uniq(full.map(c => c.r))) { const G = full.filter(c => near(c.r, r)); if (G.length < 3) continue; for (let k = 0; k < 4; k++) { const left = G.filter(c => !onB.has(c)), B = bolt(full, left); if (!B) break; left.filter(c => Math.abs(Math.hypot(c.c[0] - B.c[0], c.c[1] - B.c[1]) - B.R) < 0.02).forEach(c => onB.add(c)); } }
+    const round = i => (V.ax || []).filter(c => c.k === 'l' && Math.abs(c.a[i] - c.b[i]) < 1e-6).flatMap(c => [c.a[i] - c.r, c.a[i] + c.r]), side = [round(0), round(1)];
+    const vals = i => uniq([...full.filter(c => !onB.has(c)).map(c => c.c[i]), ...V.vis.filter(c => c.k === 'l' && Math.abs(c.pts[0][i] - c.pts[1][i]) < 1e-6 && !side[i].some(q => near(q, c.pts[0][i])) && Math.hypot(c.pts[0][0] - c.pts[1][0], c.pts[0][1] - c.pts[1][1]) > 0.14 * (i ? W : H)).map(c => c.pts[0][i])]);
+    for (const i of [0, 1]) { const A = AX[n][i], fresh = vals(i).filter(v => !used[A].some(q => near(q, v))), first = !used[A].length; if (!first && !fresh.length) continue; stack(n, V, i, fresh, i ? n !== 'right' : n !== 'top'); used[A].push(...fresh, V.bb[i], V.bb[i + 2]); }
+    callouts(n, V, full, []); if (n === main) bevel(n, V);
+    const drop = (c, x) => out.push({ v: n, a: { p: c.c, k: 'c', r: c.r, bb: V.bb }, ...x }); let j = 0; const all = V.vis.filter(c => c.k === 'c' && !c.full && c.r * S > 1.2 && c.r < 0.4 * Math.max(W, H)), arcs = all.filter(c => !all.some(q => q.r > c.r + 0.02 && q.r < c.r + 3 && Math.hypot(q.c[0] - c.c[0], q.c[1] - c.c[1]) < 0.02)); for (const r of uniq(arcs.map(c => c.r)).slice(0, 3)) { const G = arcs.filter(c => near(c.r, r)), sd = n === 'top' ? 1 : -1, c = G.sort((a, b) => sd * (a.c[0] - b.c[0]) + a.c[1] - b.c[1])[0], cnt = uniq(G.map(q => q.c[0] * 1e4 + q.c[1])).length; if (out.some(d => d.t === 'rad' && near(d.a.r, r))) continue; drop(c, { t: 'rad', pre: cnt > 1 ? cnt + '×' : '', e: n === 'top' ? 'l' : 'r', ey: 'b', off: [n === 'top' ? 2 : 5, 6 + 6 * j++] }); }
+  }
+  return out;
+}
+
+// ---------- which component shows where ----------
+// Colours every component by number and finds the spot in each view with the most of it around, for balloons to point at. Returns per component the best {v, p, r}
+export function seeSpots(objs, names, sec) {
+  const best = objs.map(() => []), rd = renderer();
+  for (const n of names) { const like = n === 'section' ? ({ X: 'right', Y: 'front', Z: 'top' })[sec.axis] : n, b = projectBox(objs, VIEWS[like]), w = b.x1 - b.x0, h = b.y1 - b.y0, k = 900 / Math.max(w, h), W = Math.max(8, Math.round(w * k)), H = Math.max(8, Math.round(h * k));
+    const cam = new THREE.OrthographicCamera(b.x0, b.x1, b.y1, b.y0, 1, 1), far = b.z0 - 100; cam.up.copy(b.u); cam.position.copy(b.d).multiplyScalar(far); cam.lookAt(cam.position.clone().add(b.d)); cam.near = 1; cam.far = b.z1 - far + 100; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const scene = new THREE.Scene(), cut = n === 'section' ? [new THREE.Plane(new THREE.Vector3(...({ X: [-1, 0, 0], Y: [0, 1, 0], Z: [0, 0, -1] })[sec.axis]), sec.axis === 'Y' ? -sec.pos : sec.pos)] : null;
+    objs.forEach((o, i) => { if (cut && o.whole) { const q = o.geo.boundingBox.clone().applyMatrix4(o.matrix), a = sec.axis.toLowerCase(); if (sec.axis === 'Y' ? q.max.y <= sec.pos + 1e-4 : q.min[a] >= sec.pos - 1e-4) return; } const m = new THREE.Mesh(o.geo, new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Vector3(((i + 1) & 255) / 255, ((i + 1) >> 8) / 255, 0) } }, vertexShader: '#include <clipping_planes_pars_vertex>\nvoid main(){\n#include <begin_vertex>\n#include <project_vertex>\n#include <clipping_planes_vertex>\n}', fragmentShader: '#include <clipping_planes_pars_fragment>\nuniform vec3 c;void main(){\n#include <clipping_planes_fragment>\ngl_FragColor=vec4(c,1.);}', side: THREE.DoubleSide, clipping: true, clippingPlanes: cut && !o.whole ? cut : [] })); m.matrixAutoUpdate = false; m.matrix.copy(o.matrix); scene.add(m); });
+    const T = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4); rd.localClippingEnabled = !!cut; rd.setRenderTarget(T); rd.setClearColor(0, 0); rd.clear(); rd.render(scene, cam); rd.readRenderTargetPixels(T, 0, 0, W, H, px); rd.setRenderTarget(null); T.dispose(); scene.traverse(o => o.material?.dispose());
+    const id = new Uint16Array(W * H), d = new Uint16Array(W * H); for (let i = 0; i < W * H; i++) id[i] = px[4 * i] + 256 * px[4 * i + 1]; // distance to the nearest pixel of something else, in thirds of a pixel
+    const pass = (i, q, c) => id[q] !== id[i] ? 0 : d[q] + c; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; d[i] = Math.min(pass(i, i - 1, 3), pass(i, i - W, 3), pass(i, i - W - 1, 4), pass(i, i - W + 1, 4)); if (id[i - 1] !== id[i] || id[i + 1] !== id[i] || id[i - W] !== id[i] || id[i + W] !== id[i]) d[i] = 0; } for (let y = H - 2; y > 0; y--) for (let x = W - 2; x > 0; x--) { const i = y * W + x; d[i] = Math.min(d[i], pass(i, i + 1, 3), pass(i, i + W, 3), pass(i, i + W + 1, 4), pass(i, i + W - 1, 4)); }
+    const top = new Map(); for (let i = 0; i < W * H; i++) if (id[i] && d[i] > (top.get(id[i])?.d ?? -1)) top.set(id[i], { d: d[i], i }); for (const [q, t] of top) best[q - 1].push({ v: n, r: t.d / 3 / k, p: [b.x0 + ((t.i % W) + 0.5) / k, b.y0 + (Math.floor(t.i / W) + 0.5) / k] });
+  }
+  return best;
+}

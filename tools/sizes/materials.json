@@ -24,7 +24,8 @@
    "basis": "typical",
    "st": "TYP",
    "spec": "SAE J403 chemistry — no mechanical spec for bar"
-  }
+  },
+  "say": "Strength from one supplier guide"
  },
  "AISI 1020": {
   "group": "Steel",
@@ -76,7 +77,8 @@
    "basis": "min-spec",
    "st": "SPEC",
    "spec": "ASTM A513 Type 5 (DOM)"
-  }
+  },
+  "say": "Strength is for welded DOM tube, not bar"
  },
  "AISI 1045": {
   "group": "Steel",
@@ -103,7 +105,8 @@
    "basis": "typical",
    "st": "TYP",
    "spec": "SAE J403 chemistry — no mechanical spec for bar"
-  }
+  },
+  "say": "Strength from one supplier guide"
  },
  "AISI 4130": {
   "group": "Steel",
@@ -136,7 +139,8 @@
    "basis": "typical",
    "st": "TYP",
    "spec": "SAE J404 chemistry — no mechanical spec for bar"
-  }
+  },
+  "say": "Strength measured on a 1 in (25 mm) round bar. Thicker sections are weaker"
  },
  "AISI 4140": {
   "group": "Steel",
@@ -163,7 +167,8 @@
    "basis": "typical",
    "st": "TYP",
    "spec": "SAE J404 chemistry — no mechanical spec for bar"
-  }
+  },
+  "say": "Strength measured on a 1 in (25 mm) round bar. Thicker sections are weaker, and a second table gives a higher yield (986 MPa)"
  },
  "AISI 4340": {
   "group": "Steel",
@@ -190,7 +195,8 @@
    "basis": "typical",
    "st": "TYP",
    "spec": "SAE J404 chemistry — no mechanical spec for bar"
-  }
+  },
+  "say": "Strength measured on a 1 in (25 mm) round bar. Thicker sections are weaker"
  },
  "12L14": {
   "group": "Steel",
@@ -209,7 +215,8 @@
    "basis": "typical",
    "st": "TYP",
    "spec": "SAE J403 chemistry (leaded)"
-  }
+  },
+  "say": "Strength from one supplier guide"
  },
  "ASTM A36": {
   "group": "Steel",
@@ -833,7 +840,8 @@
    ]
   },
   "note": "density: WEAK: neither row names the copolymer; Piedmont's flexural modulus matches Curbell's homopolymer figure",
-  "strength": null
+  "strength": null,
+  "say": "Neither density source names this exact grade"
  },
  "Nylon 6/6": {
   "group": "Plastic",
@@ -1016,7 +1024,8 @@
    ]
   },
   "note": "density: WEAK: typical FKM; neither source states 75 Shore A or a compound",
-  "strength": null
+  "strength": null,
+  "say": "Neither density source names this exact grade"
  },
  "blank": [
   {

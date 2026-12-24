@@ -225,6 +225,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}inp
  main,body.m-bom main{width:100%;flex:none;height:calc(100% - 110px);display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:44px minmax(0,1fr);grid-template-areas:none}#view,body.m-dwg #view,body.m-bom #view{grid-area:1/1/3/2}
  .tabs{grid-area:1/2/2/3}.pane.vis.on,body.tall .pane.vis.on{grid-area:2/2/3/3;height:auto}.tabs #grab{display:none}.ribbon{width:100%;height:60px;padding-bottom:0}
 }
+.hist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:center;margin:0 0 8px}.hist .btn{padding:0;min-width:0;height:44px}.hist .btn svg{width:20px;height:20px}.hist span{grid-column:1/-1;order:-1;font-size:12px;color:var(--mute);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hist b{margin-right:8px;font-weight:600;font-size:13px;color:var(--ink)}
 .tapp{pointer-events:auto;color:var(--acc);font:inherit;font-size:12.5px;cursor:pointer;min-height:30px}.eye{width:36px;height:36px;margin-left:-6px}.eye svg{width:19px;height:19px}.comp li.dim .nm,.comp li.dim .swatch{opacity:.45}.acts{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>

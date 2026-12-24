@@ -301,13 +301,23 @@ $('#partSel').onchange = e => setActive(e.target.value);
 $('#bNewPart').onclick = () => { const p = newPart('Part ' + (P.parts.length + 1), partDoc([], [], P.units)); P.parts.push(p); setActive(p.id); setMode('part'); };
 
 // ---------------- feature tree ----------------
+// step through how the part was built, one feature at a time
+let stepping = 0;
+function stepTo(n) { const fs = doc().features; n = Math.max(1, Math.min(fs.length, n)); rollback = n >= fs.length ? null : n; sel = rollback == null ? null : fs[n - 1].id; tapbar(null); renderTree(); renderProps(); return buildActive(); }
+$('#tree').addEventListener('click', async e => {
+  const k = e.target.closest('[data-step]')?.dataset.step; if (!k) return; e.stopImmediatePropagation(); const n = doc().features.length, at = rollback ?? n; if (stepping) { stepping = 0; if (k === 'play') { renderTree(); return; } }
+  if (k !== 'play') { stepTo({ first: 1, back: at - 1, next: at + 1, last: n }[k]); return; }
+  const run = stepping = Date.now(), pid = P.active; for (let i = at >= n ? 1 : at; i <= n; i++) { if (stepping !== run || mode !== 'part' || P.active !== pid) return; if (i === n) stepping = 0; const t = performance.now(); await stepTo(i); await new Promise(r => setTimeout(r, Math.max(150, 800 - (performance.now() - t)))); }
+}, true);
 function renderTree() {
   const pt = part(); const ul = $('#tree');
   if (pt.kind === 'mesh') { ul.innerHTML = `<li class="sel">${icon('stl')}<span class="nm">${esc(pt.name)}</span><span class="op">mesh</span></li><p class="note">Imported body, shown as a reference mesh. Make it editable to add or cut features.</p><button class="btn" id="bEditable" style="margin-top:6px">Make editable</button>`; $('#bEditable').onclick = makeEditable; return; }
   const fs = pt.doc.features; const out = activeOut || {};
   const head = [['XZ', 'Front Plane'], ['XY', 'Top Plane'], ['YZ', 'Right Plane']].map(([k, n]) => `<li class="ref" data-plane="${k}">${icon('plane')}<span class="nm">${n}</span></li>`).join('') + `<li class="ref" data-origin>${icon('origin')}<span class="nm">Origin</span></li>`;
   if (!fs.length) { ul.innerHTML = head + `<p class="note" style="margin-top:0">Empty part. Tap a plane in the view, or start here:</p><div class="startp"><button class="btn" data-start="XY">Top</button><button class="btn" data-start="XZ">Front</button><button class="btn" data-start="YZ">Right</button></div><p class="note">Draw a shape on a plane, then give it a depth. Add has boxes, cylinders and every other tool; File has templates.</p>`; return; }
-  ul.innerHTML = head + fs.map((f, i) => {
+  const at = rollback ?? fs.length, hb = (k, l, d, off) => `<button class="btn" data-step="${k}" aria-label="${l}" ${off ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>`;
+  const hist = `<div class="hist">${hb('first', 'First step', 'M18 6l-7 6 7 6 M7 6v12', at <= 1)}${hb('back', 'Back one step', 'M15 6l-7 6 7 6', at <= 1)}<span><b>Step ${at} of ${fs.length}</b>${at ? esc(fs[at - 1].name) : 'Nothing built yet'}</span>${hb('play', stepping ? 'Stop' : 'Play the build', stepping ? 'M8 6v12 M16 6v12' : 'M8 5l11 7-11 7z')}${hb('next', 'Forward one step', 'M9 6l7 6-7 6', rollback == null)}${hb('last', 'Last step', 'M6 6l7 6-7 6 M17 6v12', rollback == null)}</div>`;
+  ul.innerHTML = hist + head + fs.map((f, i) => {
     const err = out.errors?.[f.id]; const ms = out.timing?.[f.id];
     const rolled = rollback != null && i >= rollback;
     const opL = f.op === 'cut' ? 'cut' : f.op === 'intersect' ? 'common' : f.op === 'add' ? '' : '';

@@ -13,6 +13,8 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Assembly mates: coincident, concentric, parallel, angle; move parts by dragging
 - Mate limits with a slider and Play; variables shared by every part; tapped holes with thread callouts; trim; hold a finger on the model for an aiming crosshair
 - Hydraulic cylinder example (File menu): 9 parts, 19 mated components, resizes from four numbers. Example proportions only, not a design
+- Feature tree with step-by-step build history: back, forward and play
+- Phone layout with the model always in view; sketch by dragging or tapping, with a magnifier
 - Millimetres and inches: switch the whole project without changing real sizes, or type `1in`, `3/4"` or `10mm + 1/8in` in any size box
 - Hide, transparent, isolate, suppress and fix components; linear and circular component patterns; width, lock and screw mates; mass and centre of mass
 - Convert entities keeps the copied outline linked to the face it came from

@@ -64,8 +64,8 @@ export class Viewer {
     const loop = () => { if (this.controls.update()) this.render(); requestAnimationFrame(loop); }; loop();
     // dragging a component (Move tool): it slides in the plane facing the viewer
     let mv = null; host.addEventListener('pointerdown', e => { if (!this.moveMode || e.target !== r.domElement) return; const h = this.raycast(e); if (!h || h.plane) return; this.controls.enabled = false; mv = { id: h.object.userData.id, s: h.point.clone(), pl: new THREE.Plane().setFromNormalAndCoplanarPoint(this.camera.getWorldDirection(new THREE.Vector3()), h.point), n: 0 }; r.domElement.setPointerCapture(e.pointerId); }, true);
-    r.domElement.addEventListener('pointermove', e => { if (!mv) return; const b = r.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera); const p = rc.ray.intersectPlane(mv.pl, new THREE.Vector3()); if (!p) return; mv.d = p.sub(mv.s); this.onMove && this.onMove(mv.id, mv.d, false); });
-    const end = () => { if (!mv) return; const m = mv; mv = null; this.controls.enabled = true; if (m.d) this.onMove && this.onMove(m.id, m.d, true); }; r.domElement.addEventListener('pointerup', end); r.domElement.addEventListener('pointercancel', end);
+    r.domElement.addEventListener('pointermove', e => { if (!mv) return; const b = r.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera); const p = rc.ray.intersectPlane(mv.pl, new THREE.Vector3()); if (!p) return; mv.d = p.sub(mv.s); this.onMove && this.onMove(mv.id, mv.d, false, mv.s); });
+    const end = () => { if (!mv) return; const m = mv; mv = null; this.controls.enabled = true; if (m.d) this.onMove && this.onMove(m.id, m.d, true, m.s); }; r.domElement.addEventListener('pointerup', end); r.domElement.addEventListener('pointercancel', end);
     // hold to aim (touch): a crosshair above the finger picks what it points at when the finger lifts
     const aim = document.createElement('div'); aim.className = 'aim'; aim.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="14"/><path d="M24 2v15M24 31v15M2 24h15M31 24h15"/><circle class="d" cx="24" cy="24" r="1.6"/></svg>'; host.append(aim); let am = null; const LIFT = 64;
     const showAim = () => { const b = host.getBoundingClientRect(); am.cx = am.x; am.cy = am.y - LIFT; aim.style.transform = `translate(${am.cx - b.left}px,${am.cy - b.top}px)`; };
@@ -121,6 +121,16 @@ export class Viewer {
   mmPerPx(p) { if (!this.persp) return 2 * this.ohh / this.ocam.zoom / (this.host.clientHeight || 1); return 2 * this.camera.position.distanceTo(p) * Math.tan(this.camera.fov * Math.PI / 360) / (this.host.clientHeight || 1); }
   toScreen(p) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera); return [(v.x + 1) / 2 * this.host.clientWidth, (1 - v.y) / 2 * this.host.clientHeight, v.z]; }
   glow(a, col = 0xff7a1a) { const l = new THREE.LineSegments(linesFrom(new Float32Array(a)), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); l.renderOrder = 11; this.overlay.add(l); this.render(); }
+  // things picked on a model: faces tinted, edges drawn thick, corners as a dot, each in its own colour. L: [{ tri, line, p, k, n, plane, col, M }]
+  hi(L) {
+    if (!this.hiG) { this.hiG = new THREE.Group(); this.scene.add(this.hiG); } for (const c of [...this.hiG.children]) { this.hiG.remove(c); c.geometry?.dispose(); c.material?.dispose(); } this.hiL = L; const k = this.hiK = this.mmPerPx(this.controls.target), up = new THREE.Vector3(0, 1, 0);
+    for (const q of L) { const put = (g, o, r) => { const m = g.isObject3D ? g : new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: q.col, transparent: true, opacity: o, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = r; if (q.M) { m.matrixAutoUpdate = false; m.matrix.copy(q.M); } this.hiG.add(m); return m; };
+      if (q.tri) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.tri), 3)); put(g, 0.42, 12); }
+      if (q.plane && q.k === 'plane') { const g = new THREE.PlaneGeometry(q.plane, q.plane); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...q.n))); put(g, 0.22, 12); }
+      const line = q.plane && q.k === 'line' ? [-1, 1].flatMap(s => q.n.map((v, i) => q.p[i] + s * v * q.plane)) : q.k !== 'point' && q.line, n = line ? line.length / 6 : 0;
+      if (n) { const I = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1), new THREE.MeshBasicMaterial({ color: q.col, depthTest: false, transparent: true, opacity: 0.95 }), n), a = new THREE.Vector3(), b = new THREE.Vector3(), M = new THREE.Matrix4(), w = (q.tri ? 1 : 2.2) * k; for (let i = 0; i < n; i++) { a.fromArray(line, 6 * i); b.fromArray(line, 6 * i + 3); const l = a.distanceTo(b) || 1e-9, d = b.clone().sub(a).divideScalar(l); M.compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d), new THREE.Vector3(w, l, w)); I.setMatrixAt(i, M); } I.frustumCulled = false; put(I, 1, 13); }
+      if (q.k === 'point' || q.k === 'ball') { const g = new THREE.SphereGeometry(6 * k, 18, 12); g.translate(...q.p); put(g, 0.95, 14); } } this.render();
+  }
   setTheme(dark) { if (dark === this.dark) return; this.dark = dark; this.makeBed(); this.render(); }
   makeBed() {
     for (const c of [...this.bed.children]) { this.bed.remove(c); c.geometry?.dispose(); }
@@ -144,7 +154,7 @@ export class Viewer {
   }
   render() {
     if (this._raf) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; this.renderer.render(this.scene, this.camera); this.onDraw && this.onDraw(); });
+    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.hiL?.length) { const k = this.mmPerPx(this.controls.target) / this.hiK; if (k > 1.25 || k < 0.8) this.hi(this.hiL); } this.renderer.render(this.scene, this.camera); this.onDraw && this.onDraw(); });
   }
   clear() {
     this.content.traverse(o => { if (o.userData.cap) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); } });

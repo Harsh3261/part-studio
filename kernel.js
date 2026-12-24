@@ -164,6 +164,7 @@ export function filletPoly(pts) {
 export function sketchLoops(sk) {
   const loops = [];
   for (const e of sk.ents || []) {
+    if ((e.con || e.t === 'cl') && !sk.all) continue; // construction geometry only guides the rest
     if (e.t === 'poly' && e.pts && (e.pts.length >= 3 || (e.pts.length === 2 && e.pts.some(p => p[3])))) loops.push(filletPoly(e.pts));
     else if (e.t === 'spline' && e.pts?.length >= 3) loops.push(splineSample(e.pts));
     else if (e.t === 'circle' && e.d > 0) {

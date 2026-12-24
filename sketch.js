@@ -1,7 +1,7 @@
 // 2D sketcher: polylines with per-corner fillets, rectangles, circles; drag, snap, dimension by typing, trace an image.
 import { sketchLoops } from './kernel.js';
 import { bulgeArc, bulgeThrough, splineSample, trimPieces, pruneLoose, closeLoops, offsetEnt, linkTo, isLinked, holdLinks } from './curves.js';
-import { solveSketch, CONS, remapCons, valid } from './solver.js';
+import { solveSketch, CONS, remapCons, valid, isArc, isLine, isRound, isPoint, sides } from './solver.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -11,6 +11,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
   faceLoops = faceLoops || [];
   refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, loupeC = null;
   const flat = (pts, open) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; if (open && i === pts.length - 1) return [[p[0], p[1]]]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
+  const Lref = r => { if (r.k === 'ax') return [[0, 0], r.i ? [0, 1] : [1, 0]]; const e = ents[r.e]; return [e.pts[r.i], e.pts[(r.i + 1) % e.pts.length]]; }, Aref = r => bulgeArc(...Lref(r), ents[r.e].pts[r.i][3]), Pref = r => r.k === 'org' ? [0, 0] : r.k === 'actr' || r.k === 'seg' ? Aref(r).c : r.k === 'ctr' || r.k === 'circ' ? ents[r.e].c : ents[r.e].pts[r.i], Rref = r => r.k === 'circ' ? ents[r.e].d / 2 : Aref(r).r;
   const segPts = (e, i) => { const p = e.pts[i], q = e.pts[(i + 1) % e.pts.length]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts : [p, q]; };
   const modal = $('#mSketch'), cv = $('#skc'), side = $('#skPts');
   $('#skT').textContent = title;
@@ -20,7 +21,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
   const near = v => finger ? v * 1.8 : v; // fingers need bigger targets
   let cons = clone(sk.cons || []), picks = [], stat = { dof: null, ok: true };
   const evx = v => { try { return ev ? ev(v) : parseFloat(v); } catch (e) { return NaN; } };
-  const solve = drag => { if (!cons.length) { stat = { dof: null, ok: true }; return; } const r = solveSketch(ents, holdLinks(ents, cons), evx, drag ? { drag } : {}); ents = r.ents.map((e, k) => e.pts ? { ...e, pts: e.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), ...p.slice(2)]) } : { ...e, c: [+e.c[0].toFixed(6), +e.c[1].toFixed(6)], d: +e.d.toFixed(6) }); stat = { dof: r.dof, ok: r.ok }; };
+  const solve = drag => { if (!cons.length) { stat = { dof: null, ok: true }; return; } const r = solveSketch(ents, holdLinks(ents, cons), evx, drag ? { drag } : {}); ents = r.ents.map((e, k) => e.pts ? { ...e, pts: e.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), ...p.slice(2, 3), ...(p[3] ? [+p[3].toFixed(9)] : [])]) } : { ...e, c: [+e.c[0].toFixed(6), +e.c[1].toFixed(6)], d: +e.d.toFixed(6) }); stat = { dof: r.dof, ok: r.ok }; };
   const V = { s: 4, ox: 0, oy: 0 }; // px per mm, origin in px
   let img = null, imgW = parseFloat($('#skImgW').value) || 100, imgO = 0.5;
   const ctx = cv.getContext('2d');
@@ -48,8 +49,8 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
 
   // ----- tools bar -----
   const bar = $('#skTools');
-  const TOOLS = [['select', 'Select'], ['line', 'Line'], ['arc', 'Arc'], ['rect', 'Rectangle'], ['crect', 'Centre rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Polygon'], ['spline', 'Spline'], ['fillet', 'Fillet'], ['trim', 'Trim'], ['dim', 'Dimension'], ['relate', 'Relations'], ...(faceLoops.length ? [['convert', 'Convert entities']] : [])];
-  const IC = { select: 'M6 3l12 9-6 1 3 7-3 1-3-7-3 4z', line: 'M5 19L19 5 M3.500 19a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0 M17.500 5a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0', arc: 'M4 18C5 9 12 5 20 6', rect: 'M4 6h16v12H4z', crect: 'M4 6h16v12H4z M12 10v4 M10 12h4', circle: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2', slot: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z', polygon: 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z', spline: 'M3 17C7 3 11 21 15 11s5-5 6-6', fillet: 'M4 20V12a8 8 0 0 1 8-8h8', trim: 'M4 4l16 16 M20 4l-6.500 6.500 M10.500 13.500L4 20 M4 12h4 M16 12h4', dim: 'M4 6v12 M20 6v12 M4 12h16 M7 9.500L4 12l3 2.500 M17 9.500l3 2.500-3 2.500', relate: 'M7 4v16 M4 20h16 M7 14h6v6', convert: 'M4 8l8-4 8 4-8 4z M4 15l8 4 8-4 M12 12v7', undo: 'M9 7L4 12l5 5 M4 12h10a6 6 0 0 1 0 8' };
+  const TOOLS = [['select', 'Select'], ['line', 'Line'], ['arc', 'Arc'], ['cline', 'Centre line'], ['rect', 'Rectangle'], ['crect', 'Centre rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Polygon'], ['spline', 'Spline'], ['fillet', 'Fillet'], ['trim', 'Trim'], ['dim', 'Dimension'], ['relate', 'Relations'], ...(faceLoops.length ? [['convert', 'Convert entities']] : [])];
+  const IC = { select: 'M6 3l12 9-6 1 3 7-3 1-3-7-3 4z', line: 'M5 19L19 5 M3.500 19a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0 M17.500 5a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0', arc: 'M4 18C5 9 12 5 20 6', cline: 'M4 20l3-3 M9.500 14.500l.5-.5 M12.500 11.500l3-3 M18 6l2-2', rect: 'M4 6h16v12H4z', crect: 'M4 6h16v12H4z M12 10v4 M10 12h4', circle: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2', slot: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z', polygon: 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z', spline: 'M3 17C7 3 11 21 15 11s5-5 6-6', fillet: 'M4 20V12a8 8 0 0 1 8-8h8', trim: 'M4 4l16 16 M20 4l-6.500 6.500 M10.500 13.500L4 20 M4 12h4 M16 12h4', dim: 'M4 6v12 M20 6v12 M4 12h16 M7 9.500L4 12l3 2.500 M17 9.500l3 2.500-3 2.500', relate: 'M7 4v16 M4 20h16 M7 14h6v6', convert: 'M4 8l8-4 8 4-8 4z M4 15l8 4 8-4 M12 12v7', undo: 'M9 7L4 12l5 5 M4 12h10a6 6 0 0 1 0 8' };
   const btn = (k, l) => `<button data-tool="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[k]}"/></svg><span>${l}</span></button>`;
   bar.innerHTML = TOOLS.map(t => btn(t[0], t[1])).join('') + btn('undo', 'Undo');
   const setTool = t => { closeMod(true); if (t === 'undo') { undo(); return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) toastS('Trim was not finished, so the outlines are back as they were'); trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); const on = bar.querySelector('.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: 'smooth' }); refresh(); };
@@ -63,7 +64,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
   // the drawing stays where it is when the screen area changes (keyboard, address bar)
   let lastR = null; const resized = () => { const o = lastR, r = sz(); if (o && r.width && (o.width !== r.width || o.height !== r.height)) { V.ox += (r.width - o.width) / 2; if (r.width !== o.width) V.oy += (r.height - o.height) / 2; } lastR = r; draw(); };
   function fit() {
-    const r = sz(); const L = sketchLoops({ ents }).flat(); if (draft && draft.pts) L.push(...draft.pts);
+    const r = sz(); const L = [...sketchLoops({ ents, all: true }).flat(), ...ents.flatMap(e => e.t === 'cl' ? e.pts : [])]; if (draft && draft.pts) L.push(...draft.pts);
     if (refs.length) L.push(...refs.flat()); if (!L.length) L.push(...(inch ? [[-1, -1], [1, 1]] : [[-20, -20], [20, 20]]));
     if (revolve) L.push([0, 0]);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of L) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
@@ -94,12 +95,14 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     ctx.fillStyle = 'rgba(90,156,240,.18)'; ctx.fill('evenodd'); const ink = !stat.ok ? '#d9534a' : cons.length && stat.dof === 0 ? css('--ink') : css('--acc'); ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.stroke(); // blue while something can still move, dark when fully defined, red on a conflict
     if (tool === 'trim' && trim) { ctx.lineWidth = 3; trim.E.forEach((e, i) => { ctx.strokeStyle = i % 2 ? '#22a06b' : css('--acc'); ctx.beginPath(); pcs(e).forEach((p, j) => { const [x, y] = toS(p[0], p[1]); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); for (const p of [e.a, e.b]) { const [x, y] = toS(p[0], p[1]); ctx.fillStyle = css('--ink'); ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); } }); return; }
     // construction polygon + vertices
+    for (const e of ents) if (e.con || e.t === 'cl') { ctx.save(); ctx.setLineDash([14, 4, 3, 4]); ctx.strokeStyle = !stat.ok ? '#d9534a' : 'rgba(110,125,145,.95)'; ctx.lineWidth = 1.5; ctx.beginPath(); if (e.t === 'circle') { const [x, y] = toS(...e.c); ctx.arc(x, y, e.d / 2 * V.s, 0, 7); } else (e.t === 'cl' ? e.pts : [...(e.t === 'spline' ? splineSample(e.pts) : flat(e.pts)), e.pts[0]]).forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); ctx.restore(); }
+    if (tool === 'relate' || tool === 'dim') for (const [ei, e] of ents.entries()) if (e.t === 'poly') e.pts.forEach((p, i) => { if (!isArc(ents, { k: 'seg', e: ei, i })) return; const [x, y] = toS(...Aref({ k: 'seg', e: ei, i }).c); ctx.strokeStyle = css('--mute'); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke(); });
     ents.forEach((e, ei) => {
       const isSel = sel && sel.e === ei;
       if (e.pts) {
         ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(128,140,155,.6)'; ctx.beginPath();
         e.pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
-        if (e.t === 'poly') e.pts.forEach((p, i) => {
+        if (sides(e)) e.pts.slice(0, sides(e)).forEach((p, i) => {
           const q = e.pts[(i + 1) % e.pts.length]; const [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]);
           if (isSel && sel.k === 'seg' && sel.i === i) { ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 3; ctx.beginPath(); segPts(e, i).forEach((r, j) => { const [x, y] = toS(r[0], r[1]); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); }
           if (isSel || ents.length === 1) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 0 && Math.hypot(x2 - x1, y2 - y1) > 46) { ctx.fillStyle = css('--ink'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.textAlign = 'center'; const nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny); const ar = Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]) : null, mm = ar ? toS(ar.m[0], ar.m[1]) : [(x1 + x2) / 2, (y1 + y2) / 2]; ctx.fillText(ar ? 'R' + fmt(ar.r) : fmt(L), mm[0] + nx / nl * 12, mm[1] + ny / nl * 12 + 4); ctx.textAlign = 'start'; } }
@@ -107,22 +110,22 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
         e.pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); const s = isSel && sel.k === 'pt' && sel.i === i; ctx.fillStyle = s ? '#ff7a1a' : css('--panel'); ctx.strokeStyle = s ? '#ff7a1a' : css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, s ? 6 : 4.5, 0, 7); ctx.fill(); ctx.stroke(); if (p[2] > 0) { ctx.fillStyle = css('--mute'); ctx.font = '11px "IBM Plex Mono",monospace'; ctx.fillText('R' + fmt(p[2]), x + 7, y - 7); } });
       } else if (e.t === 'circle') {
         const [x, y] = toS(e.c[0], e.c[1]); ctx.strokeStyle = isSel ? '#ff7a1a' : ink; ctx.lineWidth = isSel ? 3 : 1.5;
-        ctx.beginPath(); ctx.arc(x, y, e.d / 2 * V.s, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
+        if (!e.con || isSel) { ctx.beginPath(); ctx.arc(x, y, e.d / 2 * V.s, 0, 7); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
         ctx.fillStyle = css('--ink'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText('Ø' + fmt(e.d), x + e.d / 2 * V.s * 0.72 + 4, y - e.d / 2 * V.s * 0.72 - 4);
       }
     });
     // relations and dimensions
-    const Pw = r => r.k === 'org' ? [0, 0] : r.k === 'ctr' || r.k === 'circ' ? ents[r.e].c : ents[r.e].pts[r.i];
-    const Sw = r => { const e = ents[r.e]; return [e.pts[r.i], e.pts[(r.i + 1) % e.pts.length]]; };
+    const Pw = Pref, far = () => { const a = toW(0, 0), b = toW(W, H); return [a, b]; }, Sw = r => { if (r.k !== 'ax') return Lref(r); const [a, b] = far(); return r.i ? [[0, b[1] + (a[1] - b[1]) * 0.12], [0, a[1]]] : [[a[0] + (b[0] - a[0]) * 0.8, 0], [b[0], 0]]; };
     const tag = (x, y, t, dim) => { ctx.font = (dim ? '600 ' : '') + '11.5px "IBM Plex Mono",monospace'; const w = ctx.measureText(t).width + 8; if (curC >= 0) hits.push({ x, y, w, i: curC, dim }); const lit = mod && mod.i === curC; ctx.fillStyle = lit ? css('--acc') : dim ? '#b04a00' : css('--panel'); ctx.strokeStyle = dim ? 'transparent' : css('--line'); ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 9, w, 18, 4) : ctx.rect(x - w / 2, y - 9, w, 18); ctx.fill(); ctx.stroke(); ctx.fillStyle = dim || lit ? '#fff' : css('--ink'); ctx.textAlign = 'center'; ctx.fillText(t, x, y + 4); ctx.textAlign = 'start'; };
-    const segMid = (r, off, t = 0.5) => { const [p, q] = Sw(r); const [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]); const nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny) || 1; return [x1 + (x2 - x1) * t + nx / nl * off, y1 + (y2 - y1) * t + ny / nl * off]; };
+    const segMid = (r, off, t = 0.5) => { if (isArc(ents, r)) { const g = Aref(r), m = toS(...g.m), c = toS(...g.c), l = Math.hypot(m[0] - c[0], m[1] - c[1]) || 1; return [m[0] + (m[0] - c[0]) / l * Math.abs(off), m[1] + (m[1] - c[1]) / l * Math.abs(off)]; } const [p, q] = Sw(r); const [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]); const nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny) || 1; return [x1 + (x2 - x1) * t + nx / nl * off, y1 + (y2 - y1) * t + ny / nl * off]; };
     const placed = {}; hits = [];
     cons.forEach((c, ci) => { curC = ci;
-      if (!valid(c.a, ents) || (c.b && !valid(c.b, ents))) return;
+      if (!valid(c.a, ents) || (c.b && !valid(c.b, ents)) || (c.m && !valid(c.m, ents)) || c.auto) return;
       const D = CONS[c.t]; const val = D.dim ? (/^-?[\d.]+$/.test(String(c.v)) ? fmt(+c.v) : `${c.v}=${fmt(evx(c.v))}`) : '';
       if (c.t === 'len') { const [x, y] = segMid(c.a, -16); tag(x, y, val, true); return; }
       if (c.t === 'ang') { const [x, y] = segMid(c.a, -16); tag(x, y, val + '°', true); return; }
       if (c.t === 'dia') { const e = ents[c.a.e]; const [x, y] = toS(e.c[0] + e.d / 2 * 0.71, e.c[1] + e.d / 2 * 0.71); tag(x + 14, y - 10, 'Ø' + val, true); return; }
+      if (c.t === 'rad') { if (!isArc(ents, c.a)) return; const g = Aref(c.a), a = toS(...g.c), b = toS(...g.m); ctx.strokeStyle = 'rgba(255,122,26,.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); tag(a[0] + (b[0] - a[0]) * 0.6, a[1] + (b[1] - a[1]) * 0.6, 'R' + val, true); return; }
       if (c.t === 'dist' || c.t === 'dx' || c.t === 'dy') {
         const p = Pw(c.a), q = Pw(c.b); let a = toS(p[0], p[1]), b = toS(q[0], q[1]);
         if (c.t === 'dx') b = [b[0], a[1]]; if (c.t === 'dy') b = [a[0], b[1]];
@@ -131,15 +134,16 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
       }
       if (c.t === 'pl') { const p = Pw(c.a), [m, n] = Sw(c.b), l2 = (n[0] - m[0]) ** 2 + (n[1] - m[1]) ** 2 || 1, t = ((p[0] - m[0]) * (n[0] - m[0]) + (p[1] - m[1]) * (n[1] - m[1])) / l2, a = toS(p[0], p[1]), b = toS(m[0] + t * (n[0] - m[0]), m[1] + t * (n[1] - m[1])); ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(255,122,26,.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.setLineDash([]); tag((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, val, true); return; }
       if (c.t === 'ang2') { const [x, y] = segMid(c.b, 18); tag(x, y, val + '°', true); return; }
-      let x, y; if (c.a.k === 'seg') [x, y] = segMid(c.a, 16, 0.24); else { const p = Pw(c.a); [x, y] = toS(p[0], p[1]); x += 14; y += 14; }
+      let x, y; const lean = r => r.k === 'seg' || r.k === 'ax'; if (lean(c.a)) [x, y] = segMid(c.a, 16, 0.24); else if (c.a.k === 'circ') { const e = ents[c.a.e]; [x, y] = toS(e.c[0] - e.d / 2 * 0.71, e.c[1] + e.d / 2 * 0.71); x -= 10; y -= 10; } else { const p = Pw(c.a); [x, y] = toS(p[0], p[1]); x += 14; y += 14; }
       const key = Math.round(x / 8) + ',' + Math.round(y / 8); placed[key] = (placed[key] || 0) + 1; x += (placed[key] - 1) * 20;
       tag(x, y, D.sym, false);
-      if (c.b && c.b.k === 'seg') { const [x2, y2] = segMid(c.b, 16, 0.24); tag(x2, y2, D.sym, false); }
+      if (c.b && lean(c.b)) { const [x2, y2] = segMid(c.b, 16, 0.24); tag(x2, y2, D.sym, false); }
     });
     curC = -1;
     for (const p of picks) {
       ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 3.5;
-      if (p.k === 'seg' && valid(p, ents)) { const [a, b] = Sw(p); const A = toS(a[0], a[1]), B = toS(b[0], b[1]); ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.stroke(); }
+      if (p.k === 'ax') { ctx.beginPath(); p.i ? (ctx.moveTo(ox, 0), ctx.lineTo(ox, H)) : (ctx.moveTo(0, oy), ctx.lineTo(W, oy)); ctx.stroke(); }
+      else if (p.k === 'seg' && valid(p, ents)) { ctx.beginPath(); segPts(ents[p.e], p.i).forEach((q, i) => { const A = toS(q[0], q[1]); i ? ctx.lineTo(...A) : ctx.moveTo(...A); }); ctx.stroke(); }
       else if (p.k === 'circ' && valid(p, ents)) { const e = ents[p.e]; const [x, y] = toS(e.c[0], e.c[1]); ctx.beginPath(); ctx.arc(x, y, e.d / 2 * V.s, 0, 7); ctx.stroke(); }
       else if (valid(p, ents)) { const q = Pw(p); const [x, y] = toS(q[0], q[1]); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); }
     }
@@ -147,7 +151,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     // draft
     if (draft) {
       ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 2; ctx.beginPath();
-      const pts = draft.t === 'line' ? (draft.sp ? (draft.pts.length > 1 && hover ? [...splineSample([...draft.pts, hover]), draft.pts[0]] : [...draft.pts, hover].filter(Boolean)) : draft.mid && hover ? [...flat(draft.pts, true), ...bulgeArc(draft.pts[draft.pts.length - 1], hover, bulgeThrough(draft.pts[draft.pts.length - 1], draft.mid, hover) || 1e-5).pts] : [...flat(draft.pts, true), hover].filter(Boolean)) : draft.t === 'shape' && hover ? [...flat(shapeOf(draft, hover)), shapeOf(draft, hover)[0]] : draft.t === 'rect' && hover ? [draft.a, [hover[0], draft.a[1]], hover, [draft.a[0], hover[1]], draft.a] : [];
+      const pts = draft.t === 'cl' ? [draft.a, hover].filter(Boolean) : draft.t === 'line' ? (draft.sp ? (draft.pts.length > 1 && hover ? [...splineSample([...draft.pts, hover]), draft.pts[0]] : [...draft.pts, hover].filter(Boolean)) : draft.mid && hover ? [...flat(draft.pts, true), ...bulgeArc(draft.pts[draft.pts.length - 1], hover, bulgeThrough(draft.pts[draft.pts.length - 1], draft.mid, hover) || 1e-5).pts] : [...flat(draft.pts, true), hover].filter(Boolean)) : draft.t === 'shape' && hover ? [...flat(shapeOf(draft, hover)), shapeOf(draft, hover)[0]] : draft.t === 'rect' && hover ? [draft.a, [hover[0], draft.a[1]], hover, [draft.a[0], hover[1]], draft.a] : [];
       pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
       if (draft.t === 'circle' && hover) { const [x, y] = toS(draft.c[0], draft.c[1]); ctx.beginPath(); ctx.arc(x, y, Math.hypot(hover[0] - draft.c[0], hover[1] - draft.c[1]) * V.s, 0, 7); ctx.stroke(); }
       for (const p of [...(draft.pts || []), ...(draft.mid ? [draft.mid] : [])]) { const [x, y] = toS(p[0], p[1]); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); }
@@ -159,7 +163,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
       const R = 52, k = 2, d = devicePixelRatio || 1, [lx, ly] = loupe, cx = Math.max(R + 6, Math.min(W - R - 6, lx)), cy = ly - 105 > R ? ly - 105 : ly + 105; loupeC = loupeC || document.createElement('canvas'); loupeC.width = loupeC.height = 2 * R * d; const g = loupeC.getContext('2d'); g.fillStyle = css('--panel'); g.fillRect(0, 0, 2 * R * d, 2 * R * d); g.drawImage(cv, (lx - R / k) * d, (ly - R / k) * d, 2 * R / k * d, 2 * R / k * d, 0, 0, 2 * R * d, 2 * R * d);
       ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip(); ctx.drawImage(loupeC, cx - R, cy - R, 2 * R, 2 * R); ctx.restore(); ctx.strokeStyle = css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
     }
-    if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${fmt(hover[0])}, ${fmt(hover[1])}`, x + 10, y + 18); if (live) { ctx.font = '600 13px "IBM Plex Mono",monospace'; ctx.fillStyle = css('--acc'); ctx.fillText(live, x + 10, y + 34); } }
+    if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${fmt(hover[0])}, ${fmt(hover[1])}${hint ? '  ' + hint : ''}`, x + 10, y + 18); if (live) { ctx.font = '600 13px "IBM Plex Mono",monospace'; ctx.fillStyle = css('--acc'); ctx.fillText(live, x + 10, y + 34); } }
   }
 
   // ----- hit testing -----
@@ -171,26 +175,35 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     let best = null, bd = near(14);
     { const [ox, oy] = toS(0, 0); const d = Math.hypot(ox - px, oy - py); if (d < near(10)) { bd = d; best = { k: 'org' }; } }
     ents.forEach((e, ei) => {
-      if (e.pts) e.pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = { e: ei, k: 'pt', i }; } });
-      else { const [x, y] = toS(e.c[0], e.c[1]); const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = { e: ei, k: 'ctr' }; } }
+      // a corner takes at most a third of a short side, and a centre half of a small circle, so the line or rim can still be tapped
+      if (e.pts) { const S = e.pts.map(p => toS(p[0], p[1])), n = S.length, gap = (i, j) => Math.hypot(S[i][0] - S[j][0], S[i][1] - S[j][1]); S.forEach(([x, y], i) => { const d = Math.hypot(x - px, y - py), room = n < 2 ? 99 : Math.max(7, 0.33 * Math.min(gap(i, (i + 1) % n), gap(i, (i - 1 + n) % n))); if (d < bd && d < room) { bd = d; best = { e: ei, k: 'pt', i }; } }); }
+      else { const [x, y] = toS(e.c[0], e.c[1]); const d = Math.hypot(x - px, y - py); if (d < bd && d < Math.max(7, e.d / 4 * V.s)) { bd = d; best = { e: ei, k: 'ctr' }; } }
     });
+    if (tool === 'relate' || tool === 'dim') ents.forEach((e, ei) => { if (e.t === 'poly') e.pts.forEach((p, i) => { if (!isArc(ents, { k: 'seg', e: ei, i })) return; const [x, y] = toS(...Aref({ k: 'seg', e: ei, i }).c), d = Math.hypot(x - px, y - py); if (d < Math.min(bd, near(10))) { bd = d; best = { e: ei, k: 'actr', i }; } }); });
     if (best && best.k !== 'org') return best; const orgHit = best; bd = near(10);
     ents.forEach((e, ei) => {
       const nearest = (P, f) => { for (let j = 1; j < P.length; j++) { const [x1, y1] = toS(P[j - 1][0], P[j - 1][1]), [x2, y2] = toS(P[j][0], P[j][1]), dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; best = f(); } } };
-      if (e.t === 'poly') e.pts.forEach((p, i) => nearest(segPts(e, i), () => ({ e: ei, k: 'seg', i }))); else if (e.t === 'spline') { const P = splineSample(e.pts); nearest([...P, P[0]], () => ({ e: ei, k: 'ent' })); }
+      if (sides(e)) e.pts.slice(0, sides(e)).forEach((p, i) => nearest(segPts(e, i), () => ({ e: ei, k: 'seg', i }))); else if (e.t === 'spline') { const P = splineSample(e.pts); nearest([...P, P[0]], () => ({ e: ei, k: 'ent' })); }
       else { const [x, y] = toS(e.c[0], e.c[1]); const d = Math.abs(Math.hypot(x - px, y - py) - e.d / 2 * V.s); if (d < bd) { bd = d; best = { e: ei, k: 'circ' }; } }
     });
+    if (!orgHit && !best && (tool === 'relate' || tool === 'dim')) { const [ox, oy] = toS(0, 0); if (Math.abs(py - oy) < near(6)) return { k: 'ax', i: 0 }; if (Math.abs(px - ox) < near(6)) return { k: 'ax', i: 1 }; }
     return orgHit || best;
   }
+  let hint = ''; // what the last point caught on
   function snapPt(px, py, exclude) {
     let [x, y] = toW(px, py);
     let best = null, bd = near(10); // snap to existing vertices
     for (const p of refPts) { const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }
     ents.forEach((e, ei) => { if (e.pts) e.pts.forEach((p, i) => { if (exclude && exclude.e === ei && exclude.i === i) return; const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }); });
     for (const p of draft?.pts || []) { const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }
-    if (best) return best;
+    ents.forEach((e, ei) => { if (e.t === 'circle' && !(exclude?.k === 'ctr' && exclude.e === ei)) { const [sx, sy] = toS(...e.c), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [e.c[0], e.c[1]]; } } });
+    hint = best ? 'corner' : ''; if (best) return best; { const [sx, sy] = toS(0, 0); if (Math.hypot(sx - px, sy - py) < near(8)) { hint = 'origin'; return [0, 0]; } }
+    bd = near(8); ents.forEach((e, ei) => { for (let i = 0; i < sides(e); i++) { if (exclude && exclude.e === ei) continue; const r = { k: 'seg', e: ei, i }, m = isArc(ents, r) ? Aref(r).m : Lref(r)[0].slice(0, 2).map((v, j) => (v + Lref(r)[1][j]) / 2), [sx, sy] = toS(...m), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [+m[0].toFixed(6), +m[1].toFixed(6)]; } } }); if (best) { hint = 'middle'; return best; }
+    const gx = sn(x), gy = sn(y), [gsx, gsy] = toS(gx, gy); bd = near(6); if (!exclude) ents.forEach((e, ei) => { const put = q => { const [sx, sy] = toS(...q), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = q; } }; for (let i = 0; i < sides(e); i++) { const r = { k: 'seg', e: ei, i }; if (isArc(ents, r)) { const g = Aref(r), l = Math.hypot(x - g.c[0], y - g.c[1]) || 1, q = [g.c[0] + (x - g.c[0]) / l * g.r, g.c[1] + (y - g.c[1]) / l * g.r]; if (segPts(e, i).some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < g.r * 0.2)) put(q); } else { const [a, b] = Lref(r), dx = b[0] - a[0], dy = b[1] - a[1], t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1); if (t > 0 && t < 1) { const g = Math.abs(dy) < 1e-9 ? [Math.max(Math.min(a[0], b[0]), Math.min(Math.max(a[0], b[0]), gx)), a[1]] : Math.abs(dx) < 1e-9 ? [a[0], Math.max(Math.min(a[1], b[1]), Math.min(Math.max(a[1], b[1]), gy))] : null, [qx, qy] = g ? toS(...g) : [1e9, 0]; put(g && Math.hypot(qx - px, qy - py) < near(6) ? g : [a[0] + t * dx, a[1] + t * dy]); } } } if (e.t === 'circle') { const l = Math.hypot(x - e.c[0], y - e.c[1]) || 1; put([e.c[0] + (x - e.c[0]) / l * e.d / 2, e.c[1] + (y - e.c[1]) / l * e.d / 2]); } });
+    if (best && Math.hypot(gsx - px, gsy - py) > 2) { hint = 'edge'; return best.map(v => +v.toFixed(6)); } hint = '';
     x = sn(x); y = sn(y);
     const last = draft?.t === 'line' ? draft.pts[draft.pts.length - 1] : null; // horizontal/vertical inference
+    if (draft?.t === 'cl') { if (Math.abs((y - draft.a[1]) * V.s) < 7) y = draft.a[1]; if (Math.abs((x - draft.a[0]) * V.s) < 7) x = draft.a[0]; }
     if (last) { if (Math.abs((y - last[1]) * V.s) < 7) y = last[1]; if (Math.abs((x - last[0]) * V.s) < 7) x = last[0]; }
     if (revolve) x = Math.max(0, x);
     return [x, y];
@@ -200,9 +213,17 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
   // relations a drawn shape gets by itself: level and upright lines stay so, and whatever was placed on the origin stays there
   function auto(e, org = true) {
     const en = ents[e], z = p => Math.abs(p[0]) < 1e-9 && Math.abs(p[1]) < 1e-9, add = c => { const k = cons.length; cons.push(c); const keep = JSON.stringify(ents); solve(); if (!stat.ok) { cons.length = k; ents = JSON.parse(keep); solve(); } };
-    if (en.t === 'circle') { if (org && z(en.c)) add({ t: 'coin', a: { k: 'ctr', e }, b: { k: 'org' } }); return; } if (en.t !== 'poly' || en.pts.length > 40) return;
+    if (en.t === 'circle') { if (org && z(en.c)) add({ t: 'coin', a: { k: 'ctr', e }, b: { k: 'org' } }); else touch(e, add); return; } if (en.t === 'cl') { const [p, q] = en.pts; if (Math.abs(p[1] - q[1]) < 1e-7) add({ t: 'h', a: { k: 'seg', e, i: 0 } }); else if (Math.abs(p[0] - q[0]) < 1e-7) add({ t: 'v', a: { k: 'seg', e, i: 0 } }); if (Math.abs(p[0] + q[0]) < 1e-9 && Math.abs(p[1] + q[1]) < 1e-9) add({ t: 'mid', a: { k: 'org' }, b: { k: 'seg', e, i: 0 } }); else { const i = en.pts.findIndex(z); if (i >= 0) add({ t: 'coin', a: { k: 'pt', e, i }, b: { k: 'org' } }); } touch(e, add); return; } if (en.t !== 'poly' || en.pts.length > 40) return;
     en.pts.forEach((p, i) => { const q = en.pts[(i + 1) % en.pts.length], dx = Math.abs(p[0] - q[0]), dy = Math.abs(p[1] - q[1]); if (Math.abs(p[3] || 0) > 1e-6) return; if (dy < 1e-7 && dx > 1e-6) add({ t: 'h', a: { k: 'seg', e, i } }); else if (dx < 1e-7 && dy > 1e-6) add({ t: 'v', a: { k: 'seg', e, i } }); });
+    en.pts.forEach((p, i) => { const j = (i + 1) % en.pts.length, a = { k: 'seg', e, i }, b = { k: 'seg', e, i: j }, A = isArc(ents, a), B = isArc(ents, b); if (!A && !B) return; const q = en.pts[j], dir = (r, end) => { const [m, n] = Lref(r); if (!isArc(ents, r)) return Math.atan2(n[1] - m[1], n[0] - m[0]); const g = Aref(r), o = end ? n : m; return Math.atan2(o[1] - g.c[1], o[0] - g.c[0]) + Math.sign(g.sweep) * Math.PI / 2; }, d = dir(a, true) - dir(b, false); void q; if (Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.07) add({ t: 'tan', a, b }); });
+    touch(e, add);
     if (org) { const i = en.pts.findIndex(z); if (i >= 0) add({ t: 'coin', a: { k: 'pt', e, i }, b: { k: 'org' } }); }
+  }
+  // a new point placed exactly on something already drawn stays on it
+  function touch(e, add) {
+    const mine = ents[e].pts ? ents[e].pts.map((p, i) => [{ k: 'pt', e, i }, p]) : [[{ k: 'ctr', e }, ents[e].c]]; if (mine.length > 12) return; const at = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 2e-6;
+    for (const [a, p] of mine) { let hit = null; ents.forEach((o, k) => { if (k === e || hit) return; if (o.pts) o.pts.forEach((q, i) => { if (at(p, q)) hit = { t: 'coin', a, b: { k: 'pt', e: k, i } }; }); else if (at(p, o.c)) hit = { t: 'coin', a, b: { k: 'ctr', e: k } }; });
+      if (!hit) ents.forEach((o, k) => { if (k === e || hit) return; for (let i = 0; i < sides(o) && !hit; i++) { const b = { k: 'seg', e: k, i }; if (isArc(ents, b)) { const g = Aref(b); if (Math.abs(Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) - g.r) < 2e-6 && segPts(o, i).some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < g.r * 0.1)) hit = { t: 'on', a, b }; continue; } const [m, n] = Lref(b); if (at(p, [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2])) hit = { t: 'mid', a, b }; else if (toLine(a, b) < 2e-6 && (p[0] - m[0]) * (p[0] - n[0]) + (p[1] - m[1]) * (p[1] - n[1]) < 0) hit = { t: 'on', a, b }; } if (!hit && o.t === 'circle' && Math.abs(Math.hypot(p[0] - o.c[0], p[1] - o.c[1]) - o.d / 2) < 2e-6) hit = { t: 'on', a, b: { k: 'circ', e: k } }; }); if (hit) add(hit); }
   }
   function finishDraft() {
     if (closable()) { push(); ents.push(draft.sp ? { t: 'spline', pts: draft.pts.map(p => [p[0], p[1], 0]) } : { t: 'poly', pts: draft.pts.map(p => [p[0], p[1], 0, ...(p[3] ? [p[3]] : [])]) }); auto(ents.length - 1); sel = { e: ents.length - 1, k: 'ent' }; }
@@ -218,12 +239,14 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
   // ----- pointer -----
   // A finger draws by dragging (down = first point, lift = second) or by tapping each point. Two fingers move and zoom.
   // A mouse draws the same two ways. It pans with the middle or right button, or by dragging empty space with Select.
-  const DRAW = new Set(['line', 'arc', 'spline', 'rect', 'crect', 'circle', 'slot', 'polygon']);
+  const DRAW = new Set(['line', 'cline', 'arc', 'spline', 'rect', 'crect', 'circle', 'slot', 'polygon']);
   const ptrs = new Map(); let drag = null, pinch = null, fin = null;
   const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const lay = on => modal.classList.toggle('drawing', on);
   const dropAll = () => { ptrs.clear(); pinch = null; drag = null; fin = null; loupe = null; hover = null; lay(false); };
+  let multi = false;
   cv.onpointerdown = e => {
+    multi = e.ctrlKey || e.metaKey || e.shiftKey;
     if (e.isPrimary) dropAll(); // a touch the phone interrupted never sends its end, so start clean
     const [x, y] = at(e); finger = e.pointerType !== 'mouse'; const tg = !e.button && ptrs.size === 0 && ['select', 'dim', 'relate'].includes(tool) ? tagAt(x, y) : null;
     if (mod) { if (tg && tg.i === mod.i) { e.preventDefault(); return; } closeMod(true); } if (document.activeElement?.tagName === 'INPUT') document.activeElement.blur(); try { cv.setPointerCapture(e.pointerId); } catch (er) { } ptrs.set(e.pointerId, [x, y]);
@@ -234,7 +257,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     if (ptrs.size > 2) return; if (tg) { drag = { kind: 'pan', x, y, ox: V.ox, oy: V.oy, moved: false, tg }; return; } const h = hit(x, y);
     if (e.button) { drag = { kind: 'pan', x, y, ox: V.ox, oy: V.oy, moved: false, h: null, only: true }; return; }
     if (DRAW.has(tool)) { fin = { x, y, h, moved: false, began: false, before: draft && clone(draft) }; hover = snapPt(x, y); draw(); return; }
-    if (tool === 'select' && h && (h.k === 'pt' || h.k === 'ctr')) { push(); drag = { kind: 'pt', h, moved: false, x, y }; sel = h; picks = [h]; refresh(); }
+    if (tool === 'select' && !multi && h && (h.k === 'pt' || h.k === 'ctr')) { push(); drag = { kind: 'pt', h, moved: false, x, y }; sel = h; picks = [h]; refresh(); }
     else drag = { kind: 'pan', x, y, ox: V.ox, oy: V.oy, moved: false, h };
   };
   cv.onpointermove = e => {
@@ -274,27 +297,29 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
 
   // Trim: outlines are cut where they cross; tap the pieces you do not want until what is left closes
   let trim = null;
-  function startTrim() { const t = trimPieces(ents); trim = t.used.length ? { E: t.pieces, used: t.used, cut: 0 } : null; if (!trim) toastS('Trim needs two outlines that cross each other'); }
+  const solid = () => ents.map(e => e.con || e.t === 'cl' ? { t: 'spline', pts: [] } : e); function startTrim() { const t = trimPieces(solid()); trim = t.used.length ? { E: t.pieces, used: t.used, cut: 0 } : null; if (!trim) toastS('Trim needs two outlines that cross each other'); }
   const pcs = e => e.k ? bulgeArc(e.a, e.b, e.k).pts : [e.a, e.b];
   function trimTap(px, py) {
     if (!trim) { startTrim(); refresh(); return; } let bi = -1, bd = near(16); trim.E.forEach((e, i) => { const P = pcs(e).map(p => toS(p[0], p[1])); for (let j = 1; j < P.length; j++) { const [x1, y1] = P[j - 1], dx = P[j][0] - x1, dy = P[j][1] - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; bi = i; } } });
     if (bi < 0) return; const E = pruneLoose(trim.E.filter((e, i) => i !== bi)); if (!E.length) { toastS('That would remove everything'); return; } trim.E = E; trim.cut++; const L = closeLoops(E);
-    if (L) { push(); const keep = ents.map((e, i) => i).filter(i => !trim.used.includes(i)), n0 = cons.length; cons = remapCons(cons, r => r.k === 'org' ? r : keep.includes(r.e) ? { ...r, e: keep.indexOf(r.e) } : null); ents = [...keep.map(i => ents[i]), ...L]; if (cons.length < n0) toastS('Relations on the trimmed outlines were removed'); trim = null; const t = trimPieces(ents); if (t.used.length) trim = { E: t.pieces, used: t.used, cut: 0 }; solve(); } refresh();
+    if (L) { push(); const keep = ents.map((e, i) => i).filter(i => !trim.used.includes(i)), n0 = cons.length; cons = remapCons(cons, r => r.k === 'org' || r.k === 'ax' ? r : keep.includes(r.e) ? { ...r, e: keep.indexOf(r.e) } : null); ents = [...keep.map(i => ents[i]), ...L]; if (cons.length < n0) toastS('Relations on the trimmed outlines were removed'); trim = null; const t = trimPieces(solid()); if (t.used.length) trim = { E: t.pieces, used: t.used, cut: 0 }; solve(); } refresh();
   }
   function tap(px, py, h, quiet) {
     if (tool === 'trim') { trimTap(px, py); return; }
     if (tool === 'convert') { convert(px, py); return; }
     const p = snapPt(px, py);
-    if (tool === 'select') { sel = h && h.k !== 'org' ? h : null; picks = h ? [h] : []; refresh(); return; }
-    if (tool === 'relate') { if (!h) { picks = []; } else { const same = picks.findIndex(q => JSON.stringify(q) === JSON.stringify(h)); if (same >= 0) picks.splice(same, 1); else { picks.push(h); if (picks.length > 2) picks.shift(); } } sel = null; refresh(); return; }
+    if (tool === 'select' && multi) { if (h) { if (!picks.length && sel) picks = [sel]; const k = picks.findIndex(q => JSON.stringify(q) === JSON.stringify(h)); k >= 0 ? picks.splice(k, 1) : picks.push(h); if (picks.length > 3) picks.shift(); } sel = null; refresh(); return; }
+    if (tool === 'select') { sel = h && !['org', 'ax'].includes(h.k) ? h : null; picks = h ? [h] : []; refresh(); return; }
+    if (tool === 'relate') { if (!h) { picks = []; } else { const same = picks.findIndex(q => JSON.stringify(q) === JSON.stringify(h)); if (same >= 0) picks.splice(same, 1); else { picks.push(h); if (picks.length > 3) picks.shift(); } } sel = null; refresh(); return; }
     if (tool === 'dim') {
       if (!h) { picks = []; refresh(); return; }
       const cur = (r) => { if (r.k === 'seg') { const e = ents[r.e], p = e.pts[r.i], q = e.pts[(r.i + 1) % e.pts.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); } return 0; };
+      if (h.k === 'seg' && !picks.length && isArc(ents, h)) { addCons({ t: 'rad', a: h, v: fmt(Rref(h)) }, true); return; } if (h.k === 'ax') { if (picks.length && picks[0].k !== 'ax') { const a = picks[0]; picks = []; if (isPoint(a) && a.k !== 'org') addCons({ t: 'pl', a, b: h, v: fmt(toLine(a, h)) }, true); else refresh(); } else { picks = [h]; refresh(); } return; } if (picks.length && picks[0].k === 'ax' && isPoint(h) && h.k !== 'org') { const b = picks[0]; picks = []; addCons({ t: 'pl', a: h, b, v: fmt(toLine(h, b)) }, true); return; }
       if (h.k === 'seg' && !picks.length) { addCons({ t: 'len', a: h, v: fmt(cur(h)) }, true); return; }
       if (h.k === 'circ' && !picks.length) { addCons({ t: 'dia', a: h, v: fmt(ents[h.e].d) }, true); return; }
-      if (h.k === 'pt' || h.k === 'ctr' || h.k === 'org') {
+      if (isPoint(h)) {
         if (!picks.length) { picks = [h]; refresh(); return; }
-        const a = picks[0], P = r => r.k === 'org' ? [0, 0] : r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i]; const pa = P(a), pb = P(h);
+        const a = picks[0], P = Pref; if (a.k === 'seg') { picks = []; addCons({ t: 'pl', a: h, b: a, v: fmt(toLine(h, a)) }, true); return; } const pa = P(a), pb = P(h);
         const dx = Math.abs(pb[0] - pa[0]), dy = Math.abs(pb[1] - pa[1]); const t = dy < 1e-6 ? 'dx' : dx < 1e-6 ? 'dy' : dx >= dy ? 'dx' : 'dy';
         picks = []; addCons({ t, a, b: h, v: fmt(t === 'dx' ? dx : dy) }, true); return;
       }
@@ -320,6 +345,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
       const a = draft.a; draft = null; if (a[0] === p[0] || a[1] === p[1]) { draw(); return; }
       push(); ents.push({ t: 'poly', pts: [[a[0], a[1], 0], [p[0], a[1], 0], [p[0], p[1], 0], [a[0], p[1], 0]] }); auto(ents.length - 1); sel = { e: ents.length - 1, k: 'ent' }; refresh(); return;
     }
+    if (tool === 'cline') { if (!draft) { draft = { t: 'cl', a: p }; draw(); return; } const a = draft.a; draft = null; if (Math.hypot(a[0] - p[0], a[1] - p[1]) < 1e-6) { draw(); return; } push(); ents.push({ t: 'cl', pts: [[a[0], a[1], 0], [p[0], p[1], 0]] }); auto(ents.length - 1); sel = { e: ents.length - 1, k: 'seg', i: 0 }; refresh(); return; }
     if (tool === 'circle') {
       if (!draft) { draft = { t: 'circle', c: p }; draw(); return; }
       const c = draft.c; draft = null; const d = 2 * Math.hypot(p[0] - c[0], p[1] - c[1]); if (d <= 0) { draw(); return; }
@@ -329,54 +355,47 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
 
   // after a drag: round off what the solver left over, as long as every relation still holds
   function settle() { const keep = JSON.stringify(ents), g = snap || 0.01, rd = v => { const q = Math.round(v / g) * g; return Math.abs(q - v) < 0.012 * (inch ? 0.04 : 1) ? +q.toFixed(6) : v; }; for (const e of ents) { if (e.pts) for (const p of e.pts) { p[0] = rd(p[0]); p[1] = rd(p[1]); } else { e.c = e.c.map(rd); e.d = rd(e.d); } } const want = JSON.stringify(ents); solve(); if (!stat.ok) { ents = JSON.parse(keep); solve(); } return want; }
-  const between = (a, b) => { const d = r => { const e = ents[r.e], p = e.pts[r.i], q = e.pts[(r.i + 1) % e.pts.length]; return [q[0] - p[0], q[1] - p[1]]; }, u = d(a), v = d(b); return fmt(Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), Math.abs(u[0] * v[0] + u[1] * v[1])) * 180 / Math.PI); }; // the acute angle, which is what the relation holds
-  const toLine = (r, l) => { const p = r.k === 'org' ? [0, 0] : r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i], e = ents[l.e], a = e.pts[l.i], b = e.pts[(l.i + 1) % e.pts.length], x = b[0] - a[0], y = b[1] - a[1]; return Math.abs((p[0] - a[0]) * y - (p[1] - a[1]) * x) / (Math.hypot(x, y) || 1); };
+  const between = (a, b) => { const d = r => { const [p, q] = Lref(r); return [q[0] - p[0], q[1] - p[1]]; }, u = d(a), v = d(b); return fmt(Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), Math.abs(u[0] * v[0] + u[1] * v[1])) * 180 / Math.PI); }; // the acute angle, which is what the relation holds
+  const toLine = (r, l) => { const p = Pref(r), [a, b] = Lref(l), x = b[0] - a[0], y = b[1] - a[1]; return Math.abs((p[0] - a[0]) * y - (p[1] - a[1]) * x) / (Math.hypot(x, y) || 1); };
   function addCons(c, focus) {
-    const free = stat.dof; push(); if (c.t === 'fix') { const r = c.a; const p = r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i]; c.x = p[0]; c.y = p[1]; }
-    cons.push(c); solve(); if (!stat.ok) { toastS('That relation conflicts with existing ones — removed'); cons.pop(); solve(); } else if (CONS[c.t].dim && free != null && stat.dof === free) { toastS('The other sizes already set that one, so it was not added'); cons.pop(); hist.pop(); solve(); }
+    const free = stat.dof; push(); if (c.t === 'fix') { const r = c.a; if (r.k === 'seg') { const [p, q] = Lref(r); Object.assign(c, { x: p[0], y: p[1], x2: q[0], y2: q[1], ...(p[3] ? { z: p[3] } : {}) }); } else { const p = Pref(r); c.x = p[0]; c.y = p[1]; if (r.k === 'circ') c.z = ents[r.e].d; } }
+    cons.push(c); solve(); if (!stat.ok) { toastS('That does not work with the relations already there, so it was not added'); cons.pop(); solve(); } else if (CONS[c.t].dim && free != null && stat.dof === free) { toastS('The other sizes already set that one, so it was not added'); cons.pop(); hist.pop(); solve(); }
     picks = []; refresh();
     if (focus && CONS[c.t].dim && cons[cons.length - 1] === c) openMod(cons.length - 1);
   }
   function toastS(m) { const t = document.getElementById('toast'); if (t) { t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } }
+  // the relations that make sense for what is picked, the likeliest first
+  const third = () => { if (picks.length !== 3) return null; const L = picks.filter(p => isLine(ents, p)), m = L.length === 1 ? L[0] : L.find(p => p.k === 'ax') || L.find(p => ents[p.e]?.t === 'cl' || ents[p.e]?.con) || (L.length === 3 ? picks[2] : null), o = picks.filter(p => p !== m); return m && (o.every(isPoint) || o.every(p => isRound(ents, p)) || o.every(p => isLine(ents, p) && p.k !== 'ax')) ? { m, a: o[0], b: o[1] } : null; };
   function relOptions() {
-    const k = picks.map(p => p.k).sort().join(','); const o = [];
-    const isP = r => r.k === 'pt' || r.k === 'ctr' || r.k === 'org';
-    if (picks.length === 1) { const p = picks[0]; if (p.k === 'seg') o.push('h', 'v', 'len', 'ang'); if (p.k === 'pt' || p.k === 'ctr') o.push('fix'); if (p.k === 'circ') o.push('dia'); }
-    if (picks.length === 2) {
-      const [a, b] = picks;
-      if (a.k === 'seg' && b.k === 'seg') o.push('par', 'perp', 'eq', +between(a, b) < 0.01 ? 'pl' : 'ang2');
-      if (isP(a) && isP(b)) o.push('coin', 'hv', 'vv', 'dist', 'dx', 'dy', ...(a.k !== 'org' && b.k !== 'org' ? ['sy', 'sx'] : []));
-      if (k === 'circ,circ') o.push('conc', 'eq');
-      if (k === 'circ,seg') o.push('tan');
-      if ((isP(a) && b.k === 'seg') || (isP(b) && a.k === 'seg')) o.push('mid', 'pl');
-    }
-    return o;
+    const li = r => isLine(ents, r), ro = r => isRound(ents, r); if (picks.length === 3) return third() ? ['sym'] : [];
+    if (picks.length === 1) { const p = picks[0]; return p.k === 'ax' || p.k === 'org' ? [] : p.k === 'circ' ? ['dia', 'fix'] : ro(p) ? ['rad', 'fix'] : li(p) ? ['h', 'v', 'len', 'ang', 'fix'] : ['fix']; }
+    if (picks.length !== 2) return []; let [a, b] = picks; if (JSON.stringify(a) === JSON.stringify(b)) return [];
+    if (li(a) && li(b)) { if (a.k === 'ax' && b.k === 'ax') return []; const g = +between(a, b), o = ['par', 'perp', ...(a.k === 'ax' || b.k === 'ax' ? [] : ['eq']), 'col', g < 0.01 ? 'pl' : 'ang2'], q = b.k === 'ax' ? a : b, l = b.k === 'ax' ? b : a; const near = g < 12 && Math.max(...Lref(q).map(p => Math.abs((p[0] - Lref(l)[0][0]) * (Lref(l)[1][1] - Lref(l)[0][1]) - (p[1] - Lref(l)[0][1]) * (Lref(l)[1][0] - Lref(l)[0][0])) / Math.hypot(Lref(l)[1][0] - Lref(l)[0][0], Lref(l)[1][1] - Lref(l)[0][1]))) * V.s < 26; const f = near ? 'col' : g > 50 ? 'perp' : 'par'; return [f, ...o.filter(t => t !== f)]; }
+    if (ro(a) && ro(b)) return ['conc', 'eq', 'tan', 'cor', 'dist']; if ((ro(a) && li(b)) || (ro(b) && li(a))) return ['tan']; if (isPoint(a) && isPoint(b)) return a.k === 'org' && b.k === 'org' ? [] : ['coin', 'hv', 'vv', 'dist', 'dx', 'dy', ...(a.k !== 'org' && b.k !== 'org' ? ['sy', 'sx'] : [])];
+    if (isPoint(b)) [a, b] = [b, a]; if (isPoint(a) && li(b)) return b.k === 'ax' ? (a.k === 'org' ? [] : ['on', 'pl']) : ['on', 'mid', 'pl']; if (isPoint(a) && ro(b)) return ['on', 'conc']; return [];
   }
   function makeRel(t) {
-    let [a, b] = picks; const isP = r => r.k === 'pt' || r.k === 'ctr' || r.k === 'org';
-    if (t === 'tan' && a.k === 'circ') [a, b] = [b, a];
-    if ((t === 'mid' || t === 'pl') && a.k === 'seg') { if (b.k === 'seg') a = { k: 'pt', e: a.e, i: a.i }; else [a, b] = [b, a]; }
-    if (t === 'conc') { a = { k: 'ctr', e: a.e }; b = { k: 'ctr', e: b.e }; }
-    if (isP(a) && a.k === 'org' && b && b.k !== 'seg') [a, b] = [b, a];
-    const P = r => r.k === 'org' ? [0, 0] : r.k === 'ctr' ? ents[r.e].c : ents[r.e].pts[r.i];
-    let v;
-    if (t === 'len') { const e = ents[a.e], p = e.pts[a.i], q = e.pts[(a.i + 1) % e.pts.length]; v = fmt(Math.hypot(q[0] - p[0], q[1] - p[1])); }
-    if (t === 'ang') { const e = ents[a.e], p = e.pts[a.i], q = e.pts[(a.i + 1) % e.pts.length]; v = fmt(Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI); }
-    if (t === 'dia') v = fmt(ents[a.e].d);
-    if (t === 'ang2') v = between(a, b); if (t === 'pl') v = fmt(toLine(a, b));
-    if (t === 'dist') { const p = P(a), q = P(b); v = fmt(Math.hypot(q[0] - p[0], q[1] - p[1])); }
-    if (t === 'dx' || t === 'dy') { const p = P(a), q = P(b); v = fmt(Math.abs(q[t === 'dx' ? 0 : 1] - p[t === 'dx' ? 0 : 1])); }
-    addCons({ t, a, b, v }, true);
+    let [a, b] = picks, v, x = {}; const cen = r => r.k === 'circ' ? { k: 'ctr', e: r.e } : r.k === 'seg' && isArc(ents, r) ? { k: 'actr', e: r.e, i: r.i } : r, line = r => isLine(ents, r);
+    if (t === 'sym') { const q = third(); [a, b] = [q.a, q.b]; x.m = q.m; if (line(a)) { const l = Lref(q.m), L = Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]), u = [(l[1][0] - l[0][0]) / L, (l[1][1] - l[0][1]) / L], mir = p => { const d = [p[0] - l[0][0], p[1] - l[0][1]], k = d[0] * u[0] + d[1] * u[1]; return [l[0][0] + 2 * k * u[0] - d[0], l[0][1] + 2 * k * u[1] - d[1]]; }, [p, q2] = Lref(a).map(mir), [m, n] = Lref(b), D = (g, h) => Math.hypot(g[0] - h[0], g[1] - h[1]); if (D(p, n) + D(q2, m) < D(p, m) + D(q2, n)) x.x2 = 1; } }
+    if (t === 'tan') { if (isRound(ents, a) && isRound(ents, b)) { const p = Pref(a), q = Pref(b); if (Math.hypot(p[0] - q[0], p[1] - q[1]) < Math.max(Rref(a), Rref(b))) x.in = true; } else if (isRound(ents, a)) [a, b] = [b, a]; }
+    if (['mid', 'pl', 'on'].includes(t) && !isPoint(a)) { if (isPoint(b)) [a, b] = [b, a]; else if (line(b)) { if (a.k === 'ax') [a, b] = [b, a]; a = { k: 'pt', e: a.e, i: a.i }; } }
+    if (t === 'conc' || t === 'dist') { a = cen(a); b = cen(b); } if (a.k === 'org' && b && !line(b) && !isRound(ents, b)) [a, b] = [b, a]; if (t === 'col' && a.k === 'ax') [a, b] = [b, a];
+    const len = () => { const [p, q] = Lref(a); return [q[0] - p[0], q[1] - p[1]]; }, d2 = () => { const p = Pref(a), q = Pref(b); return [q[0] - p[0], q[1] - p[1]]; };
+    if (t === 'len') v = fmt(Math.hypot(...len())); if (t === 'ang') v = fmt(Math.atan2(len()[1], len()[0]) * 180 / Math.PI); if (t === 'dia') v = fmt(ents[a.e].d); if (t === 'rad') v = fmt(Rref(a)); if (t === 'ang2') v = between(a, b); if (t === 'pl') v = fmt(toLine(a, b)); if (t === 'dist') v = fmt(Math.hypot(...d2())); if (t === 'dx' || t === 'dy') v = fmt(Math.abs(d2()[t === 'dx' ? 0 : 1]));
+    addCons({ t, a, b, v, ...x }, true);
   }
-  const refName = r => r.k === 'org' ? 'origin' : r.k === 'pt' ? `corner ${r.e + 1}.${r.i + 1}` : r.k === 'seg' ? `line ${r.e + 1}.${r.i + 1}` : r.k === 'ctr' ? `centre ${r.e + 1}` : `circle ${r.e + 1}`;
+  const refName = r => r.k === 'org' ? 'origin' : r.k === 'ax' ? (r.i ? 'Y axis' : 'X axis') : r.k === 'actr' ? `arc centre ${r.e + 1}.${r.i + 1}` : isArc(ents, r) ? `arc ${r.e + 1}.${r.i + 1}` : ents[r.e]?.t === 'cl' && r.k === 'seg' ? `centre line ${r.e + 1}` : r.k === 'pt' ? `corner ${r.e + 1}.${r.i + 1}` : r.k === 'seg' ? `line ${r.e + 1}.${r.i + 1}` : r.k === 'ctr' ? `centre ${r.e + 1}` : `circle ${r.e + 1}`;
   function consList() {
     if (!cons.length) return '<p class="note">No relations yet. Use Dimension and Relations to fully define the sketch.</p>';
-    return '<div style="max-height:260px;overflow:auto">' + cons.map((c, i) => `<div class="f" style="grid-template-columns:minmax(0,1fr) ${CONS[c.t].dim ? '96px' : ''} 32px;margin:3px 0"><span style="font-size:13px">${CONS[c.t].label} <span class="note">${refName(c.a)}${c.b ? ' · ' + refName(c.b) : ''}</span></span>${CONS[c.t].dim ? `<input data-cv="${i}" value="${String(c.v).replace(/"/g, '&quot;')}" spellcheck="false" style="height:34px">` : ''}<button class="ib" data-cdel="${i}" aria-label="Delete relation">✕</button></div>`).join('') + '</div>';
+    return '<div style="max-height:260px;overflow:auto">' + cons.map((c, i) => c.auto || !valid(c.a, ents) || (c.b && !valid(c.b, ents)) ? '' : `<div class="f" style="grid-template-columns:minmax(0,1fr) ${CONS[c.t].dim ? '96px' : ''} 32px;margin:3px 0"><span style="font-size:13px">${CONS[c.t].label} <span class="note">${refName(c.a)}${c.b ? ' · ' + refName(c.b) : ''}${c.m ? ' about ' + refName(c.m) : ''}</span></span>${CONS[c.t].dim ? `<input data-cv="${i}" value="${String(c.v).replace(/"/g, '&quot;')}" spellcheck="false" style="height:34px">` : ''}<button class="ib" data-cdel="${i}" aria-label="Delete relation">✕</button></div>`).join('') + '</div>';
   }
-  function remapDelPt(e, i, n) { cons = remapCons(cons, r => { if (r.k === 'org' || r.e !== e) return r; if (r.k === 'pt') return r.i === i ? null : { ...r, i: r.i > i ? r.i - 1 : r.i }; if (r.k === 'seg') { if (r.i === i || r.i === (i - 1 + n) % n) return null; return { ...r, i: r.i > i ? r.i - 1 : r.i }; } return r; }); }
-  function remapDelEnt(e) { cons = remapCons(cons, r => r.k === 'org' ? r : r.e === e ? null : { ...r, e: r.e > e ? r.e - 1 : r.e }); }
-  function remapSplit(e, i) { cons = remapCons(cons, r => { if (r.k === 'org' || r.e !== e) return r; if (r.k === 'pt') return { ...r, i: r.i > i ? r.i + 1 : r.i }; if (r.k === 'seg') return r.i === i ? null : { ...r, i: r.i > i ? r.i + 1 : r.i }; return r; }); }
+  function remapDelPt(e, i, n) { cons = remapCons(cons, r => { if (r.k === 'org' || r.e !== e) return r; if (r.k === 'pt') return r.i === i ? null : { ...r, i: r.i > i ? r.i - 1 : r.i }; if (r.k === 'seg' || r.k === 'actr') { if (r.i === i || r.i === (i - 1 + n) % n) return null; return { ...r, i: r.i > i ? r.i - 1 : r.i }; } return r; }); }
+  function remapDelEnt(e) { cons = remapCons(cons, r => r.k === 'org' || r.k === 'ax' ? r : r.e === e ? null : { ...r, e: r.e > e ? r.e - 1 : r.e }); }
+  function remapSplit(e, i) { cons = remapCons(cons, r => { if (r.k === 'org' || r.e !== e) return r; if (r.k === 'pt') return { ...r, i: r.i > i ? r.i + 1 : r.i }; if (r.k === 'seg' || r.k === 'actr') return r.i === i ? null : { ...r, i: r.i > i ? r.i + 1 : r.i }; return r; }); }
 
+  const RI = { h: 'M4 12h16 M4 9v6 M20 9v6', v: 'M12 4v16 M9 4h6 M9 20h6', coin: 'M4 20L20 4 M12 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5', on: 'M4 20L20 4 M12 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5', mid: 'M4 17h16 M12 17l-4-8h8z', col: 'M3 21l7-7 M14 10l7-7', par: 'M5 20L13 4 M11 20l8-16', perp: 'M12 4v16 M4 20h16', tan: 'M3 20h18 M12 6a7 7 0 1 0 0 14a7 7 0 1 0 0-14', eq: 'M6 9h12 M6 15h12', conc: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6', cor: 'M4.500 15A8 8 0 0 1 12 4 M12 20a8 8 0 0 0 7.500-11 M12 11v2 M11 12h2', sym: 'M12 3v4 M12 10v4 M12 17v4 M8 8L4 12l4 4 M16 8l4 4-4 4', fix: 'M12 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M12 9v11 M5 14c1 4 4 6 7 6s6-2 7-6', hv: 'M3 12h18 M7 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5 M17 9.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5', vv: 'M12 3v18 M12 4.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5 M12 14.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5', sy: 'M12 3v18 M8 8L4 12l4 4 M16 8l4 4-4 4', sx: 'M3 12h18 M8 8l4-4 4 4 M8 16l4 4 4-4', len: 'M4 6v12 M20 6v12 M4 12h16', dia: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M6 18L18 6', rad: 'M4 18A14 14 0 0 1 18 4 M18 18L8 8', ang: 'M4 19h16 M4 19L16 6 M10 19a8 8 0 0 0-2-5', ang2: 'M4 19h16 M4 19L16 6 M10 19a8 8 0 0 0-2-5', dist: 'M5 19L19 5 M3 17l4 4 M17 3l4 4', dx: 'M4 6v12 M20 6v12 M4 12h16', dy: 'M6 4h12 M6 20h12 M12 4v16', pl: 'M4 20h16 M12 5v15 M12 3.500a1.500 1.500 0 1 0 0 3a1.500 1.500 0 1 0 0-3' };
+  const NAMES = { len: 'Length…', dia: 'Diameter…', rad: 'Radius…', ang: 'Angle…', ang2: 'Angle…', dist: 'Distance…', dx: 'Across…', dy: 'Up…', pl: 'Distance…', hv: 'Level', vv: 'In line above', sy: 'Mirror left/right', sx: 'Mirror up/down', on: 'Coincident' };
+  const relTiles = () => { const o = relOptions(); return o.length ? `<div class="reltiles">${o.map(t => `<button data-rel="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${RI[t]}"/></svg><span>${NAMES[t] || CONS[t].label}</span></button>`).join('')}</div>` : ''; };
   // ----- inspector -----
   const row = (label, k, v, extra = '') => `<div class="f"><label>${label}</label><input data-k="${k}" inputmode="decimal" value="${fmt(v)}" ${extra}></div>`;
   // an upright rectangle, whichever corner it was drawn from
@@ -389,23 +408,21 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     else {
       const e = ents[sel.e];
       const R = rectOf(e); if (R && sel.k !== 'pt') h += `<h2 style="font-size:13px">Rectangle</h2>` + row('Width', 'rw', R.w) + row('Height', 'rh', R.h);
-      if (e.t === 'poly' && sel.k === 'pt') { const p = e.pts[sel.i]; h += `<h2 style="font-size:13px">Corner ${sel.i + 1}</h2>` + row('X', 'x', p[0]) + row('Y', 'y', p[1]) + row('Fillet R', 'r', p[2] || 0); }
-      else if (e.t === 'poly' && sel.k === 'seg') {
+      if (sides(e) && sel.k === 'pt') { const p = e.pts[sel.i]; h += `<h2 style="font-size:13px">${e.t === 'cl' ? 'End' : 'Corner'} ${sel.i + 1}</h2>` + row('X', 'x', p[0]) + row('Y', 'y', p[1]) + (e.t === 'cl' ? '' : row('Fillet R', 'r', p[2] || 0)); }
+      else if (sides(e) && sel.k === 'seg') {
         const p = e.pts[sel.i], q = e.pts[(sel.i + 1) % e.pts.length]; const L = Math.hypot(q[0] - p[0], q[1] - p[1]); const A = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI;
-        h += `<h2 style="font-size:13px">Line ${sel.i + 1} → ${(sel.i + 1) % e.pts.length + 1}</h2>` + row('Length', 'len', L, 'data-focus') + row('Angle °', 'ang', A) + row('Bend into arc °', 'swp', Math.atan(p[3] || 0) * 720 / Math.PI) + (p[3] ? `<p class="note">Arc radius ${fmt(bulgeArc(p, q, p[3]).r)}. 0° makes it straight.</p>` : '') +
-          `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="hz">Horizontal</button><button class="btn" data-act="vt">Vertical</button><button class="btn" data-act="split">Split</button></div><p class="note">Changing length or angle moves the end corner.</p>`;
+        h += `<h2 style="font-size:13px">${e.t === 'cl' ? 'Centre line' : `Line ${sel.i + 1} → ${(sel.i + 1) % e.pts.length + 1}`}</h2>` + row('Length', 'len', L, 'data-focus') + row('Angle °', 'ang', A) + (e.t === 'cl' ? '' : row('Bend into arc °', 'swp', Math.atan(p[3] || 0) * 720 / Math.PI)) + (p[3] ? `<p class="note">Arc radius ${fmt(bulgeArc(p, q, p[3]).r)}. 0° makes it straight.</p>` : '') +
+          `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="hz">Horizontal</button><button class="btn" data-act="vt">Vertical</button>${e.t === 'cl' ? '' : '<button class="btn" data-act="split">Split</button>'}</div><p class="note">Changing length or angle moves the end corner.</p>`;
       } else if (e.t === 'circle') h += `<h2 style="font-size:13px">Circle</h2>` + row('Centre X', 'cx', e.c[0]) + row('Centre Y', 'cy', e.c[1]) + row('Diameter', 'd', e.d, 'data-focus');
       else if (!R) h += `<p class="note">Outline selected.</p>`;
       if (isLinked(e)) h += '<p class="note" style="color:var(--ok)">Linked to the part: this outline follows when its size changes.</p><button class="btn" data-act="unlink">Break link</button>';
-      h += `<div class="grp">Whole outline</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="mirx">Mirror copy left–right</button><button class="btn" data-act="miry">Mirror copy up–down</button><button class="btn" data-act="copy">Copy</button></div>` + (e.t === 'spline' ? '' : row('Offset copy by', 'off', 0)) + row('Rotate by °', 'rot', 0) + `<div class="f"><label>Copies around origin</label><input data-k="circ" inputmode="numeric" value="" placeholder="e.g. 6"></div>`;
-      h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${sel.k === 'pt' ? '<button class="btn" data-act="delpt">Delete corner</button>' : ''}<button class="btn" data-act="delent">Delete outline</button></div>`;
+      h += `<label class="concheck"><input type="checkbox" data-con ${e.con || e.t === 'cl' ? 'checked' : ''} ${e.t === 'cl' ? 'disabled' : ''}> Construction only: a guide, not part of the shape</label>`; if (e.t !== 'cl') h += `<div class="grp">Whole outline</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="mirx">Mirror copy left–right</button><button class="btn" data-act="miry">Mirror copy up–down</button><button class="btn" data-act="copy">Copy</button></div>` + (e.t === 'spline' ? '' : row('Offset copy by', 'off', 0)) + row('Rotate by °', 'rot', 0) + `<div class="f"><label>Copies around origin</label><input data-k="circ" inputmode="numeric" value="" placeholder="e.g. 6"></div>`;
+      h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${sel.k === 'pt' && e.t !== 'cl' ? '<button class="btn" data-act="delpt">Delete corner</button>' : ''}<button class="btn" data-act="delent">${e.t === 'cl' ? 'Delete centre line' : 'Delete outline'}</button></div>`;
     }
     const st = !cons.length ? '' : !stat.ok ? '<div class="errbox">Relations conflict. Delete the last one you added.</div>' : stat.dof === 0 ? '<div class="verdict good" style="margin:8px 0">Fully defined</div>' : `<div class="verdict mid" style="margin:8px 0">Under-defined: ${stat.dof} degree${stat.dof === 1 ? '' : 's'} of freedom</div>`;
-    if (tool === 'relate' || (tool === 'dim' && picks.length)) {
-      const opts = relOptions();
-      h = (tool === 'relate' ? `<p class="note">Selected: ${picks.length ? picks.map(refName).join(' + ') : 'nothing'}. Tap one or two items (lines, corners, circles, the origin).</p>` : `<p class="note">Tap a second point to dimension from ${refName(picks[0])}.</p>`) +
-        (tool === 'relate' && opts.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${opts.map(t => `<button class="btn" data-rel="${t}">${CONS[t].label}</button>`).join('')}</div>` : '') + h;
-    }
+    const pickN = picks.length, near2 = picks.map(refName).join(' and ');
+    if (tool === 'relate' || (tool === 'select' && pickN > 1)) h = `<p class="relsay">${!pickN ? 'Tap a line, corner, circle or axis.' : pickN === 1 ? `<b>${near2}</b>. Choose below, or tap a second thing.` : `<b>${near2}</b>${relOptions().length ? '' : '. Nothing fits these together. Tap one again to drop it.'}${pickN === 2 && picks.every(p => isPoint(p) || isRound(ents, p) || isLine(ents, p)) && relOptions().length ? ' For Symmetric, tap a centre line too.' : ''}`}</p>` + relTiles() + (tool === 'relate' ? '' : h);
+    else if (tool === 'dim' && pickN) h = `<p class="note">Tap a second thing to measure from ${refName(picks[0])}.</p>` + h; else if (tool === 'cline') h = '<p class="note">A centre line guides the sketch and is never cut or extruded. Use it for symmetry and spacing.</p>' + h;
     h += st + `<div class="grp skrel">Relations and dimensions</div>` + consList() + `<p class="note" style="margin-top:10px">Dimension values accept variables, e.g. <span class="mono">L/2</span>. Snap: grid and existing corners.</p>`;
     side.innerHTML = h; const ca = $('#skConvAll'); if (ca) ca.onclick = () => convertAll(faceLoops);
     const fin = $('#skFinish'); if (fin) fin.onclick = () => { finishDraft(); refresh(); };
@@ -414,6 +431,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
   const mapEnt = (e, f, flip) => e.pts ? { ...e, pts: e.pts.map(p => { const q = f(p); return [+q[0].toFixed(6), +q[1].toFixed(6), p[2] || 0, ...(p[3] ? [flip ? -p[3] : p[3]] : [])]; }) } : { ...e, c: f(e.c).map(v => +v.toFixed(6)) };
   const spin = (e, a) => { const c = Math.cos(a), s = Math.sin(a); return mapEnt(e, p => [c * p[0] - s * p[1], s * p[0] + c * p[1]]); };
   side.onchange = e => {
+    if (e.target.dataset.con !== undefined && sel) { push(); const en = ents[sel.e]; if (e.target.checked) en.con = true; else delete en.con; refresh(); return; }
     if (e.target.dataset.pn !== undefined) { const v = Math.round(+e.target.value); if (v >= 3 && v <= 60) polyN = v; e.target.value = polyN; draw(); return; }
     if (sel && ['off', 'rot', 'circ'].includes(e.target.dataset.k)) { const k = e.target.dataset.k, v = evx(e.target.value), en = ents[sel.e]; if (!isFinite(v) || !v) return; if (k === 'off') { let o = offsetEnt(en, v); if (o && isLinked(en)) o = { ...o, link: { ...en.link, off: en.link.off + v, g: clone({ ...o, link: undefined }) } }; else if (o) delete o.link; if (!o) { toastS('This outline cannot be offset by that much'); return; } push(); ents.push(o); nudge(); } else if (k === 'rot') { push(); ents[sel.e] = spin(en, v * Math.PI / 180); cons = cons.filter(c => !(c.a.e === sel.e && ['h', 'v', 'ang', 'dx', 'dy', 'hv', 'vv', 'fix'].includes(c.t))); } else { const n = Math.round(v); if (n < 2 || n > 200) { toastS('Copies must be 2 to 200'); return; } push(); for (let i = 1; i < n; i++) ents.push(spin(en, i * 2 * Math.PI / n)); } solve(); refresh(); keepVisible(); return; }
     if (e.target.dataset.cv !== undefined) { const c = cons[+e.target.dataset.cv]; push(); const old = c.v; c.v = e.target.value.trim(); if (!isFinite(evx(c.v))) { toastS('That value is not a number'); c.v = old; } solve(); if (!stat.ok) { toastS('That value cannot be met with the other relations'); c.v = old; solve(); } refresh(); keepVisible(); return; }
@@ -433,14 +451,14 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     const cd = e.target.closest('[data-cdel]'); if (cd) { push(); cons.splice(+cd.dataset.cdel, 1); solve(); refresh(); return; }
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a || !sel) return; const en = ents[sel.e]; push();
     if (a === 'unlink') { delete en.link; } else if (a === 'delent') { remapDelEnt(sel.e); ents.splice(sel.e, 1); sel = null; }
-    else if (a === 'delpt') { const n0 = en.pts.length; remapDelPt(sel.e, sel.i, n0); en.pts.splice(sel.i, 1); if (en.pts.length < (en.t === 'poly' && en.pts.some(p => p[3]) ? 2 : 3)) { remapDelEnt(sel.e); ents.splice(sel.e, 1); } sel = null; }
+    else if (a === 'delpt') { const n0 = en.pts.length; remapDelPt(sel.e, sel.i, n0); en.pts.splice(sel.i, 1); if (en.t === 'cl' || en.pts.length < (en.t === 'poly' && en.pts.some(p => p[3]) ? 2 : 3)) { remapDelEnt(sel.e); ents.splice(sel.e, 1); } sel = null; }
     else if (a === 'mirx' || a === 'miry' || a === 'copy') { ents.push(a === 'copy' ? mapEnt(clone(en), p => [p[0] + (snap || 1) * 5, p[1] + (snap || 1) * 5]) : mapEnt(clone(en), a === 'mirx' ? p => [-p[0], p[1]] : p => [p[0], -p[1]], true)); nudge(); }
     else if (a === 'hz' || a === 'vt') { hist.pop(); picks = [sel]; makeRel(a === 'hz' ? 'h' : 'v'); return; }
     else if (a === 'split') { remapSplit(sel.e, sel.i); const p = en.pts[sel.i], q = en.pts[(sel.i + 1) % en.pts.length]; if (p[3]) { const m = bulgeArc(p, q, p[3]).m, hb = Math.tan(Math.atan(p[3]) / 2); p[3] = hb; en.pts.splice(sel.i + 1, 0, [m[0], m[1], 0, hb]); } else en.pts.splice(sel.i + 1, 0, [+fmt((p[0] + q[0]) / 2), +fmt((p[1] + q[1]) / 2), 0]); sel = { e: sel.e, k: 'pt', i: sel.i + 1 }; }
     refresh();
   };
   function refresh() { draw(); inspector(); }
-  function keepVisible() { const r = cv.getBoundingClientRect(); const out = sketchLoops({ ents }).flat().some(p => { const [x, y] = toS(p[0], p[1]); return x < 10 || y < 10 || x > r.width - 10 || y > r.height - 10; }); if (out) fit(); }
+  function keepVisible() { const r = cv.getBoundingClientRect(); const out = sketchLoops({ ents, all: true }).flat().some(p => { const [x, y] = toS(p[0], p[1]); return x < 10 || y < 10 || x > r.width - 10 || y > r.height - 10; }); if (out) fit(); }
   solve();
 
   // ----- header controls -----
@@ -468,12 +486,12 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     if (e.key === 'Enter' && !draft && !e.target.closest?.('button')) { e.preventDefault(); $('#skOk').click(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') $('#skDel').click();
     if ((e.ctrlKey || e.metaKey) && ['z', 'Z', 'y'].includes(e.key)) { e.preventDefault(); e.key === 'y' || e.shiftKey ? redo() : undo(); }
-    const m = { l: 'line', a: 'arc', r: 'rect', c: 'circle', f: 'fillet', d: 'dim', s: 'select', k: 'relate' }[e.key]; if (m && !e.ctrlKey && !e.metaKey) setTool(m);
+    const m = { l: 'line', a: 'arc', r: 'rect', c: 'circle', f: 'fillet', d: 'dim', s: 'select', k: 'relate', e: 'cline' }[e.key]; if (m && !e.ctrlKey && !e.metaKey) setTool(m);
   };
   let lastDraft = now(); const draftT = setInterval(() => { const j = now(); if (j === lastDraft) return; lastDraft = j; onDraft && onDraft({ ents, cons, ...(draft?.t === 'line' ? { draft: clone(draft) } : {}) }); }, 1200); // kept in case the page closes
   window.addEventListener('keydown', key); const ro = new ResizeObserver(resized); ro.observe(cv);
   // keep the size boxes above the phone's keyboard
   const vv = window.visualViewport, kb = () => { if (!phone()) return; const up = window.innerHeight - vv.height > 120; modal.classList.toggle('kb', up); modal.style.height = up ? vv.height + 'px' : ''; modal.style.top = up ? vv.offsetTop + 'px' : ''; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); document.documentElement.classList.add('sketching');
-  window.__sk = { toS, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; } };
+  window.__sk = { toS, solve, refresh, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; } };
   modal.classList.add('show'); setTool(draft ? draft.sp ? 'spline' : 'line' : ents.length ? 'select' : 'rect'); requestAnimationFrame(fit);
 }

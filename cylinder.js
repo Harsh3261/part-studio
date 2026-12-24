@@ -50,6 +50,7 @@ export function cylinderProject({ bore = 40, rod = 22, stroke = 100, wall = 5 } 
     mate('axis', tr, [0, 3.3, 60], h1, hole); mate('face', tr, [0, 1, 0], h1, [x, y - sy * 7, -capT], { flip: true, off: 9.3 });
     for (const [n, f, z, zp] of [[n1, h1, 6.8, -capT], [n2, h2, 0, capT]]) { mate('axis', n, [0, 0, 0], h1, hole); mates[mates.length - 1].mov = { item: n.id, p: [0, 0, 0], n: [0, 0, 1] }; mate('face', n, [0, 5.5, z], f, [x, y - sy * 7, zp]); }
   }
+  items[0].fixed = true;
   return { v: 1, name: 'Hydraulic cylinder', parts, active: base.id, asm: { items, mates }, settings: { infill: 15, costKg: 25, currency: 'CAD', fits: { shared } }, sizes: S,
     dwg: { src: 'asm', sheet: 'ANSI-B', scale: 'auto', drawnBy: '', notes: 'Example proportions, not a design\nAll dimensions in mm', views: { front: true, top: true, right: true, iso: true, section: false }, gdt: [], datums: [] } };
 }

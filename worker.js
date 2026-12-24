@@ -33,6 +33,7 @@ self.onmessage = async e => {
     if (kind === 'probe') { self.postMessage({ id, hit: x && !need(doc) ? x.X.probe(doc, opts, e.data.q, e.data.tol) : null }); return; }
     if (kind === 'measure') { self.postMessage({ id, ...x.X.measure(e.data.picks, fits) }); return; }
     if (kind === 'faceRef') { self.postMessage({ id, face: x && !need(doc) ? x.X.faceRef(doc, e.data.meshes, e.data.pick, fits) : null, unavailable: !x || need(doc) }); return; }
+    if (kind === 'mateRefs') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, refs: x.X.mateRefs(doc, e.data.meshes, { q: e.data.q, tol: e.data.tol, ref: e.data.ref, show: e.data.show }, fits) }); return; }
     if (kind === 'project') { if (!x || items.some(i => need(i.doc))) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.project(items, e.data.views, fits) }); return; }
     if (kind === 'exportStep') { if (!x) throw new Error('STEP needs the exact engine, which this browser cannot run'); self.postMessage({ id, text: x.X.exportStep(items, e.data.name, fits) }); return; }
     if (kind === 'importStep') { if (!x) { self.postMessage({ id, unavailable: true }); return; } const s = x.X.importStep(e.data.buffer); self.postMessage({ id, solids: s }, [...new Set(s.map(q => q.bytes.buffer))]); return; }

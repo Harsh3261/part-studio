@@ -10,7 +10,7 @@ import { reducerProject } from './reducer.js';
 import { MATLIB } from './standards.js';
 import { holeSpec, threadOf, threadLabel, sizesOf, portNames, famOf } from './holes.js';
 import { openSketch } from './sketch.js';
-import { gearPts } from './curves.js';
+import { gearPts, polyFlat } from './curves.js';
 import { desk } from './desk.js';
 import { anchors, autoDims, dimShift, seeSpots, edgeData, composeSheet, sheetSVG, sheetPNG, sheetCanvas, SHEETS, scaleLabel, findHoles } from './dwg.js';
 import { asmx } from './asmx.js';
@@ -18,7 +18,7 @@ import { settle, begin, drag, freedom, reading, itemsOf, spinNow } from './mates
 import { mateui, MATES } from './mateui.js';
 import { subs, at as moved, along as turned3, poseM, after, inv } from './subs.js';
 import { tree, meets } from './collide.js';
-import { zip, stl, threeMF, readSTL, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
+import { dxf, zip, stl, threeMF, readSTL, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
 
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -218,8 +218,8 @@ async function probeTap(hit, q) {
 let planeAt = null; // the plane picked last, while its bar is open
 function tapbar(t) { planeAt = t?.plane ? t : null;
   const b = $('#tapbar'); if (!t) { b.classList.remove('show'); b.innerHTML = ''; tapAt = null; return; }
-  const TP = { sk: 'sketchV', sketchcut: 'cutx', look: 'normalV', plane: 'plane', fillet: 'fillet', chamfer: 'chamfer', outline: 'outline', hole: 'hole', text: 'text', edit: 'editV' }, B = (k, l) => `<button class="btn" data-tap="${k}" title="${l}">${icon(TP[k], '')}<span>${l}</span></button>`; let h = `<b>${esc(t.name)}${t.plane ? ' plane' : ''}</b>`;
-  if (t.plane) h += B('sk', 'Sketch') + B('sketchcut', 'Sketch a cut') + B('look', 'Look straight at') + B('plane', 'New plane from this'); else { if (t.hit.edge) h += B('fillet', 'Fillet') + B('chamfer', 'Chamfer'); if (t.hit.flat) h += B('sk', 'Sketch') + B('sketchcut', 'Sketch a cut') + B('outline', 'Use outline') + B('hole', 'Hole') + B('text', 'Text') + B('plane', 'Plane') + B('look', 'Look straight at'); h += B('edit', 'Edit ' + esc(t.name)); }
+  const TP = { sk: 'sketchV', sketchcut: 'cutx', look: 'normalV', plane: 'plane', fillet: 'fillet', chamfer: 'chamfer', outline: 'outline', hole: 'hole', text: 'text', edit: 'editV', dxf: 'dxfV' }, B = (k, l) => `<button class="btn" data-tap="${k}" title="${l}">${icon(TP[k], '')}<span>${l}</span></button>`; let h = `<b>${esc(t.name)}${t.plane ? ' plane' : ''}</b>`;
+  if (t.plane) h += B('sk', 'Sketch') + B('sketchcut', 'Sketch a cut') + B('look', 'Look straight at') + B('plane', 'New plane from this'); else { if (t.hit.edge) h += B('fillet', 'Fillet') + B('chamfer', 'Chamfer'); if (t.hit.flat) h += B('sk', 'Sketch') + B('sketchcut', 'Sketch a cut') + B('outline', 'Use outline') + B('hole', 'Hole') + B('text', 'Text') + B('plane', 'Plane') + B('look', 'Look straight at') + B('dxf', 'Save as DXF'); h += B('edit', 'Edit ' + esc(t.name)); }
   b.innerHTML = h; b.scrollLeft = 0; b.classList.add('show'); b.classList.remove('ask'); b.style.left = b.style.top = ''; if (D?.S.on && tapPt) { const W = V.host.clientWidth, Hh = V.host.clientHeight; b.style.left = Math.max(8, Math.min(W - b.offsetWidth - 8, tapPt[0] + 14)) + 'px'; b.style.top = Math.max(48, Math.min(Hh - b.offsetHeight - 8, tapPt[1] - b.offsetHeight - 14)) + 'px'; } b.onclick = e => { const k = e.target.closest('[data-tap]')?.dataset.tap; if (k) tapDo(k, t); };
 }
 function setOnPlane(f, pl) { delete f.p.on; f.p.rx = f.p.ry = f.p.rz = '0'; if (/^pl:/.test(pl)) f.p.on = { plane: pl.slice(3) }; else { [f.p.rx, f.p.ry, f.p.rz] = { XY: ['0', '0', '0'], XZ: ['90', '0', '0'], YZ: ['90', '0', '90'] }[pl]; } }
@@ -232,13 +232,14 @@ const nEx = () => doc().features.filter(x => x.type === 'extrude').length;
 let want = null;
 function askPlane(k, label) {
   if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; }
-  if (tapAt?.flat) { tapDo(k, { hit: tapAt }); return; } { const pl = planeAt || (fOf(sel)?.type === 'plane' ? { plane: 'pl:' + sel, name: fOf(sel).name } : null); if (pl && k !== 'outline') { tapDo(k, pl); return; } } if (ses) { commit(); closeSes(); sel = null; renderTree(); renderProps(); scheduleBuild(0); } want = k; needPlane = k !== 'outline'; renderPartView(); const b = $('#tapbar'); b.innerHTML = `<b>${esc(label)}: tap ${k === 'outline' ? 'a flat face' : 'a plane or a flat face'}</b><button class="btn" data-tap="stop">Cancel</button>`; b.classList.add('show', 'ask'); b.style.left = b.style.top = ''; b.onclick = e => { if (e.target.closest('[data-tap]')) { endWant(); tapbar(null); } };
+  if (tapAt?.flat) { tapDo(k, { hit: tapAt }); return; } { const pl = planeAt || (fOf(sel)?.type === 'plane' ? { plane: 'pl:' + sel, name: fOf(sel).name } : null); if (pl && k !== 'outline' && k !== 'dxf') { tapDo(k, pl); return; } } if (ses) { commit(); closeSes(); sel = null; renderTree(); renderProps(); scheduleBuild(0); } want = k; needPlane = k !== 'outline' && k !== 'dxf'; renderPartView(); const b = $('#tapbar'); b.innerHTML = `<b>${esc(label)}: tap ${k === 'outline' || k === 'dxf' ? 'a flat face' : 'a plane or a flat face'}</b><button class="btn" data-tap="stop">Cancel</button>`; b.classList.add('show', 'ask'); b.style.left = b.style.top = ''; b.onclick = e => { if (e.target.closest('[data-tap]')) { endWant(); tapbar(null); } };
 }
 function endWant() { if (!want) return null; const k = want; want = null; needPlane = false; renderPartView(); return k; }
 function tapDo(k, t) {
   const at = tapAt, loc = at?.local, r = v => String(Math.round(v * 2) / 2);
   if (k === 'look') { if (t.plane) { const m = /^pl:/.test(t.plane) && activeOut?.planes?.find(q => q.id === t.plane.slice(3))?.m; V.look(m ? [m[2], m[6], m[10]] : { XY: [0, 0, 1], XZ: [0, -1, 0], YZ: [1, 0, 0] }[t.plane], m ? [m[3], m[7], m[11]] : [0, 0, 0]); } else V.look(t.hit.n, t.hit.at); drawDims(); return; }
   if (k === 'edit') { showTab('edit'); tapbar(null); if (narrow()) $('#props').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  if (k === 'dxf') { faceDXF(t.hit?.at || at.at); return; }
   if (k === 'sk' || k === 'sketchcut') { startSketch(t.plane ? t : { q: at.q }, k === 'sketchcut'); return; }
   if (k === 'plane') { const f = addFeature('plane', null, true); if (t.plane) { if (/^pl:/.test(t.plane)) f.p.on = { plane: t.plane.slice(3) }; else f.p.base = t.plane; } else f.p.on = { face: at.q }; tapbar(null); commit(); renderProps(); buildActive(); return; }
   if (k === 'fillet' || k === 'chamfer') { const f = addFeature(k, null, true); f.p.picks = [at.q]; if (P.units === 'in') f.p.r = '0.05'; tapbar(null); commit(); renderProps(); buildActive(); return; }
@@ -814,7 +815,7 @@ if (V) V.onPick = (hit, ev) => {
   closeDim();
   if (measOn) { if (hit && !hit.plane) measureTap(hit); return; }
   if (mode === 'part') {
-    if (want && hit?.plane) { if (want === 'outline') { toast('Tap a flat face of the solid'); return; } tapDo(endWant(), { plane: hit.plane, name: hit.name }); return; }
+    if (want && hit?.plane) { if (want === 'outline' || want === 'dxf') { toast('Tap a flat face of the solid'); return; } tapDo(endWant(), { plane: hit.plane, name: hit.name }); return; }
     if (hit?.plane) { if (pickFor) { pickHit(hit); return; } if (/^pl:/.test(hit.plane)) { sel = hit.plane.slice(3); renderTree(); renderProps(); } tapbar({ plane: hit.plane, name: hit.name }); return; }
     const f = fOf(sel), u = doc()?.units === 'in' ? 25.4 : 1, q = hit && [hit.point.x / u, hit.point.y / u, hit.point.z / u].map(v => +v.toFixed(4));
     if (pickFor) { pickHit(hit, q); return; }
@@ -1324,6 +1325,9 @@ async function printPlates() {
   } catch (er) { toast(er.message); }
 }
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+async function faceDXF(q) {
+  try { const r = await K.call({ kind: 'faceFlat', doc: part().doc, meshes: meshesFor(part().doc), q }), L = r.flat.loops, X = L.flatMap(e => e.t === 'circle' ? [[e.c[0] - e.d / 2, e.c[1] - e.d / 2]] : polyFlat(e.pts)), x0 = Math.min(...X.map(p => p[0])), y0 = Math.min(...X.map(p => p[1])), mv = L.map(e => e.t === 'circle' ? { ...e, c: [e.c[0] - x0, e.c[1] - y0] } : { ...e, pts: e.pts.map(p => [p[0] - x0, p[1] - y0, ...p.slice(2)]) }); saveFile(fileName(part().name) + ' face.dxf', new Blob([dxf([{ name: 'CUT', loops: mv }], P.units)], { type: 'application/dxf' }), toast); toast(`DXF saved in ${P.units === 'in' ? 'inches' : 'millimetres'}: ${L.length} outline${L.length > 1 ? 's' : ''}`); tapbar(null); } catch (er) { toast(er.message); }
+}
 async function saveStep(asm) {
   try {
     if ((asm ? leaves().map(i => P.parts.find(p => p.id === i.part)) : [part()]).some(p => p?.kind === 'mesh')) throw new Error('Imported meshes have no exact surfaces, so they cannot go into a STEP file');
@@ -1336,6 +1340,7 @@ $('#bExport').onclick = e => menu(e.currentTarget, [
   [`${part().name} → STEP (exact, for CAD and machine shops)`, () => saveStep(false)],
   [`${part().name} → STL`, async () => { try { saveFile(fileName(part().name) + '.stl', new Blob([stl([await partObj(part())])]), toast); } catch (er) { toast(er.message); } }],
   [`${part().name} → 3MF`, async () => { try { saveFile(fileName(part().name) + '.3mf', threeMF([await partObj(part())]), toast); } catch (er) { toast(er.message); } }],
+  ['Flat face → DXF (laser, waterjet, router)', () => { if (mode !== 'part') setMode('part'); askPlane('dxf', 'DXF'); }],
   null,
   ['Assembly → STEP (parts with names and colours)', () => saveStep(true)],
   ['Print plates → 3MF (parts laid flat, one plate per material)', printPlates],

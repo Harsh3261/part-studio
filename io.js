@@ -1,4 +1,5 @@
 // File formats: STL (read/write), 3MF, ZIP (store), DXF (read), downloads, base64.
+import { bulgeArc } from './curves.js';
 
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
@@ -78,6 +79,16 @@ export function readSTL(buf) { // -> Float32Array triangle soup
   while ((m = re.exec(txt))) v.push(+m[1], +m[2], +m[3]);
   if (!v.length || v.length % 9) throw new Error('Not a readable STL file');
   return new Float32Array(v);
+}
+
+// Outlines to DXF, R12 so that every cutter's software reads it: true lines, arcs and circles, no chains of short lines.
+// layers: [{ name, colour, loops: [{ t: 'circle', c, d } | { t: 'poly', pts: [[x, y, _, bend]], open }] }]. Sizes come in mm and go out in the unit asked for
+export function dxf(layers, unit = 'mm') {
+  const k = unit === 'in' ? 1 / 25.4 : 1, f = v => { const s = (v * k).toFixed(6).replace(/0+$/, '').replace(/\.$/, '.0'); return s === '-0.0' ? '0.0' : s; }, deg = v => { let a = v * 180 / Math.PI % 360; if (a < 0) a += 360; return a.toFixed(6); }, o = [], put = (...a) => { for (let i = 0; i < a.length; i += 2) o.push(String(a[i]), String(a[i + 1])); }, B = [Infinity, Infinity, -Infinity, -Infinity], see = (x, y) => { B[0] = Math.min(B[0], x); B[1] = Math.min(B[1], y); B[2] = Math.max(B[2], x); B[3] = Math.max(B[3], y); }, E = [];
+  for (const l of layers) for (const e of l.loops) { if (e.t === 'circle') { E.push([0, 'CIRCLE', 8, l.name, 10, f(e.c[0]), 20, f(e.c[1]), 30, '0.0', 40, f(e.d / 2)]); see(e.c[0] - e.d / 2, e.c[1] - e.d / 2); see(e.c[0] + e.d / 2, e.c[1] + e.d / 2); continue; }
+    e.pts.forEach((p, i) => { if (e.open && i === e.pts.length - 1) return; const q = e.pts[(i + 1) % e.pts.length], b = p[3] || 0; if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-7) return; see(p[0], p[1]); see(q[0], q[1]); if (Math.abs(b) < 1e-7) { E.push([0, 'LINE', 8, l.name, 10, f(p[0]), 20, f(p[1]), 30, '0.0', 11, f(q[0]), 21, f(q[1]), 31, '0.0']); return; } const a = bulgeArc(p, q, b), s = Math.atan2(p[1] - a.c[1], p[0] - a.c[0]), t = Math.atan2(q[1] - a.c[1], q[0] - a.c[0]); a.pts.forEach(v => see(v[0], v[1])); E.push([0, 'ARC', 8, l.name, 10, f(a.c[0]), 20, f(a.c[1]), 30, '0.0', 40, f(a.r), 50, deg(b > 0 ? s : t), 51, deg(b > 0 ? t : s)]); }); }
+  put(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$INSUNITS', 70, unit === 'in' ? 1 : 4, 9, '$MEASUREMENT', 70, unit === 'in' ? 0 : 1, 9, '$EXTMIN', 10, f(B[0]), 20, f(B[1]), 30, '0.0', 9, '$EXTMAX', 10, f(B[2]), 20, f(B[3]), 30, '0.0', 0, 'ENDSEC');
+  put(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LTYPE', 70, 1, 0, 'LTYPE', 2, 'CONTINUOUS', 70, 0, 3, 'Solid line', 72, 65, 73, 0, 40, '0.0', 0, 'ENDTAB', 0, 'TABLE', 2, 'LAYER', 70, layers.length); for (const l of layers) put(0, 'LAYER', 2, l.name, 70, 0, 62, l.colour || 7, 6, 'CONTINUOUS'); put(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES'); for (const e of E) put(...e); put(0, 'ENDSEC', 0, 'EOF'); return o.join('\r\n') + '\r\n';
 }
 
 // DXF -> closed loops (mm). Supports LINE, ARC, CIRCLE, LWPOLYLINE (with bulges), POLYLINE/VERTEX, ELLIPSE (full), SPLINE (control polygon).

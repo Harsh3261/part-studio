@@ -558,12 +558,12 @@ export class Exact {
   // edges of the solid that lie in a working plane, in that plane's own X and Y: drawn behind a sketch
   outlineOn(body, M, env) { const A = this.analyse(body, env.q), out = []; for (const e of A.edges) { const L = e.pts.map(p => ixf(M, p)); if (L.every(p => Math.abs(p[2]) < 1e-3)) out.push(L.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)])); } return out; }
   // outlines of the faces lying in a working plane as exact lines, arcs and circles, ready to copy into a sketch
-  loopsOn(body, M) {
+  loopsOn(body, M, only) {
     const K = this.K, n = [M[2], M[6], M[10]], o = [M[3], M[7], M[11]], out = [], r = p => p.map(v => +v.toFixed(6));
-    for (const F of K.getSubShapes(body, 'face')) {
+    for (const F of only ? [only] : K.getSubShapes(body, 'face')) {
       const D = K.surfaceData(F); if (D.kind !== 'plane' || Math.abs(Math.abs(dot(V3a(D.normal), n)) - 1) > 1e-7 || Math.abs(dot(sub(V3a(D.location), o), n)) > 1e-5) continue;
       for (const w of K.getSubShapes(F, 'wire')) {
-        const S = K.getSubShapes(w, 'edge').map(e => { const c = K.curveData(e), at = t => ixf(M, V3a(K.curvePointAtParam(e, t))).slice(0, 2), L = K.wireframe(e, { deflection: 0.02 }), P = []; for (let i = 0; i < L.points.length; i += 3) P.push(ixf(M, [L.points[i], L.points[i + 1], L.points[i + 2]]).slice(0, 2)); return { c, a: P[0], b: P[P.length - 1], m: at((c.first + c.last) / 2), P, cen: c.kind === 'circle' ? ixf(M, V3a(c.center)).slice(0, 2) : null }; });
+        const S = K.getSubShapes(w, 'edge').map(e => { const c = K.curveData(e), at = t => ixf(M, V3a(K.curvePointAtParam(e, t))).slice(0, 2), L = K.wireframe(e, { deflection: only ? 0.002 : 0.02 }), P = []; for (let i = 0; i < L.points.length; i += 3) P.push(ixf(M, [L.points[i], L.points[i + 1], L.points[i + 2]]).slice(0, 2)); return { c, a: P[0], b: P[P.length - 1], m: at((c.first + c.last) / 2), P, cen: c.kind === 'circle' ? ixf(M, V3a(c.center)).slice(0, 2) : null }; });
         if (S.length === 1 && S[0].c.kind === 'circle') { out.push({ t: 'circle', c: r(S[0].cen), d: +(2 * S[0].c.radius).toFixed(6) }); continue; }
         const pts = []; let cur = null; const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-4, todo = S.slice(); let s = todo.shift(); if (todo.length && !todo.some(q => near(q.a, s.b) || near(q.b, s.b))) s = { ...s, a: s.b, b: s.a, P: s.P.slice().reverse() };
         while (s) { if (s.c.kind === 'line') pts.push([...r(s.a), 0]); else if (s.c.kind === 'circle') pts.push([...r(s.a), 0, bulgeThrough(s.a, s.m, s.b)]); else s.P.slice(0, -1).forEach(q => pts.push([...r(q), 0])); cur = s.b; const i = todo.findIndex(q => near(q.a, cur) || near(q.b, cur)); if (i < 0) break; const [t] = todo.splice(i, 1); s = near(t.a, cur) ? t : { ...t, a: t.b, b: t.a, P: t.P.slice().reverse() }; }
@@ -571,6 +571,13 @@ export class Exact {
       }
     }
     return out;
+  }
+  // one flat face as outlines in mm, seen from outside the part, its longest straight side level and its corner at zero: for cutting
+  faceFlat(doc, meshes, q, fits) { return this.holding(() => this._faceFlat(doc, meshes, q, fits)); }
+  _faceFlat(doc, meshes, q, fits) {
+    const K = this.K, body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) return null; const { list, A } = this.faceList(body, { q: [0.04, 0.2] }); let g = null, d = Infinity; for (const c of list) { const x = c.dist(q); if (x < d) { d = x; g = c; } } if (!g?.n) { this.free(mark); throw new Error('That face is not flat'); }
+    const n = g.n[0], E = A.edges.filter(c => c.line && (c.f[0] === g.i || c.f[1] === g.i)).sort((a, b) => b.len - a.len)[0]; let x = E ? E.d : this.frameFrom(n, g.mid).filter((_, i) => i % 4 === 0).slice(0, 3); x = norm(sub(x, mul(n, dot(x, n)))); if (x[0] < -1e-9 || (Math.abs(x[0]) < 1e-9 && (x[1] < -1e-9 || (Math.abs(x[1]) < 1e-9 && x[2] < 0)))) x = mul(x, -1); const y = cross(n, x), o = g.mid, M = [x[0], y[0], n[0], o[0], x[1], y[1], n[1], o[1], x[2], y[2], n[2], o[2]];
+    const L = this.loopsOn(body, M, K.getSubShapes(body, 'face')[g.i]), area = K.getSurfaceArea(K.getSubShapes(body, 'face')[g.i]); this.free(mark); if (!L.length) throw new Error('This face has no outline to write'); return { loops: L, area };
   }
   // what was tapped: the face or edge, and the feature that made it
   probe(doc, opts, q, tol) { return this.holding(() => this._probe(doc, opts, q, tol)); }

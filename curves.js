@@ -60,3 +60,37 @@ export function closeLoops(E) {
   } return L;
 }
 export const polyFlat = pts0 => { const pts = expandFillets(pts0); return pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; }); };
+
+const flatPts = pts => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
+// parallel copy at distance d (outward when positive)
+export function offsetEnt(e, d) {
+  if (e.t === 'circle') { if (e.d + 2 * d <= 0) return null; return { ...e, c: [...e.c], d: +(e.d + 2 * d).toFixed(6) }; } const n = e.pts.length; let A = 0; flatPts(e.pts).forEach((p, i, F) => { const q = F[(i + 1) % F.length]; A += p[0] * q[1] - q[0] * p[1]; }); const o = A > 0 ? d : -d;
+  const G = e.pts.map((p, i) => { const q = e.pts[(i + 1) % n]; if (Math.abs(p[3] || 0) > 1e-6) { const a = bulgeArc(p, q, p[3]); return { arc: a, r: a.r + (p[3] > 0 ? o : -o) }; } const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; return { u, p: [p[0] + u[1] * o, p[1] - u[0] * o] }; }); if (G.some(g => g.arc && g.r <= 1e-6)) return null;
+  const P = e.pts.map((p, i) => { const a = G[(i - 1 + n) % n], b = G[i]; if (a.u && b.u) { const x = a.u[0] * b.u[1] - a.u[1] * b.u[0]; if (Math.abs(x) < 1e-9) return [b.p[0], b.p[1]]; const t = ((b.p[0] - a.p[0]) * b.u[1] - (b.p[1] - a.p[1]) * b.u[0]) / x; return [a.p[0] + a.u[0] * t, a.p[1] + a.u[1] * t]; }
+    const end = g => g.arc ? [g.arc.c[0] + (p[0] - g.arc.c[0]) * g.r / g.arc.r, g.arc.c[1] + (p[1] - g.arc.c[1]) * g.r / g.arc.r] : [p[0] + g.u[1] * o, p[1] - g.u[0] * o], x = end(a), y = end(b); return Math.hypot(x[0] - y[0], x[1] - y[1]) < 1e-4 ? x : null; }); if (P.some(p => !p)) return null;
+  for (let i = 0; i < n; i++) if (G[i].u && (P[(i + 1) % n][0] - P[i][0]) * G[i].u[0] + (P[(i + 1) % n][1] - P[i][1]) * G[i].u[1] <= 1e-9) return null;
+  return { ...e, pts: P.map((q, i) => [+q[0].toFixed(6), +q[1].toFixed(6), e.pts[i][2] > 0 ? Math.max(0, +(e.pts[i][2] + (((G[(i - 1 + n) % n].u?.[0] ?? 0) * (G[i].u?.[1] ?? 0) - (G[(i - 1 + n) % n].u?.[1] ?? 0) * (G[i].u?.[0] ?? 0)) * o > 0 ? Math.abs(d) : -Math.abs(d))).toFixed(6)) : 0, ...(e.pts[i][3] ? [e.pts[i][3]] : [])]) };
+}
+
+// ---- outlines copied from a face stay linked to it: each copy remembers which outline it came from
+const box2 = e => { const P = e.pts ? flatPts(e.pts) : [[e.c[0] - e.d / 2, e.c[1] - e.d / 2], [e.c[0] + e.d / 2, e.c[1] + e.d / 2]]; return [[0, 1].map(i => Math.min(...P.map(p => p[i]))), [0, 1].map(i => Math.max(...P.map(p => p[i])))]; };
+const all2 = L => { const B = L.map(box2); return [[0, 1].map(i => Math.min(...B.map(b => b[0][i]))), [0, 1].map(i => Math.max(...B.map(b => b[1][i])))]; };
+const inside = (b, B) => b[0][0] > B[0][0] - 1e-6 && b[0][1] > B[0][1] - 1e-6 && b[1][0] < B[1][0] + 1e-6 && b[1][1] < B[1][1] + 1e-6;
+const depth = (l, L) => { const b = box2(l); return L.filter(q => q !== l && inside(b, box2(q))).length; };
+const geo = e => JSON.parse(JSON.stringify(e.pts ? { t: e.t, pts: e.pts } : { t: e.t, c: e.c, d: e.d }));
+export const linkTo = (loop, L, off = 0) => { const e = off ? offsetEnt(geo(loop), off) : geo(loop); return e && { ...e, link: { eb: box2(loop), bb: all2(L), dep: depth(loop, L), off, g: geo(e) } }; };
+// still exactly as it was copied? Once edited by hand it stands on its own
+export const isLinked = e => { const g = e.link?.g; if (!g || g.t !== e.t) return false; const eq = (a, b) => Math.abs((a || 0) - (b || 0)) < 2e-5; return e.pts ? g.pts?.length === e.pts.length && e.pts.every((p, i) => [0, 1, 2, 3].every(k => eq(p[k], g.pts[i][k]))) : eq(e.c[0], g.c[0]) && eq(e.c[1], g.c[1]) && eq(e.d, g.d); };
+export function relink(ents, L) {
+  return ents.map(e => {
+    if (!e.link) return e; if (!isLinked(e)) { const { link, ...r } = e; return r; }
+    if (!L.length) throw new Error('The outline this sketch copies is gone. Open the sketch and convert it again');
+    const k = e.link, B = all2(L), sz = [0, 1].map(i => B[1][i] - B[0][i]), s0 = [0, 1].map(i => k.bb[1][i] - k.bb[0][i] || 1);
+    const off = (i, x, o) => Math.min(Math.abs(x - o), Math.abs(x - B[0][i] - (o - k.bb[0][i])), Math.abs(B[1][i] - x - (k.bb[1][i] - o)), Math.abs(x - (B[0][i] + (o - k.bb[0][i]) / s0[i] * sz[i])));
+    const C = L.filter(l => depth(l, L) === k.dep).map(l => { const b = box2(l); return { l, s: [0, 1].reduce((s, i) => s + off(i, b[0][i], k.eb[0][i]) + off(i, b[1][i], k.eb[1][i]), 0) }; }).sort((a, b) => a.s - b.s);
+    if (!C.length || (C.length > 1 && (C[0].s > 0.05 * Math.hypot(...sz) || C[1].s - C[0].s < 1e-7))) throw new Error('The outline this sketch copies has changed too much to follow. Open the sketch and convert it again');
+    const r = linkTo(C[0].l, L, k.off); if (!r) throw new Error('The copied outline cannot be offset by that much any more'); return r;
+  });
+}
+// while solving, linked outlines are held still
+export const holdLinks = (ents, cons) => [...cons, ...ents.flatMap((e, i) => !isLinked(e) ? [] : e.pts ? e.pts.map((p, k) => ({ t: 'fix', a: { e: i, k: 'pt', i: k }, x: p[0], y: p[1], auto: 1 })) : [{ t: 'fix', a: { e: i, k: 'ctr' }, x: e.c[0], y: e.c[1], auto: 1 }, { t: 'dia', a: { e: i, k: 'circ' }, v: String(e.d), auto: 1 }])];

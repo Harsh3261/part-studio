@@ -62,8 +62,8 @@ export const DEFS = {
       ['cbd', 'Counterbore Ø', 'e', null, p => p.kind === 'cbore' && p.std === 'custom'], ['cbh', 'Counterbore depth', 'e', null, p => p.kind === 'cbore', 'Blank = head height'],
       ['csd', 'Countersink Ø', 'e', null, p => p.kind === 'csink' && p.std === 'custom']],
     note: 'The hole starts at the position point and goes down (−Z). Rotate it to drill sideways. Clearance sizes are ISO 273 medium; counterbores fit ISO 4762 heads + 1 mm; countersinks fit ISO 10642 heads.' },
-  thread: { label: 'Thread', g: 'Features', solid: true, threadOps: true, def: { size: 'M8', d: '8', pitch: '', len: '12', hand: 'right', clr: '0.15' },
-    fields: [['size', 'Size', 's', threadOpts], ['d', 'Major Ø', 'e', null, p => p.size === 'custom'], ['pitch', 'Pitch', 'e', null, null, 'Blank = standard coarse pitch. In inch parts: 1/20 for 20 TPI'],
+  thread: { label: 'Thread', g: 'Features', solid: true, threadOps: true, def: { size: 'M8', form: 'v', d: '8', pitch: '', len: '12', hand: 'right', clr: '0.15' },
+    fields: [['size', 'Size', 's', threadOpts], ['form', 'Shape', 's', [['v', 'Standard 60° V'], ['trap', 'Trapezoidal 45°, for printed screws']]], ['d', 'Major Ø', 'e', null, p => p.size === 'custom'], ['pitch', 'Pitch', 'e', null, null, 'Blank = standard coarse pitch. In inch parts: 1/20 for 20 TPI'],
       ['len', 'Length'], ['hand', 'Hand', 's', [['right', 'Right-hand'], ['left', 'Left-hand']]], ['clr', 'Radial clearance', 'e', null, (p, f) => f.op === 'cut', 'Internal threads only']],
     note: 'Helical ISO 68-1 style profile, made for printing — not gauge-accurate. Starts at the position point and runs up (+Z). External threads are chamfered at both ends. Below about M5 printed threads are weak; print large threads with 0.12–0.16 mm layers.' },
   rib: { label: 'Rib', g: 'Features', def: { t: '3', x1: '-10', y1: '0', x2: '10', y2: '0', walls: false, z: '10' }, place: 'full', fields: [['t', 'Thickness'], ['x1', 'Start X'], ['y1', 'Start Y'], ['x2', 'End X'], ['y2', 'End Y'], ['walls', 'Extend to walls', 'c']],
@@ -84,9 +84,9 @@ export const DEFS = {
     fields: [['axis', 'Plane normal', 's', [['X', 'X'], ['Y', 'Y'], ['Z', 'Z']]], ['off', 'Offset'], ['keep', 'Keep', 's', [['below', 'Below / behind'], ['above', 'Above / in front']]]],
     note: 'Cuts the solid with a flat plane — handy for splitting tall parts or test-printing a section.' },
   lpattern: { label: 'Linear pattern', g: 'Patterns', def: { ref: '', n: '3', dx: '10', dy: '0', dz: '0', n2: '1', ex: '0', ey: '10' },
-    fields: [['ref', 'Feature to repeat', 'r'], ['n', 'Count (dir. 1)'], ['dx', 'Spacing X'], ['dy', 'Spacing Y'], ['dz', 'Spacing Z'], ['n2', 'Count (dir. 2)'], ['ex', 'Dir. 2 spacing X'], ['ey', 'Dir. 2 spacing Y']] },
+    fields: [['ref', 'Feature to repeat', 'r'], ['n', 'Count (dir. 1)'], ['dx', 'Spacing X'], ['dy', 'Spacing Y'], ['dz', 'Spacing Z'], ['n2', 'Count (dir. 2)'], ['ex', 'Dir. 2 spacing X'], ['ey', 'Dir. 2 spacing Y'], ['skip', 'Skip copies', 't', null, null, 'e.g. 3, 5. The original is 1; the second direction counts first']] },
   cpattern: { label: 'Circular pattern', g: 'Patterns', def: { ref: '', n: '6', angle: '360', axis: 'Z', cx: '0', cy: '0' },
-    fields: [['ref', 'Feature to repeat', 'r'], ['n', 'Count'], ['angle', 'Total angle °'], ['axis', 'Around', 's', [['Z', 'Z axis'], ['X', 'X axis'], ['Y', 'Y axis']]], ['cx', 'Axis position 1'], ['cy', 'Axis position 2']], note: 'Axis position is X, Y for the Z axis; Y, Z for the X axis; X, Z for the Y axis.' },
+    fields: [['ref', 'Feature to repeat', 'r'], ['n', 'Count'], ['angle', 'Total angle °'], ['axis', 'Around', 's', [['Z', 'Z axis'], ['X', 'X axis'], ['Y', 'Y axis']]], ['cx', 'Axis position 1'], ['cy', 'Axis position 2'], ['skip', 'Skip copies', 't', null, null, 'e.g. 3, 5. The original is 1']], note: 'Axis position is X, Y for the Z axis; Y, Z for the X axis; X, Z for the Y axis.' },
   mirror: { label: 'Mirror', g: 'Patterns', def: { ref: 'body', plane: 'YZ', off: '0' },
     fields: [['ref', 'Mirror', 'r', 'body'], ['plane', 'Mirror plane', 's', [['YZ', 'YZ (flip X)'], ['XZ', 'XZ (flip Y)'], ['XY', 'XY (flip Z)']], null, null, 'planes'], ['off', 'Plane offset']] },
   scale: { label: 'Scale', g: 'Other', def: { sx: '100', sy: '', sz: '' }, fields: [['sx', 'Scale X %'], ['sy', 'Scale Y %', 'e', null, null, 'Blank = same as X'], ['sz', 'Scale Z %', 'e', null, null, 'Blank = same as X']],
@@ -142,6 +142,7 @@ export const ICONS = {
   sketchV: 'M4 20l1-4L16 5l3 3L8 19z M14 7l3 3 M12 20h8',
   origin: 'M12 12V4 M12 12l7 4 M12 12l-7 4 M10.8 5.2L12 4l1.2 1.2',
   faceM: 'M3 5h7v14H3z M14 5h7v14h-7z M10 12h4', axisM: 'M12 2v20 M12 6a6 3 0 1 0 0 6a6 3 0 1 0 0-6 M12 14a4 2 0 1 0 0 4a4 2 0 1 0 0-4', parM: 'M6 20L12 4 M12 20l6-16', angM: 'M4 19h16 M4 19L16 6 M10 19a8 8 0 0 0-2-5',
+  eye: 'M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6', eyeOff: 'M4 4l16 16 M9 5.6c1-.4 2-.6 3-.6 4 0 7 2 10 7-1 1.700-2 3-3.200 4 M6 7.500c-1.500 1.100-2.800 2.600-4 4.500 3 5 6 7 10 7 1.700 0 3.200-.4 4.600-1.100', glassV: 'M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8 M4 16l8-4 8 4 M12 4v8', soloV: 'M8 10l4-2 4 2v4l-4 2-4-2z M3 7V3h4 M17 3h4v4 M21 17v4h-4 M7 21H3v-4', widthM: 'M4 4v16 M20 4v16 M9 8h6v8H9z M4 12h5 M15 12h5', lockM: 'M6 11h12v9H6z M8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   clash: 'M4 4h10v10H4z M10 10h10v10H10z', insertC: 'M4 8l6-3 6 3v7l-6 3-6-3z M18 14v7 M14.5 17.5h7', dimV: 'M4 6v12 M20 6v12 M4 12h16 M7 9.5L4 12l3 2.5 M17 9.5l3 2.5-3 2.5', detailV: 'M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12 M14.5 14.5L20 20 M7.5 10h5', frameV: 'M3 8h18v8H3z M9 8v8 M16 8v8 M6 10v4 M4.5 12h3', datumV: 'M7 4h10v8H7z M12 12v5 M9 20l3-3 3 3z', pdfV: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5'
 };
 export const icon = (t, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${(ICONS[t] || ICONS.part).split("|").map((d, i, a) => `<path d="${d}"${a.length > 1 && !i ? ' fill="currentColor" fill-opacity=".45"' : ""}/>`).join("")}</svg>`;

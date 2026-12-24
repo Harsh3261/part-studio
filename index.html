@@ -177,6 +177,7 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
  .tools{flex-wrap:nowrap!important;overflow-x:auto;right:0!important;padding-right:10px}.tools .btn{flex:none;height:46px}.modebar .seg button{min-width:0;padding:0 7px;font-size:13.5px;flex:none}.modebar .seg{flex:none}.modebar select{min-width:56px!important;padding:0 4px!important}.modebar #bNewPart{font-size:0;padding:0;width:36px;flex:none}.modebar #bNewPart::before{content:'+';font-size:20px}.modebar select{flex:1;min-width:64px;max-width:none}.modebar{gap:6px}.modebar .btn{padding:0 9px}.tree li.ref{min-height:40px}#mSketch .hd{flex-wrap:wrap}#mSketch .hd h3{flex:1 0 100%}#mSketch .hd .btn,#mSketch .hd .seg button,#skTools button{height:44px}#mSketch .hd .seg{flex:1}
 }
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.tapp{pointer-events:auto;color:var(--acc);font:inherit;font-size:12.5px;cursor:pointer;min-height:30px}.eye{width:36px;height:36px;margin-left:-6px}.eye svg{width:19px;height:19px}.comp li.dim .nm,.comp li.dim .swatch{opacity:.45}.acts{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
@@ -197,7 +198,7 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
   <section id="view" aria-label="3D model view">
     <div class="tools">
       <button class="btn" data-v="iso">Iso</button><button class="btn" data-v="top">Top</button><button class="btn" data-v="front">Front</button><button class="btn" data-v="right">Right</button><button class="btn" data-v="fit">Fit</button>
-      <button class="btn" id="tSec">Section</button><button class="btn" id="tMeas">Measure</button><button class="btn" id="tOver">Overhangs</button><button class="btn on" id="tEdge">Edges</button><button class="btn" id="tMove">Move parts</button><button class="btn" id="tPlanes">Planes</button><button class="btn" id="tBed">Print bed</button>
+      <button class="btn" id="tSec">Section</button><button class="btn" id="tMeas">Measure</button><button class="btn" id="tOver">Overhangs</button><button class="btn on" id="tEdge">Edges</button><button class="btn" id="tXray">See-through</button><button class="btn" id="tMove">Move parts</button><button class="btn" id="tPlanes">Planes</button><button class="btn" id="tBed">Print bed</button>
     </div>
     <div class="secbar" id="secbar">
       <div class="seg" id="secAx"><button data-a="X">X</button><button data-a="Y">Y</button><button data-a="Z" class="on">Z</button></div>
@@ -208,7 +209,7 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
     <div class="measure" id="measBox"></div>
     <svg id="dimSvg" aria-hidden="true"></svg><div id="dimLay"></div>
     <div class="tapbar" id="tapbar"></div>
-    <div class="status"><span class="pill" id="stBuild">Loading kernel…</span><span class="pill" id="stDims"></span></div>
+    <div class="status"><span class="pill" id="stBuild">Loading kernel…</span><span class="pill" id="stDims"></span><button class="pill tapp" id="stUnit" aria-label="Units">mm</button><button class="pill tapp" id="stHid" style="display:none"></button></div>
     <div id="sheetWrap"></div><div id="bomWrap"></div>
   </section>
   <nav class="tabs" id="tabs"></nav>
@@ -224,8 +225,8 @@ table.bom input[type=color]{padding:2px;width:44px;min-width:44px}
         <p class="note">Use a name in any number field, e.g. <span class="mono">w/2 + 3</span>. Functions: sin, cos, tan (degrees), sqrt, min, max, round, pi, inch.</p>
       </div>
       <div class="sec"><h2>Units and printing</h2>
-        <div class="f"><label for="sUnits">Display units</label><select id="sUnits"><option value="mm">Millimetres</option><option value="in">Inches</option></select><div class="hint">Readouts, measure, assembly positions, drawings and BOM. New parts use these units.</div></div>
-        <div class="f"><label for="sPU">This part's units</label><select id="sPU"><option value="mm">Millimetres</option><option value="in">Inches</option></select><div class="hint">What the numbers in this part's features mean. Changing it rescales the part 25.4×.</div></div>
+        <div class="f"><label for="sUnits">Units</label><select id="sUnits"><option value="mm">Millimetres</option><option value="in">Inches</option></select><div class="hint">Changes the whole project. Real sizes stay the same. In any box you can also type 1in, 3/4", 2.5cm or 10mm + 1/8in.</div></div>
+        <div class="f"><label for="sPU">This part's units</label><select id="sPU"><option value="mm">Millimetres</option><option value="in">Inches</option></select><div class="hint">Use this only if one part should differ from the rest. Its real size stays the same.</div></div>
         <div class="f"><label for="sPrinter">Printer</label><select id="sPrinter"><option>Bambu Lab A1 mini</option><option>Bambu Lab A1</option><option>Bambu Lab P1S / P1P / X1</option><option>Prusa MINI+</option><option>Prusa MK4 / MK4S</option><option>Creality Ender-3 V2</option><option value="custom">Custom…</option></select></div>
         <div class="f"><label for="sBed">Build volume (mm)</label><input id="sBed" class="ex" placeholder="X × Y × Z"><div class="hint">Used for the plate in the 3D view and the print check.</div></div>
         <div class="f"><label for="sComp">Hole compensation</label><input id="sComp" class="ex" inputmode="decimal"><div class="hint">mm added to every hole and thread cut. Printed holes usually come out small; 0.1 to 0.2 is common. Test-print to find yours.</div></div>

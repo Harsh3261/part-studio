@@ -1,5 +1,6 @@
 // Exact geometry engine: turns a feature document into a boundary-representation solid with OpenCascade.
 // Same inputs and outputs as kernel.js (the mesh engine), plus exact edge lines, picked-edge references and STEP.
+import { relink, holdLinks } from './curves.js';
 import { evalExpr, resolveVars, SCREWS, COARSE, UNC, TAP, sketchLoops } from './kernel.js';
 import { solveSketch, CONS } from './solver.js';
 import { GLYPHS } from './glyphs.js';
@@ -70,7 +71,7 @@ export function profileLoops(sk, ev, isRevolve) {
     let ents = sk.ents || [];
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim) ev(c.v, 'Sketch dimension');
-      const s = solveSketch(sk.ents, sk.cons, x => ev(x, 'Sketch dimension'), { dof: false });
+      const s = solveSketch(sk.ents, holdLinks(sk.ents, sk.cons), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!s.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = s.ents;
     }
     ev.ents = ents;
@@ -277,10 +278,10 @@ export class Exact {
     const K = this.K, p = f.p, size = p.size || 'M6', un = UNC[size];
     const D = size === 'custom' ? ev(p.d, 'Major Ø') : un ? un[0] * ku : parseFloat(size.slice(1)) * ku, P = size === 'custom' || !blank(p.pitch) ? ev(p.pitch, 'Pitch') : (un ? un[1] : COARSE[size]) * ku, L = ev(p.len, 'Length');
     if (!(D > 0 && P > 0 && L > 0)) throw new Error('Size, pitch and length must be above 0'); if (P > D / 3) throw new Error('Pitch is too coarse for this diameter'); if (L / P > 120) throw new Error('This thread has more than 120 turns; shorten it');
-    const cut = f.op === 'cut', rM = D / 2 + (cut ? (blank(p.clr) ? 0.15 * ku : ev(p.clr)) : 0), rm = rM - 5 / 8 * 0.8660254 * P;
+    const cut = f.op === 'cut', rM = D / 2 + (cut ? (blank(p.clr) ? 0.15 * ku : ev(p.clr)) : 0), trap = p.form === 'trap', H = trap ? 0.3 * P : 5 / 8 * 0.8660254 * P, rm = rM - H;
     if (p.simple) { const c = Math.min(rM - rm, L / 2.5); return [cut ? this.cyl(rm, L + 0.02 * ku, -0.01 * ku) : p.chamfer === false ? this.cyl(rM, L) : this.turned([[0, 0], [rM - c, 0], [rM, c], [rM, L - c], [rM - c, L], [0, L]])]; }
     // Built as short identical lengths stacked on shared flat ends: much faster than cutting one long helix.
-    const seg = l => this.shift(this.cyl(rM, l), K.threadGroove(O, ZD, { pitch: P, length: l, coverRadius: rM, rootRadius: rm, coverHalfWidth: 7 * P / 16, rootHalfWidth: P / 8 }));
+    const seg = l => this.shift(this.cyl(rM, l), K.threadGroove(O, ZD, { pitch: P, length: l, coverRadius: rM, rootRadius: rm, coverHalfWidth: trap ? P / 4 + H / 2 : 7 * P / 16, rootHalfWidth: trap ? P / 4 - H / 2 : P / 8 }));
     const m = 4 * P, n = Math.max(0, Math.ceil(L / m - 1e-9) - 1); let rest = L - n * m, full = n, extra = 0; if (n && rest < P) { full = n - 1; extra = rest + m; rest = extra; }
     const one = s => { const q = this.solids(s); if (q.length !== 1) throw new Error('Thread could not be built at this size'); return q[0]; };
     const mid = full ? one(seg(m)) : null, last = one(seg(rest)), top = L - rest; let parts = Array.from({ length: full }, (_, i) => i ? K.translate(mid, 0, 0, i * m) : mid); parts.push(top ? K.translate(last, 0, 0, top) : last);
@@ -402,7 +403,7 @@ export class Exact {
     }
   }
   copies(f, ref, ev, env) {
-    const K = this.K, p = f.p, out = [], each = m => out.push(...ref.map(s => K.transform(s, m)));
+    const K = this.K, p = f.p, out = [], drop = new Set(String(p.skip || '').split(/[ ,;]+/).filter(Boolean).map(Number)); let at = 1; const each = m => { if (!drop.has(++at)) out.push(...ref.map(s => K.transform(s, m))); };
     if (f.type === 'lpattern') {
       const n = Math.round(ev(p.n, 'Count')), n2 = blank(p.n2) ? 1 : Math.round(ev(p.n2)); if (!(n >= 1 && n2 >= 1 && n * n2 <= 400)) throw new Error('Count must be 1 or more (400 copies max)');
       const [dx, dy, dz, ex, ey] = ['dx', 'dy', 'dz', 'ex', 'ey'].map(k => ev(p[k] || 0)); for (let a = 0; a < n; a++) for (let b = 0; b < n2; b++) if (a || b) each([1, 0, 0, a * dx + b * ex, 0, 1, 0, a * dy + b * ey, 0, 0, 1, a * dz]);
@@ -419,7 +420,7 @@ export class Exact {
 
   build(doc, opts = {}) {
     const K = this.K, u = doc.units === 'in' ? 25.4 : 1, q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; this.trail = [];
-    const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
+    const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
     const errors = {}, timing = {}, tools = {}, refs = {}; let body = null, ghost = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
     const stop = opts.rollback ?? doc.features.length, ev = (x, l) => { try { return evalExpr(x, scope); } catch (e) { throw new Error((l ? l + ': ' : '') + e.message); } };
     for (let i = 0; i < doc.features.length && i < stop; i++) {
@@ -455,7 +456,7 @@ export class Exact {
               if (p.end === 'to') { if (!p.to) throw new Error('Tap the face to extrude to'); const r = this.oneFace(body, p.to, env, 'The face to extrude to no longer matches the model after a change. Pick it again'); env.to = r.ref; const n = r.g.n[0], o = [c.frame[3], c.frame[7], c.frame[11]], d = mul([c.frame[2], c.frame[6], c.frame[10]], p.flip ? -1 : 1), k = dot(n, d); if (Math.abs(k) < 1e-6) throw new Error('That face runs along the extrude direction, so it can never be reached'); if (dot(n, sub(r.g.mid, o)) / k <= 1e-9) throw new Error('That face is behind the sketch. Turn Reverse direction on or off'); half = { p: r.g.mid, n: mul(n, -Math.sign(k)) }; }
             }
             env.far = f.type === 'hole' && body != null ? this.reach(body, c.frame) : 0;
-            const T = this.tool(f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); if (half) L = L.flatMap(s => this.solids(K.common(s, K.halfSpace(v3(...half.p), v3(...half.n))))); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!(K.getVolume(s) > 0)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; apply(f.op, L); }
+            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame)) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); if (half) L = L.flatMap(s => this.solids(K.common(s, K.halfSpace(v3(...half.p), v3(...half.n))))); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!(K.getVolume(s) > 0)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; apply(f.op, L); }
         } catch (e) { if (/out of memory|memory access|unreachable/i.test(e.message)) throw e; c.err = nice(e); c.body = body; }
         if (env.on || env.to) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, to: env.to }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }
         this.cache.set(key, c);

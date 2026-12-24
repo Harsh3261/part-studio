@@ -1,6 +1,7 @@
 // Part Studio geometry kernel: turns a feature document into a solid using Manifold.
 // Runs in a Web Worker (worker.js) or on the main thread as a fallback.
 
+import { unitize, hasUnit } from './units.js';
 const MATHS = {
   pi: Math.PI, PI: Math.PI, sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180),
   tan: d => Math.tan(d * Math.PI / 180), sqrt: Math.sqrt, abs: Math.abs, min: Math.min, max: Math.max,
@@ -14,6 +15,7 @@ export function evalExpr(src, scope) {
   const s = String(src ?? '').trim();
   if (s === '') return NaN;
   if (/^-?\d*\.?\d+(e-?\d+)?$/i.test(s)) return parseFloat(s);
+  if (hasUnit(s)) return evalExpr(unitize(s, scope.$unit), scope);
   if (!SAFE.test(s)) throw new Error(`"${s}" has characters that are not allowed`);
   const names = Object.keys(scope);
   const key = names.join(',') + '|' + s;
@@ -28,9 +30,9 @@ export function evalExpr(src, scope) {
   return v;
 }
 
-export function resolveVars(vars, fits) {
-  const scope = { ...MATHS }, values = {}, errors = {};
-  for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c; }
+export function resolveVars(vars, fits, units) {
+  const scope = { ...MATHS }, values = {}, errors = {}; Object.defineProperty(scope, '$unit', { value: units === 'in' ? 'in' : 'mm' });
+  for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = units === 'in' ? c / 25.4 : c; }
   for (const v of [...(fits?.shared || []), ...(vars || [])]) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
@@ -268,6 +270,7 @@ function toolFor(W, f, ev, env) {
       return m;
     }
     case 'thread': {
+      if (f.p.form === 'trap') throw new Error('Trapezoidal threads need the exact engine');
       const size = p.size || 'M6'; const ku = 1 / env.u;
       const un = UNC[size];
       const D = size === 'custom' ? ev(p.d, 'Major Ø') : un ? un[0] * ku : parseFloat(size.slice(1)) * ku;
@@ -399,7 +402,7 @@ export function build(W, doc, opts = {}) {
   const Q = { draft: [12, 1.5], normal: [6, 0.6], fine: [3, 0.3] }[q] || [6, 0.6];
   const u = doc.units === 'in' ? 25.4 : 1;
   W.setMinCircularAngle(Q[0]); W.setMinCircularEdgeLength(Q[1] / u);
-  const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits);
+  const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units);
   const env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {} };
   const tools = {}; const errors = {}; const timing = {};
   let body = null; let ghost = null;

@@ -1,6 +1,6 @@
 // 2D sketcher: polylines with per-corner fillets, rectangles, circles; drag, snap, dimension by typing, trace an image.
 import { sketchLoops } from './kernel.js';
-import { bulgeArc, bulgeThrough, splineSample, trimPieces, pruneLoose, closeLoops } from './curves.js';
+import { bulgeArc, bulgeThrough, splineSample, trimPieces, pruneLoose, closeLoops, offsetEnt, linkTo, isLinked, holdLinks } from './curves.js';
 import { solveSketch, CONS, remapCons, valid } from './solver.js';
 
 const $ = s => document.querySelector(s);
@@ -19,7 +19,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   let tool = 'select', snap = 1, sel = null, draft = null, hover = null;
   let cons = clone(sk.cons || []), picks = [], stat = { dof: null, ok: true };
   const evx = v => { try { return ev ? ev(v) : parseFloat(v); } catch (e) { return NaN; } };
-  const solve = drag => { if (!cons.length) { stat = { dof: null, ok: true }; return; } const r = solveSketch(ents, cons, evx, drag ? { drag } : {}); ents = r.ents.map((e, k) => e.pts ? { ...e, pts: e.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), ...p.slice(2)]) } : { ...e, c: [+e.c[0].toFixed(6), +e.c[1].toFixed(6)], d: +e.d.toFixed(6) }); stat = { dof: r.dof, ok: r.ok }; };
+  const solve = drag => { if (!cons.length) { stat = { dof: null, ok: true }; return; } const r = solveSketch(ents, holdLinks(ents, cons), evx, drag ? { drag } : {}); ents = r.ents.map((e, k) => e.pts ? { ...e, pts: e.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), ...p.slice(2)]) } : { ...e, c: [+e.c[0].toFixed(6), +e.c[1].toFixed(6)], d: +e.d.toFixed(6) }); stat = { dof: r.dof, ok: r.ok }; };
   const V = { s: 4, ox: 0, oy: 0 }; // px per mm, origin in px
   let img = null, imgW = parseFloat($('#skImgW').value) || 100, imgO = 0.5;
   const ctx = cv.getContext('2d');
@@ -27,7 +27,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
 
   // ----- tools bar -----
   const bar = $('#skTools');
-  const TOOLS = [['select', 'Select'], ['line', 'Line'], ['arc', 'Arc'], ['rect', 'Rectangle'], ['crect', 'Centre rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Polygon'], ['spline', 'Spline'], ['fillet', 'Fillet'], ['trim', 'Trim'], ['dim', 'Dimension'], ['relate', 'Relations'], ...(faceLoops.length ? [['convert', 'Convert edges']] : [])];
+  const TOOLS = [['select', 'Select'], ['line', 'Line'], ['arc', 'Arc'], ['rect', 'Rectangle'], ['crect', 'Centre rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Polygon'], ['spline', 'Spline'], ['fillet', 'Fillet'], ['trim', 'Trim'], ['dim', 'Dimension'], ['relate', 'Relations'], ...(faceLoops.length ? [['convert', 'Convert entities']] : [])];
   bar.innerHTML = TOOLS.map(t => `<button data-tool="${t[0]}">${t[1]}</button>`).join('') + '<button data-tool="undo">Undo</button>';
   const setTool = t => { if (t === 'undo') { if (hist.length) { const h = JSON.parse(hist.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = null; solve(); refresh(); } return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) toastS('Trim was not finished, so the outlines are back as they were'); trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); refresh(); };
   bar.onclick = e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); };
@@ -131,7 +131,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   // Convert edges: copy an outline of the face underneath into this sketch
   const isCopy = l => ents.some(e => e.t === l.t && (l.t === 'circle' ? Math.hypot(e.c[0] - l.c[0], e.c[1] - l.c[1]) < 1e-3 && Math.abs(e.d - l.d) < 1e-3 : e.pts.length === l.pts.length && e.pts.every((p, i) => Math.hypot(p[0] - l.pts[i][0], p[1] - l.pts[i][1]) < 1e-3)));
   function convert(px, py) { let best = null, bd = 18; for (const l of faceLoops) { const P = sketchLoops({ ents: [l] })[0] || []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]), dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(px - x1 - t * dx, py - y1 - t * dy); if (d < bd) { bd = d; best = l; } }); } if (best) convertAll([best]); else toastS('Tap one of the grey outlines'); }
-  function convertAll(L) { const N = L.filter(l => !isCopy(l)); if (!N.length) { toastS('Already in this sketch'); return; } push(); ents.push(...clone(N)); sel = N.length === 1 ? { e: ents.length - 1, k: N[0].t === 'circle' ? 'circ' : 'ent' } : null; solve(); refresh(); }
+  function convertAll(L) { const N = L.filter(l => !isCopy(l)); if (!N.length) { toastS('Already in this sketch'); return; } push(); ents.push(...N.map(l => linkTo(l, faceLoops))); sel = N.length === 1 ? { e: ents.length - 1, k: N[0].t === 'circle' ? 'circ' : 'ent' } : null; solve(); refresh(); }
   function hit(px, py) {
     let best = null, bd = 14;
     { const [ox, oy] = toS(0, 0); const d = Math.hypot(ox - px, oy - py); if (d < 10) { bd = d; best = { k: 'org' }; } }
@@ -308,7 +308,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   // ----- inspector -----
   const row = (label, k, v, extra = '') => `<div class="f"><label>${label}</label><input data-k="${k}" inputmode="decimal" value="${fmt(v)}" ${extra}></div>`;
   function inspector() {
-    let h = tool === 'trim' ? `<p class="note">${trim ? 'Tap each piece you do not want. When the rest closes into an outline, it is kept.' : 'Draw two outlines that cross, then use Trim.'}</p>` : tool === 'convert' ? '<p class="note">Tap a grey outline to copy it into this sketch. Select it afterwards to offset, move or edit it.</p><button class="btn" id="skConvAll">Copy every outline</button>' : tool === 'polygon' ? `<div class="f"><label>Sides</label><input data-pn inputmode="numeric" value="${polyN}"></div><p class="note">Tap the centre, then a corner.</p>` : tool === 'slot' ? '<p class="note">Tap one end’s centre, the other end’s centre, then the width.</p>' : tool === 'crect' ? '<p class="note">Tap the centre, then a corner.</p>' : tool === 'arc' && !draft ? '<p class="note">Tap the start, a point the arc passes through, then the end. Keep adding lines or arcs until the outline closes.</p>' : '';
+    let h = tool === 'trim' ? `<p class="note">${trim ? 'Tap each piece you do not want. When the rest closes into an outline, it is kept.' : 'Draw two outlines that cross, then use Trim.'}</p>` : tool === 'convert' ? '<p class="note">Tap a grey outline to copy it into this sketch. The copy follows the part when its size changes, and so does an offset of it. Moving or editing the copy ends the link.</p><button class="btn" id="skConvAll">Copy every outline</button>' : tool === 'polygon' ? `<div class="f"><label>Sides</label><input data-pn inputmode="numeric" value="${polyN}"></div><p class="note">Tap the centre, then a corner.</p>` : tool === 'slot' ? '<p class="note">Tap one end’s centre, the other end’s centre, then the width.</p>' : tool === 'crect' ? '<p class="note">Tap the centre, then a corner.</p>' : tool === 'arc' && !draft ? '<p class="note">Tap the start, a point the arc passes through, then the end. Keep adding lines or arcs until the outline closes.</p>' : '';
     if (draft && draft.t === 'line') h += `<p class="note">Drawing a line: ${draft.pts.length} point${draft.pts.length === 1 ? '' : 's'}. ${tool === 'arc' ? 'Tap a point the arc passes through, then its end.' : 'Tap the first point to close.'}${draft.sp ? '' : ' Switch between Line and Arc as you go.'}</p><button class="btn pri" id="skFinish" ${closable() ? '' : 'disabled'}>Close outline</button>`;
     else if (!sel) h += `<p class="note">${ents.length} outline${ents.length === 1 ? '' : 's'}. Outlines inside another outline become holes. Pick a tool above, or tap a corner, line or circle to edit it.</p>`;
     else {
@@ -320,6 +320,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
           `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="hz">Horizontal</button><button class="btn" data-act="vt">Vertical</button><button class="btn" data-act="split">Split</button></div><p class="note">Changing length or angle moves the end corner.</p>`;
       } else if (e.t === 'circle') h += `<h2 style="font-size:13px">Circle</h2>` + row('Centre X', 'cx', e.c[0]) + row('Centre Y', 'cy', e.c[1]) + row('Diameter', 'd', e.d, 'data-focus');
       else h += `<p class="note">Outline selected.</p>`;
+      if (isLinked(e)) h += '<p class="note" style="color:var(--ok)">Linked to the part: this outline follows when its size changes.</p><button class="btn" data-act="unlink">Break link</button>';
       h += `<div class="grp">Whole outline</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn" data-act="mirx">Mirror copy left–right</button><button class="btn" data-act="miry">Mirror copy up–down</button><button class="btn" data-act="copy">Copy</button></div>` + (e.t === 'spline' ? '' : row('Offset copy by', 'off', 0)) + row('Rotate by °', 'rot', 0) + `<div class="f"><label>Copies around origin</label><input data-k="circ" inputmode="numeric" value="" placeholder="e.g. 6"></div>`;
       h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${sel.k === 'pt' ? '<button class="btn" data-act="delpt">Delete corner</button>' : ''}<button class="btn" data-act="delent">Delete outline</button></div>`;
     }
@@ -336,20 +337,11 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   const nudge = () => { sel = { e: ents.length - 1, k: ents[ents.length - 1].t === 'circle' ? 'circ' : 'ent' }; };
   const mapEnt = (e, f, flip) => e.pts ? { ...e, pts: e.pts.map(p => { const q = f(p); return [+q[0].toFixed(6), +q[1].toFixed(6), p[2] || 0, ...(p[3] ? [flip ? -p[3] : p[3]] : [])]; }) } : { ...e, c: f(e.c).map(v => +v.toFixed(6)) };
   const spin = (e, a) => { const c = Math.cos(a), s = Math.sin(a); return mapEnt(e, p => [c * p[0] - s * p[1], s * p[0] + c * p[1]]); };
-  // parallel copy at distance d (outward when positive)
-  function offsetEnt(e, d) {
-    if (e.t === 'circle') { if (e.d + 2 * d <= 0) return null; return { ...e, c: [...e.c], d: +(e.d + 2 * d).toFixed(6) }; } const n = e.pts.length; let A = 0; flat(e.pts).forEach((p, i, F) => { const q = F[(i + 1) % F.length]; A += p[0] * q[1] - q[0] * p[1]; }); const o = A > 0 ? d : -d;
-    const G = e.pts.map((p, i) => { const q = e.pts[(i + 1) % n]; if (Math.abs(p[3] || 0) > 1e-6) { const a = bulgeArc(p, q, p[3]); return { arc: a, r: a.r + (p[3] > 0 ? o : -o) }; } const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; return { u, p: [p[0] + u[1] * o, p[1] - u[0] * o] }; }); if (G.some(g => g.arc && g.r <= 1e-6)) return null;
-    const P = e.pts.map((p, i) => { const a = G[(i - 1 + n) % n], b = G[i]; if (a.u && b.u) { const x = a.u[0] * b.u[1] - a.u[1] * b.u[0]; if (Math.abs(x) < 1e-9) return [b.p[0], b.p[1]]; const t = ((b.p[0] - a.p[0]) * b.u[1] - (b.p[1] - a.p[1]) * b.u[0]) / x; return [a.p[0] + a.u[0] * t, a.p[1] + a.u[1] * t]; }
-      const end = g => g.arc ? [g.arc.c[0] + (p[0] - g.arc.c[0]) * g.r / g.arc.r, g.arc.c[1] + (p[1] - g.arc.c[1]) * g.r / g.arc.r] : [p[0] + g.u[1] * o, p[1] - g.u[0] * o], x = end(a), y = end(b); return Math.hypot(x[0] - y[0], x[1] - y[1]) < 1e-4 ? x : null; }); if (P.some(p => !p)) return null;
-    for (let i = 0; i < n; i++) if (G[i].u && (P[(i + 1) % n][0] - P[i][0]) * G[i].u[0] + (P[(i + 1) % n][1] - P[i][1]) * G[i].u[1] <= 1e-9) return null;
-    return { ...e, pts: P.map((q, i) => [+q[0].toFixed(6), +q[1].toFixed(6), e.pts[i][2] > 0 ? Math.max(0, +(e.pts[i][2] + (((G[(i - 1 + n) % n].u?.[0] ?? 0) * (G[i].u?.[1] ?? 0) - (G[(i - 1 + n) % n].u?.[1] ?? 0) * (G[i].u?.[0] ?? 0)) * o > 0 ? Math.abs(d) : -Math.abs(d))).toFixed(6)) : 0, ...(e.pts[i][3] ? [e.pts[i][3]] : [])]) };
-  }
   side.onchange = e => {
     if (e.target.dataset.pn !== undefined) { const v = Math.round(+e.target.value); if (v >= 3 && v <= 60) polyN = v; e.target.value = polyN; draw(); return; }
-    if (sel && ['off', 'rot', 'circ'].includes(e.target.dataset.k)) { const k = e.target.dataset.k, v = parseFloat(e.target.value), en = ents[sel.e]; if (!isFinite(v) || !v) return; if (k === 'off') { const o = offsetEnt(en, v); if (!o) { toastS('This outline cannot be offset by that much'); return; } push(); ents.push(o); nudge(); } else if (k === 'rot') { push(); ents[sel.e] = spin(en, v * Math.PI / 180); cons = cons.filter(c => !(c.a.e === sel.e && ['h', 'v', 'ang', 'dx', 'dy', 'hv', 'vv', 'fix'].includes(c.t))); } else { const n = Math.round(v); if (n < 2 || n > 200) { toastS('Copies must be 2 to 200'); return; } push(); for (let i = 1; i < n; i++) ents.push(spin(en, i * 2 * Math.PI / n)); } solve(); refresh(); keepVisible(); return; }
+    if (sel && ['off', 'rot', 'circ'].includes(e.target.dataset.k)) { const k = e.target.dataset.k, v = evx(e.target.value), en = ents[sel.e]; if (!isFinite(v) || !v) return; if (k === 'off') { let o = offsetEnt(en, v); if (o && isLinked(en)) o = { ...o, link: { ...en.link, off: en.link.off + v, g: clone({ ...o, link: undefined }) } }; else if (o) delete o.link; if (!o) { toastS('This outline cannot be offset by that much'); return; } push(); ents.push(o); nudge(); } else if (k === 'rot') { push(); ents[sel.e] = spin(en, v * Math.PI / 180); cons = cons.filter(c => !(c.a.e === sel.e && ['h', 'v', 'ang', 'dx', 'dy', 'hv', 'vv', 'fix'].includes(c.t))); } else { const n = Math.round(v); if (n < 2 || n > 200) { toastS('Copies must be 2 to 200'); return; } push(); for (let i = 1; i < n; i++) ents.push(spin(en, i * 2 * Math.PI / n)); } solve(); refresh(); keepVisible(); return; }
     if (e.target.dataset.cv !== undefined) { const c = cons[+e.target.dataset.cv]; push(); const old = c.v; c.v = e.target.value.trim(); if (!isFinite(evx(c.v))) { toastS('That value is not a number'); c.v = old; } solve(); if (!stat.ok) { toastS('That value cannot be met with the other relations'); c.v = old; solve(); } refresh(); keepVisible(); return; }
-    const k = e.target.dataset.k; if (!k || !sel) return; const v = parseFloat(e.target.value); if (!isFinite(v)) return;
+    const k = e.target.dataset.k; if (!k || !sel) return; const v = evx(e.target.value); if (!isFinite(v)) return;
     push(); const en = ents[sel.e];
     if (sel.k === 'pt') { const p = en.pts[sel.i]; if (k === 'x') p[0] = revolve ? Math.max(0, v) : v; if (k === 'y') p[1] = v; if (k === 'r') p[2] = Math.max(0, v); }
     else if (sel.k === 'seg') {
@@ -363,7 +355,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
     const rb = e.target.closest('[data-rel]'); if (rb) { makeRel(rb.dataset.rel); return; }
     const cd = e.target.closest('[data-cdel]'); if (cd) { push(); cons.splice(+cd.dataset.cdel, 1); solve(); refresh(); return; }
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a || !sel) return; const en = ents[sel.e]; push();
-    if (a === 'delent') { remapDelEnt(sel.e); ents.splice(sel.e, 1); sel = null; }
+    if (a === 'unlink') { delete en.link; } else if (a === 'delent') { remapDelEnt(sel.e); ents.splice(sel.e, 1); sel = null; }
     else if (a === 'delpt') { const n0 = en.pts.length; remapDelPt(sel.e, sel.i, n0); en.pts.splice(sel.i, 1); if (en.pts.length < (en.t === 'poly' && en.pts.some(p => p[3]) ? 2 : 3)) { remapDelEnt(sel.e); ents.splice(sel.e, 1); } sel = null; }
     else if (a === 'mirx' || a === 'miry' || a === 'copy') { ents.push(a === 'copy' ? mapEnt(clone(en), p => [p[0] + (snap || 1) * 5, p[1] + (snap || 1) * 5]) : mapEnt(clone(en), a === 'mirx' ? p => [-p[0], p[1]] : p => [p[0], -p[1]], true)); nudge(); }
     else if (a === 'hz' || a === 'vt') { hist.pop(); picks = [sel]; makeRel(a === 'hz' ? 'h' : 'v'); return; }
@@ -386,7 +378,7 @@ export function openSketch({ sk, revolve, title, onDone, onCancel, ev, refs, loo
   const close = ok => {
     finishDraft(); if (ok && trim?.cut) { toastS('Finish trimming first: tap the loose pieces, or pick another tool to cancel'); return; }
     modal.classList.remove('show'); window.removeEventListener('keydown', key); window.removeEventListener('resize', fit);
-    if (ok) onDone({ ...sk, shape: 'sketch', ents, cons }); else onCancel && onCancel();
+    for (const e of ents) if (e.link && !isLinked(e)) delete e.link; if (ok) onDone({ ...sk, shape: 'sketch', ents, cons }); else onCancel && onCancel();
   };
   $('#skOk').onclick = () => close(true); $('#skCancel').onclick = () => close(false);
   const key = e => {

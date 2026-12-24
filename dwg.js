@@ -176,7 +176,7 @@ function dimV(ops, y1, y2, x, xRef, txt) {
 // meta: {title, partNo, material, mass, drawnBy, date, notes, sheet, scale ('auto'|number), views:{front,top,right,iso}, bom:[{item,partNo,name,qty,material}] }
 export function composeSheet(objs, meta) {
   const [SW, SH] = SHEETS[meta.sheet] || SHEETS['ANSI-B']; const ops = [];
-  const uf = meta.uf || 1; const dec = meta.dec ?? (uf > 1 ? 3 : 2); const f1 = v => { v /= uf; return uf > 1 ? v.toFixed(dec) : String(+v.toFixed(dec)); }; const PR = meta.proj?.views, maps = {};
+  const uf = meta.uf || 1; const dec = meta.dec ?? (uf > 1 ? 3 : 2); const f1 = v => { v /= uf; return uf > 1 ? v.toFixed(dec) : String(+v.toFixed(dec)); }; const f2 = v => meta.dual ? `${f1(v)} [${uf > 1 ? +v.toFixed(2) : (v / 25.4).toFixed(3)}]` : f1(v); const PR = meta.proj?.views, maps = {};
   const M = 10; ops.push({ t: 'rect', x: M, y: M, w: SW - 2 * M, h: SH - 2 * M, w2: 0.6 });
   const TBW = Math.min(180, SW * 0.45), TBH = 42; const tbx = SW - M - TBW, tby = SH - M - TBH;
   const bom = meta.bom || []; const rowH = 6; const bomH = bom.length ? (bom.length + 1) * rowH : 0;
@@ -195,10 +195,10 @@ export function composeSheet(objs, meta) {
   const vec = (V, x, y, only) => { const m = p => [x + (p[0] - V.bb[0]) * S, y + (V.bb[3] - p[1]) * S], put = (L, w, dash) => L.length && ops.push({ t: 'vec', w, dash, L: L.map(c => c.pts.map(m)) });
     if (V.sec) V.sec.forEach((s, i) => ops.push({ t: 'hatch', L: s.loops.map(l => l.map(m)), a: s.i % 2 ? -45 : 45, gap: 2.2 + (s.i % 3) * 0.5 })); if (!only) put(V.hid, 0.25, '2.2 1'); put(V.smooth, 0.13); put(V.vis, 0.5); };
   const place = (name, x, y, shaded) => { if (PR?.[name] && !shaded) { maps[name] = { x, y, S, bb: PR[name].bb }; vec(PR[name], x, y); return; } const r = renderView(objs, name, ppm, shaded); const pw = r.w * S, ph = r.h * S; ops.push({ t: 'img', x: x - (pw - r.ext.w * S) / 2, y: y - (ph - r.ext.h * S) / 2, w: pw, h: ph, src: r.url }); return r; };
-  const auto = meta.auto !== false; if (v.front) { place('front', x0, yBase); if (auto) { dimH(ops, x0, x0 + fw, yBase + fh + 10, yBase + fh, f1(fr.w)); dimV(ops, yBase, yBase + fh, x0 - 10, x0, f1(fr.h)); } ops.push({ t: 'text', x: x0 + fw / 2, y: yBase + fh + 19, s: 3, txt: 'FRONT', a: 'middle' }); }
-  if (v.top) { const ty = yBase - gap - tp.h * S; place('top', x0, ty); if (auto) dimV(ops, ty, ty + tp.h * S, x0 - 10, x0, f1(tp.h)); ops.push({ t: 'text', x: x0 + tp.w * S / 2, y: ty - 4, s: 3, txt: 'TOP', a: 'middle' }); }
+  const auto = meta.auto !== false; if (v.front) { place('front', x0, yBase); if (auto) { dimH(ops, x0, x0 + fw, yBase + fh + 10, yBase + fh, f2(fr.w)); dimV(ops, yBase, yBase + fh, x0 - 10, x0, f2(fr.h)); } ops.push({ t: 'text', x: x0 + fw / 2, y: yBase + fh + 19, s: 3, txt: 'FRONT', a: 'middle' }); }
+  if (v.top) { const ty = yBase - gap - tp.h * S; place('top', x0, ty); if (auto) dimV(ops, ty, ty + tp.h * S, x0 - 10, x0, f2(tp.h)); ops.push({ t: 'text', x: x0 + tp.w * S / 2, y: ty - 4, s: 3, txt: 'TOP', a: 'middle' }); }
   let rEnd = x0 + fw;
-  if (v.right) { const rx = x0 + fw + gap + 6; place('right', rx, yBase); if (auto) dimH(ops, rx, rx + rt.w * S, yBase + fh + 10, yBase + fh, f1(rt.w)); ops.push({ t: 'text', x: rx + rt.w * S / 2, y: yBase + fh + 19, s: 3, txt: 'RIGHT', a: 'middle' }); rEnd = rx + rt.w * S; }
+  if (v.right) { const rx = x0 + fw + gap + 6; place('right', rx, yBase); if (auto) dimH(ops, rx, rx + rt.w * S, yBase + fh + 10, yBase + fh, f2(rt.w)); ops.push({ t: 'text', x: rx + rt.w * S / 2, y: yBase + fh + 19, s: 3, txt: 'RIGHT', a: 'middle' }); rEnd = rx + rt.w * S; }
   const bx4 = (n, q) => PR?.[n] ? { x0: PR[n].bb[0], y0: PR[n].bb[1], x1: PR[n].bb[2], y1: PR[n].bb[3] } : projectBox(objs, VIEWS[n]); const tb = v.top || v.section ? bx4('top') : { x0: 0, y0: 0, x1: 0, y1: 0 };
   if (v.section) {
     const yc = meta.secPos ?? (tb.y0 + tb.y1) / 2; const sx = rEnd + gap + 6;
@@ -231,9 +231,16 @@ export function composeSheet(objs, meta) {
   }
   // dimensions placed by hand, and detail views
   const lost = [], at = (m, p) => [m.x + (p[0] - m.bb[0]) * m.S, m.y + (m.bb[3] - p[1]) * m.S];
+  { // balloons: numbers matching the parts list, in a column beside the side view (or the front view)
+    const vn = maps.right ? 'right' : maps.front ? 'front' : null, m = maps[vn]; if (m && meta.spots?.length) {
+      const h = vn === 'right' ? 1 : 0, P = meta.spots.map(s => { const u = (s.min[h] + s.max[h]) / 2, off = (s.max[h] - s.min[h]) * 0.3, z = (s.min[2] + s.max[2]) / 2; return { n: s.n, p: at(m, [u + off, z]) }; }).sort((a, b) => a.p[1] - b.p[1]);
+      const X = m.x + (m.bb[2] - m.bb[0]) * m.S + 13, y0 = m.y, H = (m.bb[3] - m.bb[1]) * m.S, st = Math.max(8.5, H / P.length), top = y0 + H / 2 - st * (P.length - 1) / 2;
+      P.forEach((q, i) => { const y = top + i * st, d = Math.hypot(X - q.p[0], y - q.p[1]) || 1; ops.push({ t: 'line', x1: q.p[0], y1: q.p[1], x2: X - (X - q.p[0]) / d * 3.6, y2: y - (y - q.p[1]) / d * 3.6, w: 0.18 }, { t: 'circle', x: q.p[0], y: q.p[1], r: 0.5, w: 0.5 }, { t: 'circle', x: X, y, r: 3.6, w: 0.25 }, { t: 'text', x: X, y: y + 1.1, s: 3.1, txt: String(q.n), a: 'middle' }); });
+    }
+  }
   (meta.dims || []).forEach((D, i) => {
     const m = maps[D.v], V = PR?.[D.v]; if (!m || !V) return; const L = anchors(V), A = hold(D.a, V, L), B = D.b ? hold(D.b, V, L) : null; const bad = !A || (D.b && !B); if (bad) lost.push(i); const pa = (A || D.a).p, pb = D.b ? (B || D.b).p : null, a = at(m, pa), b = pb && at(m, pb), col = bad ? '#d3342b' : '#111';
-    ops.push({ t: 'gstart', id: 'dim' + i, col }); const txt = (x, y, val, rot, an) => { const T = dimText({ ...D, uf }, val, f1); if (bad) { T.main = '? ' + T.main; } ops.push({ t: 'dimtxt', x, y, s: 3.2, ...T, rot, an, box: D.style === 'basic', fill: col }); };
+    ops.push({ t: 'gstart', id: 'dim' + i, col }); const txt = (x, y, val, rot, an) => { const T = dimText({ ...D, uf }, val, f1); if (meta.dual && D.t !== 'ang' && !D.tol && !D.style) T.main += f2(val).slice(f1(val).length); if (bad) { T.main = '? ' + T.main; } ops.push({ t: 'dimtxt', x, y, s: 3.2, ...T, rot, an, box: D.style === 'basic', fill: col }); };
     if (D.t === 'dia' || D.t === 'rad') { const r = (A?.r ?? D.a.r), k = r * m.S, tx = a[0] + (D.off?.[0] ?? k + 14), ty = a[1] + (D.off?.[1] ?? -k - 8), l = Math.hypot(tx - a[0], ty - a[1]) || 1, u = [(tx - a[0]) / l, (ty - a[1]) / l], e = [a[0] + u[0] * k, a[1] + u[1] * k], s = tx >= a[0] ? 1 : -1; ops.push({ t: 'line', x1: e[0], y1: e[1], x2: tx, y2: ty, w: 0.25 }, { t: 'line', x1: tx, y1: ty, x2: tx + 4 * s, y2: ty, w: 0.25 }, { t: 'arrow', x: e[0], y: e[1], dx: u[0], dy: u[1] }); txt(tx + 5 * s, ty + 1.1, D.t === 'dia' ? 2 * r : r, 0, s > 0 ? 'start' : 'end'); }
     else if (D.t === 'h') { const y = a[1] + (D.off ?? 12), x1 = Math.min(a[0], b[0]), x2 = Math.max(a[0], b[0]); for (const q of [a, b]) { const s = Math.sign(y - q[1]) || 1; ops.push({ t: 'line', x1: q[0], y1: q[1] + s * 1, x2: q[0], y2: y + s * 1.5, w: 0.18 }); } const tight = x2 - x1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: tight ? x1 - 6 : x1, y1: y, x2: tight ? x2 + 6 : x2, y2: y, w: 0.25 }, { t: 'arrow', x: x1, y, dx: o, dy: 0 }, { t: 'arrow', x: x2, y, dx: -o, dy: 0 }); txt((x1 + x2) / 2, y - 1.2, Math.abs(pb[0] - pa[0]), 0, 'middle'); }
     else if (D.t === 'v') { const x = a[0] + (D.off ?? 12), y1 = Math.min(a[1], b[1]), y2 = Math.max(a[1], b[1]); for (const q of [a, b]) { const s = Math.sign(x - q[0]) || 1; ops.push({ t: 'line', x1: q[0] + s * 1, y1: q[1], x2: x + s * 1.5, y2: q[1], w: 0.18 }); } const tight = y2 - y1 < 9, o = tight ? -1 : 1; ops.push({ t: 'line', x1: x, y1: tight ? y1 - 6 : y1, x2: x, y2: tight ? y2 + 6 : y2, w: 0.25 }, { t: 'arrow', x, y: y1, dx: 0, dy: o }, { t: 'arrow', x, y: y2, dx: 0, dy: -o }); txt(x - 1.2, (y1 + y2) / 2, Math.abs(pb[1] - pa[1]), -90, 'middle'); }

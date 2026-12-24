@@ -35,7 +35,7 @@ function plateTexture(dark) {
 export class Viewer {
   constructor(host) {
     this.host = host;
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.localClippingEnabled = true;
@@ -118,6 +118,7 @@ export class Viewer {
     this._raf = requestAnimationFrame(() => { this._raf = 0; this.renderer.render(this.scene, this.camera); this.onDraw && this.onDraw(); });
   }
   clear() {
+    this.content.traverse(o => { if (o.userData.cap) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); } });
     for (const c of [...this.content.children]) this.content.remove(c);
     this.items = []; this.pickables = []; this.clearMeasure();
   }
@@ -125,9 +126,19 @@ export class Viewer {
     return new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.FrontSide,
       clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });
   }
+  // Cut faces: count back and front faces in the stencil buffer, then fill what is inside the solid with its own colour and hatching
+  cap(it, g, bb) {
+    const k = 10 + 3 * this.items.length, pass = (side, op) => { const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: [this.clip], stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); m.renderOrder = k; g.add(m); };
+    pass(THREE.BackSide, THREE.IncrementWrapStencilOp); pass(THREE.FrontSide, THREE.DecrementWrapStencilOp);
+    const c = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length() * 1.1 || 1, flip = this.items.length % 2, col = new THREE.Color(it.color).lerp(new THREE.Color(0xffffff), 0.12), ln = col.clone().multiplyScalar(0.55);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.fillStyle = '#' + col.getHexString(); x.fillRect(0, 0, 32, 32); x.strokeStyle = '#' + ln.getHexString(); x.lineWidth = 2; x.beginPath(); for (const o of [-32, 0, 32]) { x.moveTo(o - 2, flip ? -2 : 34); x.lineTo(o + 34, flip ? 34 : -2); } x.stroke();
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(26, 26); tx.anisotropy = 4;
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
+    this.clip.projectPoint(c, q.position); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.clip.normal); q.renderOrder = k + 1; q.userData.cap = true; if (g.matrixAutoUpdate) g.add(q); else { q.applyMatrix4(g.matrix.clone().invert()); g.add(q); }
+  }
   // items: [{id, geo, edges, color, matrix (THREE.Matrix4), sel, ghost}]
   setItems(items) {
-    this.clear();
+    this.clear(); const bbAll = new THREE.Box3(); if (this.clipOn) for (const it of items) if (!it.hl && !it.ghost) { if (!it.geo.boundingBox) it.geo.computeBoundingBox(); const b = it.geo.boundingBox.clone(); bbAll.union(it.matrix ? b.applyMatrix4(it.matrix) : b); }
     for (const it of items) {
       const g = new THREE.Group(); g.userData.id = it.id;
       if (it.matrix) { g.matrixAutoUpdate = false; g.matrix.copy(it.matrix); }
@@ -138,11 +149,12 @@ export class Viewer {
         g.add(m, e); this.content.add(g); continue;
       }
       let geo = it.geo;
-      const mat = this.material(it.color, it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {});
+      const see = it.glass || this.xray; const mat = this.material(it.color, it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {});
+      if (see) { mat.transparent = true; mat.opacity = 0.22; mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
       if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
-      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.id = it.id;
+      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = !see; mesh.receiveShadow = !see; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
       g.add(mesh); this.pickables.push(mesh);
-      if (this.clipOn) { const back = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ color: 0xd9534a, side: THREE.BackSide, clippingPlanes: [this.clip] })); g.add(back); }
+      if (this.clipOn && !see) this.cap(it, g, bbAll);
       if (this.showEdges && it.edges) g.add(new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] })));
       this.content.add(g); this.items.push(it);
     }
@@ -168,7 +180,7 @@ export class Viewer {
   }
   bounds() {
     this.scene.updateMatrixWorld(true); const b = new THREE.Box3();
-    this.content.traverse(o => { if (o.isMesh && o.material && !o.material.transparent) { const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); b.union(bb.clone().applyMatrix4(o.matrixWorld)); } });
+    this.content.traverse(o => { if (o.isMesh && o.userData.id && !o.userData.cap) { const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); b.union(bb.clone().applyMatrix4(o.matrixWorld)); } });
     return b;
   }
   updateLight() {
@@ -188,10 +200,15 @@ export class Viewer {
     this.controls.target.copy(c); this.camera.position.copy(c).addScaledVector(d, dist);
     this.camera.near = dist / 200; this.camera.far = dist * 20; this.camera.updateProjectionMatrix(); this.controls.update(); this.render();
   }
+  // turn to look straight at a face
+  look(n, p) {
+    const d = new THREE.Vector3(...n).normalize(), dist = this.camera.position.distanceTo(this.controls.target); if (Math.abs(d.z) > 0.9999) d.y -= 1e-4;
+    this.controls.target.set(...p); this.camera.position.set(...p).addScaledVector(d, dist); this.controls.update(); this.render();
+  }
   setSection(on, axis, pos, flip) {
     this.clipOn = on;
     const n = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] }[axis];
-    const s = flip ? 1 : -1;
+    const s = !!flip !== (axis === 'Y') ? 1 : -1; // the half that stays is the one facing the Right, Front or Top view
     this.clip.normal.set(n[0] * s, n[1] * s, n[2] * s); this.clip.constant = -s * pos;
   }
   raycast(e) {
@@ -200,7 +217,8 @@ export class Viewer {
     const rc = new THREE.Raycaster(); rc.setFromCamera(v, this.camera);
     const hits = rc.intersectObjects(this.pickables, false).filter(h => !this.clipOn || this.clip.distanceToPoint(h.point) >= 0);
     if (!hits.length && this.planes.children.length) { const h = rc.intersectObjects(this.planes.children.flatMap(g => g.children.filter(c => c.isMesh)), false)[0]; if (h) return { plane: h.object.userData.plane, name: h.object.userData.name, point: h.point }; }
-    return hits[0] || null;
+    // a tap goes through a transparent component to the solid one behind it
+    return hits.find(h => !h.object.userData.glass) || hits[0] || null;
   }
   clearMeasure() { for (const c of [...this.overlay.children]) this.overlay.remove(c); this.render(); }
   marker(p, r) {

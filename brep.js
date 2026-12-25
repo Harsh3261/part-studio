@@ -708,7 +708,8 @@ export class Exact {
     const m = F.fill(Float64Array.from(A.pos, v => v * u), A.tri, q.want, A.edges.filter(e => !e.smooth).map(e => e.pts.map(p => mul(p, u)))); say?.(0.05); const r = F.solve(m, q.mat, t => A.tf[t], fix, loads, { say: p => say?.(0.1 + 0.9 * p) });
     const id = new Map(), tri = new Uint32Array(3 * r.skin.length); r.skin.forEach((f, i) => { for (let k = 0; k < 3; k++) { let j = id.get(f[k]); if (j === undefined) { j = id.size; id.set(f[k], j); } tri[3 * i + k] = j; } }); const n = id.size, X = new Float32Array(3 * n), U = new Float32Array(3 * n), vm = new Float32Array(n), held = []; for (const [v, j] of id) { for (let k = 0; k < 3; k++) { X[3 * j + k] = r.X[3 * v + k]; U[3 * j + k] = r.U[3 * v + k]; } vm[j] = r.vm[v]; if (r.held[v]) held.push([X[3 * j], X[3 * j + 1], X[3 * j + 2]]); }
     let top = 0, peak = 0, spot = null; const lim = (1.6 * m.h) ** 2; for (let j = 0; j < n; j++) { peak = Math.max(peak, vm[j]); if (vm[j] > top && !held.some(h => (h[0] - X[3 * j]) ** 2 + (h[1] - X[3 * j + 1]) ** 2 + (h[2] - X[3 * j + 2]) ** 2 < lim)) { top = vm[j]; spot = [X[3 * j], X[3 * j + 1], X[3 * j + 2]]; } } this.free(mark);
-    return { X, U, vm, tri, top: top || peak, peak, spot, umax: r.umax, cells: r.cells, its: r.its, size: size * u, sum: r.sum, ms: Math.round(performance.now() - t0) }; }); }
+    const d = F.drape(Float64Array.from(A.pos, v => v * u), A.tri, r, 0.8 * m.h);
+    return { ...d, top: top || peak, peak, spot, umax: r.umax, cells: r.cells, its: r.its, size: size * u, sum: r.sum, ms: Math.round(performance.now() - t0) }; }); }
   // picks: [{doc, meshes, T, q, tol}] in mm. Reports what each is, and how the two relate
   measure(picks, fits) { return this.holding(() => this._measure(picks, fits)); }
   _measure(picks, fits) {

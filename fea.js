@@ -112,3 +112,15 @@ export function solve(m, mat, faceOf, fix, loads, o = {}) {
   let umax = 0, iu = 0; for (let i = 0; i < nv; i++) { const d = Math.hypot(V[3 * i], V[3 * i + 1], V[3 * i + 2]); if (d > umax) { umax = d; iu = i; } }
   return { X, U: V, sig, vm, skin, own, held: hv, umax, iu, its, nodes: nn, cells: ne, vol, sum, mid: midOf, area };
 }
+
+// ---------- the answer laid on the part's own surface, so that the picture shows the real shape and not the lattice ----------
+export function drape(P, T, r, h) {
+  let X = Array.from(P), F = Array.from(T); const d2 = (a, b) => (X[3 * a] - X[3 * b]) ** 2 + (X[3 * a + 1] - X[3 * b + 1]) ** 2 + (X[3 * a + 2] - X[3 * b + 2]) ** 2;
+  for (let turn = 0; turn < 12 && F.length < 9e5; turn++) { const M = new Map(), N = X.length / 3, key = (a, b) => a < b ? a * 4194304 + b : b * 4194304 + a, mid = (a, b) => { if (d2(a, b) <= h * h) return -1; const k = key(a, b); let v = M.get(k); if (v === undefined) { v = X.length / 3; for (let i = 0; i < 3; i++) X.push((X[3 * a + i] + X[3 * b + i]) / 2); M.set(k, v); } return v; }, G = [];
+    for (let i = 0; i < F.length; i += 3) { let a = F[i], b = F[i + 1], c = F[i + 2], x = mid(a, b), y = mid(b, c), z = mid(c, a); const n = (x >= 0) + (y >= 0) + (z >= 0); if (!n) { G.push(a, b, c); continue; } if (n === 3) { G.push(a, x, z, x, b, y, z, y, c, x, y, z); continue; }
+      while (n === 1 ? x < 0 : z >= 0) { [a, b, c, x, y, z] = [b, c, a, y, z, x]; } if (n === 1) G.push(a, x, c, x, b, c); else if (d2(a, y) < d2(x, c)) G.push(x, b, y, a, x, y, a, y, c); else G.push(x, b, y, a, x, c, x, y, c); }
+    F = G; if (X.length / 3 === N) break; }
+  const n = X.length / 3, sk = new Uint32Array(3 * r.skin.length); r.skin.forEach((f, i) => { sk[3 * i] = f[0]; sk[3 * i + 1] = f[1]; sk[3 * i + 2] = f[2]; }); const S = surface(r.X, sk), U = new Float32Array(3 * n), vm = new Float32Array(n), at = i => [r.X[3 * i], r.X[3 * i + 1], r.X[3 * i + 2]];
+  for (let i = 0; i < n; i++) { const q = S.near([X[3 * i], X[3 * i + 1], X[3 * i + 2]]), v = [0, 1, 2].map(k => sk[3 * q.tri + k]), [a, b, c] = v.map(at), N = cross(sub(b, a), sub(c, a)), A = dot(N, N) || 1, w1 = dot(cross(sub(c, b), sub(q.p, b)), N) / A, w2 = dot(cross(sub(a, c), sub(q.p, c)), N) / A, w = [w1, w2, 1 - w1 - w2]; for (let k = 0; k < 3; k++) { vm[i] += w[k] * r.vm[v[k]]; for (let j = 0; j < 3; j++) U[3 * i + j] += w[k] * r.U[3 * v[k] + j]; } }
+  return { X: Float32Array.from(X), U, vm, tri: Uint32Array.from(F) };
+}

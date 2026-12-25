@@ -256,6 +256,12 @@ export class Viewer {
     this.content.traverse(o => { if (o.isMesh && o.userData.id && !o.userData.cap) { const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); b.union(bb.clone().applyMatrix4(o.matrixWorld)); } });
     return b;
   }
+  // points the model reaches to: its corners, thinned out when there are very many
+  outline() {
+    const L = [], out = []; let n = 0; this.scene.updateMatrixWorld(true); this.content.traverse(o => { if (o.isMesh && o.userData.id && !o.userData.cap) { L.push(o); n += o.geometry.attributes.position.count; } }); const step = Math.max(1, Math.ceil(n / 30000));
+    for (const o of L) { const q = o.geometry.attributes.position; for (let i = 0; i < q.count; i += step) out.push(new THREE.Vector3().fromBufferAttribute(q, i).applyMatrix4(o.matrixWorld)); if (step > 1) { const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox), m = b.getCenter(new THREE.Vector3()); for (const k of ['x', 'y', 'z']) for (const e of ['min', 'max']) { const p = m.clone(); p[k] = b[e][k]; out.push(p.applyMatrix4(o.matrixWorld)); } } }
+    return out;
+  }
   updateLight() {
     const b = this.bounds(); const c = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
     const r = b.isEmpty() ? 100 : Math.max(60, b.getSize(new THREE.Vector3()).length());
@@ -270,8 +276,12 @@ export class Viewer {
     const d = new THREE.Vector3(...(dirs[name] || dirs.iso)).normalize();
     this.keep(); const as = this.pcam.aspect, sphere = rad / Math.sin(this.pcam.fov * Math.PI / 360) * (as < 1 ? 1.25 / as : 1.1);
     if (name === 'fit') { const cur = this.camera.position.clone().sub(this.controls.target).normalize(); d.copy(cur); }
-    // as close as the box round the model allows from this side, not the ball round it
-    let dist = sphere, half = rad * (as < 1 ? 1.12 / as : 1.12); if (!empty) { const up = Math.abs(d.z) > 0.9999 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1), x = new THREE.Vector3().crossVectors(up, d).normalize(), y = new THREE.Vector3().crossVectors(d, x), tv = Math.tan(this.pcam.fov * Math.PI / 360), th = tv * as; let hx = 0, hy = 0, far = 0; for (let i = 0; i < 8; i++) { const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c), a = Math.abs(p.dot(x)), e = Math.abs(p.dot(y)), z = p.dot(d); hx = Math.max(hx, a); hy = Math.max(hy, e); far = Math.max(far, a / th + z, e / tv + z); } half = Math.max(hy, hx / as, 2) * 1.18; dist = Math.max(far * 1.14, rad * 0.05 + 2); }
+    // as close as the outline of the model allows from this side, with its middle in the middle of the window
+    let dist = sphere, half = rad * (as < 1 ? 1.12 / as : 1.12); if (!empty) {
+      const up = Math.abs(d.z) > 0.9999 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1), x = new THREE.Vector3().crossVectors(up, d).normalize(), y = new THREE.Vector3().crossVectors(d, x), tv = Math.tan(this.pcam.fov * Math.PI / 360), th = tv * as, Q = this.outline().map(p => { p.sub(c); return [p.dot(x), p.dot(y), p.dot(d)]; });
+      const lim = k => { let a = Infinity, e = -Infinity; for (const q of Q) { if (q[k] < a) a = q[k]; if (q[k] > e) e = q[k]; } return [a, e]; }, [x0, x1] = lim(0), [y0, y1] = lim(1); let mx = (x0 + x1) / 2, my = (y0 + y1) / 2; const need = () => { let n = -Infinity; for (const [a, e, z] of Q) n = Math.max(n, Math.abs(a - mx) / th * 1.12 + z, Math.abs(e - my) / tv * 1.12 + z); return n; };
+      if (this.persp) for (let k = 0; k < 8; k++) { const D = need(); let a0 = Infinity, a1 = -Infinity, e0 = Infinity, e1 = -Infinity, za = 1, zb = 1, zc = 1, zd = 1; for (const [a, e, z] of Q) { const w = D - z, u = (a - mx) / w, v = (e - my) / w; if (u < a0) { a0 = u; za = w; } if (u > a1) { a1 = u; zb = w; } if (v < e0) { e0 = v; zc = w; } if (v > e1) { e1 = v; zd = w; } } mx += (a0 + a1) / (1 / za + 1 / zb); my += (e0 + e1) / (1 / zc + 1 / zd); } /* near things look larger, so the middle is not the middle of the sizes */
+      half = Math.max((y1 - y0) / 2, (x1 - x0) / 2 / as, 2) * 1.15; dist = Math.max(need(), rad * 0.05 + 2); c.addScaledVector(x, mx).addScaledVector(y, my); }
     this.controls.target.copy(c); if (!this.persp) { const D = Math.max(rad * 12, 100); this.ohh = half; this.ocam.zoom = 1; this.ocam.near = 0.01; this.ocam.far = D * 4; this.ocam.position.copy(c).addScaledVector(d, D); this.resize(); this.controls.update(); return; } this.camera.position.copy(c).addScaledVector(d, dist);
     this.camera.near = dist / 200; this.camera.far = dist * 20; this.camera.updateProjectionMatrix(); this.controls.update(); this.render();
   }

@@ -5,6 +5,7 @@ import { evalExpr, resolveVars, COARSE, UNC, sketchLoops } from './kernel.js';
 import { holeSpec, morePoints, threadOf } from './holes.js';
 import { solveSketch, CONS } from './solver.js';
 import { GLYPHS } from './glyphs.js';
+import { tree, meets as cross2 } from './collide.js';
 import { gearPts, splineBez, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
@@ -730,9 +731,14 @@ export class Exact {
     for (const it of items) { if (!(it.key in cache)) cache[it.key] = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }).body ?? null; if (cache[it.key] == null) continue; const [x, y, z, a, b, c] = it.T; const m = K.transform(cache[it.key], poseMatrix([x, y, z], [a * RAD, b * RAD, c * RAD])); S.push({ m, bb: this.bb(m), it }); }
     // Same two parts in the same relative position are worked out once. Pairs with many faces (threads) go to a fine mesh check: exact surfaces take minutes there.
     const done = new Map(), nf = new Map(), faces = it => { if (!nf.has(it.key)) nf.set(it.key, K.subShapeCount(cache[it.key], 'face')); return nf.get(it.key); }, mesh = [], vols = new Map(), vol = it => { if (!vols.has(it.key)) vols.set(it.key, K.getVolume(cache[it.key])); return vols.get(it.key); }, pose = it => poseMatrix(it.T.slice(0, 3), it.T.slice(3).map(a => a * RAD)), rec = (A, B, v) => res.push({ a: A.it.id, b: B.it.id, la: A.it.label, lb: B.it.label, v });
+    // most neighbours have boxes that overlap and surfaces that never meet: a quick look at their triangles settles those, and only the rest go to the exact surfaces
+    const T = new Map(), tr = it => { let t = T.get(it.key); if (!t) { const a = this.analyse(K.copy(cache[it.key]), [0.04, 0.25]); T.set(it.key, t = tree(a.pos, a.tri)); } return t; };
+    const inside = (t, p) => { let n = 0; const d = [0.5773, 0.6211, 0.5301]; for (let k = 0; k < t.n; k++) { const o = 9 * k, a = [t.V[o], t.V[o + 1], t.V[o + 2]], e1 = [t.V[o + 3] - a[0], t.V[o + 4] - a[1], t.V[o + 5] - a[2]], e2 = [t.V[o + 6] - a[0], t.V[o + 7] - a[1], t.V[o + 8] - a[2]], h = cross(d, e2), q = dot(e1, h); if (Math.abs(q) < 1e-14) continue; const s0 = sub(p, a), u = dot(s0, h) / q; if (u < 0 || u > 1) continue; const w = cross(s0, e1), v = dot(d, w) / q; if (v < 0 || u + v > 1) continue; if (dot(e2, w) / q > 0) n++; } return n % 2 === 1; };
+    const clear = (A, B) => { const a = tr(A.it), b = tr(B.it), M = mat34(inv34(pose(A.it)), pose(B.it)), R = [M[0], M[1], M[2], M[4], M[5], M[6], M[8], M[9], M[10]], t = [M[3], M[7], M[11]]; if (!a.n || !b.n || cross2(a, b, R, t, 0.003)) return false; const ap = (m, v) => [0, 1, 2].map(i => m[4 * i] * v[0] + m[4 * i + 1] * v[1] + m[4 * i + 2] * v[2] + m[4 * i + 3]); return !inside(a, ap(M, [...b.V.slice(0, 3)])) && !inside(b, ap(inv34(M), [...a.V.slice(0, 3)])); };
     for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
       const A = S[i], B = S[j]; if ([0, 1, 2].some(k => A.bb.max[k] <= B.bb.min[k] + 1e-6 || B.bb.max[k] <= A.bb.min[k] + 1e-6)) continue;
       const k = A.it.key + '#' + B.it.key + '#' + mat34(inv34(pose(A.it)), pose(B.it)).map(v => Math.round(v * 1e4) + 0).join(); if (done.has(k)) { const d = done.get(k); if (typeof d === 'number') { if (d > 0.001) rec(A, B, d); } else d.also.push([A, B]); continue; }
+      if (clear(A, B)) { done.set(k, 0); continue; }
       if (faces(A.it) + faces(B.it) > 90) { const d = { A: A.it, B: B.it, also: [[A, B]] }; done.set(k, d); mesh.push(d); continue; }
       // worked out in the first part's own axes, so parts that only touch stay exactly touching whichever way the assembly is turned
       const R = mat34(inv34(pose(A.it)), pose(B.it)).map((v, i) => { const n = i % 4 === 3 ? Math.round(v * 1e5) / 1e5 : Math.abs(v) < 2e-7 ? 0 : Math.abs(Math.abs(v) - 1) < 2e-7 ? Math.sign(v) : v; return Math.abs(n - v) < 6e-6 ? n : v; });

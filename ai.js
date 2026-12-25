@@ -53,7 +53,7 @@ Give me only the JSON in one code block, then a short list of what to check on t
 
 // what an AI wrote, turned into a project; anything it left out gets the usual value, anything it got wrong is listed
 export function readAI(text) {
-  const s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}'), say = []; if (a < 0 || b < a) throw new Error('There is no project in this text. It starts with { and ends with }'); let o;
+  const s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}'), say = []; if (a < 0) throw new Error('There is no project in this text. It starts with { and ends with }'); if (b < a) throw new Error('The text is cut off, so it cannot be read. Copy all of it, or ask for it again.'); let o;
   const raw = s.slice(a, b + 1); try { o = JSON.parse(raw); } catch (e) { try { o = JSON.parse(raw.replace(/[\u201c\u201d]/g, '"').replace(/^\s*\/\/.*$/gm, '').replace(/,\s*([\]}])/g, '$1')); } catch (e2) { throw new Error('The text is cut off or damaged, so it cannot be read. Copy all of it, or ask for it again. ' + e2.message.slice(0, 90)); } }
   if (o.features && !o.parts) o = { name: o.name, parts: [{ name: o.name, doc: o }] }; if (o.doc && !o.parts) o = { name: o.name, parts: [o] }; if (!Array.isArray(o.parts) || !o.parts.length) throw new Error('There are no parts in this project');
   const ids = new Map(), str = v => typeof v === 'number' ? String(v) : v;

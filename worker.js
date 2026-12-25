@@ -38,7 +38,7 @@ self.onmessage = async e => {
     if (kind === 'faceFlat') { if (!x || need(doc)) throw new Error('A flat outline needs the exact engine'); self.postMessage({ id, flat: x.X.faceFlat(doc, e.data.meshes, e.data.q, fits) }); return; }
     if (kind === 'project') { if (!x || items.some(i => need(i.doc))) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.project(items, e.data.views, fits) }); return; }
     if (kind === 'exportStep') { if (!x) throw new Error('STEP needs the exact engine, which this browser cannot run'); self.postMessage({ id, text: x.X.exportStep(items, e.data.name, fits) }); return; }
-    if (kind === 'importStep') { if (!x) { self.postMessage({ id, unavailable: true }); return; } const s = x.X.importStep(e.data.buffer); self.postMessage({ id, solids: s }, [...new Set(s.map(q => q.bytes.buffer))]); return; }
+    if (kind === 'importStep') { if (!x) { self.postMessage({ id, unavailable: true }); return; } const s = x.X.importStep(e.data.buffer); self.postMessage({ id, ...s }, [...new Set(s.parts.map(q => q.bytes.buffer))]); return; }
     let out; if (x && !need(doc)) out = x.X.build(doc, opts); else { const m = await meshEngine(); out = m.build(m.W, doc, opts); out.engine = 'mesh'; }
     out.ms = Math.round(performance.now() - t0); out.heap = memory?.buffer.byteLength || 0;
     self.postMessage({ id, out }, [...send(out.mesh) || [], ...send(out.ghost) || []]);

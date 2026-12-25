@@ -14,7 +14,7 @@ import { gearPts, polyFlat } from './curves.js';
 import { desk } from './desk.js';
 import { anchors, autoDims, dimShift, seeSpots, edgeData, composeSheet, sheetSVG, sheetPNG, sheetCanvas, SHEETS, scaleLabel, findHoles } from './dwg.js';
 import { asmx } from './asmx.js';
-import { itemsOf } from './mates.js';
+import { itemsOf, anglesOf } from './mates.js';
 import { flexing } from './flex.js';
 import { bring } from './bring.js';
 import { mateui, MATES } from './mateui.js';
@@ -1424,7 +1424,8 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
   ['Import DXF as sketch…', () => $('#fDxf').click()],
   null,
   ['This part: name, number, material…', () => partCard()],
-  ['New empty project', () => { const prev = last; loadProject(blankProject()); undoS = [prev]; updUndo(); afterLoad('part'); toast('Started a new project. Undo brings the old one back'); }],
+  ['Parts in this project…', () => partsCard()],
+  ['New empty project', () => newProject()],
   ['Hydraulic cylinder…', showCylinder],
   ['Gear reducer', () => { const prev = last; loadProject(reducerProject()); undoS = [prev]; updUndo(); afterLoad('asm'); toast('Gear reducer opened. Example proportions, not a design'); }],
   ['Mini bench vise (for the A1 mini)', () => { const prev = last; loadProject(viseProject()); undoS = [prev]; updUndo(); afterLoad('asm'); toast('Print the two test pieces first. Undo brings your project back'); }],
@@ -1471,16 +1472,42 @@ async function dxfFile(f) {
     addFeature('extrude', { p: { h: '5' }, sk: { shape: 'sketch', ents } });
     toast(`${r.loops.length} outline${r.loops.length > 1 ? 's' : ''} imported${r.open ? `; ${r.open} open chain${r.open > 1 ? 's were' : ' was'} skipped` : ''}. Edit the sketch to change it.`);
   } catch (er) { toast('Could not read DXF: ' + er.message); }}
+// a file can join this project or start a new one. An empty project is simply filled
+const worked = () => P.asm.items.length || (P.subs || []).length || P.parts.some(p => p.kind === 'mesh' || p.doc.features.length);
+function whereTo(name, what) {
+  if (!worked()) return Promise.resolve('add');
+  return new Promise(done => { modal('Where should it go?', `<p style="margin-top:0"><b>${esc(name)}</b><br><span class="note">${esc(what)}. This project already has ${P.parts.length} part${P.parts.length > 1 ? 's' : ''}.</span></p><div class="stackb"><button class="btn pri" data-w="new">Start a new project with it</button><button class="btn" data-w="add">Add it to this project</button></div><p class="note">Undo brings this project back.</p>`, (e, close) => { const b = e.target.closest('[data-w]'); if (b) { close(); done(b.dataset.w); done = () => { }; } }); const m = modalEl, o = new MutationObserver(() => { if (!m.classList.contains('show')) { o.disconnect(); setTimeout(() => done(null), 0); } }); o.observe(m, { attributes: true, attributeFilter: ['class'] }); });
+}
+const usedIn = id => SB.every().filter(i => i.part === id).length;
+function dropEmptyParts() { P.parts = P.parts.filter(p => p.kind === 'mesh' || p.doc.features.length || p.doc.vars.length || usedIn(p.id)); }
+// every part of the project in one list, to open, tick and remove
+function partsCard() {
+  let tick = new Set(); const draw = () => { const n = tick.size, L = P.parts.map(p => { const u = usedIn(p.id); return `<div class="prow"><label><input type="checkbox" data-pt="${esc(p.id)}" ${tick.has(p.id) ? 'checked' : ''}><i style="background:${esc(p.color || '#8fa3b8')}"></i><span><b>${esc(p.name)}</b><em>${u ? `${u} in the assembly` : p.kind !== 'mesh' && !p.doc.features.length ? 'Empty' : 'Not in the assembly'}</em></span></label><button class="btn" data-po="${esc(p.id)}">Open</button></div>`; }).join(''); modalEl.querySelector('.bd').innerHTML = `<div class="acts" style="margin:0 0 8px"><button class="btn" data-pa="all">Tick all</button><button class="btn" data-pa="free">Tick the unused</button><button class="btn" data-pa="none" ${n ? '' : 'disabled'}>Untick</button></div><div class="plist">${L}</div><div class="stackb" style="margin-top:10px"><button class="btn" style="color:var(--cut)" data-pa="del" ${n ? '' : 'disabled'}>${n ? `Remove ${n} part${n > 1 ? 's' : ''}` : 'Remove the ticked parts'}</button><button class="btn" data-pa="new">Start an empty project</button></div><p class="note">A removed part also leaves the assembly, with its mates. Undo brings it back.</p>`; };
+  modal('Parts in this project', '', (e, close) => {
+    const c = e.target.closest('[data-pt]'); if (c) { c.checked ? tick.add(c.dataset.pt) : tick.delete(c.dataset.pt); draw(); return; } const o = e.target.closest('[data-po]'); if (o) { close(); setActive(o.dataset.po); setMode('part'); return; }
+    const a = e.target.closest('[data-pa]')?.dataset.pa; if (!a) return; if (a === 'all') tick = new Set(P.parts.map(p => p.id)); if (a === 'none') tick.clear(); if (a === 'free') tick = new Set(P.parts.filter(p => !usedIn(p.id)).map(p => p.id)); if (a === 'new') { close(); newProject(); return; } if (a === 'del') { const n = tick.size; close(); removeParts(tick); toast(`${n} part${n > 1 ? 's' : ''} removed. Undo brings ${n > 1 ? 'them' : 'it'} back`); return; } draw();
+  }); draw();
+}
+function removeParts(S) {
+  for (const a of [P.asm, P.root, ...(P.subs || []).map(q => q.asm)]) { if (!a?.items) continue; const gone = new Set(a.items.filter(i => S.has(i.part)).map(i => i.id)); if (!gone.size) continue; a.items = a.items.filter(i => !gone.has(i.id)); a.mates = (a.mates || []).filter(m => !itemsOf(m).some(i => gone.has(i))); a.pats = (a.pats || []).filter(p => !gone.has(p.src)); for (const x of a.ex || []) x.ids = x.ids.filter(q => !gone.has(q)); }
+  // a subassembly with nothing left in it goes too
+  for (let again = true; again;) { again = false; const none = new Set((P.subs || []).filter(q => q.id !== P.open && !q.asm?.items?.length).map(q => q.id)); for (const a of [P.asm, P.root, ...(P.subs || []).map(q => q.asm)]) { const gone = new Set((a?.items || []).filter(i => none.has(i.sub)).map(i => i.id)); if (gone.size) { again = true; a.items = a.items.filter(i => !gone.has(i.id)); a.mates = (a.mates || []).filter(m => !itemsOf(m).some(i => gone.has(i))); } } } SB.tidy();
+  P.parts = P.parts.filter(p => !S.has(p.id)); if (!P.parts.length) P.parts.push(blankProject().parts[0]); if (!P.parts.some(p => p.id === P.active)) P.active = P.parts[0].id; asmSel = null; sel = null; activeOut = null; needFit = true; commit(); renderPartSel(); setMode(mode); if (mode === 'part') buildActive();
+}
+function newProject() { const prev = last; loadProject(blankProject()); undoS = [prev]; updUndo(); afterLoad('part'); toast('Started a new project. Undo brings the old one back'); }
 async function stepFile(f, fmt) {
   setStatus('Reading ' + f.name + '…', 'busy'); toast('Reading ' + f.name + ' — large files take a while');
   if (fmt === 'step') {
     try {
       const r = await K.call({ kind: 'importStep', buffer: await f.arrayBuffer() });
       if (!r.unavailable) {
-        const base = f.name.replace(/\.(step|stp)$/i, ''), many = r.solids.length > 1, ids = [];
-        r.solids.forEach((q, i) => { const ft = feat('step', 'Imported solid', 'add'); blobs[ft.id] = new Uint8Array(q.bytes); const p = newPart(q.name || (many ? `${base} ${i + 1}` : base), partDoc([], [ft], 'mm'), { color: q.color ? '#' + q.color.map(c => Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, '0')).join('') : '#9aa8b8' }); P.parts.push(p); ids.push(p.id); });
-        if (many) for (const id of ids) P.asm.items.push({ id: uid(), part: id, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 });
-        commit(); renderPartSel(); toast(`Imported ${many ? r.solids.length + ' exact solids' : 'an exact solid'} from ${f.name}`); if (many) { needFit = true; setMode('asm'); } else { setActive(ids[0]); setMode('part'); } return;
+        const base = f.name.replace(/\.(step|stp)$/i, ''), copies = r.root.kids.length > 1 || r.root.kids.some(q => q.a != null), hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+        const go = await whereTo(f.name, `${r.parts.length} different part${r.parts.length > 1 ? 's' : ''}`); if (!go) { setStatus('Nothing imported'); return; } const undo = last; if (go === 'new') { loadProject(blankProject()); P.name = base; } dropEmptyParts();
+        const seen = {}, ids = r.parts.map((q, i) => { let name = q.name || (r.parts.length > 1 ? `${base} ${i + 1}` : base); if (seen[name]) name += ' ' + ++seen[name]; else seen[name] = 1; const ft = feat('step', 'Imported solid', 'add'); blobs[ft.id] = new Uint8Array(q.bytes); const p = newPart(name, partDoc([], [ft], 'mm'), { color: q.color ? hex([...q.color]) : '#9aa8b8' }); P.parts.push(p); return p.id; }), sid = r.subs.map(() => uid());
+        const items = k => k.map((q, i) => { const a = anglesOf([0, 1, 2, 4, 5, 6, 8, 9, 10].map(n => q.M[n])), v = x => +(+x).toFixed(7); return { id: uid(), ...(q.a != null ? { sub: sid[q.a] } : { part: ids[q.p] }), x: v(q.M[3]), y: v(q.M[7]), z: v(q.M[11]), rx: v(a[0]), ry: v(a[1]), rz: v(a[2]), ...(i ? {} : { fixed: true }) }; });
+        r.subs.forEach((q, i) => { if (q.kids.length) (P.subs ||= []).push({ id: sid[i], name: q.name || `${base} group ${i + 1}`, asm: { items: items(q.kids), mates: [] } }); }); const n = SB.leaves(items(r.root.kids)).length;
+        if (copies) { if (go === 'new' || !P.asm.items.length) P.asm.items.push(...items(r.root.kids)); else { const q = { id: uid(), name: r.root.name || base, asm: { items: items(r.root.kids), mates: [] } }; (P.subs ||= []).push(q); P.asm.items.push({ id: uid(), sub: q.id, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }); } } SB.tidy();
+        if (!P.parts.some(p => p.id === P.active)) P.active = ids[0]; commit(); if (go === 'new') { undoS = [undo]; updUndo(); $('#docName').value = P.name; } renderPartSel(); toast(copies ? `${n} component${n > 1 ? 's' : ''} from ${r.parts.length} different part${r.parts.length > 1 ? 's' : ''}, in place. Undo takes them out again` : `Imported ${base}. Undo takes it out again`); if (copies) { needFit = true; setMode('asm'); } else { setActive(ids[0]); setMode('part'); } return;
       }
     } catch (er) { toast(er.message); setStatus(er.message, 'bad'); return; }
   }

@@ -711,13 +711,26 @@ export class Exact {
       return D.exportSTEP({ unit: 'mm', schema: 'AP214' });
     } finally { D.close(); }
   }
+  // A STEP file as it was put together: each different solid once, and where every copy of it stands. { parts: [{ name, color, bytes, vol }], root: { name, kids: [{ p, M } | { a, M }] }, subs: [{ name, kids }] }
   importStep(buffer) {
-    const K = this.K, mark = K.checkpoint(), out = []; const text = new TextDecoder().decode(buffer);
-    const push = (s, name, color) => { for (const b of this.solids(s)) out.push({ name, color, bytes: K.toBREPBinary(b), vol: K.getVolume(b) }); };
-    try { const D = K.importXCAFFromSTEP(text); const walk = (lb, M, nm, col, depth) => { if (depth > 20) return; const I = D.getLabelInfo(lb), L = D.getLocation(lb), W = L.length >= 12 && I.isComponent ? mat34(M, L) : M, ref = I.isComponent ? D.getReferredLabel(lb) : null, R = ref != null ? D.getLabelInfo(ref) : I, tgt = ref ?? lb; const c = I.hasColor ? I.color : R.hasColor ? R.color : col, n = R.name || I.name || nm; const kids = R.isAssembly ? D.getChildren(tgt) : []; if (kids.length) { for (const k of kids) walk(k, W, n, c, depth + 1); return; } if (R.shapeHandle == null) return; push(K.transform(R.shapeHandle, W), n, c); }; for (const r of D.getRoots()) walk(r, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], '', null, 0); D.close(); } catch (e) { out.length = 0; }
-    const whole = K.importStep(buffer), n = this.solids(whole), V = n.reduce((s, b) => s + K.getVolume(b), 0), V2 = out.reduce((s, b) => s + b.vol, 0);
-    if (n.length !== out.length || Math.abs(V - V2) > 1e-6 * Math.max(1, V)) { out.length = 0; push(whole, '', null); } // names could not be read safely: keep the geometry
-    this.free(mark); if (!out.length) throw new Error('This file has no solid bodies (it may hold only surfaces)'); return out;
+    const K = this.K, mark = K.checkpoint(), text = new TextDecoder().decode(buffer), ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+    const whole = K.importStep(buffer), n = this.solids(whole), sum = L => { let V = 0; const c = [0, 0, 0]; for (const [b, M] of L) { const v = b.vol ?? K.getVolume(b), q = b.c || (g => [g.x, g.y, g.z])(K.getCenterOfMass(b)), w = M ? [0, 1, 2].map(k => M[4 * k] * q[0] + M[4 * k + 1] * q[1] + M[4 * k + 2] * q[2] + M[4 * k + 3]) : q; V += v; for (let k = 0; k < 3; k++) c[k] += v * w[k]; } return [V, ...c.map(x => x / (V || 1))]; };
+    const parts = [], subs = [], byP = new Map(), byA = new Map(), one = (L, name, color) => { const [vol, ...c] = sum(L.map(b => [b])); return parts.push({ name, color, bytes: K.toBREPBinary(L.length > 1 ? K.makeCompound(L) : L[0]), vol, c, n: L.length }) - 1; };
+    let root = null, D = null;
+    try {
+      D = K.importXCAFFromSTEP(text); const rigid = M => { const d = (a, b) => M[a] * M[b] + M[a + 4] * M[b + 4] + M[a + 8] * M[b + 8]; return Math.abs(d(0, 0) - 1) + Math.abs(d(1, 1) - 1) + Math.abs(d(2, 2) - 1) + Math.abs(d(0, 1)) + Math.abs(d(0, 2)) + Math.abs(d(1, 2)) < 1e-6 && M[0] * (M[5] * M[10] - M[6] * M[9]) - M[1] * (M[4] * M[10] - M[6] * M[8]) + M[2] * (M[4] * M[9] - M[5] * M[8]) > 0; };
+      const kidsOf = (labels, nm, col, depth) => { const out = []; if (depth > 20) return out; for (const lb of labels) {
+        const I = D.getLabelInfo(lb), L = D.getLocation(lb), M = L.length >= 12 && I.isComponent ? [...L].slice(0, 12) : ID, ref = I.isComponent ? D.getReferredLabel(lb) : null, R = ref != null ? D.getLabelInfo(ref) : I, tgt = ref ?? lb, c = I.hasColor ? I.color : R.hasColor ? R.color : col, name = R.name || I.name || nm, below = R.isAssembly ? D.getChildren(tgt) : [], key = tgt + '|' + (c ? [...c].join() : '');
+        if (!rigid(M)) throw new Error('scaled'); if (below.length) { let a = byA.get(key); if (a == null) { const kids = kidsOf(below, name, c, depth + 1); a = subs.push({ name, kids }) - 1; byA.set(key, a); } if (subs[a].kids.length) out.push({ a, M }); continue; }
+        if (R.shapeHandle == null) continue; if (!byP.has(key)) { const L = this.solids(R.shapeHandle); byP.set(key, L.length ? one(L, name, c) : null); } if (byP.get(key) != null) out.push({ p: byP.get(key), M }); } return out; };
+      const kids = kidsOf(D.getRoots(), '', null, 0); root = { name: '', kids }; D.close(); D = null;
+      const flat = (k, M) => k.flatMap(q => { const W = mat34(M, q.M); return q.a != null ? flat(subs[q.a].kids, W) : [[parts[q.p], W]]; }), F = flat(kids, ID), a = sum(n.map(b => [b])), b = sum(F), size = Math.cbrt(Math.max(a[0], 1));
+      if (F.reduce((k, [q]) => k + q.n, 0) !== n.length || Math.abs(a[0] - b[0]) > 1e-6 * Math.max(1, a[0]) || Math.hypot(a[1] - b[1], a[2] - b[2], a[3] - b[3]) > 1e-4 * size) root = null; // names and places could not be read safely: keep the geometry as it is
+    } catch (e) { root = null; try { D?.close(); } catch (x) { } }
+    if (!root) { parts.length = 0; subs.length = 0; root = { name: '', kids: n.map(b => ({ p: one([b], '', null), M: ID })) }; }
+    // one assembly that holds everything is the project itself
+    while (root.kids.length === 1 && root.kids[0].a != null) { const { a, M } = root.kids[0]; root = { name: subs[a].name || root.name, kids: subs[a].kids.map(q => ({ ...q, M: mat34(M, q.M) })) }; }
+    this.free(mark); if (!parts.length) throw new Error('This file has no solid bodies (it may hold only surfaces)'); return { parts, subs, root };
   }
 }
 const V3a = v => [v.x, v.y, v.z];

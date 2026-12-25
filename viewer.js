@@ -117,7 +117,7 @@ export class Viewer {
   }
   // the lines of an item: smooth joins as they are, faint, or not at all
   wires(it, mat) {
-    const g = it.edges, n = it.sharp, all = g.attributes.position.count, part = (a, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setDrawRange(a, c); return q; }; if (n == null || n >= all || this.tangent === 'on' || !this.tangent) return [new THREE.LineSegments(g, mat)];
+    const g = it.edges, n = it.sharp; if (!g?.attributes.position) return []; /* a result can be shown without its edges */ const all = g.attributes.position.count, part = (a, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setDrawRange(a, c); return q; }; if (n == null || n >= all || this.tangent === 'on' || !this.tangent) return [new THREE.LineSegments(g, mat)];
     const out = [new THREE.LineSegments(part(0, n), mat)]; if (this.tangent === 'faint') { const m = mat.clone(); m.transparent = true; m.opacity = 0.22; out.push(new THREE.LineSegments(part(n, all - n), m)); } return out;
   }
   // centre lines, sketches and origins on top of the model. They hang on the part they belong to, so they move with it
@@ -212,9 +212,9 @@ export class Viewer {
       if (this.clipOn && !see) this.cap(it, g, bbAll);
       if (line) {
         const ink = it.sel ? 0x2a6fd6 : this.dark ? 0xe6e8eb : 0x15181c, cp = this.clipOn ? [this.clip] : [];
-        if (it.edges) { g.add(...this.wires(it, new THREE.LineBasicMaterial({ color: ink, clippingPlanes: cp }))); if (style === 'dashed') for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: cp }))) { h.renderOrder = 2; g.add(h); } }
+        if (it.edges) { for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: ink, clippingPlanes: cp }))) g.add(w); if (style === 'dashed') for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: cp }))) { h.renderOrder = 2; g.add(h); } }
         if (style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cp)); g.add(m); }
-      } else if (style !== 'shaded' && this.showEdges && it.edges) g.add(...this.wires(it, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] })));
+      } else if (style !== 'shaded' && this.showEdges && it.edges) for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] }))) g.add(w);
       this.content.add(g); this.items.push(it);
     }
     const bb = this.bounds(); this.span = bb.isEmpty() ? 60 : Math.max(10, ...['x', 'y', 'z'].flatMap(k => [Math.abs(bb.min[k]), Math.abs(bb.max[k])]).map(q => q * 2)); if (!this.bedOn && [1, 2, 5, 10, 20, 50, 100, 200, 500].find(q => this.span / q <= 14) !== this.gridKey) this.makeBed();

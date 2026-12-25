@@ -3,15 +3,16 @@ import { sketchLoops } from './kernel.js';
 import { gearPts, bulgeArc, bulgeThrough, splineSample, trimPieces, pruneLoose, closeLoops, offsetEnt, linkTo, isLinked, holdLinks } from './curves.js';
 import { solveSketch, CONS, remapCons, valid, isArc, isLine, isRound, isPoint, sides } from './solver.js';
 
+import { unitK } from './units.js';
 import { tolHTML, tolSet, tolLine } from './tol.js';
 
 const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
-const fmt = v => (Math.round(v * 1000) / 1000).toString();
+let fdig = 3; const fmt = v => String(+(+v).toFixed(fdig));
 
 export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA = fmt, behind = null, onDone, onCancel, onDraft, ev, refs, loops: faceLoops }) {
   faceLoops = faceLoops || [];
-  refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, gearV = { m: unit === 'in' ? 0.1 : 2, z: 20, a: 20, b: 0 }, loupeC = null;
+  refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, gearV = { m: unit === 'in' ? 0.1 : 2 / unitK(unit), z: 20, a: 20, b: 0 }, loupeC = null;
   const flat = (pts, open) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; if (open && i === pts.length - 1) return [[p[0], p[1]]]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
   const Lref = r => { if (r.k === 'ax') return [[0, 0], r.i ? [0, 1] : [1, 0]]; const e = ents[r.e]; return [e.pts[r.i], e.pts[(r.i + 1) % e.pts.length]]; }, Aref = r => bulgeArc(...Lref(r), ents[r.e].pts[r.i][3]), Pref = r => r.k === 'org' ? [0, 0] : r.k === 'actr' || r.k === 'seg' ? Aref(r).c : r.k === 'ctr' || r.k === 'circ' ? ents[r.e].c : ents[r.e].pts[r.i], Rref = r => r.k === 'circ' ? ents[r.e].d / 2 : Aref(r).r;
   const segPts = (e, i) => { const p = e.pts[i], q = e.pts[(i + 1) % e.pts.length]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts : [p, q]; };
@@ -19,13 +20,13 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   $('#skT').textContent = title;
   let ents = clone(sk.ents || []);
   for (const e of ents) if (e.pts) e.pts = e.pts.map(p => [p[0], p[1], p[2] || 0, ...(p[3] ? [p[3]] : [])]);
-  const inch = unit === 'in'; let tool = 'select', snap = inch ? 0.125 : 1, sel = null, draft = sk.draft ? clone(sk.draft) : null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null;
+  fdig = unit === 'mm' ? 3 : 4; const inch = unit === 'in' || unit === 'ft', mk = inch ? (unit === 'ft' ? 1 / 12 : 1) : 1 / unitK(unit), sc = (a, b) => (inch ? a : b).map(v => +(v * mk).toPrecision(6)); /* steps in round numbers of the unit in use */ let tool = 'select', snap = sc([0.125], [1])[0], sel = null, draft = sk.draft ? clone(sk.draft) : null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null;
   const near = v => finger ? v * 1.8 : v; // fingers need bigger targets
   let cons = clone(sk.cons || []), picks = [], stat = { dof: null, ok: true };
   const evx = v => { try { return ev ? ev(v) : parseFloat(v); } catch (e) { return NaN; } };
   const solve = drag => { if (!cons.length) { stat = { dof: null, ok: true }; return; } const r = solveSketch(ents, holdLinks(ents, cons), evx, drag ? { drag } : {}); ents = r.ents.map((e, k) => e.pts ? { ...e, pts: e.pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), ...p.slice(2, 3), ...(p[3] ? [+p[3].toFixed(9)] : [])]) } : { ...e, c: [+e.c[0].toFixed(6), +e.c[1].toFixed(6)], d: +e.d.toFixed(6) }); stat = { dof: r.dof, ok: r.ok }; };
   const V = { s: 4, ox: 0, oy: 0 }; // px per mm, origin in px
-  let img = null, imgW = parseFloat($('#skImgW').value) || 100, imgO = 0.5;
+  let img = null, imgW = parseFloat($('#skImgW').value) || +(100 / unitK(unit)).toFixed(3), imgO = 0.5;
   const ctx = cv.getContext('2d');
   const hist = []; let future = []; const now = () => JSON.stringify({ ents, cons, draft }), push = () => { hist.push(now()); future = []; if (hist.length > 80) hist.shift(); };
   const back = (from, to) => { if (!from.length) return; to.push(now()); const h = JSON.parse(from.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = h.draft || null; solve(); refresh(); };
@@ -88,13 +89,13 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   let lastR = null; const resized = () => { const o = lastR, r = sz(); if (o && r.width && (o.width !== r.width || o.height !== r.height)) { V.ox += (r.width - o.width) / 2; if (r.width !== o.width) V.oy += (r.height - o.height) / 2; } lastR = r; draw(); };
   function fit() {
     const r = sz(); const L = [...sketchLoops({ ents, all: true }).flat(), ...ents.flatMap(e => e.t === 'cl' ? e.pts : [])]; if (draft && draft.pts) L.push(...draft.pts);
-    if (refs.length) L.push(...refs.flat()); if (behind?.length && !(L.length && refs.length)) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < behind.length; i += 2) { a = Math.min(a, behind[i]); c = Math.max(c, behind[i]); b = Math.min(b, behind[i + 1]); d = Math.max(d, behind[i + 1]); } L.push([a, b], [c, d]); } if (L.length) { const X = L.map(p => p[0]), Y = L.map(p => p[1]), a = Math.min(...X), c = Math.max(...X), b = Math.min(...Y), d = Math.max(...Y), w = Math.max(c - a, d - b, 1); if (a > -1.6 * w && c < 1.6 * w && b > -1.6 * w && d < 1.6 * w) L.push([0, 0]); } /* the origin stays in reach, to measure from */  if (!L.length) L.push(...(inch ? [[-1, -1], [1, 1]] : [[-20, -20], [20, 20]]));
+    if (refs.length) L.push(...refs.flat()); if (behind?.length && !(L.length && refs.length)) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < behind.length; i += 2) { a = Math.min(a, behind[i]); c = Math.max(c, behind[i]); b = Math.min(b, behind[i + 1]); d = Math.max(d, behind[i + 1]); } L.push([a, b], [c, d]); } if (L.length) { const X = L.map(p => p[0]), Y = L.map(p => p[1]), a = Math.min(...X), c = Math.max(...X), b = Math.min(...Y), d = Math.max(...Y), w = Math.max(c - a, d - b, 1); if (a > -1.6 * w && c < 1.6 * w && b > -1.6 * w && d < 1.6 * w) L.push([0, 0]); } /* the origin stays in reach, to measure from */  if (!L.length) { const r = (inch ? 1 : 20) * mk; L.push([-r, -r], [r, r]); }
     if (revolve) L.push([0, 0]);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of L) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-    const lo = inch ? 0.4 : 10, w = Math.max(lo, x1 - x0), h = Math.max(lo, y1 - y0);
+    const lo = (inch ? 0.4 : 10) * mk, w = Math.max(lo, x1 - x0), h = Math.max(lo, y1 - y0);
     const wide = r.width > r.height * 1.5 && phone(), H = r.height - (phone() && !wide ? 130 : 0), W = r.width - (wide ? 290 : 0); V.s = Math.min(W / (w * 1.4), H / (h * 1.4)); V.ox = W / 2 - (x0 + x1) / 2 * V.s; V.oy = H / 2 + (y0 + y1) / 2 * V.s; draw();
   }
-  function gridStep() { const raw = 40 / V.s; const st = inch ? [0.0625, 0.125, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100] : [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]; return st.find(s => s >= raw) || 5000; }
+  function gridStep() { const raw = 40 / V.s; const st = sc([0.0625, 0.125, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100], [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]); return st.find(s => s >= raw * 0.9999) || 5000 * mk; }
   const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
   const cssCache = {}; const css = n => cssCache[n] || (probe.style.color = `var(${n})`, cssCache[n] = getComputedStyle(probe).color);
   function draw() {
@@ -160,7 +161,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     const placed = {}; hits = [];
     cons.forEach((c, ci) => { curC = ci;
       if (!valid(c.a, ents) || (c.b && !valid(c.b, ents)) || (c.m && !valid(c.m, ents)) || c.auto) return;
-      const D = CONS[c.t]; const sh = c.t.startsWith('ang') ? showA : show, val0 = D.dim ? (c.ref ? `(${sh(nowOf(c))})` : (c.dbl ? 'Ø' : '') + (/^-?[\d.]+$/.test(String(c.v)) ? sh(+c.v) : `Σ ${sh(evx(c.v))}`)) : ''; const val = val0 && c.tol?.v ? tolLine(c.tol.v, val0.replace(/°$/, ''), c.t.startsWith('ang') ? nowOf(c) : nowOf(c) * (unit === 'in' ? 25.4 : 1), unit === 'in' ? 25.4 : 1, c.t.startsWith('ang')).replace(/°$/, '') : val0; refTag = !!c.ref;
+      const D = CONS[c.t]; const sh = c.t.startsWith('ang') ? showA : show, val0 = D.dim ? (c.ref ? `(${sh(nowOf(c))})` : (c.dbl ? 'Ø' : '') + (/^-?[\d.]+$/.test(String(c.v)) ? sh(+c.v) : `Σ ${sh(evx(c.v))}`)) : ''; const val = val0 && c.tol?.v ? tolLine(c.tol.v, val0.replace(/°$/, ''), c.t.startsWith('ang') ? nowOf(c) : nowOf(c) * (unitK(unit)), unitK(unit), c.t.startsWith('ang')).replace(/°$/, '') : val0; refTag = !!c.ref;
       if (c.t === 'len' && !isArc(ents, c.a)) { const [p, q] = Lref(c.a); dimLine(c, p, q, null, val); return; }
       if (c.t === 'len') { const [x, y] = segMid(c.a, -16); tag(x, y, val, true); return; }
       if (c.t === 'ang') { const [x, y] = segMid(c.a, -16); tag(x, y, val + '°', true); return; }
@@ -315,7 +316,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   };
   cv.onpointermove = e => {
     const [x, y] = at(e); if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [x, y]); else if (e.pointerType !== 'mouse') return;
-    if (pinch) { if (ptrs.size < 2) return; const [a, b] = [...ptrs.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d; V.s = Math.max(0.02, Math.min(4000, pinch.s * k)); const q = V.s / pinch.s; V.ox = (a[0] + b[0]) / 2 - (pinch.cx - pinch.ox) * q; V.oy = (a[1] + b[1]) / 2 - (pinch.cy - pinch.oy) * q; draw(); return; }
+    if (pinch) { if (ptrs.size < 2) return; const [a, b] = [...ptrs.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d; V.s = Math.max(0.02 / mk, Math.min(4000 / mk, pinch.s * k)); const q = V.s / pinch.s; V.ox = (a[0] + b[0]) / 2 - (pinch.cx - pinch.ox) * q; V.oy = (a[1] + b[1]) / 2 - (pinch.cy - pinch.oy) * q; draw(); return; }
     if (fin) {
       if (!fin.moved && Math.hypot(x - fin.x, y - fin.y) < (finger ? 9 : 4)) return;
       if (!fin.moved) { fin.moved = true; if (finger) lay(true); if (!draft) { fin.began = true; tap(fin.x, fin.y, fin.h, true); } }
@@ -417,7 +418,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   }
 
   // after a drag: round off what the solver left over, as long as every relation still holds
-  function settle() { const keep = JSON.stringify(ents), g = snap || 0.01, rd = v => { const q = Math.round(v / g) * g; return Math.abs(q - v) < 0.012 * (inch ? 0.04 : 1) ? +q.toFixed(6) : v; }; for (const e of ents) { if (e.pts) for (const p of e.pts) { p[0] = rd(p[0]); p[1] = rd(p[1]); } else { e.c = e.c.map(rd); e.d = rd(e.d); } } const want = JSON.stringify(ents); solve(); if (!stat.ok) { ents = JSON.parse(keep); solve(); } return want; }
+  function settle() { const keep = JSON.stringify(ents), g = snap || 0.01, rd = v => { const q = Math.round(v / g) * g; return Math.abs(q - v) < 0.012 * (inch ? 0.04 : 1) * mk ? +q.toFixed(6) : v; }; for (const e of ents) { if (e.pts) for (const p of e.pts) { p[0] = rd(p[0]); p[1] = rd(p[1]); } else { e.c = e.c.map(rd); e.d = rd(e.d); } } const want = JSON.stringify(ents); solve(); if (!stat.ok) { ents = JSON.parse(keep); solve(); } return want; }
   const between = (a, b) => { const d = r => { const [p, q] = Lref(r); return [q[0] - p[0], q[1] - p[1]]; }, u = d(a), v = d(b); return fmt(Math.atan2(Math.abs(u[0] * v[1] - u[1] * v[0]), Math.abs(u[0] * v[0] + u[1] * v[1])) * 180 / Math.PI); }; // the acute angle, which is what the relation holds
   // an angle between two lines, or at a point between two others: where it sits, the way each arm runs, and how large it is from the first to the second
   const arms = c => { const d = r => { const [p, q] = Lref(r), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }; if (c.t === 'ang3') { const C = Pref(c.a), n = r => { const p = Pref(r), l = Math.hypot(p[0] - C[0], p[1] - C[1]) || 1; return [(p[0] - C[0]) / l, (p[1] - C[1]) / l]; }; return { C, u: n(c.b), w: n(c.m) }; }
@@ -550,14 +551,15 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   solve();
 
   // ----- header controls -----
+  { const V4 = sc([0.0625, 0.125, 0.5, 0], [0.5, 1, 5, 0]); [...$('#skSnap').children].forEach((b, i) => { b.dataset.s = V4[i]; b.textContent = V4[i] ? String(V4[i]) : 'Off'; }); }
   for (const b of $('#skSnap').children) { b.classList.toggle('on', +b.dataset.s === snap); b.onclick = () => { snap = +b.dataset.s; for (const c of $('#skSnap').children) c.classList.toggle('on', c === b); }; }
-  $('#skFit').onclick = fit; $('#skUndo').onclick = () => setTool('undo'); const SN = inch ? [0.125, 0.25, 0.5, 1, 0, 0.0625] : [1, 5, 0, 0.5], showSnap = () => { $('#skGrid').textContent = snap ? 'Grid ' + snap : 'Grid off'; }; showSnap(); $('#skGrid').onclick = () => { snap = SN[(SN.indexOf(snap) + 1) % SN.length]; showSnap(); for (const b of $('#skSnap').children) b.classList.toggle('on', +b.dataset.s === snap); };
+  $('#skFit').onclick = fit; $('#skUndo').onclick = () => setTool('undo'); const SN = sc([0.125, 0.25, 0.5, 1, 0, 0.0625], [1, 5, 0, 0.5]), showSnap = () => { $('#skGrid').textContent = snap ? 'Grid ' + snap : 'Grid off'; }; showSnap(); $('#skGrid').onclick = () => { snap = SN[(SN.indexOf(snap) + 1) % SN.length]; showSnap(); for (const b of $('#skSnap').children) b.classList.toggle('on', +b.dataset.s === snap); };
   $('#skMore').onclick = () => { modal.classList.toggle('more'); $('#skMore').textContent = modal.classList.contains('more') ? 'Less' : 'More'; };
   $('#skDel').onclick = () => { if (!sel) return; const b = side.querySelector('[data-act=delpt]') || side.querySelector('[data-act=delent]'); b && b.click(); };
   $('#skClear').onclick = () => { push(); ents = []; cons = []; sel = null; picks = []; draft = null; solve(); refresh(); };
   $('#skImg').onclick = () => $('#fImg').click();
   $('#fImg').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { img = im; $('#skImgSet').style.display = 'block'; draw(); }; im.src = URL.createObjectURL(f); e.target.value = ''; };
-  $('#skImgW').oninput = e => { imgW = parseFloat(e.target.value) || 100; draw(); };
+  $('#skImgU').textContent = `(${unit})`; $('#skImgW').oninput = e => { imgW = parseFloat(e.target.value) || 100; draw(); };
   $('#skImgO').oninput = e => { imgO = e.target.value / 100; draw(); };
   let sure = false; const first = now(), close = ok => {
     if (ok && draft && !closable()) { toastS(draft.t === 'line' ? 'This line does not make a closed outline yet. Add points, or press Undo to remove it' : 'Finish the shape first, or press Undo to remove it'); return; }

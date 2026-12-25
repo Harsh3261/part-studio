@@ -176,6 +176,10 @@ export class Viewer {
     for (const c of [...this.content.children]) this.content.remove(c);
     this.items = []; this.pickables = []; this.clearMeasure();
   }
+  // how much of it can be seen: a component made transparent, see-through for all, or a part that is clear itself (percent)
+  solidity(it) { return typeof it.glass === 'number' ? 1 - it.glass / 100 : it.glass || this.xray ? 0.22 : it.clear ? 1 - it.clear / 100 : 1; }
+  // while a slider moves: only the materials change
+  fade(ok, q) { let hit = false; for (const m of this.pickables) if (ok(m.userData.id) && m.material.transparent) { m.material.opacity = this.solidity(q); hit = true; } if (hit) this.render(); return hit; }
   material(color, opts = {}) {
     return new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.FrontSide, clipShadows: true,
       clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });
@@ -203,8 +207,8 @@ export class Viewer {
         g.add(m, e); this.content.add(g); continue;
       }
       let geo = it.geo;
-      const see = it.glass || this.xray; const mat = this.material(it.color, { ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
-      if (see) { mat.transparent = true; mat.opacity = 0.22; mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
+      const see = it.glass || this.xray || it.clear; const mat = this.material(it.color, { ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
+      if (see) { mat.transparent = true; mat.opacity = this.solidity(it); mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
       if (this.zebra && !it.vcol) this.stripes(mat); if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
       const line = !it.vcol && !see && !this.overhang && !this.zebra && ['hidden', 'dashed', 'wire'].includes(it.look || this.style); const style = it.look || this.style; if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
       const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: style !== 'wire', depthWrite: style !== 'wire' }) : mat); mesh.castShadow = mesh.receiveShadow = !see && !line && !this.noShadow; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;

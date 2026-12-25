@@ -9,10 +9,10 @@ export function asmx(A) {
   // ---------- configurations: what is shown, left out, which size of each part, where it sits, and the mate distances ----------
   function store() {
     const a = asm(); if (!a.configs?.length) return; const c = a.configs[a.cfg || 0]; if (!c) { a.cfg = 0; return; }
-    c.items = Object.fromEntries(a.items.map(i => [i.id, { ...(i.hide ? { h: 1 } : {}), ...(i.sup ? { s: 1 } : {}), ...(i.glass ? { g: 1 } : {}), ...(i.cfg ? { c: i.cfg } : {}), T: POS.map(k => +i[k] || 0) }]));
+    c.items = Object.fromEntries(a.items.map(i => [i.id, { ...(i.hide ? { h: 1 } : {}), ...(i.sup ? { s: 1 } : {}), ...(i.glass ? { g: i.glass } : {}), ...(i.cfg ? { c: i.cfg } : {}), T: POS.map(k => +i[k] || 0) }]));
     c.mates = Object.fromEntries((a.mates || []).map(m => [m.id, { off: m.off, ...(m.ang != null ? { ang: m.ang } : {}), ...(m.sup ? { s: 1 } : {}) }]));
   }
-  const put = (i, q) => { if (!q) return i; for (const [k, v] of [['hide', q.h], ['sup', q.s], ['glass', q.g]]) if (v) i[k] = true; else delete i[k]; if (q.c) i.cfg = q.c; else delete i.cfg; if (q.T) POS.forEach((k, j) => { i[k] = q.T[j]; }); return i; };
+  const put = (i, q) => { if (!q) return i; for (const [k, v] of [['hide', q.h], ['sup', q.s], ['glass', q.g]]) if (v) i[k] = k === 'glass' && v !== 1 ? v : true; else delete i[k]; if (q.c) i.cfg = q.c; else delete i.cfg; if (q.T) POS.forEach((k, j) => { i[k] = q.T[j]; }); return i; };
   async function show(n) {
     const a = asm(); if (!a.configs?.[n]) return; store(); a.cfg = n; const c = a.configs[n]; delete a.before; for (const i of a.items) put(i, c.items?.[i.id]); for (const m of a.mates || []) { const q = c.mates?.[m.id]; if (q) { m.off = q.off; if (q.ang != null) m.ang = q.ang; if (q.s) m.sup = true; else delete m.sup; } }
     amount = c.k || 0; await A.solveMates(); panel(); toast('Showing ' + c.name);
@@ -60,7 +60,7 @@ export function asmx(A) {
     const b = e.target.closest?.('#asmX button'); if (!b) return; const a = asm(), d = b.dataset, S = a.ex || [];
     if (b.id === 'exPlay') { play(); return; } if ('acadd' in d) { add(); return; } if (d.acs) { show(+d.acs); return; }
     if (d.acd) { const i = +d.acd, n = a.configs[i].name, cur = a.cfg || 0; if (i === cur) { const to = i ? i - 1 : 1; show(to).then(() => { a.configs.splice(i, 1); a.cfg = to > i ? to - 1 : to; A.commit(); panel(); toast('Deleted ' + n); }); return; } a.configs.splice(i, 1); a.cfg = cur > i ? cur - 1 : cur; A.commit(); panel(); toast('Deleted ' + n); return; }
-    if ('exnew' in d) { if (!a.ex?.length) a.ex = cache ? autoSteps(...groups()) : []; else { a.ex.push({ ids: [], d: [0, 0, 50 * A.UF() / (A.UF() > 1 ? 25.4 : 1)] }); pick = a.ex.length - 1; toast('Tap the components that move in this step'); } A.commit(); panel(); slide(amount); return; }
+    if ('exnew' in d) { if (!a.ex?.length) a.ex = cache ? autoSteps(...groups()) : []; else { a.ex.push({ ids: [], d: [0, 0, A.UF() === 25.4 ? 50.8 : 50] }); pick = a.ex.length - 1; toast('Tap the components that move in this step'); } A.commit(); panel(); slide(amount); return; }
     if ('exauto' in d) { delete a.ex; pick = -1; A.commit(); panel(); slide(amount); return; }
     if (d.exp) { pick = pick === +d.exp ? -1 : +d.exp; if (pick >= 0) toast('Tap components to add or remove them'); panel(); return; }
     if (d.exx) { S.splice(+d.exx, 1); pick = -1; if (!S.length) delete a.ex; } if (d.exu) { const i = +d.exu; [S[i - 1], S[i]] = [S[i], S[i - 1]]; pick = -1; } A.commit(); panel(); slide(amount);

@@ -1,7 +1,7 @@
 // Part Studio geometry kernel: turns a feature document into a solid using Manifold.
 // Runs in a Web Worker (worker.js) or on the main thread as a fallback.
 
-import { unitize, hasUnit } from './units.js';
+import { unitize, hasUnit, unitK } from './units.js';
 const MATHS = {
   pi: Math.PI, PI: Math.PI, sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180),
   tan: d => Math.tan(d * Math.PI / 180), sqrt: Math.sqrt, abs: Math.abs, min: Math.min, max: Math.max,
@@ -34,8 +34,8 @@ export function evalExpr(src, scope) {
 }
 
 export function resolveVars(vars, fits, units) {
-  const scope = { ...MATHS }, values = {}, errors = {}; Object.defineProperty(scope, '$unit', { value: units === 'in' ? 'in' : 'mm' });
-  for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = units === 'in' ? c / 25.4 : c; }
+  const scope = { ...MATHS }, values = {}, errors = {}; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
+  for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c / unitK(units); }
   for (const v of [...(fits?.shared || []), ...(vars || [])]) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
@@ -406,7 +406,7 @@ export function build(W, doc, opts = {}) {
   const { Manifold } = W;
   const q = doc.quality || 'normal';
   const Q = { draft: [12, 1.5], normal: [6, 0.6], fine: [3, 0.3] }[q] || [6, 0.6];
-  const u = doc.units === 'in' ? 25.4 : 1;
+  const u = unitK(doc.units);
   W.setMinCircularAngle(Q[0]); W.setMinCircularEdgeLength(Q[1] / u);
   const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units);
   const env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {} };

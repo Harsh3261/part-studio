@@ -83,7 +83,7 @@ export function mateui(A) {
       m = { id: st.edit?.id || A.uid(), type: st.type }; for (const [k] of S) if (!pk[k].skip) m[k] = clean(pk[k]);
       if (STD.includes(m.type)) { // the part that is free to move is the one that moves
         const F = freedom(live(), others()), f = id => { const i = id && item(id); return !i || i.fixed ? -1 : F.get(id)?.n ?? 6; }; if (f(m.mov.item) < 0 || (f(m.mov.item) === 0 && f(m.fix.item) > 0) || (f(m.fix.item) === 6 && f(m.mov.item) < 6)) [m.mov, m.fix] = [m.fix, m.mov]; if (f(m.mov.item) < 0) { st.m = null; if (dry) return true; st.err = 'Both parts are fixed in place. Float one of them first.'; draw(); return; } }
-      if (m.type === 'dist') { begin(m, live()); m.off = Math.abs(+(reading(m, live()) / A.UF()).toFixed(A.UF() > 1 ? 3 : 2)) * A.UF(); } if (m.type === 'ang') { begin(m, live()); m.ang = Math.round(Math.abs(reading(m, live())) * 10) / 10; }
+      if (m.type === 'dist') { begin(m, live()); m.off = Math.abs(+(reading(m, live()) / A.UF()).toFixed(A.UF() === 25.4 ? 4 : A.UF() > 1 ? 3 : 2)) * A.UF(); } if (m.type === 'ang') { begin(m, live()); m.ang = Math.round(Math.abs(reading(m, live())) * 10) / 10; }
       if (m.type === 'gear') { m.za = A.teethOf(lid(m.mov)) || 20; m.zb = A.teethOf(lid(m.fix)) || 20; } if (m.type === 'screw') m.pitch = 2 * A.UF(); if (m.type === 'rack') m.dia = A.pitchDia(lid(m.fix)) || 2 * (m.fix.r || 10);
     }
     let r; if (keep) { r = settle(live(), [...others(), m], { mover: m.mov.item });

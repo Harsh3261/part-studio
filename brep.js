@@ -1,5 +1,6 @@
 // Exact geometry engine: turns a feature document into a boundary-representation solid with OpenCascade.
 // Same inputs and outputs as kernel.js (the mesh engine), plus exact edge lines, picked-edge references and STEP.
+import { unitK } from './units.js';
 import { relink, holdLinks } from './curves.js';
 import { evalExpr, resolveVars, COARSE, UNC, sketchLoops } from './kernel.js';
 import { holeSpec, morePoints, threadOf } from './holes.js';
@@ -556,7 +557,7 @@ export class Exact {
   }
 
   build(doc, opts = {}) {
-    const K = this.K, u = doc.units === 'in' ? 25.4 : 1, q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; K.nextTurn(); this.trail = [];
+    const K = this.K, u = unitK(doc.units), q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; K.nextTurn(); this.trail = [];
     const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
     const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}; let body = null, ghost = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
     const stop = opts.rollback ?? doc.features.length, ev = (x, l) => { try { return evalExpr(x, scope); } catch (e) { throw new Error((l ? l + ': ' : '') + e.message); } };
@@ -579,7 +580,7 @@ export class Exact {
           };
           if (f.type === 'step') { let src = this.imported(f.id, opts.meshes?.[f.id]?.raw); if (!K.isValid(src)) { let g = null; for (const fix of [q => K.fixShape(q), q => K.healSolid(q, .01)]) { try { const q = fix(src); if (q != null && K.isValid(q) && this.solids(q).length && K.getVolume(q) > 0) { g = q; break; } } catch (e) { } } if (g != null) { const d = 100 * (K.getVolume(g) / K.getVolume(src) - 1); c.warn = `The solid in the file has faulty faces. They were repaired${Math.abs(d) > .005 ? `, and the volume changed by ${Math.abs(d).toFixed(2)} %` : ''}. Compare it with the original`; src = g; } } const L = this.move([src], this.matrix(p, ev)); if (u !== 1) L[0] = K.scale(L[0], O, 1 / u); const L2 = L.flatMap(s => this.solids(s)); c.tool = { L: L2, op: f.op }; apply(f.op, L2); }
           else if (f.type === 'part') { // another part's solid
-            const src = p.$doc; if (!src) throw new Error(p.src ? 'The part this starts from is gone, or is made from this one' : 'Choose the part to bring in'); const old = this.trail, m0 = K.checkpoint(); this.hold = (this.hold || 0) + 1; let inner; try { inner = this.build(src, { meshes: opts.meshes, fits: opts.fits, returnBody: true }); } finally { this.hold--; } const bad = Object.keys(inner?.errors || {})[0]; if (bad) throw new Error(`That part has a step that fails: ${inner.errors[bad]}`); const b = this.last, k = (src.units === 'in' ? 25.4 : 1) / u; this.trail = old; if (b == null) throw new Error('That part has no solid yet'); this.free(m0); env.skip = [m0, K.checkpoint()];
+            const src = p.$doc; if (!src) throw new Error(p.src ? 'The part this starts from is gone, or is made from this one' : 'Choose the part to bring in'); const old = this.trail, m0 = K.checkpoint(); this.hold = (this.hold || 0) + 1; let inner; try { inner = this.build(src, { meshes: opts.meshes, fits: opts.fits, returnBody: true }); } finally { this.hold--; } const bad = Object.keys(inner?.errors || {})[0]; if (bad) throw new Error(`That part has a step that fails: ${inner.errors[bad]}`); const b = this.last, k = (unitK(src.units)) / u; this.trail = old; if (b == null) throw new Error('That part has no solid yet'); this.free(m0); env.skip = [m0, K.checkpoint()];
             let L = this.solids(b).map(s => p.mir ? K.mirror(s, O, v3(...{ YZ: [1, 0, 0], XZ: [0, 1, 0], XY: [0, 0, 1] }[p.mir])) : K.transform(s, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0])); if (Math.abs(k - 1) > 1e-9) L = L.map(s => K.scale(s, O, k)); const M = this.pose(p, ev, body, env); c.frame = M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; L = this.move(L, M); c.tool = { L, op: f.op }; apply(f.op, L); }
           else if (f.type === 'plane') { let m = p.on ? this.base(p.on, body, env, p.on.round ? ev(p.onA || 0, 'Angle around') : 0) : { XY: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], XZ: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0], YZ: [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0] }[p.base || 'XY']; c.frame = mat34(m, poseMatrix([0, 0, ev(p.off || 0, 'Offset')], [ev(p.ax || 0) * RAD, ev(p.ay || 0) * RAD, 0])); }
           else if (f.type === 'thread' && p.tf) { if (body == null) throw new Error('There is no shaft or hole to thread yet'); env.ku = 1 / u; const T = this.threadOn(f, body, ev, env); c.frame = T.M; c.tool = T.tool; c.body = T.body; }
@@ -621,7 +622,7 @@ export class Exact {
   }
   // what a drawing on the model can show besides the solid: the centre lines of its round faces, and the sketches its steps were made from. All in mm
   looks(doc, meshes, fits) { return this.holding(() => {
-    const K = this.K, mark = K.checkpoint(), u = doc.units === 'in' ? 25.4 : 1, sketches = [], b = this.build(doc, { meshes, fits, returnBody: true, sketches }).body, axes = new Map(), out = [], r3 = v => Math.round(v * 1e3) / 1e3;
+    const K = this.K, mark = K.checkpoint(), u = unitK(doc.units), sketches = [], b = this.build(doc, { meshes, fits, returnBody: true, sketches }).body, axes = new Map(), out = [], r3 = v => Math.round(v * 1e3) / 1e3;
     if (b != null) for (const h of K.getSubShapes(b, 'face')) {
       const S = K.surfaceData(h); if (!['cylinder', 'cone', 'torus'].includes(S.kind)) continue; let d = norm(V3a(S.axis)); const p = V3a(S.location || S.center); if (d[2] < -1e-6 || (Math.abs(d[2]) <= 1e-6 && (d[1] < -1e-6 || (Math.abs(d[1]) <= 1e-6 && d[0] < 0)))) d = mul(d, -1);
       const foot = sub(p, mul(d, dot(p, d))), bb = this.bb(h); let lo = Infinity, hi = -Infinity; for (let i = 0; i < 8; i++) { const t = dot([i & 1 ? bb.max[0] : bb.min[0], i & 2 ? bb.max[1] : bb.min[1], i & 4 ? bb.max[2] : bb.min[2]], d); lo = Math.min(lo, t); hi = Math.max(hi, t); } const rad = S.radius || S.minorRadius || 0; { const w = [0, 1, 2].reduce((s, k) => s + Math.abs(d[k]) * Math.sqrt(Math.max(0, 1 - d[k] * d[k])), 0) * rad; if (hi - lo > 2.2 * w) { lo += w; hi -= w; } } // the box of a slanted face is longer than the face
@@ -667,7 +668,7 @@ export class Exact {
   // what was tapped: the face or edge, and the feature that made it
   probe(doc, opts, q, tol) { return this.holding(() => this._probe(doc, opts, q, tol)); }
   _probe(doc, opts, q, tol) {
-    const K = this.K, u = doc.units === 'in' ? 25.4 : 1, o = this.build(doc, { ...opts, returnBody: true }), mark = K.checkpoint(); if (o.body == null) return null; const Q = mul(q, 1 / u), body = this.last; tol /= u; const env = { q: [0.04 / u, 0.2] };
+    const K = this.K, u = unitK(doc.units), o = this.build(doc, { ...opts, returnBody: true }), mark = K.checkpoint(); if (o.body == null) return null; const Q = mul(q, 1 / u), body = this.last; tol /= u; const env = { q: [0.04 / u, 0.2] };
     const { list, A } = this.faceList(body, env); let g = null, d = Infinity; for (const c of list) { const x = c.dist(Q); if (x < d) { d = x; g = c; } } if (!g) return null;
     let e = null, ed = tol; for (const c of A.edges) if (!c.smooth) { const x = segDist(Q, c.pts); if (x < ed) { ed = x; e = c; } }
     const f = K.getSubShapes(body, 'face')[g.i]; let P = Q; try { const r = K.projectPointOnFace(f, v3(...Q)); P = [r.x, r.y, r.z]; } catch (er) { } const V = K.makeVertex(...P); let owner = null;
@@ -744,7 +745,7 @@ export class Exact {
   }
   // stress check of the solid: faces held, faces pushed. Everything goes out in mm, N and MPa
   stress(doc, meshes, q, fits, F, say) { return this.holding(() => {
-    const K = this.K, u = doc.units === 'in' ? 25.4 : 1, t0 = performance.now(), body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) throw new Error('No solid to check yet'); if (this.solids(body).length > 1) throw new Error('This part is in more than one piece. Join them first');
+    const K = this.K, u = unitK(doc.units), t0 = performance.now(), body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) throw new Error('No solid to check yet'); if (this.solids(body).length > 1) throw new Error('This part is in more than one piece. Join them first');
     const bb = this.bb(body), size = len(sub(bb.max, bb.min)), env = { q: [Math.max(0.0006 * size, 0.004 / u), 0.12] }, { list, A } = this.faceList(body, env), far = Math.max(1 / u, 0.02 * size); if (A.open) throw new Error('This shape has a gap in its surface, so it cannot be filled');
     const faces = P => new Set(P.map(r => { const h = this.match(list, [r], bb, far).hit[0]; if (!h) throw new Error('A chosen face is no longer there. Choose it again'); return h.i; })), at = i => [A.pos[3 * i] * u, A.pos[3 * i + 1] * u, A.pos[3 * i + 2] * u];
     const sides = S => { let n = [0, 0, 0], a = 0; for (let t = 0; t < A.tf.length; t++) if (S.has(A.tf[t])) { const [p, r, s] = [0, 1, 2].map(k => at(A.tri[3 * t + k])), c = mul(cross(sub(r, p), sub(s, p)), 0.5); n = add(n, c); a += len(c); } return { n, a }; };

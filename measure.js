@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { DEFS, SKETCH_FIELDS, feat } from './defs.js';
 import { CONS } from './solver.js';
+import { unitK } from './units.js';
 
 const COL = [0xff7a1a, 0x22a06b, 0x7a5cf0, 0xd6488f], CSS = ['#c74f00', '#1f7a46', '#5a3fd0', '#a8286a'];
 export function measure(A) {
@@ -58,7 +59,7 @@ export function measure(A) {
     for (const c of L) { if (my !== seq) return; if (c.own && !deep) { far++; continue; } if (performance.now() - t0 > (deep ? 60000 : 25000)) break; await tryOne(c); }
     if (!out.length && far && !deep) { find.say = 'Checking the other features…'; draw(); for (const c of L.filter(c => c.own)) { if (my !== seq) return; if (performance.now() - t0 > 40000) break; await tryOne(c); } }
     // no size to change, or as another way: move the face itself. The last one tapped moves
-    const u = A.doc().units === 'in' ? 25.4 : 1; for (const k of [...picks].reverse()) { if (k.as !== 'face' || my !== seq) continue; const c = { face: { ...feat('moveface', 'Move face', '', {}), p: { picks: [k.q.map(v => +(v / u).toFixed(5))], how: 'auto', d: '0' } }, v: 0, label: `Move the ${picks.length > 1 ? (k === picks[0] ? 'first' : 'second') + ' ' : ''}face itself` }; c.k = 'd'; const n = out.length; await tryOne(c); if (out.length > n) { const q = out[out.length - 1]; q.from = 'adds a Move face step'; q.to = `${q.to > 0 ? '+' : ''}${q.to}`; } }
+    const u = unitK(A.doc().units); for (const k of [...picks].reverse()) { if (k.as !== 'face' || my !== seq) continue; const c = { face: { ...feat('moveface', 'Move face', '', {}), p: { picks: [k.q.map(v => +(v / u).toFixed(5))], how: 'auto', d: '0' } }, v: 0, label: `Move the ${picks.length > 1 ? (k === picks[0] ? 'first' : 'second') + ' ' : ''}face itself` }; c.k = 'd'; const n = out.length; await tryOne(c); if (out.length > n) { const q = out[out.length - 1]; q.from = 'adds a Move face step'; q.to = `${q.to > 0 ? '+' : ''}${q.to}`; } }
     if (my !== seq) return; out.sort((a, b) => (!!a.face - !!b.face) || a.own - b.own || Math.abs(Math.abs(a.slope) - 1) - Math.abs(Math.abs(b.slope) - 1)); find.list = out.slice(0, 6).map(c => ({ ...c, to: String(c.to) + (c.sym || '') })); find.say = out.length ? (out.length > 1 ? 'More than one size can do this. Which should change?' : 'This is what controls it:') : 'Nothing in this part can give that size without breaking it. Try a smaller change.'; draw();
   }
   function choose(c) { if (c.shared != null) A.setShared(c.shared, String(parseFloat(c.to))); else A.setDoc(c.doc); find = null; const keep = picks; done = true; if (c.refs) keep.forEach((k, i) => { k.ref = c.refs[i] || k.ref; }); A.rebuilt().then(() => { picks = keep; picks.forEach(k => { delete k.hit; }); run(); A.toast(`${c.label} changed`); }); }

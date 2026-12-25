@@ -7,7 +7,7 @@ export function lineOf(D, q, label, uf, names) {
   if (q.gdt != null) { const g = D.gdt[q.gdt], t = num(g.tol); return { no: q.no, key: 'g' + g.id, what: names[g.sym] || 'Tolerance', need: `${g.dia ? 'Ø' : ''}${g.tol || '?'}${g.mod ? ' ' + g.mod : ''}${g.dat ? ' | ' + g.dat.split('|').join(' | ') : ''}`, nom: null, lo: t == null ? null : 0, hi: t, unit: '' }; }
   const d = D.dims[q.dim], ang = d.t === 'ang', key = 'd' + d.id; if (d.t === 'note') return { no: q.no, key, what: 'Note', need: String(d.txt || '').replace(/\n/g, '; '), nom: null, lo: null, hi: null, unit: '' }; if (d.t === 'surf') return { no: q.no, key, what: 'Surface finish', need: d.txt || '', nom: null, lo: null, hi: num(String(d.txt || '').replace(/^[^\d]*/, '')), unit: '' };
   const v = ang ? q.v : q.v / uf, { lo, hi } = limits(d.tol?.k ? d.tol : q.mt, q.v, uf, ang);
-  return { no: q.no, key, what: ({ dia: 'Diameter', rad: 'Radius', ang: 'Angle' })[d.t] || (d.dbl || /Ø/.test(d.pre || '') ? 'Diameter' : 'Length'), need: label, nom: r9(v), lo, hi, unit: ang ? '°' : uf > 1 ? 'in' : 'mm' };
+  return { no: q.no, key, what: ({ dia: 'Diameter', rad: 'Radius', ang: 'Angle' })[d.t] || (d.dbl || /Ø/.test(d.pre || '') ? 'Diameter' : 'Length'), need: label, nom: r9(v), lo, hi, unit: ang ? '°' : ({ 25.4: 'in', 10: 'cm' })[uf] || 'mm' };
 }
 export const verdict = (L, s) => { const v = num(s); if (v == null) return ''; if (L.lo == null && L.hi == null) return ''; const e = 1e-9; return (L.lo == null || v >= L.lo - e) && (L.hi == null || v <= L.hi + e) ? 'ok' : 'out'; };
 const show = v => v == null ? '' : String(+v.toFixed(5));

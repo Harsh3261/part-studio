@@ -9,14 +9,14 @@ const SKL = ['w', 'h', 'd', 'fillet', 'th', 'fo', 'gm', 'gb'], DIMS = ['len', 'd
 export const scaleRef = (r, k) => !r || typeof r !== 'object' ? r : Array.isArray(r) ? r.map(v => v * k) : { ...r, ...(r.mid ? { mid: r.mid.map(v => v * k) } : {}), ...(r.len != null ? { len: r.len * k } : {}), ...(r.rad != null ? { rad: r.rad * k } : {}), ...(r.eb ? { eb: r.eb.map(q => q.map(v => v * k)) } : {}), ...(r.bb ? { bb: r.bb.map(q => q.map(v => v * k)) } : {}) };
 export const lengthKeys = t => (LEN[t] || '').split(' ').filter(Boolean).concat('x', 'y', 'z');
 export function convertDoc(doc, to, nice) {
-  const from = doc.units === 'in' ? 'in' : 'mm'; if (from === to) return doc; const k = to === 'in' ? 1 / 25.4 : 25.4;
-  const n = v => +(v * k).toFixed(to === 'in' ? 10 : 8), num = v => { v *= k; if (nice) { const s = Math.abs(v) >= 0.2 ? 0.05 : Math.abs(v) >= 0.02 ? 0.01 : 0.001; v = Math.round(v / s) * s; } return String(+v.toFixed(nice ? 6 : to === 'in' ? 10 : 8)); };
+  const from = MM[doc.units] ? doc.units : 'mm'; if (from === to) return doc; const k = MM[from] / MM[to], dp = { mm: 8, cm: 9, m: 11, in: 10, ft: 11 }[to] || 10;
+  const n = v => +(v * k).toFixed(dp), num = v => { v *= k; if (nice && to === 'in') { const s = Math.abs(v) >= 0.2 ? 0.05 : Math.abs(v) >= 0.02 ? 0.01 : 0.001; v = Math.round(v / s) * s; } return String(+v.toFixed(nice && to === 'in' ? 6 : dp)); };
   // a formula keeps its own numbers and says what unit they are in
-  const ex = s0 => { const s = String(s0 ?? '').trim(); if (!s) return s0; if (PLAIN.test(s)) return num(+s); if (!/\w/.test(s.replace(/\d+\s+(?=\d+\/)|\d+\/(?=\d)/g, '').replace(UNIT, ''))) return s; const m = s.match(/^\((.*)\)(mm|in)$/); if (m && m[2] === to && whole(m[1])) return m[1]; if (m && whole(m[1])) return s; return `(${s.replace(UNIT, (a, b, c) => `${b}*${factor(c, from)}`)})${from}`; };
+  const ex = s0 => { const s = String(s0 ?? '').trim(); if (!s) return s0; if (PLAIN.test(s)) return num(+s); if (!/\w/.test(s.replace(/\d+\s+(?=\d+\/)|\d+\/(?=\d)/g, '').replace(UNIT, ''))) return s; const m = s.match(/^\((.*)\)(mm|cm|m|in|ft)$/); if (m && m[2] === to && whole(m[1])) return m[1]; if (m && whole(m[1])) return s; return `(${s.replace(UNIT, (a, b, c) => `${b}*${factor(c, from)}`)})${from}`; };
   const pt3 = p => p && p.map(n), ref = r => scaleRef(r, k);
   const list = s => String(s || '').split(';').map(t => t.trim() ? t.split(',').map(q => ex(q.trim())).join(', ') : t).join('; ');
   const ent = e => { const q = { ...e }; if (e.pts) q.pts = e.pts.map(p => [n(p[0]), n(p[1]), n(p[2] || 0), ...p.slice(3)]); if (e.c) { q.c = pt3(e.c); q.d = n(e.d); } if (e.link) q.link = { ...e.link, off: (e.link.off || 0) * k, eb: e.link.eb.map(p => p.map(v => v * k)), bb: e.link.bb.map(p => p.map(v => v * k)), g: ent(e.link.g) }; return q; };
-  const tols = o => { for (const [key, t] of Object.entries(o?.tol || {})) if (t && !/^r[xyz]$|angle|^a$|taper|twist|draft/.test(key)) for (const q of ['up', 'lo']) if (t[q] != null && PLAIN.test(String(t[q]))) { const v = +(t[q] * k).toFixed(to === 'in' ? 5 : 4); t[q] = String(v); } };
+  const tols = o => { for (const [key, t] of Object.entries(o?.tol || {})) if (t && !/^r[xyz]$|angle|^a$|taper|twist|draft/.test(key)) for (const q of ['up', 'lo']) if (t[q] != null && PLAIN.test(String(t[q]))) { const v = +(t[q] * k).toFixed(to === 'mm' ? 4 : 7); t[q] = String(v); } };
   for (const f of doc.features) {
     const p = f.p; tols(p); tols(f.sk); for (const c of f.sk?.cons || []) if (!/^ang/.test(c.t)) tols(c); for (const key of lengthKeys(f.type)) if (p[key] !== undefined) p[key] = ex(p[key]);
     if (f.type === 'sweep' && p.pts) p.pts = list(p.pts); if (p.picks) p.picks = p.picks.map(ref); if (p.on?.face) p.on = { ...p.on, face: ref(p.on.face) }; for (const k of ['to', 'to2', 'vtx', 'vtx2', 'fpick']) if (p[k]) p[k] = ref(p[k]); if (f.type === 'hole' && p.more) p.more = list(p.more);
@@ -27,7 +27,7 @@ export function convertDoc(doc, to, nice) {
 }
 function whole(s) { let d = 0; for (const c of s) { if (c === '(') d++; if (c === ')' && --d < 0) return false; } return d === 0; }
 const MM = { mm: 1, cm: 10, m: 1000, in: 25.4, '"': 25.4, '″': 25.4, '”': 25.4, ft: 304.8, "'": 304.8, '′': 304.8, '’': 304.8, thou: 0.0254, mil: 0.0254 };
-const factor = (u, to) => u === '°' || u === 'deg' ? 1 : MM[u] / (to === 'in' ? 25.4 : 1);
+const factor = (u, to) => u === '°' || u === 'deg' ? 1 : MM[u] / (MM[to] || 1);
 // a number, or a closing bracket, straight followed by a unit
 // (written without look-behind, which older iPhones reject)
 const UNIT = /((?:^|[^\w.])(?:\d+\.?\d*|\.\d+)|\))\s*(mm|cm|in|ft|thou|mil|m|deg|"|″|”|'|′|’|°)(?!\w)/g;
@@ -35,3 +35,13 @@ export const hasUnit = s => { UNIT.lastIndex = 0; const r = UNIT.test(s); UNIT.l
 export const unitize = (s, to) => s.replace(/(^|[^\w.)])(\d+)\s+(\d+)\/(\d+)/g, '$1($2+$3/$4)').replace(UNIT, (a, b, u) => { const f = factor(u, to); return f === 1 ? b : `${b}*${f}`; });
 // millimetres in one unit
 export const unitK = u => MM[u] || 1;
+export const UNITS = { mm: 'Millimetres', cm: 'Centimetres', m: 'Metres', in: 'Inches', ft: 'Feet' };
+// the usual sets: a length and a mass that belong together
+export const SYSTEMS = { MMGS: ['mm', 'g', 'millimetre, gram'], 'MM KG': ['mm', 'kg', 'millimetre, kilogram'], CGS: ['cm', 'g', 'centimetre, gram'], MKS: ['m', 'kg', 'metre, kilogram'], IPS: ['in', 'lb', 'inch, pound'], FPS: ['ft', 'lb', 'foot, pound'] };
+// A whole model in metres or feet has numbers too small for lofts and sweeps to stay exact: its parts keep millimetres or inches, everything that is read out changes
+export const partUnit = u => ({ m: 'mm', ft: 'in' })[u] || u || 'mm';
+const LB = 453.59237;
+// a mass in grams, a volume in mm³ and an area in mm², written in the units of a system
+export const massIn = (g, u) => { if (!isFinite(g)) return '—'; const f = (v, d) => String(+v.toFixed(d)); return u === 'kg' ? `${f(g / 1000, g < 100 ? 5 : 3)} kg` : u === 'lb' ? `${f(g / LB, g < 450 ? 4 : 3)} lb` : u === 'g!' ? `${f(g, 1)} g` : g >= 2000 ? `${f(g / 1000, 3)} kg` : `${f(g, 1)} g`; };
+export const volIn = (v, len) => len === 'in' ? `${+(v / 16387.064).toFixed(4)} in³` : `${+(v / 1000).toFixed(3)} cm³`, areaIn = (a, len) => len === 'in' ? `${+(a / 645.16).toFixed(3)} in²` : `${+(a / 100).toFixed(2)} cm²`;
+export const presIn = (p, u) => u === 'psi' ? `${Math.round(p * 145.03774).toLocaleString('en')} psi` : `${+p.toPrecision(3)} MPa`;

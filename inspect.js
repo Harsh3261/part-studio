@@ -1,11 +1,12 @@
 // The inspection sheet: every size, frame and finish on the drawing numbered, with its limits, room for what was measured, and a verdict. Nothing leaves the device.
+import { limits } from './tol.js';
 const num = s => { const v = parseFloat(String(s ?? '').trim().replace(',', '.')); return isFinite(v) ? v : null; };
 const dp = s => (String(s).split('.')[1] || '').length, r9 = v => +v.toFixed(9);
 // one numbered thing as a line of the table. D: the sheet's settings, q: {no, dim|gdt, v}, label: the words on the drawing, uf: mm per drawing unit
 export function lineOf(D, q, label, uf, names) {
   if (q.gdt != null) { const g = D.gdt[q.gdt], t = num(g.tol); return { no: q.no, key: 'g' + g.id, what: names[g.sym] || 'Tolerance', need: `${g.dia ? 'Ø' : ''}${g.tol || '?'}${g.mod ? ' ' + g.mod : ''}${g.dat ? ' | ' + g.dat.split('|').join(' | ') : ''}`, nom: null, lo: t == null ? null : 0, hi: t, unit: '' }; }
   const d = D.dims[q.dim], ang = d.t === 'ang', key = 'd' + d.id; if (d.t === 'note') return { no: q.no, key, what: 'Note', need: String(d.txt || '').replace(/\n/g, '; '), nom: null, lo: null, hi: null, unit: '' }; if (d.t === 'surf') return { no: q.no, key, what: 'Surface finish', need: d.txt || '', nom: null, lo: null, hi: num(String(d.txt || '').replace(/^[^\d]*/, '')), unit: '' };
-  const v = ang ? q.v : q.v / uf, t = d.tol || {}, a = num(t.up), b = num(t.lo); let lo = null, hi = null; if (t.k === 'sym' && a != null) { lo = r9(v - Math.abs(a)); hi = r9(v + Math.abs(a)); } else if ((t.k === 'dev' || t.k === 'lim') && (a != null || b != null)) { lo = r9(v + Math.min(a ?? 0, b ?? 0)); hi = r9(v + Math.max(a ?? 0, b ?? 0)); }
+  const v = ang ? q.v : q.v / uf, { lo, hi } = limits(d.tol?.k ? d.tol : q.mt, q.v, uf, ang);
   return { no: q.no, key, what: ({ dia: 'Diameter', rad: 'Radius', ang: 'Angle' })[d.t] || (d.dbl || /Ø/.test(d.pre || '') ? 'Diameter' : 'Length'), need: label, nom: r9(v), lo, hi, unit: ang ? '°' : uf > 1 ? 'in' : 'mm' };
 }
 export const verdict = (L, s) => { const v = num(s); if (v == null) return ''; if (L.lo == null && L.hi == null) return ''; const e = 1e-9; return (L.lo == null || v >= L.lo - e) && (L.hi == null || v <= L.hi + e) ? 'ok' : 'out'; };

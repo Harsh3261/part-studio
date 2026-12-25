@@ -175,7 +175,7 @@ function geoFor(pt, out, cfg, plain) {
   const key = keyOf(pt, cfg), id = ck(pt, cfg) + (plain && hasThread(pt) ? '~' : '');
   if (geoCache[id]?.key === key) return geoCache[id];
   if (!out?.mesh) return null;
-  const geo = geoFromMesh(out.mesh); const g = { key, geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, mesh: out.mesh, ed: null };
+  const geo = geoFromMesh(out.mesh); const g = { key, geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, pick: pickOf(out), mesh: out.mesh, ed: null };
   geoCache[id] = g; return g;
 }
 const edFor = g => g.ed || (g.ed = edgeData(g.mesh.pos, g.mesh.tri));
@@ -218,11 +218,24 @@ async function buildActive() {
     renderPartView(); renderTree(); renderCheck(); renderPropsHints(); MS.refresh(); if (r.out.stats?.rough) surer(pt, r.out);
   } catch (e) { crash(0); if (my === buildSeq) clearTimeout(busyT); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
 }
+// ---------------- what a click would take, lit up before the click ----------------
+const pickOf = o => o.fid && o.lines ? { fid: o.fid, er: o.er, lines: o.lines, sharp: o.sharp } : null;
+let hov = { key: '', t: 0, cost: 0 };
+function hoverOff() { clearTimeout(hov.t); hov.t = 0; if (hov.key) { hov.key = ''; V.hi([], 'hoG'); } }
+function hoverAt(e) {
+  if (!V || (mode !== 'part' && mode !== 'asm') || modalEl?.classList.contains('show') || $('#mSketch').classList.contains('show') || V.areaOn || ST?.st?.r || HN?.busy) { hoverOff(); return; } const t0 = performance.now(), h = V.raycast(e), it = h?.object && !h.plane && V.items.find(i => i.id === h.object.userData.id), p = it?.pick; hov.cost = performance.now() - t0; if (!p || !h.face || V.overhang) { hoverOff(); return; }
+  const M = it.matrix || null, q = h.point.clone(); if (M) q.applyMatrix4(M.clone().invert()); const x = [q.x, q.y, q.z], px = V.mmPerPx(h.point), one = only(), L = p.lines, near = (one ? 40 : 5) * px; let best = near, at = null, dot = null, bd = (one ? 40 : 7) * px;
+  if (one !== 'face') for (let i = 0; i < p.er.length && p.er[i] < p.sharp; i += 2) { const s = 3 * p.er[i], n = 3 * p.er[i + 1]; if (one !== 'point') for (let k = s; k < s + n; k += 6) { const ux = L[k + 3] - L[k], uy = L[k + 4] - L[k + 1], uz = L[k + 5] - L[k + 2], l = ux * ux + uy * uy + uz * uz || 1, w = Math.max(0, Math.min(1, ((x[0] - L[k]) * ux + (x[1] - L[k + 1]) * uy + (x[2] - L[k + 2]) * uz) / l)), d = Math.hypot(L[k] + w * ux - x[0], L[k + 1] + w * uy - x[1], L[k + 2] + w * uz - x[2]); if (d < best) { best = d; at = i; } } if (one !== 'edge' && (MS.on || MU.on)) for (const k of [s, s + n - 3]) { const d = Math.hypot(L[k] - x[0], L[k + 1] - x[1], L[k + 2] - x[2]); if (d < bd && Math.hypot(L[s] - L[s + n - 3], L[s + 1] - L[s + n - 2], L[s + 2] - L[s + n - 1]) > 1e-6) { bd = d; dot = [L[k], L[k + 1], L[k + 2]]; } } }
+  const f = p.fid[h.faceIndex], key = it.id + (dot ? 'p' + dot : at != null ? 'e' + at : one && one !== 'face' ? '' : 'f' + f); if (key === hov.key) return; if (key === it.id) { hoverOff(); return; } hov.key = key;
+  if (dot) { V.hi([{ k: 'point', p: dot, col: 0xf08a24, M }], 'hoG'); return; } if (at != null) { V.hi([{ k: 'edge', line: L.subarray(3 * p.er[at], 3 * (p.er[at] + p.er[at + 1])), col: 0xf08a24, M }], 'hoG'); return; }
+  const g = it.geo.attributes.position.array, T = []; for (let i = 0; i < p.fid.length; i++) if (p.fid[i] === f) for (let k = 0; k < 9; k++) T.push(g[9 * i + k]); V.hi([{ k: 'plane', tri: T, col: 0xf08a24, o: 0.2, M }], 'hoG');
+}
 // ---------------- what is shown besides the solid ----------------
 const SHOW = (() => { try { return { tangent: 'on', ...JSON.parse(localStorage.getItem('partstudio.show') || '{}') }; } catch (e) { return { tangent: 'on' }; } })(), looksOf = new Map(); let looksN = 0;
 const again = () => { V.tangent = SHOW.tangent; V.zebra = !!SHOW.zebra; V.noShadow = !!SHOW.noShadow; if (V.gridOff !== !!SHOW.noGrid) { V.gridOff = !!SHOW.noGrid; V.makeBed(); } mode === 'asm' ? renderAsm() : renderPartView(); };
 function setShow(k, v) { SHOW[k] = v; try { localStorage.setItem('partstudio.show', JSON.stringify(SHOW)); } catch (e) { } again(); }
 async function addLooks() {
+  hoverOff();
   if (!V || !(SHOW.axes || SHOW.sketches || SHOW.origin)) return; const my = ++looksN, L = mode === 'asm' ? leaves().filter(i => !i.hide).map(i => ({ id: i.id, pt: P.parts.find(p => p.id === i.part), cfg: i.cfg })) : [{ id: 'part', pt: part() }];
   for (const { id, pt, cfg } of L) {
     if (!pt) continue; let q = null; if (SHOW.axes || SHOW.sketches) { if (pt.kind === 'mesh' || !pt.doc?.features?.length) q = { axes: null, sketches: [] }; else { const key = keyOf(pt, cfg); q = looksOf.get(key); if (!q) { try { q = await K.call({ kind: 'looks', doc: mode === 'asm' ? docS(pt, cfg) : pt.doc, meshes: meshesFor(pt.doc) }); } catch (e) { q = { axes: null, sketches: [] }; } if (looksOf.size > 80) looksOf.clear(); looksOf.set(key, q); } } }
@@ -237,7 +250,7 @@ const showItems = () => [['Origin', () => setShow('origin', !SHOW.origin), { on:
 function renderPartView() {
   if (!V || mode !== 'part') return;
   const pt = part(); const out = activeOut; const items = [];
-  if (out?.mesh) { const geo = geoFromMesh(out.mesh); items.push({ id: 'part', geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, color: pt.color, metal: metalOf(pt) }); }
+  if (out?.mesh) { const geo = geoFromMesh(out.mesh); items.push({ id: 'part', geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, pick: pickOf(out), color: pt.color, metal: metalOf(pt) }); }
   if (out?.hl?.length) items.push({ id: 'hl', hl: linesFrom(out.hl) });
   if (out?.ghost && showTool) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
   V.setItems(items); addLooks(); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.setPlanes(P.space.planes || nf || needPlane, (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => P.space.planes || q.sel || needPlane)); drawDims();
@@ -345,7 +358,7 @@ $('#tBed').onclick = () => { P.space.bed = !P.space.bed; setSpace(); commit(); }
 // what each tapped thing belongs to, for measuring: the part's own model, and where it stands
 const exactPart = pt => pt && pt.kind !== 'mesh' && !pt.doc.features.some(f => f.type === 'stl' && !f.off);
 let onlyK = null; const only = v => { if (v === undefined) return onlyK; onlyK = v; const b = $('#stOnly'); b.style.display = v ? '' : 'none'; b.textContent = v ? `${{ edge: 'Edges', point: 'Corners', face: 'Faces' }[v]} only ✕` : ''; return v; }; $('#stOnly').onclick = () => only(null);
-const MS = measure({ only, na, $, esc, icon, V, K, L: (v, d) => L(v, d), UL, UF, inch: () => P.units === 'in', lenOf: x => lenOf(x), numOf: x => { try { return +evalExpr(x, resolveVars([], P.settings.fits).scope); } catch (e) { return NaN; } }, toast: m => toast(m), mode: () => mode,
+const MS = measure({ only, na, soon: (p, ms = 7000) => new Promise((res, rej) => { const t = setTimeout(() => { K.restart(); rej(new Error('slow')); }, ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); }), $, esc, icon, V, K, L: (v, d) => L(v, d), UL, UF, inch: () => P.units === 'in', lenOf: x => lenOf(x), numOf: x => { try { return +evalExpr(x, resolveVars([], P.settings.fits).scope); } catch (e) { return NaN; } }, toast: m => toast(m), mode: () => mode,
   idOf: h => mode === 'asm' ? h.object.userData.id : null, nameOf: id => { const it = id && SB.leaf(id); return it ? itemName(it) : ''; },
   where: id => { if (id == null) { const d = doc(); return exactPart(part()) && activeOut?.engine === 'exact' ? { doc: rollback == null ? d : { ...d, features: d.features.slice(0, rollback) }, meshes: meshesFor(d), T: null } : null; } const it = SB.leaf(id), pt = it && P.parts.find(p => p.id === it.part); return exactPart(pt) ? { doc: plainOn() ? docS(pt, it.cfg) : docFor(pt, it.cfg), meshes: meshesFor(pt.doc), T: ['x', 'y', 'z', 'rx', 'ry', 'rz'].map(k => +it[k] || 0) } : null; },
   canEdit: () => mode === 'part' && rollback == null && exactPart(part()), doc: () => doc(), shared: () => P.settings.fits.shared || [], withShared: (sh, fn) => { if (!sh) return fn(); const was = P.settings.fits; P.settings.fits = { ...was, shared: sh }; const r = fn(); P.settings.fits = was; return r; },
@@ -891,7 +904,7 @@ $('#ribbon').onclick = e => {
 };
 function newRevolve(cut) { const pl = planeAt; tapbar(null); const f = addFeature('revolve', { sk: { shape: 'sketch', ents: [] } }, true); if (cut) { f.op = 'cut'; f.name = f.name.replace('Revolve', 'Cut-Revolve'); } if (pl) { setOnPlane(f, pl.plane); commit(); } buildActive().then(() => editSketch(f, true)); }
 function runCmd(key, l) {
-  const [k, v] = key.split(':'); if (mode === 'asm' && ['iChk'].includes(v)) showTab('inst');
+  const [k, v] = key.split(':'); if (MS.on && (['a', 'f', 'e', 'm'].includes(k) || ['c:bIns', 'c:tMove', 'x:stress', 'x:sub'].includes(key))) MS.stop(); if (mode === 'asm' && ['iChk'].includes(v)) showTab('inst');
   if (key === 'x:smart') { smartDim(); return; } if (key === 'x:stress') { ST.start(); return; } if (k === 'c') { const t = $('#' + v); if (t) t.click(); else toast('Open the panel below first'); return; } if (k === 's') { const t = $(`[data-as="${v}"]`); if (t) t.click(); else toast('Tap a component first'); return; } if (key === 'x:sub') { newSub(); return; } if (k === 'm') { MU.start(v === 'new' ? null : v); return; }
   if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; } if (k === 'a') { askPlane(v, l); return; }
   if (k === 'e' && ['moveface', 'delface'].includes(v)) { if (tapAt?.q) { tapDo(v, { hit: tapAt }); return; } if (!doc().features.length) { toast('Make a solid first'); return; } addFeature(v); return; } if (k === 'e' && tapAt?.edge) { tapDo(v, { hit: tapAt }); return; } if (k === 'e' || ['shell', 'draft', 'rib', 'moveface', 'delface', 'lpattern', 'cpattern', 'mirror'].includes(v)) { if (!doc().features.length) { toast('Make a solid first'); return; } }
@@ -913,6 +926,7 @@ function updSection(redraw) {
   const was = V.clipOn; V.setSection(secOn, secAxis, pos, $('#secFlip').checked);
   if (redraw || was !== secOn) { mode === 'asm' ? renderAsm() : renderPartView(); }
 }
+if (V) { const c = V.renderer?.domElement || V.host.querySelector('canvas'); let ev = null, raf = 0; const go = () => { raf = 0; hov.t = 0; if (ev) hoverAt(ev); }; c.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; if (e.buttons) { hoverOff(); return; } ev = { clientX: e.clientX, clientY: e.clientY }; if (hov.cost > 25) { clearTimeout(hov.t); hov.t = setTimeout(go, 90); } else if (!raf) raf = requestAnimationFrame(go); }); for (const t of ['pointerdown', 'pointerleave', 'wheel']) c.addEventListener(t, () => { ev = null; hoverOff(); }, { passive: true }); }
 $('#tLook').onclick = e => menu(e.currentTarget, styleItems(), 'left'); $('#tShow').onclick = e => menu(e.currentTarget, showItems(), 'left'); V.tangent = SHOW.tangent; V.zebra = !!SHOW.zebra; V.noShadow = !!SHOW.noShadow; V.gridOff = !!SHOW.noGrid; if (V.gridOff) V.makeBed();
 $('#tEdge').onclick = () => { V.showEdges = !V.showEdges; $('#tEdge').classList.toggle('on', V.showEdges); mode === 'asm' ? renderAsm() : renderPartView(); };
 $('#tOver').onclick = () => { V.overhang = !V.overhang; $('#tOver').classList.toggle('on', V.overhang); mode === 'asm' ? renderAsm() : renderPartView(); };
@@ -939,7 +953,7 @@ if (V) V.onPick = (hit, ev) => {
   if (ev) { const b = V.host.getBoundingClientRect(), t = performance.now(), l = lastTap; tapPt = [ev.clientX - b.left, ev.clientY - b.top]; lastTap = { t, p: tapPt, hit: hit && !hit.plane ? hit : null }; if (l && t - l.t < 420 && Math.hypot(l.p[0] - tapPt[0], l.p[1] - tapPt[1]) < (ev.pointerType === 'touch' ? 26 : 8) && hit && !hit.plane && !MS.on && !want && !pickFor && !MU.on) { lastTap = null; if (openHit(hit)) return; } }
   closeDim();
   if (ST.on) { ST.tapped(hit); return; }
-  if (MS.on) { if (hit && !hit.plane) edgeOf(hit, ev).then(measureTap); return; }
+  if (MS.on) { if (hit && !hit.plane) edgeOf(hit, ev).then(measureTap); else MS.tap(null); return; }
   if (mode === 'part') {
     if (want && hit?.plane) { if (want === 'outline' || want === 'dxf') { toast('Tap a flat face of the solid'); return; } tapDo(endWant(), { plane: hit.plane, name: hit.name }); return; }
     if (hit?.plane) { if (pickFor) { pickHit(hit); return; } if (/^pl:/.test(hit.plane)) { sel = hit.plane.slice(3); renderTree(); renderProps(); } tapbar({ plane: hit.plane, name: hit.name }); return; }
@@ -981,7 +995,7 @@ async function renderAsm() {
   const full = await asmGeos(leaves()); clearTimeout(slow); if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide);
   const boxes = list.map(({ it, g }) => g.geo.boundingBox.clone().applyMatrix4(mat4(it)));
   const off = asmX.drawn(list, boxes); asmX.panel();
-  V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, sharp: g.sharp, look: it.look || P.asm.items.find(i => i.id === SB.topId(it.id))?.look, color: q.color, metal: metalOf(q), matrix: m, sel: (it.top || it.id) === asmSel, glass: it.glass }; })); addLooks();
+  V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, sharp: g.sharp, pick: g.pick, look: it.look || P.asm.items.find(i => i.id === SB.topId(it.id))?.look, color: q.color, metal: metalOf(q), matrix: m, sel: (it.top || it.id) === asmSel, glass: it.glass }; })); addLooks();
   const all = new THREE.Box3(); boxes.forEach(b => all.union(b));
   sizeNow = () => { $('#stDims').textContent = all.isEmpty() ? 'Empty assembly' : `${L(all.max.x - all.min.x)} × ${L(all.max.y - all.min.y)} × ${L(all.max.z - all.min.z)} ${UL()}`; }; sizeNow();
   const bad = P.parts.filter(p => leaves().some(i => i.part === p.id && partErr(p, i.cfg))); renderComp();
@@ -1058,7 +1072,7 @@ function renderInst() {
   $('#interf').innerHTML = `<h2>Interference</h2><button class="btn" id="iChk">Check interference</button><div id="iRes"></div><p class="note">Finds solid overlap between components. Matching threads show as overlap because the threads are not phase-matched.</p>`;
 }
 $('#instProps').addEventListener('input', e => { const it = P.asm.items.find(i => i.id === asmSel); const k = e.target.dataset.i; if (!it || !k) return; const pos = ['x', 'y', 'z'].includes(k), v = pos ? lenOf(e.target.value) : parseFloat(e.target.value); if (isFinite(v)) { it[k] = v; clearTimeout(typeT); typeT = setTimeout(async () => { const list = await asmGeos(active()); if (list.length) { renderAsmView(list); } }, 120); } });
-let typeT = 0; const renderAsmView = () => { applyPats(); place(); };
+let typeT = 0; const renderAsmView = () => { applyPats(); place(); MS.refresh(); };
 $('#instProps').addEventListener('change', async e => { const it = P.asm.items.find(i => i.id === asmSel); if (!it) return; if (e.target.id === 'iFlex') { if (e.target.checked) it.flex = true; else delete it.flex; FX.renew(it.id, P.asm.mates || []); for (const m of P.asm.mates || []) if (!m.sup && itemsOf(m).includes(it.id)) begin(m, active()); await solveMates(); toast(it.flex ? 'Drag a shaft or slide inside it and it moves on its own mates' : 'It moves as one piece again'); return; } if (e.target.id === 'iPart') { swapPart(it, e.target.value, $('#iAll')?.checked); return; } if (e.target.id === 'iSubN') { const n = e.target.value.trim(); if (n) SB.get(it.sub).name = n; commit(); renderComp(); return; } if (e.target.id === 'iCfg') { it.cfg = e.target.value; solveMates(); return; } applyPats(); commit(); });
 // another part in the same place. Mates look for the matching face on the new part and say so when there is none
 async function swapPart(it, to, every) {
@@ -1710,7 +1724,7 @@ window.addEventListener('keydown', e => {
   if ($('#mSketch').classList.contains('show')) return; const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
   if (inField && e.key === 'Enter' && document.activeElement.closest('#props') && document.activeElement.type !== 'checkbox') { document.activeElement.blur(); e.preventDefault(); return; }
   if (D?.S.on && (!inField || ((e.ctrlKey || e.metaKey) && 'ksob'.includes(e.key.toLowerCase()))) && D.key(e)) { e.preventDefault(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); if (!e.shiftKey && MS.on && MS.back()) return; e.shiftKey ? redo() : undo(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); redo(); }
   if ((e.key === 'Delete') && !inField && mode === 'part' && sel) delFeature(sel);
   if (e.key === 'Delete' && !inField && mode === 'asm' && asmSel) { const it = P.asm.items.find(i => i.id === asmSel), n = it && itemName(it); $('#iDel')?.click(); if (n) toast(`Removed ${n}. Undo brings it back`); return; }

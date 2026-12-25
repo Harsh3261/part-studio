@@ -108,6 +108,12 @@ export function profileLoops(sk, ev, isRevolve) {
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + s.length.toString(36); };
 
 const box = P => [[0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), Infinity)), [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -Infinity))];
+// an outline as points: arcs followed, straight corners rounded as they are in the solid
+function traced(e) {
+  const P = e.pts, n = P.length, open = e.t === 'cl' || e.open, out = [], arc = (a, b, k) => { const q = (1 - k * k) / (4 * k), c = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * q, (a[1] + b[1]) / 2 + (b[0] - a[0]) * q], r = Math.hypot(a[0] - c[0], a[1] - c[1]), t0 = Math.atan2(a[1] - c[1], a[0] - c[0]), sw = 4 * Math.atan(k), m = Math.max(2, Math.ceil(Math.abs(sw) / 0.13)); for (let i = 1; i <= m; i++) out.push([c[0] + r * Math.cos(t0 + sw * i / m), c[1] + r * Math.sin(t0 + sw * i / m)]); };
+  const cut = i => { const p = P[i], r = p[2], a = P[(i - 1 + n) % n], b = P[(i + 1) % n]; if (!(r > 0) || p[3] || a[3] || (open && (!i || i === n - 1))) return null; const u = [a[0] - p[0], a[1] - p[1]], w = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lw = Math.hypot(...w), cs = (u[0] * w[0] + u[1] * w[1]) / (lu * lw), th = Math.acos(Math.max(-1, Math.min(1, cs))), d = r / Math.tan(th / 2); if (!(d < Math.min(lu, lw) + 1e-6)) return null; const A = [p[0] + u[0] / lu * d, p[1] + u[1] / lu * d], B = [p[0] + w[0] / lw * d, p[1] + w[1] / lw * d]; return { A, B, k: Math.sign(-(u[0] * w[1] - u[1] * w[0])) * Math.tan((Math.PI - th) / 4) }; };
+  for (let i = 0; i < n; i++) { const c = cut(i); if (c) { out.push(c.A); arc(c.A, c.B, c.k); } else out.push([P[i][0], P[i][1]]); if (P[i][3] && !(open && i === n - 1)) { arc(P[i], P[(i + 1) % n], P[i][3]); out.pop(); } } if (!open) out.push(out[0]); return out;
+}
 export class Exact {
   constructor(K) {
     recognise(K); remember(K);
@@ -409,17 +415,18 @@ export class Exact {
     for (let g = 0; g < fc; g++) { const s = G[3 * g], n = G[3 * g + 1]; for (let t = 0; t < n / 3; t++) { const o = s + 3 * t; const a = id[I[o]], b = id[I[o + 1]], c = id[I[o + 2]]; if (a === b || b === c || a === c) continue; tri.push(a, b, c); tf.push(GI ? GI[g] : g); src.push(I[o], I[o + 1], I[o + 2]); } }
     const E = new Map(); for (let t = 0; t < tf.length; t++) for (let k = 0; k < 3; k++) { const a = tri[3 * t + k], b = tri[3 * t + (k + 1) % 3], kk = a < b ? a + '_' + b : b + '_' + a; const e = E.get(kk); e ? e.push(t) : E.set(kk, [t]); }
     const at = i => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], nAt = (t, v) => { for (let k = 0; k < 3; k++) if (tri[3 * t + k] === v) { const s = src[3 * t + k]; let n = [N[3 * s], N[3 * s + 1], N[3 * s + 2]]; const [a, b, c] = [0, 1, 2].map(j => at(tri[3 * t + j])); if (dot(n, cross(sub(b, a), sub(c, a))) < 0) n = mul(n, -1); return norm(n); } return [0, 0, 1]; };
-    const edges = [], eg = wf.edgeGroups, ei = wf.edgeGroupsIndexed, lines = [];
+    const edges = [], eg = wf.edgeGroups, ei = wf.edgeGroupsIndexed, lines = [], soft = [];
     for (let g = 0; g < eg.length / 3; g++) {
       const s = eg[3 * g], n = eg[3 * g + 1], pts = []; for (let i = 0; i < n / 3; i++) pts.push([wf.points[s + 3 * i], wf.points[s + 3 * i + 1], wf.points[s + 3 * i + 2]]); if (pts.length < 2) continue;
       const j = Math.floor((pts.length - 1) / 2), va = map.get(key(...pts[j])), vb = map.get(key(...pts[j + 1])), T = E.get(va < vb ? va + '_' + vb : vb + '_' + va); if (!T || T.length < 2 || tf[T[0]] === tf[T[1]]) continue;
-      for (let i = 1; i < pts.length; i++) lines.push(...pts[i - 1], ...pts[i]);
+      const from = lines.length; for (let i = 1; i < pts.length; i++) lines.push(...pts[i - 1], ...pts[i]);
       const n1 = nAt(T[0], va), n2 = nAt(T[1], va), A = at(va), far = t => { for (let k = 0; k < 3; k++) { const v = tri[3 * t + k]; if (v !== va && v !== vb) return at(v); } return A; };
       let L = 0; for (let i = 1; i < pts.length; i++) L += len(sub(pts[i], pts[i - 1]));
       const chord = len(sub(pts[pts.length - 1], pts[0])), line = chord > 1e-9 && Math.abs(L - chord) < 1e-6 * Math.max(1, L);
-      edges.push({ i: ei[g], f: [tf[T[0]], tf[T[1]]], pts, n1, n2, line, len: L, d: line ? norm(sub(pts[pts.length - 1], pts[0])) : null, mid: line ? mul(add(pts[0], pts[pts.length - 1]), 0.5) : mul(pts.reduce((s, p, i) => (i ? add(s, mul(add(p, pts[i - 1]), len(sub(p, pts[i - 1])) / 2)) : s), [0, 0, 0]), 1 / (L || 1)), smooth: dot(n1, n2) > 0.9994, convex: dot(n1, sub(far(T[1]), A)) < 0 });
+      edges.push({ i: ei[g], f: [tf[T[0]], tf[T[1]]], pts, n1, n2, line, len: L, d: line ? norm(sub(pts[pts.length - 1], pts[0])) : null, mid: line ? mul(add(pts[0], pts[pts.length - 1]), 0.5) : mul(pts.reduce((s, p, i) => (i ? add(s, mul(add(p, pts[i - 1]), len(sub(p, pts[i - 1])) / 2)) : s), [0, 0, 0]), 1 / (L || 1)), smooth: dot(n1, n2) > 0.9994, convex: dot(n1, sub(far(T[1]), A)) < 0 }); if (edges[edges.length - 1].smooth) for (const v of lines.splice(from)) soft.push(v);
     }
-    return { pos: new Float32Array(pos), tri: new Uint32Array(tri), tf, edges, lines: new Float32Array(lines), open: [...E.values()].some(t => t.length % 2) };
+    const sharp = lines.length / 3; for (const v of soft) lines.push(v); // the lines of smooth joins come last, so they can be drawn faint or left out
+    return { sharp, pos: new Float32Array(pos), tri: new Uint32Array(tri), tf, edges, lines: new Float32Array(lines), open: [...E.values()].some(t => t.length % 2) };
   }
   // match stored picks to today's edges. A pick is [x,y,z] when new, or {k, mid, dir, n, bb} once recognised, so it survives size changes.
   match(cands, picks, bb, tol) {
@@ -578,13 +585,14 @@ export class Exact {
         if (env.on || env.more) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, x: env.more }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (env.skip && h >= env.skip[0] && h < env.skip[1]) continue; if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }
         this.cache.set(key, c);
       }
+      if (opts.sketches && c.frame && !c.err && (f.sk || f.type === 'rib')) opts.sketches.push({ id: f.id, name: f.name, M: c.frame, ents: c.ents, L: c.tool?.L || [] });
       c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; else if (c.warn) warns[f.id] = c.warn; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
       if (opts.ghost === f.id) { if (c.tool) ghost = c.tool.L; hl = c.hl; frame = c.frame; ents = c.ents; before = prev; }
     }
     this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
     if (body != null) {
       const A0 = this.analyse(body, env.q), A = { ...A0, pos: A0.pos.slice(), tri: A0.tri.slice(), lines: A0.lines.slice() }, S = a => { if (u !== 1) for (let i = 0; i < a.length; i++) a[i] *= u; return a; }, so = this.solids(body), b = this.bb(body);
-      out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines);
+      out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines); out.sharp = A.sharp;
       const vk = doc.features[0]?.id || '', V = () => { const t = performance.now(), v = K.getVolume(body) * u ** 3, d = performance.now() - t; if (d > 1 || !this.volMs.has(vk)) this.volMs.set(vk, d); return v; }, rough = !opts.exact && this.volMs.get(vk) > 120 && !K.volKnown(body); // the exact volume of a free-form body can take a second: give a close one now, the app asks for the exact one when nothing else is going on
       out.stats = { volume: rough ? triVol(A) : V(), ...(rough ? { rough: true } : {}), area: K.getSurfaceArea(body) * u * u, tris: A.tri.length / 3, parts: so.length, bb: { min: mul(b.min, u), max: mul(b.max, u) }, faces: K.subShapeCount(body, 'face'), open: A.open };
       if (ghost) { let src = doc.features.find(q => q.id === opts.ghost); for (let k = 0; k < 5 && src && ['lpattern', 'cpattern', 'mirror'].includes(src.type) && src.p.ref !== 'body'; k++) { const r = src.p.ref; src = doc.features.find(q => q.id === r); } const cutting = src?.op === 'cut' || ['hole', 'thread'].includes(src?.type); if (cutting && before != null) try { const e = 0.02 * len(sub(b.max, b.min)) + 0.2, B = this.bb(before), box = K.makeBoxFromCorners(v3(...B.min.map(q => q - e)), v3(...B.max.map(q => q + e))); ghost = ghost.flatMap(s => this.solids(K.common(s, box))); } catch (er) { } const g = ghost.map(s => this.analyse(s, env.q)), pos = [], tri = [], ln = []; let base = 0; const reach = len(sub(b.max, b.min)); for (const a of g) { for (let i = 0; i < a.pos.length; i++) pos.push(i % 3 === 2 && Math.abs(a.pos[i]) > 500 / u && Math.abs(a.pos[i]) > 4 * reach ? Math.sign(a.pos[i]) * reach : a.pos[i]); for (const t of a.tri) tri.push(t + base); base += a.pos.length / 3; ln.push(...a.lines); } out.ghost = { pos: S(new Float32Array(pos)), tri: new Uint32Array(tri) }; }
@@ -593,6 +601,20 @@ export class Exact {
     if (opts.outline && frame && before != null) { try { out.outline = this.outlineOn(before, frame, env); out.loops = this.loopsOn(before, frame); } catch (e) { } }
     if (!opts.returnBody) K.releaseSince(mark); return out;
   }
+  // what a drawing on the model can show besides the solid: the centre lines of its round faces, and the sketches its steps were made from. All in mm
+  looks(doc, meshes, fits) { return this.holding(() => {
+    const K = this.K, mark = K.checkpoint(), u = doc.units === 'in' ? 25.4 : 1, sketches = [], b = this.build(doc, { meshes, fits, returnBody: true, sketches }).body, axes = new Map(), out = [], r3 = v => Math.round(v * 1e3) / 1e3;
+    if (b != null) for (const h of K.getSubShapes(b, 'face')) {
+      const S = K.surfaceData(h); if (!['cylinder', 'cone', 'torus'].includes(S.kind)) continue; let d = norm(V3a(S.axis)); const p = V3a(S.location || S.center); if (d[2] < -1e-6 || (Math.abs(d[2]) <= 1e-6 && (d[1] < -1e-6 || (Math.abs(d[1]) <= 1e-6 && d[0] < 0)))) d = mul(d, -1);
+      const foot = sub(p, mul(d, dot(p, d))), bb = this.bb(h); let lo = Infinity, hi = -Infinity; for (let i = 0; i < 8; i++) { const t = dot([i & 1 ? bb.max[0] : bb.min[0], i & 2 ? bb.max[1] : bb.min[1], i & 4 ? bb.max[2] : bb.min[2]], d); lo = Math.min(lo, t); hi = Math.max(hi, t); } const rad = S.radius || S.minorRadius || 0; { const w = [0, 1, 2].reduce((s, k) => s + Math.abs(d[k]) * Math.sqrt(Math.max(0, 1 - d[k] * d[k])), 0) * rad; if (hi - lo > 2.2 * w) { lo += w; hi -= w; } } // the box of a slanted face is longer than the face
+      const k = [...foot, ...d].map(r3).join(), a = axes.get(k); if (a) { a.lo = Math.min(a.lo, lo); a.hi = Math.max(a.hi, hi); } else axes.set(k, { foot, d, lo, hi });
+    }
+    for (const a of axes.values()) { const e = 0.08 * (a.hi - a.lo) + 1.5; out.push(...add(a.foot, mul(a.d, a.lo - e)), ...add(a.foot, mul(a.d, a.hi + e))); }
+    const sk = sketches.map(s => { const L = [], put = (p, q) => L.push(...xf(s.M, [p[0], p[1], 0]).map(v => v * u), ...xf(s.M, [q[0], q[1], 0]).map(v => v * u)), run = P => P.slice(1).forEach((q, i) => put(P[i], q));
+      if (s.ents) for (const e of s.ents) { if (e.t === 'circle') run(Array.from({ length: 49 }, (_, i) => [e.c[0] + e.d / 2 * Math.cos(i * Math.PI / 24), e.c[1] + e.d / 2 * Math.sin(i * Math.PI / 24)])); else if (e.pts) run(traced(e)); }
+      if (!L.length) for (const t of s.L) for (const e of this.analyse(t, { q: [0.05 / u, 0.2] }).edges) { const P = e.pts.map(p => ixf(s.M, p)); if (P.every(p => Math.abs(p[2]) < 1e-5)) P.slice(1).forEach((q, i) => put(P[i], q)); } return { id: s.id, name: s.name, line: new Float32Array(L) }; }).filter(s => s.line.length);
+    this.free(mark); return { axes: new Float32Array(out), sketches: sk };
+  }); }
   // drop temporary shapes made since a mark, but never ones the step cache still owns
   free(mark) { const K = this.K, own = new Set(); for (const c of this.cache.values()) for (const h of c.own) own.add(h); for (const h of this.loose || []) own.add(h); for (let h = mark; h < K.checkpoint(); h++) if (!own.has(h)) try { K.release(h); } catch (e) { } }
   // while several parts are in hand, nothing they were built from may be thrown away

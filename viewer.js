@@ -110,10 +110,21 @@ export class Viewer {
   setBed(name, dims, on) { BEDNAME = name; BED = dims; if (on !== undefined) this.bedOn = on; this.makeBed(); this.render(); }
   // open space: a floor grid sized to the model, the three axes, and the Top, Front and Right planes when asked for
   makeSpace() {
-    const s = this.span || 100, st = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(v => s / v <= 14) || 1000, n = 12, R = n * st, P = [], Q = []; this.gridKey = st;
+    if (this.gridOff) return; const s = this.span || 100, st = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(v => s / v <= 14) || 1000, n = 12, R = n * st, P = [], Q = []; this.gridKey = st;
     for (let i = -n; i <= n; i++) { if (!i) continue; (i % 5 ? P : Q).push(i * st, -R, 0, i * st, R, 0, -R, i * st, 0, R, i * st, 0); }
     const L = (a, o) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: this.dark ? 0x9aa4b2 : 0x5b6573, transparent: true, opacity: o, depthWrite: false })); l.renderOrder = -1; this.bed.add(l); }; L(P, 0.13); L(Q, 0.28);
     const ax = (c, a) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); this.bed.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: c }))); }; ax(0xe0524a, [-R, 0, 0, R, 0, 0]); ax(0x4cbf6e, [0, -R, 0, 0, R, 0]); ax(0x4a8fe0, [0, 0, 0, 0, 0, R * 0.5]);
+  }
+  // the lines of an item: smooth joins as they are, faint, or not at all
+  wires(it, mat) {
+    const g = it.edges, n = it.sharp, all = g.attributes.position.count, part = (a, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setDrawRange(a, c); return q; }; if (n == null || n >= all || this.tangent === 'on' || !this.tangent) return [new THREE.LineSegments(g, mat)];
+    const out = [new THREE.LineSegments(part(0, n), mat)]; if (this.tangent === 'faint') { const m = mat.clone(); m.transparent = true; m.opacity = 0.22; out.push(new THREE.LineSegments(part(n, all - n), m)); } return out;
+  }
+  // centre lines, sketches and origins on top of the model. They hang on the part they belong to, so they move with it
+  extras(id, X) {
+    const g = this.content.children.find(c => c.userData.id === id); if (!g) return; for (const c of g.children.filter(c => c.userData.extra)) { g.remove(c); c.geometry?.dispose(); c.material?.dispose(); }
+    const put = (a, col, dash, over) => { if (!a?.length) return; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(a, 3)); const s = this.span || 60, l = new THREE.LineSegments(q, dash ? new THREE.LineDashedMaterial({ color: col, dashSize: s / 40, gapSize: s / 130, depthTest: !over, transparent: true, opacity: 0.95 }) : new THREE.LineBasicMaterial({ color: col, depthTest: !over, transparent: true })); if (dash) l.computeLineDistances(); l.renderOrder = 8; l.userData.extra = true; g.add(l); };
+    put(X.axes, this.dark ? 0xffa14a : 0xb4530a, true, true); for (const k of X.sketches || []) put(k.line, this.dark ? 0x6fb0ff : 0x1f5fd0, false, true); if (X.origin) { const r = (this.span || 60) * 0.06; put(new Float32Array([0, 0, 0, r, 0, 0]), 0xe0524a, false, true); put(new Float32Array([0, 0, 0, 0, r, 0]), 0x2f9e58, false, true); put(new Float32Array([0, 0, 0, 0, 0, r]), 0x3f83d8, false, true); } this.render();
   }
   setPlanes(on, extra = []) { // [{id, m, name, sel}] are the part's own planes
     for (const c of [...this.planes.children]) { this.planes.remove(c); c.geometry?.dispose(); }
@@ -192,16 +203,16 @@ export class Viewer {
       let geo = it.geo;
       const see = it.glass || this.xray; const mat = this.material(it.color, { ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
       if (see) { mat.transparent = true; mat.opacity = 0.22; mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
-      if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
-      const line = !it.vcol && !see && !this.overhang && ['hidden', 'dashed', 'wire'].includes(this.style); if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
-      const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: this.style !== 'wire', depthWrite: this.style !== 'wire' }) : mat); mesh.castShadow = !see && !line; mesh.receiveShadow = !see && !line; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
+      if (this.zebra && !it.vcol) this.stripes(mat); if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
+      const line = !it.vcol && !see && !this.overhang && !this.zebra && ['hidden', 'dashed', 'wire'].includes(it.look || this.style); const style = it.look || this.style; if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
+      const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: style !== 'wire', depthWrite: style !== 'wire' }) : mat); mesh.castShadow = mesh.receiveShadow = !see && !line && !this.noShadow; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
       g.add(mesh); this.pickables.push(mesh);
       if (this.clipOn && !see) this.cap(it, g, bbAll);
       if (line) {
         const ink = it.sel ? 0x2a6fd6 : this.dark ? 0xe6e8eb : 0x15181c, cp = this.clipOn ? [this.clip] : [];
-        if (it.edges) { g.add(new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: ink, clippingPlanes: cp }))); if (this.style === 'dashed') { const h = new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: cp })); h.renderOrder = 2; g.add(h); } }
-        if (this.style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cp)); g.add(m); }
-      } else if (this.style !== 'shaded' && this.showEdges && it.edges) g.add(new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] })));
+        if (it.edges) { g.add(...this.wires(it, new THREE.LineBasicMaterial({ color: ink, clippingPlanes: cp }))); if (style === 'dashed') for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: cp }))) { h.renderOrder = 2; g.add(h); } }
+        if (style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cp)); g.add(m); }
+      } else if (style !== 'shaded' && this.showEdges && it.edges) g.add(...this.wires(it, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] })));
       this.content.add(g); this.items.push(it);
     }
     const bb = this.bounds(); this.span = bb.isEmpty() ? 60 : Math.max(10, ...['x', 'y', 'z'].flatMap(k => [Math.abs(bb.min[k]), Math.abs(bb.max[k])]).map(q => q * 2)); if (!this.bedOn && [1, 2, 5, 10, 20, 50, 100, 200, 500].find(q => this.span / q <= 14) !== this.gridKey) this.makeBed();
@@ -212,6 +223,10 @@ export class Viewer {
     const m = new THREE.MeshBasicMaterial({ color: col, side: THREE.BackSide, clippingPlanes: planes });
     m.onBeforeCompile = s => { s.uniforms.px = { get value() { return m.userData.px; } }; s.vertexShader = 'uniform vec2 px;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec3 nn = normalize(normalMatrix * normal); vec2 o = length(nn.xy) > 1e-4 ? normalize(nn.xy) : vec2(0.0); gl_Position.xy += o * px * gl_Position.w;'); };
     m.userData.px = new THREE.Vector2(2.4 / (this.host.clientWidth || 1), 2.4 / (this.host.clientHeight || 1)); return m;
+  }
+  // black and white stripes that a mirror-like surface would show: a kink or a sudden change of curvature breaks them
+  stripes(mat) {
+    mat.color.set(0xffffff); mat.metalness = 0; mat.roughness = 1; mat.clearcoat = 0; mat.onBeforeCompile = s => { s.vertexShader = 'varying vec3 zN; varying vec3 zV;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n zN = normalize(normalMatrix * objectNormal); zV = normalize(mvPosition.xyz);'); s.fragmentShader = 'varying vec3 zN; varying vec3 zV;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n vec3 zr = reflect(normalize(zV), normalize(zN)); float zq = asin(clamp(zr.y, -1.0, 1.0)) * 9.0; float zw = max(fwidth(zq), 1e-3); float zs = smoothstep(-zw, zw, sin(zq * 2.0)); gl_FragColor = vec4(mix(vec3(0.06), vec3(0.97), zs), gl_FragColor.a);'); };
   }
   overhangGeo(geo, matrix) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();

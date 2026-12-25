@@ -175,7 +175,7 @@ function geoFor(pt, out, cfg, plain) {
   const key = keyOf(pt, cfg), id = ck(pt, cfg) + (plain && hasThread(pt) ? '~' : '');
   if (geoCache[id]?.key === key) return geoCache[id];
   if (!out?.mesh) return null;
-  const geo = geoFromMesh(out.mesh); const g = { key, geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), mesh: out.mesh, ed: null };
+  const geo = geoFromMesh(out.mesh); const g = { key, geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, mesh: out.mesh, ed: null };
   geoCache[id] = g; return g;
 }
 const edFor = g => g.ed || (g.ed = edgeData(g.mesh.pos, g.mesh.tri));
@@ -218,13 +218,29 @@ async function buildActive() {
     renderPartView(); renderTree(); renderCheck(); renderPropsHints(); MS.refresh(); if (r.out.stats?.rough) surer(pt, r.out);
   } catch (e) { crash(0); if (my === buildSeq) clearTimeout(busyT); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
 }
+// ---------------- what is shown besides the solid ----------------
+const SHOW = (() => { try { return { tangent: 'on', ...JSON.parse(localStorage.getItem('partstudio.show') || '{}') }; } catch (e) { return { tangent: 'on' }; } })(), looksOf = new Map(); let looksN = 0;
+const again = () => { V.tangent = SHOW.tangent; V.zebra = !!SHOW.zebra; V.noShadow = !!SHOW.noShadow; if (V.gridOff !== !!SHOW.noGrid) { V.gridOff = !!SHOW.noGrid; V.makeBed(); } mode === 'asm' ? renderAsm() : renderPartView(); };
+function setShow(k, v) { SHOW[k] = v; try { localStorage.setItem('partstudio.show', JSON.stringify(SHOW)); } catch (e) { } again(); }
+async function addLooks() {
+  if (!V || !(SHOW.axes || SHOW.sketches || SHOW.origin)) return; const my = ++looksN, L = mode === 'asm' ? leaves().filter(i => !i.hide).map(i => ({ id: i.id, pt: P.parts.find(p => p.id === i.part), cfg: i.cfg })) : [{ id: 'part', pt: part() }];
+  for (const { id, pt, cfg } of L) {
+    if (!pt) continue; let q = null; if (SHOW.axes || SHOW.sketches) { if (pt.kind === 'mesh' || !pt.doc?.features?.length) q = { axes: null, sketches: [] }; else { const key = keyOf(pt, cfg); q = looksOf.get(key); if (!q) { try { q = await K.call({ kind: 'looks', doc: mode === 'asm' ? docS(pt, cfg) : pt.doc, meshes: meshesFor(pt.doc) }); } catch (e) { q = { axes: null, sketches: [] }; } if (looksOf.size > 80) looksOf.clear(); looksOf.set(key, q); } } }
+    if (my !== looksN) return; V.extras(id, { axes: SHOW.axes ? q?.axes : null, sketches: SHOW.sketches ? q?.sketches : null, origin: SHOW.origin });
+  }
+}
+// the list of things to show, the same on the PC and on the phone
+const STYLES = [['edges', 'Shaded with edges'], ['shaded', 'Shaded'], ['hidden', 'Hidden lines removed'], ['dashed', 'Hidden lines visible'], ['wire', 'Wireframe']];
+const styleItems = done => [...STYLES.map(([v, l]) => [l, () => { V.style = v; done?.(v); if (SHOW.zebra) setShow('zebra', false); else again(); }, { on: V.style === v && !SHOW.zebra }]), null, ...[['on', 'Smooth edges: shown'], ['faint', 'Smooth edges: faint'], ['off', 'Smooth edges: left out']].map(([v, l]) => [l, () => setShow('tangent', v), { on: SHOW.tangent === v }]), null, ['Zebra stripes, to check smoothness', () => setShow('zebra', !SHOW.zebra), { on: SHOW.zebra }]];
+const showItems = () => [['Origin', () => setShow('origin', !SHOW.origin), { on: SHOW.origin }], ...(mode === 'part' ? [['Planes', () => $('#tPlanes').click(), { on: $('#tPlanes').classList.contains('on') }]] : []), ['Centre lines of round faces', () => setShow('axes', !SHOW.axes), { on: SHOW.axes }], ['Sketches', () => setShow('sketches', !SHOW.sketches), { on: SHOW.sketches }], ...(mode === 'part' ? [['Dimensions of the chosen feature', () => { dimsOn = !dimsOn; drawDims(); }, { on: dimsOn }]] : []), ['Grid', () => setShow('noGrid', !SHOW.noGrid), { on: !SHOW.noGrid }], ['Shadows', () => setShow('noShadow', !SHOW.noShadow), { on: !SHOW.noShadow }],
+  ['Hide all of these', () => { dimsOn = false; Object.assign(SHOW, { origin: false, axes: false, sketches: false, noGrid: true }); if (P.space.planes) $('#tPlanes').click(); setShow('noShadow', true); }]];
 function renderPartView() {
   if (!V || mode !== 'part') return;
   const pt = part(); const out = activeOut; const items = [];
-  if (out?.mesh) { const geo = geoFromMesh(out.mesh); items.push({ id: 'part', geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), color: pt.color, metal: metalOf(pt) }); }
+  if (out?.mesh) { const geo = geoFromMesh(out.mesh); items.push({ id: 'part', geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, color: pt.color, metal: metalOf(pt) }); }
   if (out?.hl?.length) items.push({ id: 'hl', hl: linesFrom(out.hl) });
   if (out?.ghost && showTool) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
-  V.setItems(items); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.setPlanes(P.space.planes || nf || needPlane, (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => P.space.planes || q.sel || needPlane)); drawDims();
+  V.setItems(items); addLooks(); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.setPlanes(P.space.planes || nf || needPlane, (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => P.space.planes || q.sel || needPlane)); drawDims();
   const st = out?.stats; sizeNow = () => { $('#stDims').textContent = st ? `${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid'; }; sizeNow();
   if (st && !hadSolid) needFit = true; hadSolid = !!st;
   if (needFit && (st || !pt.doc?.features?.length)) { needFit = refit = false; V.view('iso'); } else if (refit && st) { refit = false; V.view('fit'); }
@@ -882,7 +898,7 @@ function runCmd(key, l) {
   if (v === 'revolve') { newRevolve(); return; } if (v === 'thread' && activeOut?.stats) { const t = tapAt?.round ? tapAt : null; const f = addFeature(v, null, !!t); if (t) { sitThread(f, t, t.q); tapbar(null); commit(); renderProps(); buildActive(); } else startPick('tf'); return; } addFeature(v);
 }
 for (const [k, i] of [['iso', 'isoV'], ['top', 'topV'], ['front', 'frontV'], ['right', 'rightV'], ['fit', 'fitV']]) { const b = $(`.tools [data-v=${k}]`); b.innerHTML = icon(i, '') + `<span>${b.textContent}</span>`; }
-for (const [k, i] of [['tSec', 'sectionV'], ['tMeas', 'measureV'], ['tOver', 'overV'], ['tEdge', 'edgesV'], ['tXray', 'glassV'], ['tMove', 'moveV'], ['tPlanes', 'planesV'], ['tBed', 'bedV']]) { const b = $('#' + k); b.innerHTML = icon(i, '') + `<span>${b.textContent}</span>`; }
+for (const [k, i] of [['tSec', 'sectionV'], ['tMeas', 'measureV'], ['tOver', 'overV'], ['tEdge', 'edgesV'], ['tLook', 'styleV'], ['tShow', 'eye'], ['tXray', 'glassV'], ['tMove', 'moveV'], ['tPlanes', 'planesV'], ['tBed', 'bedV']]) { const b = $('#' + k); b.innerHTML = icon(i, '') + `<span>${b.textContent}</span>`; }
 
 // ---------------- viewport tools ----------------
 $('.tools').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && V) V.view(b.dataset.v); });
@@ -897,6 +913,7 @@ function updSection(redraw) {
   const was = V.clipOn; V.setSection(secOn, secAxis, pos, $('#secFlip').checked);
   if (redraw || was !== secOn) { mode === 'asm' ? renderAsm() : renderPartView(); }
 }
+$('#tLook').onclick = e => menu(e.currentTarget, styleItems(), 'left'); $('#tShow').onclick = e => menu(e.currentTarget, showItems(), 'left'); V.tangent = SHOW.tangent; V.zebra = !!SHOW.zebra; V.noShadow = !!SHOW.noShadow; V.gridOff = !!SHOW.noGrid; if (V.gridOff) V.makeBed();
 $('#tEdge').onclick = () => { V.showEdges = !V.showEdges; $('#tEdge').classList.toggle('on', V.showEdges); mode === 'asm' ? renderAsm() : renderPartView(); };
 $('#tOver').onclick = () => { V.overhang = !V.overhang; $('#tOver').classList.toggle('on', V.overhang); mode === 'asm' ? renderAsm() : renderPartView(); };
 let measPts = [];
@@ -964,7 +981,7 @@ async function renderAsm() {
   const full = await asmGeos(leaves()); clearTimeout(slow); if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide);
   const boxes = list.map(({ it, g }) => g.geo.boundingBox.clone().applyMatrix4(mat4(it)));
   const off = asmX.drawn(list, boxes); asmX.panel();
-  V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, color: q.color, metal: metalOf(q), matrix: m, sel: (it.top || it.id) === asmSel, glass: it.glass }; }));
+  V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, sharp: g.sharp, look: it.look || P.asm.items.find(i => i.id === SB.topId(it.id))?.look, color: q.color, metal: metalOf(q), matrix: m, sel: (it.top || it.id) === asmSel, glass: it.glass }; })); addLooks();
   const all = new THREE.Box3(); boxes.forEach(b => all.union(b));
   sizeNow = () => { $('#stDims').textContent = all.isEmpty() ? 'Empty assembly' : `${L(all.max.x - all.min.x)} × ${L(all.max.y - all.min.y)} × ${L(all.max.z - all.min.z)} ${UL()}`; }; sizeNow();
   const bad = P.parts.filter(p => leaves().some(i => i.part === p.id && partErr(p, i.cfg))); renderComp();
@@ -1710,7 +1727,7 @@ function select(id) { sel = id; renderTree(); renderProps(); tapbar(null); sched
 function editColour() {
   const pt = part(), was = pt.color, C = ['#8f98a3', '#b4bbc3', '#c5cad1', '#646a71', '#2c2f33', '#d9dde2', '#b88752', '#c4453a', '#3f7fd0', '#2f9e6b', '#7a5cc4', '#d9739a']; modal('Appearance: ' + pt.name, `<div class="sws">${C.map(c => `<button data-sw="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div><div class="f"><label for="apC">Any colour</label><input type="color" id="apC" value="${esc(was)}" style="padding:3px"></div><button class="btn" data-sw="mat">Use the material’s own colour</button>`, e => { const c = e.target.closest('[data-sw]')?.dataset.sw; if (!c) return; if (c === 'mat') { pt.colSet = false; pt.color = LOOKS[matOf(pt.material).g]?.[0] || '#8fb3d9'; } else { pt.color = c; pt.colSet = true; } $('#apC').value = pt.color; commit(); renderPartView(); renderCheck(); }); $('#apC').oninput = e => { pt.color = e.target.value; pt.colSet = true; renderPartView(); }; $('#apC').onchange = () => { commit(); renderCheck(); };
 }
-let simple; D = desk({ only, picking: () => MS.on || MU.on, topId: id => SB.topId(id), sketching: () => $('#mSketch').classList.contains('show'), partCard: () => partCard(), oppHand: () => oppHand(part()), delPart: () => delPart(part()), smartDim: () => smartDim(), MATES, itemName: it => itemName(it), subs: () => SB.all(), subOf: it => SB.asmOf(it.sub), openSub: id => openSub(id), newSub: () => newSub(), dofs, freeText: id => MU.freeText(id), editMate: i => MU.edit(P.asm.mates[i]), mateSup, mateDel, simple: () => simple(true), stress: () => ST.start(), $, $$, esc, icon, V, menu, modal, toast, DEFS, get P() { return P; }, get mode() { return mode; }, get sel() { return sel; }, get asmSel() { return asmSel; }, get activeOut() { return activeOut; }, get rollback() { return rollback; }, get pickFor() { return pickFor; }, get showTool() { return showTool; }, get dimsOn() { return dimsOn; }, get editing() { return !!ses; },
+let simple; D = desk({ styleItems, showItems, only, picking: () => MS.on || MU.on, topId: id => SB.topId(id), sketching: () => $('#mSketch').classList.contains('show'), partCard: () => partCard(), oppHand: () => oppHand(part()), delPart: () => delPart(part()), smartDim: () => smartDim(), MATES, itemName: it => itemName(it), subs: () => SB.all(), subOf: it => SB.asmOf(it.sub), openSub: id => openSub(id), newSub: () => newSub(), dofs, freeText: id => MU.freeText(id), editMate: i => MU.edit(P.asm.mates[i]), mateSup, mateDel, simple: () => simple(true), stress: () => ST.start(), $, $$, esc, icon, V, menu, modal, toast, DEFS, get P() { return P; }, get mode() { return mode; }, get sel() { return sel; }, get asmSel() { return asmSel; }, get activeOut() { return activeOut; }, get rollback() { return rollback; }, get pickFor() { return pickFor; }, get showTool() { return showTool; }, get dimsOn() { return dimsOn; }, get editing() { return !!ses; },
   doc, part, fOf, cfgs, cfgLabel, activeCfg, partErr, addFeature, newRevolve, stdParts, editSketch, showTab, sizeTable, pickMaterial, commit, renderAsm, renderPartView, renderTree, setActive, setMode, saveProject, drawDims, runCmd, editColour, tapDo, select, moveF, dupFeature, delFeature, endPick, okEdit, probe, storeCfg, setCfg, renameCfg, dropCfg,
   lookAtSel: () => { const M = activeOut?.frame; if (tapAt?.n) V.look(tapAt.n, tapAt.at); else if (M) V.look([M[2], M[6], M[10]], [M[3], M[7], M[11]]); else { toast('Click a flat face or a feature first'); return; } drawDims(); },
   pageNew, explode: () => asmX.play(), rebuild: () => { cache = {}; geoCache = {}; projCache = null; K.restart(); mode === 'asm' ? renderAsm() : buildActive(); }, toggleDims: () => { dimsOn = !dimsOn; drawDims(); }, togglePreview: () => { showTool = !showTool; renderProps(); renderPartView(); }, edit: id => { if (sel !== id) select(id); showTab('edit'); }, suppress: id => { const f = fOf(id); if (!f) return; f.off = !f.off; commit(); renderTree(); renderProps(); buildActive(); }, roll: n => { rollback = n; if (n != null && doc().features.findIndex(f => f.id === sel) >= n) sel = null; renderTree(); renderProps(); buildActive(); }, selectItem: id => { asmSel = id; renderAsm(); } });

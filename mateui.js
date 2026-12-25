@@ -1,5 +1,6 @@
 // Mating by hand: tap two things and the part moves there at once. Only the mates that make sense for those two are offered,
 // the likeliest one is already chosen, and the panel says what the part can still do afterwards.
+import * as THREE from 'three';
 import { itemsOf } from './mates.js';
 export const MATES = {
   face: ['Coincident', 'faceM', 'Two faces touch, or an edge or corner sits on something'], axis: ['Concentric', 'axisM', 'Round things share one centre line'], dist: ['Distance', 'distM', 'Keep them this far apart'], ang: ['Angle', 'angM', 'Keep them at this angle'], par: ['Parallel', 'parM', 'Same direction, any distance'], perp: ['Perpendicular', 'perpM', 'Square to each other'], tan: ['Tangent', 'tanM', 'A round face just touches'], lock: ['Lock', 'lockM', 'Move as one'],
@@ -34,9 +35,9 @@ export function mateui(A) {
   // ---------------- reading a tap ----------------
   const good = (r, want) => !!r && (want === 'any' || (want === 'flat' ? r.k === 'plane' : want === 'side' ? r.k === 'plane' || (r.k === 'axis' && !r.circ) : want === 'round' ? r.k === 'axis' : want === 'line' ? lineLike(r) : false));
   const MISS = { flat: 'Tap a flat face', side: 'Tap a flat or round face', round: 'Tap something round: a hole, a shaft or a round edge', line: 'Tap a straight edge' };
-  async function read(hit, want) {
+  async function read(hit, want, reach) {
     const lid = hit.object.userData.id, id = A.topId(lid), path = lid === id ? null : lid.slice(id.length + 1), it = A.leaf(lid), pt = it && A.P.parts.find(p => p.id === it.part), B = path && A.rel(lid); if (!pt) return null; if (want === 'comp') { const kid = path && A.FX.moving(items().find(i => i.id === id))?.get(path.split('/')[0]); return { item: id, ...(kid ? { path: kid.id, p: [+kid.x || 0, +kid.y || 0, +kid.z || 0] } : { p: [0, 0, 0] }), k: 'comp', what: 'Whole part', alt: {} }; } const loc = A.localRef(hit), touch = matchMedia('(pointer:coarse)').matches; let R = null;
-    if (pt.kind !== 'mesh') { const r = await A.K.call({ kind: 'mateRefs', doc: A.docS(pt, it.cfg), meshes: A.meshesFor(pt.doc), q: loc.pL.toArray(), tol: (touch ? 14 : 8) * A.V.mmPerPx(hit.point) }); if (r.refs) { R = r.refs; const k = A.keyFor(pt, it.cfg); for (const q of Object.values(R)) { if (q.p) q.key = k; if (q.end) q.end.key = k; } } }
+    if (pt.kind !== 'mesh') { const r = await A.K.call({ kind: 'mateRefs', doc: A.docS(pt, it.cfg), meshes: A.meshesFor(pt.doc), q: loc.pL.toArray(), tol: (reach || (touch ? 14 : 8)) * A.V.mmPerPx(hit.point) }); if (r.refs) { R = r.refs; const k = A.keyFor(pt, it.cfg); for (const q of Object.values(R)) { if (q.p) q.key = k; if (q.end) q.end.key = k; } } }
     if (!R) { const ax = A.cylAxis(loc.it, loc.tri); R = { face: ax ? { k: 'axis', p: ax.c.toArray(), n: ax.d.toArray(), r: ax.r, what: 'Round face' } : { k: 'plane', p: loc.pL.toArray(), n: loc.nL.toArray(), what: 'Flat face' } }; }
     const px = A.V.mmPerPx(hit.point), lim = touch ? { point: 8, edge: 5.5 } : { point: 6, edge: 4.5 }, sure = k => good(R[k], want) && (k === 'face' || R[k].d <= lim[k] * px), any = k => good(R[k], want), pick = ['point', 'edge', 'face'].find(sure) || ['face', 'edge', 'point'].find(any); if (!pick) return { miss: MISS[want] || 'Nothing to hold on to there' }; for (const k in R) if (!good(R[k], want)) delete R[k]; if (path) for (const q of Object.values(R)) lift(q, B, path); return { ...R[pick], item: id, alt: R, as: pick };
   }
@@ -45,6 +46,20 @@ export function mateui(A) {
   async function tapped(hit) {
     if (!st) return; if (!hit || !hit.object) return; const S = slots(), i = st.at, my = ++seq; let r; try { r = await read(hit, S[i][1]); } catch (e) { A.toast(e.message); return; } if (!st || my !== seq || !r) return; if (r.miss) { A.toast(r.miss); return; }
     put(i, r);
+  }
+  // put a screw, nut or washer into the hole at a spot on the screen: its rim meets the rim of the hole, its head on the outside
+  async function seat(at, id, q) {
+    const px = [0, 8, 16, 28, 44, 64], mine = A.V.pickables.filter(c => c.userData.id && A.topId(c.userData.id) === id), glass = mine.map(c => c.userData.glass), dir = A.V.camera.getWorldDirection(new THREE.Vector3()), seen = []; mine.forEach(c => { c.userData.glass = true; });
+    try {
+      for (const r of px) for (let k = 0; k < (r ? 8 : 1); k++) { const h = A.V.raycast({ clientX: at[0] + r * Math.cos(k * Math.PI / 4), clientY: at[1] + r * Math.sin(k * Math.PI / 4) }); if (!h?.object || h.plane || A.topId(h.object.userData.id) === id || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(dir) > -0.05 || seen.some(s => s.o === h.object && s.n.dot(n) > 0.9999 && Math.abs(s.h.point.clone().sub(h.point).dot(n)) < 0.02)) continue; seen.push({ o: h.object, n, h }); }
+      const b = A.V.host.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((at[0] - b.left) / b.width * 2 - 1, -(at[1] - b.top) / b.height * 2 + 1), A.V.camera);
+      for (const s of seen.slice(0, 10)) {
+        const p = rc.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(s.n, s.h.point), new THREE.Vector3()); if (!p) continue; const r = await read({ ...s.h, point: p }, 'any', 60), e = r?.alt?.edge, f = r?.alt?.face; if (!e?.circ || f?.k !== 'plane' || Math.abs(dot(e.n, f.n)) < 0.999) continue;
+        const it = items().find(i => i.id === id), pt = A.P.parts.find(x => x.id === it.part), own = (await A.K.call({ kind: 'mateRefs', doc: A.docS(pt, it.cfg), meshes: A.meshesFor(pt.doc), q, tol: 0.6 })).refs?.edge; if (!own?.circ) return null;
+        const clean = ({ alt, as, line, tri, end, at, d, ...x }) => x, m = { id: A.uid(), type: 'face', mov: { ...clean(own), item: id, key: A.keyFor(pt, it.cfg) }, fix: { ...clean(e), item: r.item }, al: Math.sign(own.n[2] || 1) * Math.sign(dot(e.n, f.n) || 1) };
+        const P0 = save(), res = fit(m, live(), others()); if ([...res.bad.keys()].some(o => !o.bad)) { load(P0); continue; } (A.P.asm.mates ||= []).push(m); A.pats(); return { m, host: r.item, d: 2 * e.r };
+      }
+    } finally { mine.forEach((c, i) => { c.userData.glass = glass[i]; }); } return null;
   }
   const slots = () => SLOTS[st.type] && !STD.slice(0, 7).includes(st.type) ? SLOTS[st.type] : [['mov', 'any', 'What to move: tap a face, edge or corner'], ['fix', 'any', 'Where it goes: tap another part']];
   function put(i, r) {
@@ -127,5 +142,5 @@ export function mateui(A) {
   function stop() { if (!st) return; const was = save(); load(st.base); st = null; glide(was); draw(); }
   function start(type) { if (st) { if (st.edit) stop(); else if (type && MORE.includes(type)) { undo(); } } st = { picks: {}, at: 0, type: type && (MORE.includes(type) || type === 'lock') ? type : null, want: type, auto: !(type && (MORE.includes(type) || type === 'lock')), base: save() }; if (live().length < 2) { st = null; A.toast('Insert at least two parts first'); draw(); return; } A.begin(); draw(); }
   function edit(m) { if (st) stop(); st = { edit: m, type: m.type, auto: false, picks: {}, at: 0, base: save() }; for (const [k] of slots()) st.picks[k] = m[k] ? { ...m[k], what: m[k].what || (m.type === 'lock' ? 'Whole part' : { plane: 'Flat face', axis: 'Round face', line: 'Edge', point: 'Corner', ball: 'Ball' }[m[k].k] || (['axis', 'screw', 'gear'].includes(m.type) ? 'Round face' : 'Flat face')), alt: {} } : { skip: true }; st.at = slots().length - 1; st.m = JSON.parse(JSON.stringify({ ...m, bad: undefined })); st.err = m.bad || ''; A.begin(); draw(); for (const [k] of slots()) { const r = st.picks[k], it = r.item && A.leaf(lid(r)), pt = it && A.P.parts.find(p => p.id === it.part), my = st; if (pt && pt.kind !== 'mesh' && r.p && r.k !== 'comp') A.outline(pt, it, r).then(q => { if (q && st === my) { if (r.path) lift(q, A.rel(lid(r)), r.path); r.line = q.line; r.tri = q.tri; marks(); A.V.render(); } }, () => { }); } }
-  return { tapped, start, stop, edit, ok, title, freeText, get on() { return !!st; }, get st() { return st; }, marks, redraw: draw, usable };
+  return { tapped, seat, start, stop, edit, ok, title, freeText, get on() { return !!st; }, get st() { return st; }, marks, redraw: draw, usable };
 }

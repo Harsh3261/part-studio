@@ -1,0 +1,73 @@
+// Lets an AI helper write a project: the instructions to hand it, and a forgiving reader for what it sends back.
+import { DEFS, SKETCH_FIELDS, feat, partDoc, newPart, uid } from './defs.js';
+
+const SKIP = new Set(['step', 'stl', 'moveface', 'delface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
+function fieldsOf(t) {
+  const d = DEFS[t], out = []; for (const [k, label, kind, opts] of d.fields || []) {
+    if (k === '#' || kind === 'p' || (kind === 's' && typeof opts === 'function')) continue; const o = Array.isArray(opts) ? ' [' + opts.map(q => q[0] === '' ? '""' : q[0]).join(' | ') + ']' : kind === 'c' ? ' [true | false]' : kind === 'r' ? ' [id of a step above' + (t === 'mirror' ? ', or "body"]' : ']') : kind === 'P' ? ' [id of another part]' : '';
+    if (!out.some(q => q.startsWith(k + ':'))) out.push(`${k}: ${txt(label)}${o}`);
+  } return out.join('; ');
+}
+export function aiGuide(units = 'mm') {
+  const steps = Object.keys(DEFS).filter(t => !SKIP.has(t)).map(t => { const d = DEFS[t], q = Object.entries(d.def || {}).filter(([, v]) => v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}=${v}`).join(', '); return `- "${t}" (${d.label})${d.sketch ? ', needs "sk"' : ''}. ${fieldsOf(t) || 'No fields'}${q ? `. If left out: ${q}` : ''}`; }).join('\n');
+  const sk = {}; for (const [k, label, , opts, when] of SKETCH_FIELDS) for (const s of ['rect', 'circle', 'slot', 'polygon', 'gear', 'text']) if (when?.({ shape: s, ents: [] })) (sk[s] ||= []).push(`${k} = ${txt(label)}${Array.isArray(opts) ? ' [' + opts.map(q => q[0]).join(' | ') + ']' : ''}`);
+  return `You are helping me design a part for Part Studio, a parametric CAD app that runs in the browser. Answer with one project file as JSON. I will paste it into the app (File, then Paste from an AI).
+
+BEFORE YOU WRITE THE FILE
+1. Ask me for what you do not know: what it fits onto, the sizes I measured, the material, how it is made (3D printing or machining) and the size of the print bed.
+2. Say in words what touches what: which face rests on what, what slides into what, and which way it goes together. Check that nothing you add gets in the way of that. A joint, rib or clip on a face that has to sit flat is the usual mistake.
+3. Leave room between parts that fit into each other. Do not guess the strength of anything that carries people or pressure: say that it needs a proper check.
+
+THE FILE
+{"v":2,"name":"My project","parts":[PART, ...],"asm":{"items":[{"part":"p1","x":0,"y":0,"z":0,"rx":0,"ry":0,"rz":0,"fixed":true}],"mates":[]}}
+PART = {"id":"p1","name":"Bracket","material":"PLA","color":"#8fa7c4","doc":{"units":"${units}","vars":[{"name":"width","expr":"60"}],"features":[STEP, ...]}}
+STEP = {"id":"f1","type":"box","name":"Body","op":"add","p":{"w":"width","d":"40","h":"5","x":"0","y":"0","z":"0","rx":"0","ry":"0","rz":"0"}}
+- Steps are carried out from top to bottom. "op" is "add", "cut" or "intersect" (keep only what both share). The first step has to add.
+- Every value in "p" is a string: a number or a formula, such as "width/2 - 3" or "2*sqrt(wall)". Put the sizes I may want to change into "vars" and use their names. Names are letters, digits and _ and are not mm, in, pi or sin.
+- Lengths are in ${units}. Angles are in degrees. X is left to right, Y is front to back, Z is up. Give every step a clear name.
+- Leave "mates" empty and place parts with x, y, z and the three turns (about X, then Y, then Z).
+
+WHERE A STEP GOES
+- x, y, z move the step. rx, ry, rz turn it first. A box, cylinder and tube stand on z and grow upwards.
+- A sketch lies flat with rx 0 and is extruded upwards. With rx "90" the sketch is seen from the front: its x is X, its y is Z, and it is extruded towards minus Y. With rx "90" and rz "90" it is seen from the right: its x is Y, its y is Z, and it is extruded towards plus X.
+- In "revolve" the sketch x is the radius and the sketch y is the height, turned around Z.
+- A "hole" goes straight down from z. For a hole through everything use "end":"all". Put more holes of the same size in "more": "20, 10; 20, -10".
+
+SKETCHES
+"sk" is {"shape":"sketch","ents":[...]} with outlines {"t":"poly","pts":[[x,y,r], ...]} (r rounds that corner, 0 for sharp) and {"t":"circle","c":[x,y],"d":10}. Numbers here are plain numbers, not strings. Do not repeat the first point at the end. An outline must not cross itself. An outline inside another one is a hole.
+Ready shapes, with string values that can hold formulas: ${Object.entries(sk).map(([s, L]) => `"${s}": ${L.join(', ')}`).join('. ')}.
+
+ROUNDS AND CHAMFERS
+Choose edges with "rule", or use "rule":"pick" with "picks":[[x,y,z], ...]: a point on or very near each edge, in part coordinates. Put them last and keep them small. Shell comes before holes and small details.
+
+THE STEPS
+Choices that need something picked on the screen are not for you: end to, vertex or offset; from vertex or face; open pick; axis pick.
+For "hole", "std" is the screw it is for, such as "M4", or "custom" with the diameter in "d".
+${steps}
+
+A SMALL EXAMPLE
+{"v":2,"name":"Shelf bracket","parts":[{"id":"p1","name":"Bracket","material":"PLA","doc":{"units":"mm","vars":[{"name":"wide","expr":"40"},{"name":"thick","expr":"5"}],"features":[{"id":"f1","type":"extrude","name":"L shape","op":"add","p":{"h":"wide","end":"mid","rx":"90"},"sk":{"shape":"sketch","ents":[{"t":"poly","pts":[[0,0,0],[60,0,2],[60,5,2],[5,5,4],[5,50,2],[0,50,2]]}]}},{"id":"f2","type":"hole","name":"Screw holes","op":"cut","p":{"std":"M4","end":"all","x":"30","y":"-10","z":"thick","more":"30, 10"}}]}}],"asm":{"items":[],"mates":[]}}
+
+Give me only the JSON in one code block, then a short list of what to check on the model before I make it. If the app reports a problem, I will paste it to you: send the whole corrected file back.`;
+}
+
+// what an AI wrote, turned into a project; anything it left out gets the usual value, anything it got wrong is listed
+export function readAI(text) {
+  const s = String(text || ''), a = s.indexOf('{'), b = s.lastIndexOf('}'), say = []; if (a < 0 || b < a) throw new Error('There is no project in this text. It starts with { and ends with }'); let o;
+  const raw = s.slice(a, b + 1); try { o = JSON.parse(raw); } catch (e) { try { o = JSON.parse(raw.replace(/[\u201c\u201d]/g, '"').replace(/^\s*\/\/.*$/gm, '').replace(/,\s*([\]}])/g, '$1')); } catch (e2) { throw new Error('The text is cut off or damaged, so it cannot be read. Copy all of it, or ask for it again. ' + e2.message.slice(0, 90)); } }
+  if (o.features && !o.parts) o = { name: o.name, parts: [{ name: o.name, doc: o }] }; if (o.doc && !o.parts) o = { name: o.name, parts: [o] }; if (!Array.isArray(o.parts) || !o.parts.length) throw new Error('There are no parts in this project');
+  const ids = new Map(), str = v => typeof v === 'number' ? String(v) : v;
+  o.v = 2; o.name = String(o.name || 'From an AI').slice(0, 80); o.parts = o.parts.map((q, i) => {
+    const d = q.doc || q, un = d.units === 'in' ? 'in' : 'mm', p = newPart(String(q.name || `Part ${i + 1}`), partDoc([], [], un)); if (q.id) { p.id = String(q.id); } if (ids.has(p.id)) p.id = uid(); ids.set(p.id, p); for (const k of ['material', 'color', 'partNo', 'note']) if (q[k]) p[k] = String(q[k]);
+    p.doc.vars = (Array.isArray(d.vars) ? d.vars : Object.entries(d.vars || {}).map(([name, expr]) => ({ name, expr }))).filter(v => v?.name).map(v => ({ name: String(v.name), expr: String(v.expr ?? v.value ?? '0') })); const seen = new Set();
+    for (const [j, f] of (Array.isArray(d.features) ? d.features : []).entries()) {
+      const at = `${p.name}, step ${j + 1}${f?.name ? ` (${f.name})` : ''}`; if (!f || !DEFS[f.type]) { say.push(`${at}: there is no step called “${f?.type}”`); continue; } if (['step', 'stl'].includes(f.type)) { say.push(`${at}: an imported body cannot be pasted`); continue; }
+      const P = {}; for (const [k, v] of Object.entries(f.p || {})) P[k] = str(v); if (f.type === 'hole' && !P.end) P.end = P.depth ? 'blind' : 'all';
+      const n = feat(f.type, String(f.name || `${DEFS[f.type].label} ${j + 1}`), ['add', 'cut', 'intersect'].includes(f.op) ? f.op : f.op === 'common' ? 'intersect' : null, P, f.sk); if (f.id && !seen.has(String(f.id))) n.id = String(f.id); seen.add(n.id); if (f.off) n.off = true;
+      if (n.sk) { for (const k in n.sk) if (k !== 'ents' && typeof n.sk[k] === 'number') n.sk[k] = String(n.sk[k]); if (n.sk.shape === 'sketch') { n.sk.ents = (n.sk.ents || []).filter(e => { const ok = e?.t === 'circle' ? Array.isArray(e.c) && [...e.c, e.d].every(x => isFinite(+x)) && +e.d > 0 : e?.t === 'poly' ? Array.isArray(e.pts) && e.pts.length > 2 && e.pts.every(q => Array.isArray(q) && q.every(x => isFinite(+x))) : ['cl', 'spline'].includes(e?.t); if (!ok) say.push(`${at}: an outline in its sketch cannot be read`); return ok; }); for (const e of n.sk.ents) { if (e.t === 'circle') { e.c = e.c.map(Number); e.d = +e.d; } if (e.pts) { e.pts = e.pts.map(q => q.length < 3 ? [+q[0], +q[1], 0] : q.map(Number)); const A = e.pts[0], Z = e.pts[e.pts.length - 1]; if (e.t === 'poly' && e.pts.length > 3 && Math.hypot(A[0] - Z[0], A[1] - Z[1]) < 1e-9) e.pts.pop(); } } if (!n.sk.ents.length) say.push(`${at}: its sketch is empty`); } }
+      p.doc.features.push(n);
+    } if (!p.doc.features.length) say.push(`${p.name}: it has no steps`); return p;
+  });
+  const A = o.asm || {}, items = (Array.isArray(A.items) ? A.items : []).map((i, k) => ({ id: String(i.id || uid()), part: String(i.part), x: +i.x || 0, y: +i.y || 0, z: +i.z || 0, rx: +i.rx || 0, ry: +i.ry || 0, rz: +i.rz || 0, ...(i.fixed || !k ? { fixed: true } : {}) })).filter(i => { const ok = ids.has(i.part); if (!ok) say.push(`Assembly: there is no part with the id “${i.part}”`); return ok; });
+  return { project: { v: 2, name: o.name, parts: o.parts, active: o.parts[0].id, asm: { items, mates: [] } }, say };
+}

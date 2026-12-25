@@ -48,7 +48,10 @@ export class Viewer {
     this.controls.addEventListener('change', () => this.render()); this.controls.addEventListener('start', () => this.keep()); this.controls.zoomToCursor = true;
     // mouse: left or middle drag turns, Ctrl + middle or right drag slides, Shift + middle zooms, wheel zooms at the pointer
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
-    r.domElement.addEventListener('pointerdown', e => { if (e.button === 1) { e.preventDefault(); this.controls.mouseButtons.MIDDLE = e.shiftKey ? THREE.MOUSE.DOLLY : THREE.MOUSE.ROTATE; } }, true); r.domElement.addEventListener('wheel', () => { const t = performance.now(); if (t - (this._wh || 0) > 600) this.keep(); this._wh = t; }, { capture: true, passive: true });
+    // which button does what follows the program the person is used to; OrbitControls itself swaps turning and sliding when Ctrl or Shift is held
+    this.mstyle = 'sw'; let mid = 0, chord = null; r.domElement.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; const M = THREE.MOUSE, B = this.controls.mouseButtons, c = e.ctrlKey || e.metaKey, s = e.shiftKey, m = this.mstyle;
+      B.MIDDLE = m === 'sw' ? (s ? M.DOLLY : M.ROTATE) : m === 'bl' ? (c ? M.DOLLY : M.ROTATE) : M.PAN; B.RIGHT = m === 'fc' && c ? M.ROTATE : M.PAN; if (e.button !== 1) return; e.preventDefault(); const t = performance.now(); if (t - mid < 350) { mid = 0; this.view('fit'); } else mid = t; }, true);
+    r.domElement.addEventListener('pointermove', e => { if (this.mstyle !== 'fc' || e.pointerType === 'touch' || (e.buttons & 5) !== 5 && !((e.buttons & 6) === 6)) { if (chord) { chord = null; this.controls._panStart?.set(e.clientX, e.clientY); this.controls.enablePan = true; } return; } this.controls.enablePan = false; if (chord) this.turn((chord[0] - e.clientX) * 0.4, (chord[1] - e.clientY) * 0.4); chord = [e.clientX, e.clientY]; }, true); r.domElement.addEventListener('wheel', () => { const t = performance.now(); if (t - (this._wh || 0) > 600) this.keep(); this._wh = t; }, { capture: true, passive: true });
     this.key = new THREE.DirectionalLight(0xffffff, 1.6); this.key.castShadow = true;
     this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.6;
     this.scene.add(this.key, this.key.target, new THREE.HemisphereLight(0xffffff, 0x444a55, 0.5));
@@ -90,6 +93,7 @@ export class Viewer {
   keep() { const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
   prev() { const s = this.hist.pop(); if (!s) return false; if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
   zoomBy(k) { this.keep(); if (this.persp) { const t = this.controls.target; this.camera.position.sub(t).multiplyScalar(1 / k).add(t); } else { this.camera.zoom *= k; this.camera.updateProjectionMatrix(); } this.controls.update(); this.render(); }
+  mouse(style) { this.mstyle = style; }
   turn(a, b, roll = 0) { // degrees: around the vertical, up and down, around the line of sight
     this.keep(); const t = this.controls.target, s = new THREE.Spherical(), q = new THREE.Quaternion().setFromUnitVectors(this.camera.up, new THREE.Vector3(0, 1, 0)), d = this.camera.position.clone().sub(t).applyQuaternion(q); s.setFromVector3(d); s.theta -= a * Math.PI / 180; s.phi = Math.max(1e-4, Math.min(Math.PI - 1e-4, s.phi - b * Math.PI / 180)); this.camera.position.copy(t).add(d.setFromSpherical(s).applyQuaternion(q.invert())); this.controls.update(); this.render();
   }

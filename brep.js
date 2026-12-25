@@ -107,7 +107,11 @@ const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.le
 
 const box = P => [[0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), Infinity)), [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -Infinity))];
 export class Exact {
-  constructor(K) { this.K = K; this.cache = new Map(); this.tick = 0; this.imports = new Map(); }
+  constructor(K) {
+    if (!K.volMemo) { // the exact volume of a shape with many blended corners takes a second or more, so it is worked out once per shape
+      const m = K.volMemo = new Map(), gv = K.getVolume.bind(K), gr = K.release.bind(K); K.getVolume = h => { let v = m.get(h); if (v === undefined) { v = gv(h); m.set(h, v); } return v; }; K.release = h => { m.delete(h); return gr(h); };
+    }
+    this.K = K; this.cache = new Map(); this.tick = 0; this.imports = new Map(); }
 
   // ----- helpers -----
   wire(loop, at) {
@@ -137,7 +141,7 @@ export class Exact {
   solids(s) { return this.K.isSolid(s) ? [s] : this.K.getSubShapes(s, 'solid'); }
   // booleans return compounds: unwrap single solids
   tidy(s, unify) {
-    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s); if (Math.abs(K.getVolume(u) - K.getVolume(s)) < 1e-6 * Math.max(1, K.getVolume(s))) s = u; } catch (e) { } }
+    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s), same = k => K.subShapeCount(u, k) === K.subShapeCount(s, k); if (!(same('face') && same('edge')) && Math.abs(K.getVolume(u) - K.getVolume(s)) < 1e-6 * Math.max(1, K.getVolume(s))) s = u; } catch (e) { } }
     const so = this.solids(s); if (!so.length) return null; return so.length === 1 ? so[0] : K.makeCompound(so);
   }
   pose(p, ev, body, env) { const b = this.base(p.on, body, env, p.on?.round ? ev(p.onA || 0, 'Angle around') : 0), m = this.matrix(p, ev); return b && m ? mat34(b, m) : b || m; }

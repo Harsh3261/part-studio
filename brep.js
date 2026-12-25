@@ -6,6 +6,7 @@ import { holeSpec, morePoints, threadOf } from './holes.js';
 import { solveSketch, CONS } from './solver.js';
 import { GLYPHS } from './glyphs.js';
 import { tree, meets as cross2 } from './collide.js';
+import { recognise, remember } from './recog.js';
 import { gearPts, splineBez, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
@@ -109,10 +110,8 @@ const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.le
 const box = P => [[0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), Infinity)), [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -Infinity))];
 export class Exact {
   constructor(K) {
-    if (!K.volMemo) { // the exact volume of a shape with many blended corners takes a second or more, so it is worked out once per shape; the same goes for the soundness check
-      const m = K.volMemo = new Map(), ok = new Map(), gv = K.getVolume.bind(K), iv = K.isValid.bind(K), gr = K.release.bind(K); K.getVolume = h => { let v = m.get(h); if (v === undefined) { v = gv(h); m.set(h, v); } return v; }; K.isValid = h => { let v = ok.get(h); if (v === undefined) { v = iv(h); ok.set(h, v); } return v; }; K.release = h => { m.delete(h); ok.delete(h); return gr(h); };
-    }
-    this.K = K; this.cache = new Map(); this.tick = 0; this.imports = new Map(); }
+    recognise(K); remember(K);
+    this.K = K; this.cache = new Map(); this.tick = 0; this.imports = new Map(); this.volMs = new Map(); }
 
   // ----- helpers -----
   wire(loop, at) {
@@ -141,8 +140,10 @@ export class Exact {
   one(list) { return list.length === 1 ? list[0] : this.tidy(this.K.fuseAll(list)); }
   solids(s) { return this.K.isSolid(s) ? [s] : this.K.getSubShapes(s, 'solid'); }
   // booleans return compounds: unwrap single solids
+  // is there any solid in it? A thin or small one is weighed, a large one with many faces only measured across
+  bulk(s) { const K = this.K; if (K.subShapeCount(s, 'face') < 40) return K.getVolume(s) > 0; const b = this.bb(s); return Math.min(...sub(b.max, b.min)) > 1e-6 && this.solids(s).length > 0; }
   tidy(s, unify) {
-    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s), same = k => K.subShapeCount(u, k) === K.subShapeCount(s, k); if (!(same('face') && same('edge')) && Math.abs(K.getVolume(u) - K.getVolume(s)) < 1e-6 * Math.max(1, K.getVolume(s))) s = u; } catch (e) { } }
+    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s), same = k => K.subShapeCount(u, k) === K.subShapeCount(s, k); if (!(same('face') && same('edge')) && Math.abs(K.getSurfaceArea(u) - K.getSurfaceArea(s)) < 1e-6 * Math.max(1, K.getSurfaceArea(s))) s = u; } catch (e) { } }
     const so = this.solids(s); if (!so.length) return null; return so.length === 1 ? so[0] : K.makeCompound(so);
   }
   pose(p, ev, body, env) { const b = this.base(p.on, body, env, p.on?.round ? ev(p.onA || 0, 'Angle around') : 0), m = this.matrix(p, ev); return b && m ? mat34(b, m) : b || m; }
@@ -398,7 +399,8 @@ export class Exact {
   spanOf(body, g, R) { const K = this.K, f = K.getSubShapes(body, 'face')[g.i]; let a = Infinity, b = -Infinity; for (const e of K.getSubShapes(f, 'edge')) { const w = K.wireframe(e, { deflection: 0.05 }); for (let i = 0; i < w.points.length; i += 3) { const t = dot(sub([w.points[i], w.points[i + 1], w.points[i + 2]], R.c), R.a); a = Math.min(a, t); b = Math.max(b, t); } } return [a, b]; }
 
   // ----- mesh of a solid with exact edges -----
-  analyse(shape, q) {
+  analyse(shape, q) { const key = q.join(), old = this.K.seen.get(shape); if (old?.key === key) return old.A; const A = this.analyseNow(shape, q); const M = this.K.seen; if (M.size > 11) M.delete(M.keys().next().value); M.set(shape, { key, A }); return A; }
+  analyseNow(shape, q) {
     const K = this.K, m = K.meshShape(shape, { linearDeflection: q[0], angularDeflection: q[1] }), wf = K.wireframe(shape, { source: 'triangulation' });
     const P = m.positions, N = m.normals, I = m.indices, map = new Map(), pos = [], id = new Uint32Array(P.length / 3);
     const key = (x, y, z) => Math.round(x * 2e4) + ',' + Math.round(y * 2e4) + ',' + Math.round(z * 2e4);
@@ -529,7 +531,7 @@ export class Exact {
   }
 
   build(doc, opts = {}) {
-    const K = this.K, u = doc.units === 'in' ? 25.4 : 1, q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; this.trail = [];
+    const K = this.K, u = doc.units === 'in' ? 25.4 : 1, q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; K.nextTurn(); this.trail = [];
     const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
     const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}; let body = null, ghost = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
     const stop = opts.rollback ?? doc.features.length, ev = (x, l) => { try { return evalExpr(x, scope); } catch (e) { throw new Error((l ? l + ': ' : '') + e.message); } };
@@ -546,9 +548,9 @@ export class Exact {
             const fit = z => this.tidy(K.booleanOp(op === 'cut' ? 1 : op === 'intersect' ? 2 : 0, [body], op === 'intersect' ? [this.one(L)] : L, { fuzzyValue: z / u }).result, op === 'add'), sound = q => q == null || K.isValid(q);
             let r = op === 'cut' ? this.tidy(K.cutAll(body, L)) : op === 'intersect' ? this.tidy(K.common(body, this.one(L))) : this.tidy(K.fuseAll([body, ...L]), f.type !== 'thread');
             // edges that land within a rounding error of a face can leave a broken solid: try again with a looser fit, and never keep a broken one quietly
-            const odd = q => op === 'cut' && q != null && K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && Math.abs(K.getVolume(q) - K.getVolume(body)) < 1e-9 * K.getVolume(body);
+            const same = q => Math.abs(K.getSurfaceArea(q) - K.getSurfaceArea(body)) < 1e-9 * K.getSurfaceArea(body) && Math.abs(K.getVolume(q) - K.getVolume(body)) < 1e-9 * K.getVolume(body), odd = q => op === 'cut' && q != null && K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && same(q); // the area is quick to find, the volume of a free-form shape is not
             if (f.type !== 'thread' && (!sound(r) || odd(r)) && K.isValid(body)) { let g = null; for (const z of [1e-4, 1e-3]) { try { const q = fit(z); if (q != null && K.isValid(q) && !odd(q)) { g = q; break; } } catch (e) { if (/memory/i.test(e.message)) throw e; } } if (g) r = g; else if (this.analyse(r, env.q).open) throw new Error('This step meets the solid exactly on an edge and leaves a broken shape. Change a size or position slightly'); }
-            if (r == null) throw new Error('This removes the whole part'); if (!(K.getVolume(r) > 0)) throw new Error('This step did not make a valid solid'); if (op === 'cut' && K.subShapeCount(r, 'face') === K.subShapeCount(body, 'face') && Math.abs(K.getVolume(r) - K.getVolume(body)) < 1e-9 * K.getVolume(body)) c.warn = 'This takes nothing away: it does not touch the solid. Check its position and direction'; c.body = r;
+            if (r == null) throw new Error('This removes the whole part'); if (!this.bulk(r)) throw new Error('This step did not make a valid solid'); if (op === 'cut' && K.subShapeCount(r, 'face') === K.subShapeCount(body, 'face') && same(r)) c.warn = 'This takes nothing away: it does not touch the solid. Check its position and direction'; c.body = r;
           };
           if (f.type === 'step') { let src = this.imported(f.id, opts.meshes?.[f.id]?.raw); if (!K.isValid(src)) { let g = null; for (const fix of [q => K.fixShape(q), q => K.healSolid(q, .01)]) { try { const q = fix(src); if (q != null && K.isValid(q) && this.solids(q).length && K.getVolume(q) > 0) { g = q; break; } } catch (e) { } } if (g != null) { const d = 100 * (K.getVolume(g) / K.getVolume(src) - 1); c.warn = `The solid in the file has faulty faces. They were repaired${Math.abs(d) > .005 ? `, and the volume changed by ${Math.abs(d).toFixed(2)} %` : ''}. Compare it with the original`; src = g; } } const L = this.move([src], this.matrix(p, ev)); if (u !== 1) L[0] = K.scale(L[0], O, 1 / u); const L2 = L.flatMap(s => this.solids(s)); c.tool = { L: L2, op: f.op }; apply(f.op, L2); }
           else if (f.type === 'part') { // another part's solid
@@ -571,7 +573,7 @@ export class Exact {
           } else {
             const M = this.pose(p, ev, body, env); c.frame = M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; 
             env.M = c.frame; env.prev = body; env.bodyL = null; env.more = null; env.pts = null; env.R = body == null ? null : this.reach(body, c.frame);
-            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame)) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!(K.getVolume(s) > 0)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; apply(f.op, L); if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
+            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame)) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!this.bulk(s)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; apply(f.op, L); if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
         } catch (e) { if (/out of memory|memory access|unreachable/i.test(e.message)) throw e; c.err = nice(e); c.body = body; }
         if (env.on || env.more) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, x: env.more }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (env.skip && h >= env.skip[0] && h < env.skip[1]) continue; if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }
         this.cache.set(key, c);
@@ -581,9 +583,10 @@ export class Exact {
     }
     this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
     if (body != null) {
-      const A = this.analyse(body, env.q), S = a => { if (u !== 1) for (let i = 0; i < a.length; i++) a[i] *= u; return a; }, so = this.solids(body), b = this.bb(body);
+      const A0 = this.analyse(body, env.q), A = { ...A0, pos: A0.pos.slice(), tri: A0.tri.slice(), lines: A0.lines.slice() }, S = a => { if (u !== 1) for (let i = 0; i < a.length; i++) a[i] *= u; return a; }, so = this.solids(body), b = this.bb(body);
       out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines);
-      out.stats = { volume: K.getVolume(body) * u ** 3, area: opts.light ? triArea(A) : K.getSurfaceArea(body) * u * u, tris: A.tri.length / 3, parts: so.length, bb: { min: mul(b.min, u), max: mul(b.max, u) }, faces: K.subShapeCount(body, 'face'), open: A.open };
+      const vk = doc.features[0]?.id || '', V = () => { const t = performance.now(), v = K.getVolume(body) * u ** 3, d = performance.now() - t; if (d > 1 || !this.volMs.has(vk)) this.volMs.set(vk, d); return v; }, rough = !opts.exact && this.volMs.get(vk) > 120 && !K.volKnown(body); // the exact volume of a free-form body can take a second: give a close one now, the app asks for the exact one when nothing else is going on
+      out.stats = { volume: rough ? triVol(A) : V(), ...(rough ? { rough: true } : {}), area: K.getSurfaceArea(body) * u * u, tris: A.tri.length / 3, parts: so.length, bb: { min: mul(b.min, u), max: mul(b.max, u) }, faces: K.subShapeCount(body, 'face'), open: A.open };
       if (ghost) { let src = doc.features.find(q => q.id === opts.ghost); for (let k = 0; k < 5 && src && ['lpattern', 'cpattern', 'mirror'].includes(src.type) && src.p.ref !== 'body'; k++) { const r = src.p.ref; src = doc.features.find(q => q.id === r); } const cutting = src?.op === 'cut' || ['hole', 'thread'].includes(src?.type); if (cutting && before != null) try { const e = 0.02 * len(sub(b.max, b.min)) + 0.2, B = this.bb(before), box = K.makeBoxFromCorners(v3(...B.min.map(q => q - e)), v3(...B.max.map(q => q + e))); ghost = ghost.flatMap(s => this.solids(K.common(s, box))); } catch (er) { } const g = ghost.map(s => this.analyse(s, env.q)), pos = [], tri = [], ln = []; let base = 0; const reach = len(sub(b.max, b.min)); for (const a of g) { for (let i = 0; i < a.pos.length; i++) pos.push(i % 3 === 2 && Math.abs(a.pos[i]) > 500 / u && Math.abs(a.pos[i]) > 4 * reach ? Math.sign(a.pos[i]) * reach : a.pos[i]); for (const t of a.tri) tri.push(t + base); base += a.pos.length / 3; ln.push(...a.lines); } out.ghost = { pos: S(new Float32Array(pos)), tri: new Uint32Array(tri) }; }
       if (opts.returnBody) out.body = u === 1 ? body : K.scale(body, O, u);
     }
@@ -605,7 +608,7 @@ export class Exact {
     for (const F of only ? [only] : K.getSubShapes(body, 'face')) {
       const D = K.surfaceData(F); if (D.kind !== 'plane' || Math.abs(Math.abs(dot(V3a(D.normal), n)) - 1) > 1e-7 || Math.abs(dot(sub(V3a(D.location), o), n)) > 1e-5) continue;
       for (const w of K.getSubShapes(F, 'wire')) {
-        const S = K.getSubShapes(w, 'edge').map(e => { const c = K.curveData(e), at = t => ixf(M, V3a(K.curvePointAtParam(e, t))).slice(0, 2), L = K.wireframe(e, { deflection: only ? 0.002 : 0.02 }), P = []; for (let i = 0; i < L.points.length; i += 3) P.push(ixf(M, [L.points[i], L.points[i + 1], L.points[i + 2]]).slice(0, 2)); return { c, a: P[0], b: P[P.length - 1], m: at((c.first + c.last) / 2), P, cen: c.kind === 'circle' ? ixf(M, V3a(c.center)).slice(0, 2) : null }; });
+        const S = K.getSubShapes(w, 'edge').map(e => { const c = K.curveData(e), at = t => ixf(M, V3a(K.curvePointAtParam(e, t))).slice(0, 2), L = K.wireframe(e, { deflection: only ? 0.002 : 0.02 }), P = []; for (let i = 0; i < L.points.length; i += 3) P.push(ixf(M, [L.points[i], L.points[i + 1], L.points[i + 2]]).slice(0, 2)); return { c, a: P[0], b: P[P.length - 1], m: at(c.pm ?? (c.first + c.last) / 2), P, cen: c.kind === 'circle' ? ixf(M, V3a(c.center)).slice(0, 2) : null }; });
         if (S.length === 1 && S[0].c.kind === 'circle') { out.push({ t: 'circle', c: r(S[0].cen), d: +(2 * S[0].c.radius).toFixed(6) }); continue; }
         const pts = []; let cur = null; const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-4, todo = S.slice(); let s = todo.shift(); if (todo.length && !todo.some(q => near(q.a, s.b) || near(q.b, s.b))) s = { ...s, a: s.b, b: s.a, P: s.P.slice().reverse() };
         while (s) { if (s.c.kind === 'line') pts.push([...r(s.a), 0]); else if (s.c.kind === 'circle') pts.push([...r(s.a), 0, bulgeThrough(s.a, s.m, s.b)]); else s.P.slice(0, -1).forEach(q => pts.push([...r(q), 0])); cur = s.b; const i = todo.findIndex(q => near(q.a, cur) || near(q.b, cur)); if (i < 0) break; const [t] = todo.splice(i, 1); s = near(t.a, cur) ? t : { ...t, a: t.b, b: t.a, P: t.P.slice().reverse() }; }
@@ -796,7 +799,7 @@ const xf = (M, p) => [0, 4, 8].map(i => M[i] * p[0] + M[i + 1] * p[1] + M[i + 2]
 const ixf = (M, p) => { const q = [p[0] - M[3], p[1] - M[7], p[2] - M[11]]; return [0, 1, 2].map(j => M[j] * q[0] + M[4 + j] * q[1] + M[8 + j] * q[2]); };
 const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const segDist = (q, pts) => { let b = Infinity; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], v = sub(pts[i], a), t = Math.max(0, Math.min(1, dot(sub(q, a), v) / (dot(v, v) || 1))); b = Math.min(b, len(sub(q, add(a, mul(v, t))))); } return b; };
-const triArea = A => { let a = 0; for (let t = 0; t < A.tri.length; t += 3) { const [p, q, r] = [0, 1, 2].map(k => { const i = 3 * A.tri[t + k]; return [A.pos[i], A.pos[i + 1], A.pos[i + 2]]; }); a += len(cross(sub(q, p), sub(r, p))) / 2; } return a; }; // close enough for the plastic estimate in an assembly
+const triVol = A => { let v = 0; for (let t = 0; t < A.tri.length; t += 3) { const i = 3 * A.tri[t], j = 3 * A.tri[t + 1], k = 3 * A.tri[t + 2], P = A.pos; v += P[i] * (P[j + 1] * P[k + 2] - P[j + 2] * P[k + 1]) - P[i + 1] * (P[j] * P[k + 2] - P[j + 2] * P[k]) + P[i + 2] * (P[j] * P[k + 1] - P[j + 1] * P[k]); } return Math.abs(v / 6); };
 const A_bb = A => { const b = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }; for (let i = 0; i < A.pos.length; i++) { b.min[i % 3] = Math.min(b.min[i % 3], A.pos[i]); b.max[i % 3] = Math.max(b.max[i % 3], A.pos[i]); } return b; };
 function chain(L) { const out = L.length ? [...L.shift()] : []; while (L.length) { const e = out[out.length - 1]; let bi = 0, bd = Infinity, rev = false; L.forEach((p, i) => { const a = Math.hypot(p[0][0] - e[0], p[0][1] - e[1]), b = Math.hypot(p[p.length - 1][0] - e[0], p[p.length - 1][1] - e[1]); if (a < bd) { bd = a; bi = i; rev = false; } if (b < bd) { bd = b; bi = i; rev = true; } }); const [p] = L.splice(bi, 1); out.push(...(rev ? p.reverse() : p).slice(1)); } return out; }
 const inv34 = M => { const t = [M[3], M[7], M[11]], r = []; for (let i = 0; i < 3; i++) { const c = [M[i], M[4 + i], M[8 + i]]; r.push(...c, -dot(c, t)); } return r; };

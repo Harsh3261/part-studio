@@ -193,6 +193,9 @@ function crash(on) { try { on ? localStorage.setItem('partstudio.busy', String(1
 function commitQuiet() { last = snapshot(); save(); }
 function setSpace() { V?.setBed(P.printer.name, P.printer.dims, !!P.space.bed); $('#tBed').classList.toggle('on', !!P.space.bed); $('#tPlanes').classList.toggle('on', !!P.space.planes); }
 let hadSolid = false, refit = false, needFit = true, buildSeq = 0, buildT = 0, busyT = 0;
+// A free-form body's exact volume can take a second or more. The rebuild shows a close one at once, and this puts the exact one in its place when nothing else is going on
+async function exactly(pt, out, cfg, plain) { if (!out?.stats?.rough) return out; const key = keyOf(pt, cfg), q = (await K.call({ kind: 'build', doc: plain ? docS(pt, cfg) : docFor(pt, cfg), opts: { exact: true, meshes: meshesFor(pt.doc) } })).out; if (q.stats && keyOf(pt, cfg) === key) { out.stats.volume = q.stats.volume; delete out.stats.rough; } return out; }
+let surerT; function surer(pt, out) { clearTimeout(surerT); surerT = setTimeout(async () => { if (activeOut !== out || rollback != null || pickBase() != null) return; if (K.pending.size) { surer(pt, out); return; } try { await exactly(pt, out); } catch (e) { return; } if (activeOut === out) renderCheck(); }, 700); }
 function scheduleBuild(d = 150) { clearTimeout(buildT); buildT = setTimeout(buildActive, d); }
 let activeOut = null;
 async function buildActive() {
@@ -211,7 +214,7 @@ async function buildActive() {
     if (waiting(fOf(sel))) delete r.out.errors[sel];
     const nErr = Object.keys(r.out.errors).length + Object.keys(r.out.varErrors).length;
     setStatus(nErr ? `${nErr} problem${nErr > 1 ? 's' : ''} · ${r.out.ms} ms` : `Rebuilt in ${r.out.ms} ms${r.out.engine === 'mesh' ? ' · mesh engine' : ''}`, nErr ? 'bad' : '');
-    renderPartView(); renderTree(); renderCheck(); renderPropsHints(); MS.refresh();
+    renderPartView(); renderTree(); renderCheck(); renderPropsHints(); MS.refresh(); if (r.out.stats?.rough) surer(pt, r.out);
   } catch (e) { crash(0); if (my === buildSeq) clearTimeout(busyT); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
 }
 function renderPartView() {
@@ -826,7 +829,7 @@ function renderCheck() {
 `;
   if (!st) { h += '<p class="empty">No solid to check yet.</p>'; $('#check').innerHTML = h; return; }
   const mq = massOf(st, pt.material, S.infill), pr = matOf(pt.material).print || pt.printChk, cen = out.mesh ? centroid(out.mesh).c : null;
-  h += `<h2>Mass properties</h2><dl class="stats"><dt>Mass${mq?.print ? ' if solid' : ''}</dt><dd>${mq ? (mq.solidG >= 1000 ? fx(mq.solidG / 1000, 3) + ' kg' : fx(mq.solidG, 1) + ' g') : 'no density'}</dd><dt>Volume</dt><dd>${fx(st.volume / 1000, 2)} cm³</dd><dt>Surface area</dt><dd>${fx(st.area / 100, 1)} cm²</dd>${cen ? `<dt>Centre of mass</dt><dd>${cen.map(v => L(v, 2)).join(', ')}</dd>` : ''}<dt>Size X × Y × Z</dt><dd>${[0, 1, 2].map(i => L(st.bb.max[i] - st.bb.min[i])).join(' × ')} ${UL()}</dd></dl>`;
+  h += `<h2>Mass properties</h2><dl class="stats"><dt>Mass${mq?.print ? ' if solid' : ''}</dt><dd>${mq ? (mq.solidG >= 1000 ? fx(mq.solidG / 1000, 3) + ' kg' : fx(mq.solidG, 1) + ' g') : 'no density'}</dd><dt>Volume</dt><dd>${st.rough ? 'about ' : ''}${fx(st.volume / 1000, 2)} cm³</dd><dt>Surface area</dt><dd>${fx(st.area / 100, 1)} cm²</dd>${cen ? `<dt>Centre of mass</dt><dd>${cen.map(v => L(v, 2)).join(', ')}</dd>` : ''}<dt>Size X × Y × Z</dt><dd>${[0, 1, 2].map(i => L(st.bb.max[i] - st.bb.min[i])).join(' × ')} ${UL()}</dd></dl>`;
   const probs = () => { const errs = Object.entries(out.errors || {}).filter(([k]) => fOf(k)), vErr = Object.entries(out.varErrors || {}); return errs.length || vErr.length ? `<h2 style="margin-top:14px">Problems</h2>${vErr.map(([k, v]) => `<div class="errbox">Variable ${esc(k)}: ${esc(v)}</div>`).join('')}${errs.map(([k, v]) => `<div class="errbox"><b>${esc(fOf(k).name)}</b>: ${esc(v)}</div>`).join('')}` : ''; };
   if (!pr) { $('#check').innerHTML = h + '<button class="btn" id="cAny" style="margin-top:12px">Check it for 3D printing too</button>' + probs(); return; }
   h += `<h2 style="margin-top:16px">Print check · ${esc(P.printer.name)}</h2>`;
@@ -1223,7 +1226,7 @@ async function asmAction(e, it) {
   if (k === 'hol') { await fillHoles(it); return true; }
   if (k === 'pe') patForm(P.asm.pats[+b.dataset.n], +b.dataset.n);
   if (k === 'pd') { const p = P.asm.pats.splice(+b.dataset.n, 1)[0]; dropItems(i => i.pat === p.id); commit(); renderAsm(); }
-  if (k === 'mass') { const r = $('#massRes'); r.innerHTML = '<p class="note">Working…</p>'; let W = 0, V3 = 0; const none = new Set(), c = [0, 0, 0]; for (const i of leaves()) { const pt = P.parts.find(p => p.id === i.part); if (!pt) continue; const o = await outFor(pt, i.cfg, plainOn()); if (!o?.mesh) continue; const q = centroid(o.mesh), rho = matOf(propOf(pt, i.cfg).material).d / 1000 || 0, w = q.v * rho, p = new THREE.Vector3(...q.c).applyMatrix4(mat4(i)); W += w; V3 += q.v; if (!rho) none.add(pt.name); p.toArray().forEach((v, j) => { c[j] += v * w; }); }
+  if (k === 'mass') { const r = $('#massRes'); r.innerHTML = '<p class="note">Working…</p>'; let W = 0, V3 = 0; const none = new Set(), c = [0, 0, 0]; for (const i of leaves()) { const pt = P.parts.find(p => p.id === i.part); if (!pt) continue; const o = await exactly(pt, await outFor(pt, i.cfg, plainOn()), i.cfg, plainOn()); if (!o?.mesh) continue; const q = centroid(o.mesh), rho = matOf(propOf(pt, i.cfg).material).d / 1000 || 0, w = q.v * rho, p = new THREE.Vector3(...q.c).applyMatrix4(mat4(i)); W += w; V3 += q.v; if (!rho) none.add(pt.name); p.toArray().forEach((v, j) => { c[j] += v * w; }); }
     $('#massRes').innerHTML = W ? `<dl class="stats"><dt>Mass if solid</dt><dd>${fx(W, 1)} g</dd><dt>Volume</dt><dd>${fx(V3 / 1000, 2)} cm³</dd><dt>Centre of mass</dt><dd>${c.map(v => L(v / W, 2)).join(', ')} ${UL()}</dd></dl><p class="note">Uses each part's material. Hidden components count; suppressed ones do not.${none.size ? ` No density is set for ${esc([...none].join(', '))}, so ${none.size > 1 ? 'they are' : 'it is'} not in the mass.` : ''}</p>` : '<p class="note">Nothing to weigh.</p>'; if (W) { V.clearMeasure(); V.marker(new THREE.Vector3(...c.map(v => v / W)), V.bounds().getSize(new THREE.Vector3()).length() / 90); } }
   return true;
 }
@@ -1458,7 +1461,7 @@ async function renderBom() {
   <button class="btn pri" id="bCsv" style="margin-top:8px">Save CSV</button>
   <p class="note">Quantities come from the assembly. For printed parts, mass, filament and cost are estimates from volume and surface; slice for exact numbers. For other materials the mass is volume × density.</p>`;
   const wrap = $('#bomWrap'); wrap.innerHTML = '<p class="note" style="padding:30px;text-align:center">Building parts…</p>';
-  for (const pt of P.parts) for (const c of new Set([activeCfg(pt), ...leaves().filter(i => i.part === pt.id).map(i => i.cfg || activeCfg(pt))])) { try { await outFor(pt, c); } catch (e) { } }
+  for (const pt of P.parts) for (const c of new Set([activeCfg(pt), ...leaves().filter(i => i.part === pt.id).map(i => i.cfg || activeCfg(pt))])) { try { await exactly(pt, await outFor(pt, c), c); } catch (e) { } }
   if (mode !== 'bom') return;
   const rows = bomRows(); let tq = 0, tg = 0, tm = 0, tc = 0;
   const body = rows.map((r, i) => {

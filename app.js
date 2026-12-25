@@ -18,7 +18,7 @@ import { sheetui, resolve, baseOf, rebase, nextLetter } from './sheet.js';
 import { inspectui, lineOf } from './inspect.js';
 import { splitui } from './split.js';
 import { filmui } from './film.js';
-import { tolHTML, tolSet, tolLine } from './tol.js';
+import { tolHTML, tolSet, tolLine, limits } from './tol.js';
 import { flatui } from './flat.js';
 import { asmx } from './asmx.js';
 import { itemsOf, anglesOf } from './mates.js';
@@ -703,6 +703,15 @@ function renderProps() {
   { const n = typeof d.note === 'function' ? d.note(p) : d.note; if (n) h += `<p class="note">${esc(n)}</p>`; }
   h += `<div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="pDup">Duplicate</button><button class="btn" id="pOff">${f.off ? 'Unsuppress' : 'Suppress'}</button><button class="btn" id="pDel" style="color:var(--cut)">Delete</button></div>`;
   box.innerHTML = h;
+  tolNotes();
+}
+// a tolerance given to a size is shown under its box, with its limits; pressing it opens the size where it can be changed
+function tolNotes() {
+  $$('#props .tolnote').forEach(e => e.remove()); const f = fOf(sel); if (!f) return; const u = unitK(doc().units), n = (v, k = 4) => String(+v.toFixed(k));
+  for (const [o, a] of [[f.p, 'k'], [f.sk, 'sk']]) for (const [k, t] of Object.entries(o?.tol || {})) {
+    const i = t?.k && $(`#props [data-${a}="${k}"]`), row = i && i.closest('.f'); if (!row) continue; let v; try { v = +evalExpr(o[k], scope()); } catch (e) { continue; } const ang = /^a$|angle|taper|twist/.test(k), w = tolLine(t, nl(v, doc().units), v * (ang ? 1 : u), u, ang), L = limits(t, v * (ang ? 1 : u), u, ang), b = document.createElement('button');
+    b.type = 'button'; b.className = 'tolnote'; b.textContent = w + (L.lo != null && L.hi != null ? ` · ${n(L.lo)} to ${n(L.hi)}` : ''); b.title = 'Change this tolerance'; b.onclick = () => { const d = dims.find(q => q.o === o && q.k === k); if (d) editDim(d); else toast('Show the sizes on the model, then double-click this one'); }; row.append(b);
+  }
 }
 function renderPropsHints() {
   { const n = $('#pSpec'), f = fOf(sel); if (n && f) n.textContent = sizeNote(f); }
@@ -710,6 +719,7 @@ function renderPropsHints() {
     const inp = el.previousElementSibling; if (inp && !inp.dataset.text) dressBox(inp);
   }
   $$('#props .nb input').forEach(dressBox);
+  tolNotes();
   const f = fOf(sel), err = f && activeOut?.errors?.[f.id], tell = err || (f && activeOut?.warns?.[f.id]), eb = $('#props .errbox');
   if (tell && !eb) renderProps(); else if (!tell && eb) eb.remove(); else if (eb) { eb.textContent = tell; eb.classList.toggle('warn', !err); }
 }

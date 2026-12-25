@@ -66,9 +66,11 @@ export function findHoles(ed) {
     const M = [[Sxx, Sxy, Sx], [Sxy, Syy, Sy], [Sx, Sy, n]], b = [Sxz, Syz, Sz];
     const s = solve3(M, b); if (!s) continue; const cx = s[0] / 2, cy = s[1] / 2; const r = Math.sqrt(Math.max(0, s[2] + cx * cx + cy * cy));
     // check fit, sweep and concavity
-    let err = 0, inward = 0, angs = [];
+    let err = 0, inward = 0, angs = [], wide = 0;
     for (const t of reg) { const v = tv[3 * t]; const X = P[3 * v], Y = P[3 * v + 1]; err = Math.max(err, Math.abs(Math.hypot(X - cx, Y - cy) - r)); const mx = (P[3 * tv[3 * t]] + P[3 * tv[3 * t + 1]] + P[3 * tv[3 * t + 2]]) / 3, my = (P[3 * tv[3 * t] + 1] + P[3 * tv[3 * t + 1] + 1] + P[3 * tv[3 * t + 2] + 1]) / 3; inward += (N[3 * t] * (cx - mx) + N[3 * t + 1] * (cy - my)) > 0 ? 1 : -1; angs.push(Math.atan2(my - cy, mx - cx)); }
+    for (const t of reg) for (let k = 0; k < 3; k++) { const p = tv[3 * t + k], q = tv[3 * t + (k + 1) % 3], A = Math.abs(Math.atan2(P[3 * p + 1] - cy, P[3 * p] - cx) - Math.atan2(P[3 * q + 1] - cy, P[3 * q] - cx)); wide = Math.max(wide, Math.min(A, 2 * Math.PI - A)); }
     if (!(r > 0.2) || err > Math.max(0.05, r * 0.04)) continue;
+    if (wide > 0.5 && err > Math.max(0.01, r * 0.002)) continue; // flats joined by rounded corners, not a round hole
     angs.sort((a, b2) => a - b2); let gap = 0; for (let i = 0; i < angs.length; i++) gap = Math.max(gap, (i ? angs[i] - angs[i - 1] : angs[0] + 2 * Math.PI - angs[angs.length - 1])); if (gap > 1.2) continue; // must go most of the way round
     cyl.push({ x: cx, y: cy, d: 2 * r, z0, z1, hole: inward > 0 });
   }

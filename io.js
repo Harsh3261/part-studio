@@ -28,6 +28,11 @@ export function zip(files) { // files: [{name, data: Uint8Array|string}]
 // objects: [{name, pos: Float32Array (indexed verts), tri: Uint32Array, matrix?: number[16] column-major}]
 function tx(m, x, y, z) { return m ? [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]] : [x, y, z]; }
 
+// Wavefront OBJ: one group per part, corners shared, millimetres, Z up
+export function obj(objects) {
+  const L = ['# Part Studio, millimetres, Z up']; let base = 1; for (const ob of objects) { const P = ob.pos, T = ob.tri, at = new Map(), ids = [], n = P.length / 3; L.push(`o ${String(ob.name || 'part').replace(/\s+/g, '_')}`); let k = 0; for (let i = 0; i < n; i++) { const v = tx(ob.matrix, P[3 * i], P[3 * i + 1], P[3 * i + 2]).map(q => +q.toFixed(5)), key = v.join(' '); if (!at.has(key)) { at.set(key, k++); L.push('v ' + key); } ids.push(at.get(key)); } const m = T ? T.length : n; for (let i = 0; i < m; i += 3) { const t = [0, 1, 2].map(j => ids[T ? T[i + j] : i + j] + base); if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) L.push('f ' + t.join(' ')); } base += k; }
+  return L.join('\n') + '\n';
+}
 export function stl(objects) {
   const nTri = objects.reduce((s, o) => s + (o.tri ? o.tri.length / 3 : o.pos.length / 9), 0);
   const buf = new ArrayBuffer(84 + nTri * 50), dv = new DataView(buf);

@@ -25,6 +25,7 @@ STEP = {"id":"f1","type":"box","name":"Body","op":"add","p":{"w":"width","d":"40
 - Steps are carried out from top to bottom. "op" is "add", "cut" or "intersect" (keep only what both share). The first step has to add.
 - Every value in "p" is a string: a number or a formula, such as "width/2 - 3" or "2*sqrt(wall)". Put the sizes I may want to change into "vars" and use their names. Names are letters, digits and _ and are not mm, in, pi or sin.
 - Lengths are in ${units}. Angles are in degrees. X is left to right, Y is front to back, Z is up. Give every step a clear name.
+- An exploded view is optional: "asm":{..., "ex":[{"ids":["i3","i4"],"d":[0,0,40]}, ...]}: each step moves these components by d. Give the items an "id" for that.
 - Leave "mates" empty and place parts with x, y, z and the three turns (about X, then Y, then Z).
 
 WHERE A STEP GOES
@@ -68,12 +69,12 @@ export function readAI(text) {
     p.doc.vars = (Array.isArray(d.vars) ? d.vars : Object.entries(d.vars || {}).map(([name, expr]) => ({ name, expr }))).filter(v => v?.name).map(v => ({ name: String(v.name), expr: String(v.expr ?? v.value ?? '0') })); const seen = new Set();
     for (const [j, f] of (Array.isArray(d.features) ? d.features : []).entries()) {
       const at = `${p.name}, step ${j + 1}${f?.name ? ` (${f.name})` : ''}`; if (!f || !DEFS[f.type]) { say.push(`${at}: there is no step called “${f?.type}”`); continue; } if (['step', 'stl'].includes(f.type)) { say.push(`${at}: an imported body cannot be pasted`); continue; }
-      const P = {}; for (const [k, v] of Object.entries(f.p || {})) P[k] = str(v); if (f.type === 'hole' && !P.end) P.end = P.depth ? 'blind' : 'all';
+      const P = {}; for (const [k, v] of Object.entries(f.p || {})) P[k] = str(v); for (const k of ['end', 'end2']) if (/^(thru|through)( ?all)?$/i.test(P[k] || '')) P[k] = 'all'; if (f.type === 'hole' && !P.end) P.end = P.depth ? 'blind' : 'all';
       const n = feat(f.type, String(f.name || `${DEFS[f.type].label} ${j + 1}`), ['add', 'cut', 'intersect'].includes(f.op) ? f.op : f.op === 'common' ? 'intersect' : null, P, f.sk); if (f.id && !seen.has(String(f.id))) n.id = String(f.id); seen.add(n.id); if (f.off) n.off = true;
       if (n.sk) { for (const k in n.sk) if (k !== 'ents' && typeof n.sk[k] === 'number') n.sk[k] = String(n.sk[k]); if (n.sk.shape === 'sketch') { n.sk.ents = (n.sk.ents || []).filter(e => { const ok = e?.t === 'circle' ? Array.isArray(e.c) && [...e.c, e.d].every(x => isFinite(+x)) && +e.d > 0 : e?.t === 'poly' ? Array.isArray(e.pts) && e.pts.length > 2 && e.pts.every(q => Array.isArray(q) && q.every(x => isFinite(+x))) : ['cl', 'spline'].includes(e?.t); if (!ok) say.push(`${at}: an outline in its sketch cannot be read`); return ok; }); for (const e of n.sk.ents) { if (e.t === 'circle') { e.c = e.c.map(Number); e.d = +e.d; } if (e.pts) { e.pts = e.pts.map(q => q.length < 3 ? [+q[0], +q[1], 0] : q.map(Number)); const A = e.pts[0], Z = e.pts[e.pts.length - 1]; if (e.t === 'poly' && e.pts.length > 3 && Math.hypot(A[0] - Z[0], A[1] - Z[1]) < 1e-9) e.pts.pop(); } } if (!n.sk.ents.length) say.push(`${at}: its sketch is empty`); } }
       p.doc.features.push(n);
     } if (!p.doc.features.length) say.push(`${p.name}: it has no steps`); return p;
   });
   const A = o.asm || {}, items = (Array.isArray(A.items) ? A.items : []).map((i, k) => ({ id: String(i.id || uid()), part: String(i.part), x: +i.x || 0, y: +i.y || 0, z: +i.z || 0, rx: +i.rx || 0, ry: +i.ry || 0, rz: +i.rz || 0, ...(i.fixed || !k ? { fixed: true } : {}) })).filter(i => { const ok = ids.has(i.part); if (!ok) say.push(`Assembly: there is no part with the id “${i.part}”`); return ok; });
-  return { project: { v: 2, name: o.name, parts: o.parts, active: o.parts[0].id, asm: { items, mates: [] } }, say };
+  return { project: { v: 2, name: o.name, parts: o.parts, active: o.parts[0].id, asm: { items, mates: [], ...(Array.isArray(A.ex) ? { ex: A.ex } : {}) } }, say };
 }

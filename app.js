@@ -29,7 +29,7 @@ import { subs, at as moved, along as turned3, poseM, after, inv } from './subs.j
 import { tree, meets } from './collide.js';
 import { measure } from './measure.js';
 import { stress } from './stress.js';
-import { dxf, zip, stl, threeMF, readSTL, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
+import { dxf, zip, stl, obj, threeMF, readSTL, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
 
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -120,6 +120,7 @@ const DB = {
   async tx(m, f) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('kv', m), r = f(t.objectStore('kv')); t.oncomplete = () => res(r.result); t.onerror = t.onabort = () => rej(t.error); }); },
   get(k) { return this.tx('readonly', s => s.get(k)); }, set(k, v) { return this.tx('readwrite', s => s.put(v, k)); }, del(k) { return this.tx('readwrite', s => s.delete(k)); }
 };
+const ENDWORD = { thru: 'all', through: 'all', 'through all': 'all', throughall: 'all', 'thru all': 'all', upto: 'to', midplane: 'mid' }; // other words for how far a cut goes
 function loadProject(json) {
   const o = typeof json === 'string' ? JSON.parse(json) : json;
   if (!o || !Array.isArray(o.parts) || !o.parts.length) throw new Error('This is not a Part Studio project');
@@ -128,6 +129,9 @@ function loadProject(json) {
   delete o.blobs;
   o.asm = o.asm || { items: [] }; o.subs = Array.isArray(o.subs) ? o.subs : []; o.asm.mates = o.asm.mates || []; o.units = o.units || 'mm'; o.space = o.space || { bed: false, planes: false }; o.printer = o.printer || { name: 'Bambu Lab A1 mini', dims: [180, 180, 180] }; o.settings = { infill: 15, costKg: 25, currency: 'CAD', ...(o.settings || {}) }; o.settings.fits = o.settings.fits || {}; o.settings.fits.shared = o.settings.fits.shared || [];
   o.dwg = { src: 'asm', sheet: 'ANSI-B', scale: 'auto', drawnBy: '', notes: 'General tolerances: ISO 2768-m\nAll dimensions in mm', views: { front: true, top: true, right: true, iso: true }, ...(o.dwg || {}) };
+  { let n = 0; const good = L => { if (L === undefined) return undefined; const q = (Array.isArray(L) ? L : []).filter(s => s && Array.isArray(s.ids) && Array.isArray(s.d) && s.d.length === 3 && s.d.every(v => isFinite(+v))).map(s => ({ ...s, d: s.d.map(Number) })); if (!Array.isArray(L) || q.length < L.length) n++; return q.length ? q : undefined; }; for (const a of [o.asm, ...o.subs.map(s => s.asm || s), ...(o.asm.configs || [])]) if (a && 'ex' in a) { a.ex = good(a.ex); if (!a.ex) delete a.ex; }
+    for (const p of o.parts) for (const f of p.doc?.features || []) for (const k of ['end', 'end2']) if (f.p && ENDWORD[String(f.p[k]).toLowerCase()]) f.p[k] = ENDWORD[String(f.p[k]).toLowerCase()];
+    if (n) setTimeout(() => toast('Some steps of the exploded view could not be read, so they were left out. Each step is { ids: [components], d: [x, y, z] }'), 900); }
   if (!o.parts.find(p => p.id === o.active)) o.active = o.parts[0].id;
   P = o; asmX.reset(); undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
 }
@@ -404,11 +408,14 @@ function measOld(hit) {
 }
 
 // ---------------- mode + tabs ----------------
+const MODES = { part: 'part', asm: 'asm', assembly: 'asm', dwg: 'dwg', drawing: 'dwg', bom: 'bom' };
 function setMode(m) {
+  if (!MODES[m]) { console.warn(`There is no screen called “${m}”. Use part, asm, dwg or bom`); return; } const was = mode; m = MODES[m];
   mode = m; document.body.className = 'm-' + m + ' ' + sheet;
   for (const b of $('#modes').children) b.classList.toggle('on', b.dataset.m === m);
   $('#partSel').style.display = $('#bNewPart').style.display = m === 'part' ? '' : 'none';
   tabs(); if (MS.on) MS.stop(); if (ST.on) ST.stop(); measReset(); closeDim(); want = null; needPlane = false; tapbar(null); ribbon(); if (m !== 'part') { V?.setPlanes(false); drawDims(); }
+  if (m === 'dwg' && was === 'part') sheetFor(part());
   if (m === 'part') { needFit = true; renderTree(); renderProps(); renderVars(); buildActive(); }
   if (m === 'asm') { needFit = true; renderAsm(); if (P.asm.mates?.length) solveMates(); } else if (V) { V.moveMode = false; $('#tMove').classList.remove('on'); }
   if (m === 'dwg') { if (isAsmSrc(P.dwg.src) ? !SB.asmOf(null).items.length : !P.parts.some(p => p.id === String(P.dwg.src).split('|')[0])) drawOf(P.active); renderDwg(); }
@@ -1358,15 +1365,21 @@ function snapView(d) { const b = lastSheet?.box[d.id.slice(2)], svg = $('#sheet'
 let dwgSel = -1; function pickSize(i) { dwgSel = i; for (const g of $$('#sheet g.pick')) g.classList.remove('pick'); $(`#sheet [data-drag="dim${i}"]`)?.classList.add('pick'); renderDwgSet(); $('#dwgSet .cur')?.scrollIntoView({ block: 'nearest' }); SH.bar(); }
 let playing = null, dwgSeq = 0, lastSheet = null, projCache = null, lastMore = new Map();
 // What one sheet holds. The sheet on screen lives directly in P.dwg; the others wait in P.dwg.pages
-const PGK = ['src', 'sheet', 'scale', 'views', 'dims', 'details', 'gdt', 'datums', 'title', 'secPos', 'secAxis', 'pos', 'notes', 'holes', 'auto', 'hidden', 'tangent', 'balloons', 'whole', 'names', 'centres', 'tab', 'turn', 'teeth', 'vs', 'list', 'more', 'vw', 'htab'], PG0 = () => ({ dims: [], details: [], gdt: [], datums: [], title: '', secPos: null });
+const PGK = ['src', 'sheet', 'scale', 'views', 'dims', 'details', 'gdt', 'datums', 'title', 'secPos', 'secAxis', 'pos', 'notes', 'holes', 'auto', 'hidden', 'tangent', 'balloons', 'whole', 'names', 'centres', 'tab', 'turn', 'teeth', 'vs', 'list', 'more', 'vw', 'htab', 'exp'], PG0 = () => ({ dims: [], details: [], gdt: [], datums: [], title: '', secPos: null });
 const pgOf = D => JSON.parse(JSON.stringify(Object.fromEntries(PGK.filter(k => D[k] !== undefined).map(k => [k, D[k]]))));
 function pages() { const D = P.dwg; if (!D.pages?.length) { D.pages = [{}]; D.page = 0; } D.page = Math.min(D.page || 0, D.pages.length - 1); D.pages[D.page] = pgOf(D); return D.pages; }
 function pageLoad(q) { dwgSel = -1; const D = P.dwg; for (const k of PGK) delete D[k]; Object.assign(D, PG0(), JSON.parse(JSON.stringify(q))); SH.stop(true); SH.sel = null; }
 function pageGo(i) { pages(); const D = P.dwg; if (!D.pages[i] || i === D.page) return; D.page = i; pageLoad(D.pages[i]); commit(); renderDwg(); }
 function pageNew() { const L = pages(), D = P.dwg, used = new Set(L.map(q => q.src)), next = P.parts.find(p => p.kind !== 'mesh' && !used.has(p.id) && !cfgs(p).some(c => used.has(p.id + '|' + c))), src = next ? (cfgs(next).length > 1 ? next.id + '|' + activeCfg(next) : next.id) : D.src; L.push({ src, sheet: D.sheet, scale: 'auto', views: { front: true, top: true, right: true, iso: true, section: false }, notes: D.notes }); D.page = L.length - 1; pageLoad(L[D.page]); commit(); renderDwg(); }
+// from a part to the drawing: its own sheet, if it has one
+const ofPart = (q, p) => String(q.src).split('|')[0] === p?.id;
+function sheetFor(p) { const D = P.dwg, L = D.pages?.length ? pages() : [D], i = L.findIndex(q => ofPart(q, p)); if (i < 0 || ofPart(D, p) || i === (D.page || 0)) return; D.page = i; pageLoad(L[i]); commitQuiet(); }
+function pageOf(p) { const L = pages(), D = P.dwg, c = cfgs(p).length > 1 ? p.id + '|' + activeCfg(p) : p.id; L.push({ src: c, sheet: D.sheet, scale: 'auto', views: { front: true, top: true, right: true, iso: true, section: false }, notes: D.notes }); }
+function pageShow(i) { const D = P.dwg, q = D.pages[i]; D.page = i; pageLoad(q); commit(); renderDwg(); }
+function pageAll() { const L = pages(), D = P.dwg, miss = P.parts.filter(p => p.kind !== 'mesh' && p.doc?.features?.length && !L.some(q => ofPart(q, p))); if (!miss.length) { toast('Every part has a sheet already'); return; } const n = L.length; miss.forEach(pageOf); pageShow(n); toast(`${miss.length} sheet${miss.length > 1 ? 's' : ''} added. Save PDF puts them all in one file`); }
 function pageDrop() { const L = pages(), D = P.dwg; if (L.length < 2) return; L.splice(D.page, 1); D.page = Math.max(0, D.page - 1); pageLoad(L[D.page]); commit(); renderDwg(); toast('Sheet deleted. Undo brings it back.'); }
 const isAsmSrc = src => String(src).split('|')[0] === 'asm', srcName = src => { if (isAsmSrc(src)) return 'Assembly' + (src.includes('|') ? ` (${src.slice(4)})` : ''); const [i, c] = String(src).split('|'), p = P.parts.find(q => q.id === i); return p ? cfgLabel(p, c) : 'Missing model'; };
-const pageBar = () => { const L = P.dwg.pages?.length ? pages() : [P.dwg]; return `<div class="pgs">${L.map((q, i) => `<button data-pg="${i}" class="${i === (P.dwg.page || 0) ? 'on' : ''}">${i + 1}. ${esc(q.tab || q.title || srcName(q.src))}</button>`).join('')}<button data-pg="new" aria-label="Add a sheet">+ Sheet</button></div>`; };
+const pageBar = () => { const L = P.dwg.pages?.length ? pages() : [P.dwg]; return `<div class="pgs">${L.map((q, i) => `<button data-pg="${i}" class="${i === (P.dwg.page || 0) ? 'on' : ''}">${i + 1}. ${esc(q.tab || q.title || srcName(q.src))}</button>`).join('')}${(p => p && p.kind !== 'mesh' && p.doc?.features?.length && !L.some(q => ofPart(q, p)) ? `<button data-pg="part">+ Sheet of ${esc(p.name)}</button>` : '')(part())}<button data-pg="new" aria-label="Add a sheet">+ Sheet</button>${P.parts.filter(p => p.kind !== 'mesh' && p.doc?.features?.length && !L.some(q => ofPart(q, p))).length > 1 ? '<button data-pg="all">+ A sheet for every part</button>' : ''}</div>`; };
 // each model keeps its own dimensions, frames and details
 const SETK = ['dims', 'details', 'gdt', 'datums', 'title', 'secPos', 'secAxis', 'pos', 'whole', 'auto', 'turn', 'more', 'vw', 'htab'];
 function drawOf(src) { const D = P.dwg; D.sets = D.sets || {}; D.sets[D.src] = Object.fromEntries(SETK.filter(k => D[k] !== undefined).map(k => [k, D[k]])); D.src = src; for (const k of SETK) delete D[k]; Object.assign(D, PG0(), D.sets[D.src] || {}); SH.stop(true); SH.sel = null; }
@@ -1397,7 +1410,7 @@ function renderDwgSet() {
   <div class="grp">Inspection</div><label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="insp" ${D.insp ? 'checked' : ''} style="width:20px;height:20px"> Number every size on the sheet</label><button class="btn" id="dInsp">Inspection sheet</button>
   <div class="grp">Lines and numbers</div>
   ${P.parts.some(p => p.doc?.features.some(f => f.sk?.shape === 'gear')) ? `<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="dTeeth" ${D.teeth === 'all' ? 'checked' : ''} style="width:20px;height:20px"> Show every gear tooth</label>` : ''}<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="hidden" ${D.hidden !== false ? 'checked' : ''} style="width:20px;height:20px"> Hidden lines</label><label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="tangent" ${D.tangent ? 'checked' : ''} style="width:20px;height:20px"> Edges where a round starts</label><label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="auto" ${D.auto !== false ? 'checked' : ''} style="width:20px;height:20px"> Overall sizes</label>
-  <label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="dual" ${D.dual ? 'checked' : ''} style="width:20px;height:20px"> Second unit in brackets [${UL() === 'in' ? 'mm' : 'in'}]</label>${isA ? `<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="dList" ${D.list !== false ? 'checked' : ''} style="width:20px;height:20px"> Parts list</label>${D.list !== false && SB.all().length ? `<div class="f"><label for="dBomT">List</label><select id="dBomT">${BOMT.map(([k, l]) => `<option value="${k}" ${(D.bomT || 'top') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="balloons" ${D.balloons !== false ? 'checked' : ''} style="width:20px;height:20px"> Balloons</label><label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="shown" ${D.shown ? 'checked' : ''} style="width:20px;height:20px"> Leave out hidden components</label>` : ''}
+  <label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="dual" ${D.dual ? 'checked' : ''} style="width:20px;height:20px"> Second unit in brackets [${UL() === 'in' ? 'mm' : 'in'}]</label>${isA ? `<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="dList" ${D.list !== false ? 'checked' : ''} style="width:20px;height:20px"> Parts list</label>${D.list !== false && SB.all().length ? `<div class="f"><label for="dBomT">List</label><select id="dBomT">${BOMT.map(([k, l]) => `<option value="${k}" ${(D.bomT || 'top') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="balloons" ${D.balloons !== false ? 'checked' : ''} style="width:20px;height:20px"> Balloons</label><label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="exp" ${D.exp ? 'checked' : ''} style="width:20px;height:20px"> Exploded</label><label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-dk="shown" ${D.shown ? 'checked' : ''} style="width:20px;height:20px"> Leave out hidden components</label>` : ''}
   <div class="f"><label for="dDec">Decimals</label><select id="dDec">${[0, 1, 2, 3, 4, 5].map(n => `<option ${n === (D.dec ?? prec()[P.units === 'in' ? 'in' : 'mm']) ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="hint">${UF() > 1 ? 'Inch sizes keep their zeros.' : 'Zeros at the end are dropped.'}</div></div>
   ${D.views.section ? `<div class="f"><label for="dSecA">Section across</label><select id="dSecA">${[['Y', 'Y (seen from the front)'], ['X', 'X (seen from the right)'], ['Z', 'Z (seen from the top)']].map(([k, l]) => `<option value="${k}" ${(D.secAxis || 'Y') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div class="f"><label for="dSec">Section at ${D.secAxis || 'Y'} (${UL()})</label><input id="dSec" inputmode="decimal" value="${D.secPos ?? ''}" placeholder="Middle"></div><div class="f"><label for="dSecS">Section size</label><select id="dSecS">${[[1, 'Same as the sheet'], [2, '2 times larger'], [2.5, '2.5 times larger'], [4, '4 times larger'], [0.5, 'Half']].map(([k, l]) => `<option value="${k}" ${(D.vs?.section || 1) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>${isA ? `<details ${(D.whole || []).length ? 'open' : ''}><summary class="note">Parts left whole in the section (shafts, keys, screws, pins)</summary>${P.parts.map(p => `<label class="note" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" data-whole="${p.id}" ${(D.whole || []).includes(p.id) ? 'checked' : ''} style="width:20px;height:20px"> ${esc(p.name)}</label>`).join('')}</details>` : ''}` : ''}
   <div class="grp">Title block</div>
@@ -1421,6 +1434,7 @@ async function sheetOf(D, no, alive = () => true, show, cnt0 = 0) {
   const T0 = (!isAsm && D.turn || '0,0,0').split(',').map(Number), turned = T0.some(q => q);
   const from = isAsm && (D.src === 'asm' ? { items: SB.asmOf(null).items, k: 0 } : asmX.itemsFor(D.src.slice(4))), items = isAsm ? leaves(from.items.filter(i => !i.sup && !i.hide)).filter(i => !i.hide) : [{ id: 'one', part: srcId, cfg: srcCfg, x: 0, y: 0, z: 0, rx: T0[0], ry: T0[1], rz: T0[2] }], list = await asmGeos(items); if (!alive()) return null;
   // an exploded configuration is drawn exploded
+  if (isAsm && D.exp) from.k = 1;
   if (isAsm && from.k > 0 && list.length) { const o = asmX.offsets(list, list.map(({ it, g }) => g.geo.boundingBox.clone().applyMatrix4(mat4(it))), from.k); list.forEach((l, i) => { l.it = { ...l.it, x: +l.it.x + o[i][0], y: +l.it.y + o[i][1], z: +l.it.z + o[i][2] }; }); }
   if (!list.length) return { msg: 'Nothing to draw. Add components to the assembly or pick a part.' };
   const cut = new Set(D.whole || []), objs = list.map(({ it, pt, g }) => ({ geo: g.geo, ed: edFor(g), matrix: mat4(it), color: propOf(pt, it.cfg).color, whole: cut.has(pt.id) }));
@@ -1501,7 +1515,7 @@ async function drawingPDF(dpi = 220) {
   for (let i = 0; i < L.length; i++) { if (L.length > 1) setStatus(`Drawing sheet ${i + 1} of ${L.length}…`, 'busy'); const o = await sheetOf({ ...PG0(), ...L[i] }, L.length > 1 ? [i + 1, L.length] : null, undefined, undefined, cnt); if (!o?.sheet) continue; cnt += o.sheet.insp.length; const c = await sheetCanvas(o.sheet, dpi); out.push({ jpg: b64.dec(c.toDataURL('image/jpeg', 0.93).split(',')[1]), w: o.sheet.W, h: o.sheet.H, pw: c.width, ph: c.height }); }
   setStatus('Ready'); return pdfFromJpegs(out);
 }
-$('#sheetWrap').addEventListener('click', e => { const k = e.target.closest('[data-pg]')?.dataset.pg; if (k == null) return; e.stopImmediatePropagation(); k === 'new' ? pageNew() : pageGo(+k); }, true);
+$('#sheetWrap').addEventListener('click', e => { const k = e.target.closest('[data-pg]')?.dataset.pg; if (k == null) return; e.stopImmediatePropagation(); k === 'new' ? pageNew() : k === 'all' ? pageAll() : k === 'part' ? (pageOf(part()), pageShow(P.dwg.pages.length - 1)) : pageGo(+k); }, true);
 $('#dwgSet').addEventListener('click', async e => {
   if (e.target.id === 'dPgDel') { pageDrop(); return; } { const b = e.target.closest('button'); if (b && SH.clicked(b)) return; } if (e.target.closest('[data-dsel]')) { pickSize(+e.target.closest('[data-dsel]').dataset.dsel); return; } if (!lastSheet) return; const nm = (P.dwg.title || P.name || 'drawing').replace(/[^\w\- ]+/g, '').trim() || 'drawing';
   if (e.target.id === 'dPng') { const b = await sheetPNG(lastSheet, 200); saveFile(nm + '.png', b, toast); }
@@ -1616,11 +1630,13 @@ $('#bExport').onclick = e => menu(e.currentTarget, [
   [`${part().name} → STEP (exact, for CAD and machine shops)`, () => saveStep(false)],
   [`${part().name} → STL`, async () => { try { saveFile(fileName(part().name) + '.stl', new Blob([stl([await partObj(part())])]), toast); } catch (er) { toast(er.message); } }],
   [`${part().name} → 3MF`, async () => { try { saveFile(fileName(part().name) + '.3mf', threeMF([await partObj(part())]), toast); } catch (er) { toast(er.message); } }],
+  [`${part().name} → OBJ`, async () => { try { saveFile(fileName(part().name) + '.obj', new Blob([obj([await partObj(part())])], { type: 'model/obj' }), toast); } catch (er) { toast(er.message); } }],
   ['Flat face → DXF (laser, waterjet, router)', () => { if (mode !== 'part') setMode('part'); askPlane('dxf', 'DXF'); }],
   null,
   ['Assembly → STEP (parts with names and colours)', () => saveStep(true)],
   ['Print plates → 3MF (parts laid flat, one plate per material)', printPlates],
   ['Assembly → 3MF (one object per part)', async () => { try { saveFile(fileName(P.name) + '.3mf', threeMF(await asmObjs()), toast); } catch (er) { toast(er.message); } }],
+  ['Assembly → OBJ (one group per part)', async () => { try { saveFile(fileName(P.name) + '.obj', new Blob([obj(await asmObjs())], { type: 'model/obj' }), toast); } catch (er) { toast(er.message); } }],
   ['Assembly → STL (merged)', async () => { try { saveFile(fileName(P.name) + '.stl', new Blob([stl(await asmObjs())]), toast); } catch (er) { toast(er.message); } }],
   null,
   ['Record a video of the 3D window…', () => FM.open()]

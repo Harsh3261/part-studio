@@ -850,6 +850,7 @@ export class Exact {
   }
 
   // ----- assembly overlap, STEP -----
+  extents(items, fits) { return this.holding(() => items.map(it => { const b = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }).body; return b == null ? null : this.bb(this.K.transform(b, poseMatrix(it.T.slice(0, 3), it.T.slice(3).map(a => a * RAD)))); })); }
   interfere(items, fits) { return this.holding(() => this._interfere(items, fits)); }
   _interfere(items, fits) {
     const K = this.K, cache = {}, S = [], res = []; const mark = K.checkpoint();

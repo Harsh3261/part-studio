@@ -30,6 +30,7 @@ self.onmessage = async e => {
     const x = await exactEngine(); const t0 = performance.now(); const need = d => (d.features || []).some(f => f.type === 'stl' && !f.off);
     if (kind === 'hello') { self.postMessage({ id, engine: x ? 'exact' : 'mesh', why }); return; }
     if (kind === 'interfere') { if (x && !items.some(i => need(i.doc))) { const r = x.X.interfere(items, fits), q = r.mesh; delete r.mesh; if (q) { const m = await meshEngine(); r.push(...m.meshOverlap(m.W, q)); } self.postMessage({ id, pairs: [...r], fine: !!q }); } else { const m = await meshEngine(); self.postMessage({ id, pairs: m.interfere(m.W, items, fits), approx: true }); } return; }
+    if (kind === 'extents') { self.postMessage({ id, boxes: x && !items.some(i => need(i.doc)) ? x.X.extents(items, fits) : null }); return; }
     if (kind === 'probe') { self.postMessage({ id, hit: x && !need(doc) ? x.X.probe(doc, opts, e.data.q, e.data.tol) : null }); return; }
     if (kind === 'inertia') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.inertia(e.data.doc, e.data.meshes, fits) }); return; }
     if (kind === 'unfold') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, flat: x.X.unfold(e.data.doc, e.data.meshes, fits, e.data.k, e.data.base) }); return; }

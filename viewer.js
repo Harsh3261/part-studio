@@ -274,6 +274,7 @@ export class Viewer {
     const rad = empty ? 40 : Math.max(8, b.getSize(new THREE.Vector3()).length() / 2);
     const dirs = { iso: [1, -1.15, 0.85], top: [0, -0.0001, 1], front: [0, -1, 0], right: [1, 0, 0], back: [0, 1, 0], left: [-1, 0, 0], bottom: [0, 0.0001, -1] };
     const d = new THREE.Vector3(...(dirs[name] || dirs.iso)).normalize();
+    if (Math.abs(this.host.clientWidth / (this.host.clientHeight || 1) - this.pcam.aspect) > 1e-3) this.resize(); /* the window may have changed shape a moment ago */
     this.keep(); const as = this.pcam.aspect, sphere = rad / Math.sin(this.pcam.fov * Math.PI / 360) * (as < 1 ? 1.25 / as : 1.1);
     if (name === 'fit') { const cur = this.camera.position.clone().sub(this.controls.target).normalize(); d.copy(cur); }
     // as close as the outline of the model allows from this side, with its middle in the middle of the window

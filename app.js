@@ -304,6 +304,11 @@ const MS = measure({ na, $, esc, icon, V, K, L: (v, d) => L(v, d), UL, UF, inch:
   owner: async q => (await K.call({ kind: 'probe', doc: part().doc, q, tol: 0.5, opts: { meshes: meshesFor(part().doc) } })).hit?.owner, setDoc: d => { const pt = part(); for (const [i, f] of d.features.entries()) if (f.type === 'moveface' && !pt.doc.features[i]) f.name = `Move face ${pt.doc.features.filter(x => x.type === 'moveface').length + 1}`; pt.doc = d; if (P.asm) commit(); renderTree(); renderProps(); renderVars(); }, setShared: (i, x) => { P.settings.fits.shared[i].expr = x; commit(); renderVars(); }, rebuilt: () => buildActive(),
   store: make => { const o = mode === 'asm' ? P.asm : part(); return make ? o.meas ||= [] : o.meas; }, commit: () => commit(), changed: () => { $('#tMeas').classList.toggle('on', MS.on); if (MS.on) { tapbar(null); if (narrow()) { MS.sheet = MS.sheet ?? sheet; setSheet('shut'); } } else if (MS.sheet != null) { const q = MS.sheet; MS.sheet = null; setSheet(q); } drawDims(); D?.hud?.(); },
   mate: async (t, h) => { MU.start(t); for (const q of h) await MU.tapped(q); } });
+// an edge seen against something further back counts as tapped even from a pixel or two outside it
+async function edgeOf(hit, e) {
+  const n = V.nearer(e, hit); if (!n) return hit; const id = mode === 'asm' ? n.object.userData.id : null, it = id && SB.leaf(id), pt = id ? P.parts.find(p => p.id === it?.part) : part(); if (!exactPart(pt)) return hit; const px = V.mmPerPx(n.point), t = e.pointerType === 'touch' ? 12 : 7;
+  try { const r = await K.call({ kind: 'gauge', picks: [{ doc: id ? (plainOn() ? docS(pt, it.cfg) : docFor(pt, it.cfg)) : pt.doc, meshes: meshesFor(pt.doc), T: id ? ['x', 'y', 'z', 'rx', 'ry', 'rz'].map(k => +it[k] || 0) : null, q: n.point.toArray(), tol: t * px, lim: { point: t * px, edge: t * px } }] }); return r.items?.[0] && r.items[0].as !== 'face' ? n : hit; } catch (x) { return hit; }
+}
 async function measureTap(hit) { const id = mode === 'asm' ? hit.object.userData.id : null, it = id && SB.leaf(id); if (!exactPart(id ? P.parts.find(p => p.id === it?.part) : part()) || (mode === 'part' && activeOut?.engine !== 'exact')) { $('#measBox').classList.add('show'); measOld(hit); return; } $('#measBox').classList.remove('show'); MS.tap(hit); }
 function measOld(hit) {
   if (measPts.length >= 2) { measPts = []; V.clearMeasure(); } measPts.push(hit.point.clone()); V.marker(hit.point, 4 * V.mmPerPx(hit.point));
@@ -834,7 +839,7 @@ if (V) V.onPick = (hit, ev) => {
   if (mode === 'asm' && hit?.object && asmX.tapped(SB.topId(hit.object.userData.id))) return;
   if (ev) { const b = V.host.getBoundingClientRect(), t = performance.now(), l = lastTap; tapPt = [ev.clientX - b.left, ev.clientY - b.top]; lastTap = { t, p: tapPt, hit: hit && !hit.plane ? hit : null }; if (l && t - l.t < 420 && Math.hypot(l.p[0] - tapPt[0], l.p[1] - tapPt[1]) < (ev.pointerType === 'touch' ? 26 : 8) && hit && !hit.plane && !MS.on && !want && !pickFor && !MU.on) { lastTap = null; if (openHit(hit)) return; } }
   closeDim();
-  if (MS.on) { if (hit && !hit.plane) measureTap(hit); return; }
+  if (MS.on) { if (hit && !hit.plane) edgeOf(hit, ev).then(measureTap); return; }
   if (mode === 'part') {
     if (want && hit?.plane) { if (want === 'outline' || want === 'dxf') { toast('Tap a flat face of the solid'); return; } tapDo(endWant(), { plane: hit.plane, name: hit.name }); return; }
     if (hit?.plane) { if (pickFor) { pickHit(hit); return; } if (/^pl:/.test(hit.plane)) { sel = hit.plane.slice(3); renderTree(); renderProps(); } tapbar({ plane: hit.plane, name: hit.name }); return; }
@@ -847,7 +852,7 @@ if (V) V.onPick = (hit, ev) => {
     if (!hit) { if (want) return; tapbar(null); if (D?.S.on && !D.S.two && ses && document.body.classList.contains('propopen')) return; if (sel) { sel = null; renderTree(); renderProps(); buildActive(); } return; }
     if (part().kind !== 'mesh' && activeOut?.engine === 'exact') probeTap(hit, q); return;
   }
-  if (mode === 'asm') { if (MU.on) { MU.tapped(hit); return; } asmSel = hit ? SB.topId(hit.object.userData.id) : null; asmPart = hit ? hit.object.userData.id : null; renderAsm(); asmBar(); }
+  if (mode === 'asm') { if (MU.on) { if (hit && ev) edgeOf(hit, ev).then(h => MU.tapped(h)); else MU.tapped(hit); return; } asmSel = hit ? SB.topId(hit.object.userData.id) : null; asmPart = hit ? hit.object.userData.id : null; renderAsm(); asmBar(); }
 };
 
 // ---------------- assembly ----------------

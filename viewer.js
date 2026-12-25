@@ -269,6 +269,11 @@ export class Viewer {
     // a tap goes through a transparent component to the solid one behind it
     return hits.find(h => !h.object.userData.glass) || hits[0] || null;
   }
+  // a tap just outside an outline lands on what is behind it: is there something clearly in front, a few pixels away?
+  nearer(e, hit) {
+    if (!hit?.object || !e) return null; const rect = this.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(), touch = e.pointerType === 'touch', jump = 14 * this.mmPerPx(hit.point); let best = null;
+    for (const r of touch ? [5, 10] : [2.5, 5]) { for (let k = 0; k < 8; k++) { rc.setFromCamera(new THREE.Vector2((e.clientX + r * Math.cos(k * Math.PI / 4) - rect.left) / rect.width * 2 - 1, -(e.clientY + r * Math.sin(k * Math.PI / 4) - rect.top) / rect.height * 2 + 1), this.camera); const h = rc.intersectObjects(this.pickables, false).find(q => !q.object.userData.glass && (!this.clipOn || this.clip.distanceToPoint(q.point) >= 0)); if (h && h.distance < hit.distance - jump && (!best || h.distance < best.distance)) best = h; } if (best) return best; } return null;
+  }
   clearMeasure() { for (const c of [...this.overlay.children]) this.overlay.remove(c); this.render(); }
   marker(p, r) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff7a1a, depthTest: false }));

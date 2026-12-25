@@ -64,7 +64,7 @@ export function solveSketch(ents, cons, ev, opts = {}) {
   const resid = X => {
     const R = [];
     cons.forEach((c, k) => {
-      const v = vals[k]; if (CONS[c.t]?.dim && !isFinite(v)) return;
+      if (c.ref) return; const v = c.t === 'pl' && c.dbl ? vals[k] / 2 : vals[k]; if (CONS[c.t]?.dim && !isFinite(v)) return;
       switch (c.t) {
         case 'h': { const [a, b] = S(c.a, X); R.push(b[1] - a[1]); break; }
         case 'v': { const [a, b] = S(c.a, X); R.push(b[0] - a[0]); break; }

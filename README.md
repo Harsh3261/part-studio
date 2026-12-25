@@ -28,6 +28,15 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Boxes show their number, with the formula behind it one tap away; decimals for lengths and angles; sizes set by others show in brackets
 - The part shows behind the sketch you are drawing
 - Drawings with exact visible and hidden lines, hatched sections, detail views, placed dimensions with tolerances that follow the model and turn red when their feature is gone
+- Work on the drawing itself: Smart Dimension for lengths, diameters, radii, angles, centre lines and arcs; read any distance without placing it; stacked and ordinate sizes from one point
+- Views of any kind on a sheet: sections along a line, slanting or stepped, views square to an edge, details, views from any side or as the model stands in the window. Each view has its own name, size, hidden lines and shading, can be cut open in one place (half, quarter, box or circle) or broken in the middle
+- Title block you can change box by box, with your logo, saved on the device for every project; revision table; hole table; tolerance frames with material conditions, projected zones and a second line; numbered sizes with an inspection sheet and CSV
+- Sheet metal: walls bent up along edges, a flat pattern with bend lines and K-factor, saved as DXF
+- Fill a face with holes in a honeycomb, grid or rings; split a part in two with pins and holes to join it; letters that follow a round face
+- Standard parts for assemblies: screws, nuts, washers, ball bearings, retaining rings, O-rings. Sizes that two sources did not confirm are left out
+- Stress check for one part (linear, small movements), moments of inertia
+- Record a video of the 3D window: on a turntable, while a mate moves, while the exploded view comes apart, or while you work
+- Keys and mouse of the CAD program you are used to; display styles, and a list of what to show: planes, axes, origins, sketches, sizes, relations
 - Drag a part and it moves the way its mates allow
 - Mate limits with a slider and Play; variables shared by every part; tapped holes with thread callouts; trim; hold a finger on the model for an aiming crosshair
 - Hydraulic cylinder example (File menu): 9 parts, 19 mated components, resizes from four numbers. Example proportions only, not a design

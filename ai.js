@@ -40,6 +40,12 @@ Ready shapes, with string values that can hold formulas: ${Object.entries(sk).ma
 ROUNDS AND CHAMFERS
 Choose edges with "rule", or use "rule":"pick" with "picks":[[x,y,z], ...]: a point on or very near each edge, in part coordinates. Put them last and keep them small. Shell comes before holes and small details.
 
+SHEET METAL, VENTS AND TEXT
+- "flange" bends a wall up along straight top edges of a flat sheet: "picks":[[x,y,z], ...], one point in the middle of each edge. The sheet is a box or an extrusion first. Holes in the flat come before it or after it.
+- "fpattern" fills a flat face with copies of one small cut: "ref" is the id of that cut, which must lie inside the face, and "picks":[[x,y,z]] is a point on the face.
+- For letters use an "extrude" with "sk":{"shape":"text","text":"...","th":"8"}. To bend them round a cylinder give "on":{"face":[x,y,z,nx,ny,nz],"round":true} (a point on the round face and the way it faces there) and "onA" for the angle round it; "y" is then the height along the cylinder.
+- "draft" and "shell" with "open":"top" need no picks.
+
 THE STEPS
 Choices that need something picked on the screen are not for you: end to, vertex or offset; from vertex or face; open pick; axis pick.
 For "hole", "std" is the screw it is for, such as "M4", or "custom" with the diameter in "d".

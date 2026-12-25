@@ -31,6 +31,7 @@ self.onmessage = async e => {
     if (kind === 'hello') { self.postMessage({ id, engine: x ? 'exact' : 'mesh', why }); return; }
     if (kind === 'interfere') { if (x && !items.some(i => need(i.doc))) { const r = x.X.interfere(items, fits), q = r.mesh; delete r.mesh; if (q) { const m = await meshEngine(); r.push(...m.meshOverlap(m.W, q)); } self.postMessage({ id, pairs: [...r], fine: !!q }); } else { const m = await meshEngine(); self.postMessage({ id, pairs: m.interfere(m.W, items, fits), approx: true }); } return; }
     if (kind === 'probe') { self.postMessage({ id, hit: x && !need(doc) ? x.X.probe(doc, opts, e.data.q, e.data.tol) : null }); return; }
+    if (kind === 'gauge') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.gauge(e.data.picks, fits) }); return; }
     if (kind === 'measure') { self.postMessage({ id, ...x.X.measure(e.data.picks, fits) }); return; }
     if (kind === 'faceRef') { self.postMessage({ id, face: x && !need(doc) ? x.X.faceRef(doc, e.data.meshes, e.data.pick, fits) : null, unavailable: !x || need(doc) }); return; }
     if (kind === 'mateRefs') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, refs: x.X.mateRefs(doc, e.data.meshes, { q: e.data.q, tol: e.data.tol, ref: e.data.ref, show: e.data.show }, fits) }); return; }

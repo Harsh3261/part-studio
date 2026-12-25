@@ -10,7 +10,7 @@ export const CONS = {
   hv: { label: 'Level with each other', sym: '—' }, vv: { label: 'Above each other', sym: '|' },
   len: { label: 'Length', dim: true }, dia: { label: 'Diameter', dim: true }, rad: { label: 'Radius', dim: true }, ang: { label: 'Angle', dim: true },
   dist: { label: 'Distance', dim: true }, dx: { label: 'Horizontal distance', dim: true }, dy: { label: 'Vertical distance', dim: true },
-  ang2: { label: 'Angle between', dim: true }, pl: { label: 'Distance to line', dim: true },
+  ang2: { label: 'Angle between', dim: true }, ang3: { label: 'Angle at a corner', dim: true }, pl: { label: 'Distance to line', dim: true },
   sy: { label: 'Mirrored left and right', sym: '⇹' }, sx: { label: 'Mirrored up and down', sym: '⇳' }
 };
 // the ends of side i, and whether it is an arc. A centre line has two points and one side; an outline closes on itself
@@ -45,7 +45,7 @@ export function valid(ref, ents) {
 }
 
 // a side that was bent or straightened can leave a relation without meaning
-function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q); switch (c.t) { case 'tan': return r(c.a) || r(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': return r(c.a); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !isPoint(c.b) && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m); case 'cen': return !!c.m && isPoint(c.a) && isPoint(c.b) && isPoint(c.m); } return true; }
+function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q); switch (c.t) { case 'tan': return r(c.a) || r(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': return r(c.a); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !isPoint(c.b) && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m); case 'cen': case 'ang3': return !!c.m && isPoint(c.a) && isPoint(c.b) && isPoint(c.m); } return true; }
 
 export function solveSketch(ents, cons, ev, opts = {}) {
   ents = ents || []; cons = (cons || []).filter(c => valid(c.a, ents) && (!c.b || valid(c.b, ents)) && (!c.m || valid(c.m, ents)) && fits(c, ents));
@@ -71,7 +71,12 @@ export function solveSketch(ents, cons, ev, opts = {}) {
         case 'len': { const [a, b] = S(c.a, X); R.push(Math.hypot(b[0] - a[0], b[1] - a[1]) - v); break; }
         case 'ang': { const [a, b] = S(c.a, X); const t = v * Math.PI / 180, ux = b[0] - a[0], uy = b[1] - a[1]; R.push(ux * Math.sin(t) - uy * Math.cos(t)); break; }
         case 'eq': if (isRound(ents, c.a)) { R.push(2 * (R0(c.a, X) - R0(c.b, X))); break; } { const [a1, b1] = S(c.a, X), [a2, b2] = S(c.b, X); R.push(Math.hypot(b1[0] - a1[0], b1[1] - a1[1]) - Math.hypot(b2[0] - a2[0], b2[1] - a2[1])); break; }
-        case 'par': case 'perp': case 'ang2': {
+        // which of the angles where two lines cross is kept: q says which way each line is followed, g which way round the angle is counted
+        case 'ang3': case 'ang2': if (c.t === 'ang3' || c.q) {
+          let u, w; if (c.t === 'ang3') { const o = P(c.a, X), a = P(c.b, X), b = P(c.m, X); u = [a[0] - o[0], a[1] - o[1]]; w = [b[0] - o[0], b[1] - o[1]]; } else { u = unit(S(c.a, X)).map(z => z * c.q[0]); w = unit(S(c.b, X)).map(z => z * c.q[1]); }
+          const t = (c.g || 1) * v * Math.PI / 180, ca = u[0] * w[0] + u[1] * w[1], sa = u[0] * w[1] - u[1] * w[0]; R.push(Math.atan2(sa * Math.cos(t) - ca * Math.sin(t), ca * Math.cos(t) + sa * Math.sin(t)) * 20); break;
+        } // falls through
+        case 'par': case 'perp': {
           const s1 = S(c.a, X), s2 = S(c.b, X), u = unit(s1), w = unit(s2), l = Math.min(1e3, Math.max(1, ...[[c.a, s1], [c.b, s2]].filter(([r]) => r.k !== 'ax').map(([, [a, b]]) => Math.hypot(b[0] - a[0], b[1] - a[1]))));
           if (c.t === 'par') R.push((u[0] * w[1] - u[1] * w[0]) * l); else if (c.t === 'perp') R.push((u[0] * w[0] + u[1] * w[1]) * l);
           else { const t = v * Math.PI / 180, ca = u[0] * w[0] + u[1] * w[1], sa = u[0] * w[1] - u[1] * w[0]; R.push((Math.abs(sa) * Math.cos(t) - Math.abs(ca) * Math.sin(t)) * 20); }

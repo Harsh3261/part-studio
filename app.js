@@ -72,7 +72,7 @@ const doc = () => part().doc;
 const fOf = id => doc().features.find(f => f.id === id);
 
 function snapshot() { return JSON.stringify(P); }
-function commit() { if (P) { for (const p of P.parts) if (p.doc?.configs?.length) { storeCfg(p.doc); if (p.perCfg) p.doc.configs[p.doc.cfg || 0].pr = prOf(p); } asmX.store(); } const s = snapshot(); if (s === last) return; if (last) undoS.push(last); if (undoS.length > 150) undoS.shift(); redoS = []; last = s; save(); updUndo(); }
+function commit() { if (P) { for (const p of P.parts) if (p.doc?.configs?.length) { storeCfg(p.doc); if (p.perCfg) p.doc.configs[p.doc.cfg || 0].pr = prOf(p); } asmX.store(); } const s = snapshot(); if (s === last) return; if (last) undoS.push(last); if (undoS.length > 150) undoS.shift(); redoS = []; last = s; save(); updUndo(); if (mode === 'asm') sizeNow(); }
 function restore(s) { const was = P?.active, fitWas = needFit; P = JSON.parse(s); last = s; if (!fOf(sel)) sel = null; save(); updUndo(); renderAll(); if (P.active === was) needFit = fitWas; }
 function undo() { if (!undoS.length) return; redoS.push(last); const s = undoS.pop(); if (ses && undoS.length < ses.undo) ses = null; pickFor = null; restore(s); }
 // Editing a feature: every change shows on the model straight away. OK keeps it as one undo step; Cancel puts everything back, and a new feature goes away.
@@ -91,21 +91,39 @@ function serialize(withBlobs) {
 function usedBlob(k) { return P.parts.some(p => p.id === k || p.doc?.features?.some(f => f.id === k)); }
 let saveT, warnedQuota = false;
 function save() {
-  clearTimeout(saveT); saveT = setTimeout(async () => {
+  clearTimeout(saveT); saveT = setTimeout(async () => { saveT = 0;
     const keep = {}; for (const k in blobs) if (usedBlob(k)) keep[k] = blobs[k]; const json = serialize(false); let ok = false;
     try { await DB.set('project', { json, blobs: keep, t: Date.now() }); ok = true; } catch (e) { }
     try { localStorage.setItem('partstudio.project', json); localStorage.setItem('partstudio.time', String(Date.now())); if (!ok && Object.keys(keep).length) throw 0; } catch (e) { if (!ok && !warnedQuota) { warnedQuota = true; toast('This browser is not keeping your work. Use File → Save project.'); } }
+    if (P && !(Date.now() - (kept[P.name] || 0) < 6e5)) keepVersion();
   }, 400);
+}
+// the page is being left: whatever still waits to be saved goes now
+function flush() { if (!P || !saveT) return; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + (Object.keys(blobs).some(usedBlob) ? 0 : 6000))); } catch (e) { } save(); }
+addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+addEventListener('storage', e => { if (e.key !== 'partstudio.project' || !e.newValue || flush.told) return; flush.told = 1; toast('Part Studio is open in another tab too. Work in one of them only: the last one to save wins'); });
+// earlier versions: one every ten minutes of work, and one whenever another project is opened. The newest 20 stay
+const kept = {}, worth = q => q.parts.some(p => p.kind === 'mesh' || p.doc?.features?.length);
+async function keepVersion(q = P, b = blobs) {
+  if (!q || !worth(q)) return; const json = JSON.stringify(q), t = Date.now(); kept[q.name] = t; const keep = {}; for (const k in b) if (q.parts.some(p => p.id === k || p.doc?.features?.some(f => f.id === k))) keep[k] = b[k];
+  try { const L = (await DB.get('versions')) || [], was = L.find(v => v.name === q.name); if (was && was.n === json.length && (await DB.get('v' + was.t))?.json === json) return; await DB.set('v' + t, { json, blobs: keep }); L.unshift({ t, name: q.name, n: json.length, parts: q.parts.length, items: q.asm?.items?.length || 0 }); for (const v of L.splice(20)) await DB.del('v' + v.t); await DB.set('versions', L); } catch (e) { }
+}
+async function versions() {
+  let L = []; try { L = (await DB.get('versions')) || []; } catch (e) { } const d = t => { const x = new Date(t), n = new Date(), y = new Date(n - 864e5), h = x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); return (x.toDateString() === n.toDateString() ? 'Today' : x.toDateString() === y.toDateString() ? 'Yesterday' : x.toLocaleDateString([], { day: 'numeric', month: 'short' })) + ', ' + h; };
+  modal('Earlier versions', `<p class="note" style="margin-top:0">Your work is saved on this device after every change. A version is also put aside every ten minutes, and whenever you open another project.</p>${L.length ? `<ul class="klist">${L.map(v => `<li><span><b>${esc(v.name)}</b><br><small>${d(v.t)} · ${v.parts} part${v.parts === 1 ? '' : 's'}${v.items ? `, ${v.items} in the assembly` : ''}</small></span><button class="btn" data-ver="${v.t}">Open</button></li>`).join('')}</ul>` : '<p class="note">Nothing yet.</p>'}<p class="note">These live in this browser only. For a copy that is safe from clearing the browser, use File, Save project.</p>`, async (e, close) => {
+    const b = e.target.closest('[data-ver]'); if (!b) return; let v = null; try { v = await DB.get('v' + b.dataset.ver); } catch (x) { } if (!v) { toast('That version is not there any more'); return; } close(); const prev = last, q = JSON.parse(v.json); q.blobs = v.blobs; loadProject(q); undoS = [prev]; updUndo(); afterLoad(P.asm.items.length ? 'asm' : 'part'); toast('Opened. What you had before is in the same list');
+  });
 }
 // Work is kept in IndexedDB (room for imported solids); localStorage holds a copy without them.
 const DB = {
   open() { return this.p ||= new Promise((res, rej) => { const r = indexedDB.open('partstudio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); setTimeout(() => rej(new Error('timeout')), 3000); }); },
   async tx(m, f) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('kv', m), r = f(t.objectStore('kv')); t.oncomplete = () => res(r.result); t.onerror = t.onabort = () => rej(t.error); }); },
-  get(k) { return this.tx('readonly', s => s.get(k)); }, set(k, v) { return this.tx('readwrite', s => s.put(v, k)); }
+  get(k) { return this.tx('readonly', s => s.get(k)); }, set(k, v) { return this.tx('readwrite', s => s.put(v, k)); }, del(k) { return this.tx('readwrite', s => s.delete(k)); }
 };
 function loadProject(json) {
   const o = typeof json === 'string' ? JSON.parse(json) : json;
   if (!o || !Array.isArray(o.parts) || !o.parts.length) throw new Error('This is not a Part Studio project');
+  if (P && last) keepVersion(JSON.parse(last), blobs); /* what is open now goes to the earlier versions */
   blobs = {}; for (const k in o.blobs || {}) { const v = o.blobs[k]; if (typeof v !== 'string') { blobs[k] = v; continue; } if (v.startsWith('u8:')) { blobs[k] = b64.dec(v.slice(3)); continue; } const u = b64.dec(v); blobs[k] = new Float32Array(u.buffer); }
   delete o.blobs;
   o.asm = o.asm || { items: [] }; o.subs = Array.isArray(o.subs) ? o.subs : []; o.asm.mates = o.asm.mates || []; o.units = o.units || 'mm'; o.space = o.space || { bed: false, planes: false }; o.printer = o.printer || { name: 'Bambu Lab A1 mini', dims: [180, 180, 180] }; o.settings = { infill: 15, costKg: 25, currency: 'CAD', ...(o.settings || {}) }; o.settings.fits = o.settings.fits || {}; o.settings.fits.shared = o.settings.fits.shared || [];
@@ -1009,8 +1027,8 @@ async function renderAsm() {
   const boxes = list.map(({ it, g }) => g.geo.boundingBox.clone().applyMatrix4(mat4(it)));
   const off = asmX.drawn(list, boxes); asmX.panel();
   V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, sharp: g.sharp, pick: g.pick, look: it.look || P.asm.items.find(i => i.id === SB.topId(it.id))?.look, color: q.color, metal: metalOf(q), matrix: m, sel: (it.top || it.id) === asmSel, glass: it.glass }; })); addLooks();
-  const all = new THREE.Box3(); boxes.forEach(b => all.union(b));
-  sizeNow = () => { $('#stDims').textContent = all.isEmpty() ? 'Empty assembly' : ['x', 'y', 'z'].map(k => L(Math.round((all.max[k] - all.min[k]) * 10) / 10)).join(' × ') + ' ' + UL(); }; sizeNow();
+  const boxOf = new Map(list.map(({ it, g }) => [it.id, g.geo.boundingBox])); // read from where the parts stand now, so it is right after a drag or a mate too
+  sizeNow = () => { const all = new THREE.Box3(), now = new Map(leaves().map(i => [i.id, i])); for (const [id, b] of boxOf) if (now.has(id)) all.union(b.clone().applyMatrix4(mat4(now.get(id)))); $('#stDims').textContent = all.isEmpty() ? 'Empty assembly' : ['x', 'y', 'z'].map(k => L(Math.round((all.max[k] - all.min[k]) * 10) / 10)).join(' × ') + ' ' + UL(); }; sizeNow();
   const bad = P.parts.filter(p => leaves().some(i => i.part === p.id && partErr(p, i.cfg))); renderComp();
   setStatus(bad.length ? `Problem in ${bad.map(p => p.name).join(', ')}` : `${P.asm.items.length} component${P.asm.items.length === 1 ? '' : 's'} · ${new Set(leaves().map(i => i.part)).size} unique parts`, bad.length ? 'bad' : '');
   { const h = P.asm.items.filter(i => i.hide && !i.sup).length; $('#stHid').textContent = h ? `${h} hidden · ${P.asm.before ? 'Exit isolate' : 'Show all'}` : ''; $('#stHid').style.display = h ? '' : 'none'; }
@@ -1612,6 +1630,7 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
   ['Open project…', () => $('#fOpen').click()],
   ['Insert a project as a subassembly…', () => $('#fBring').click()],
   ['Save project', saveProject],
+  ['Earlier versions…', () => versions()],
   ...(window.__simple && !matchMedia('(max-width:860px)').matches ? [['Full PC layout', () => simple(false)]] : []),
   null,
   ['Copy instructions for an AI', () => aiCopy()],
@@ -1788,6 +1807,6 @@ try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else 
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
 $('#docName').value = P.name; $('#stUnit').textContent = UL(); setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); offerDraft();
-window.__ps = { outFor, SH, ST, HN, MU, stdParts, insertStd, moveBy, turnBy, MS, bringIn, FX, smartDim, SB, openSub, newSub, swapPart, leaves, bomRows, asmX, driveGear, renderAsm, updSection,  get D() { return D; }, get ses() { return ses; }, get sel() { return sel; }, get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
+window.__ps = { outFor, commit, SH, ST, HN, MU, stdParts, insertStd, moveBy, turnBy, MS, bringIn, FX, smartDim, SB, openSub, newSub, swapPart, leaves, bomRows, asmX, driveGear, renderAsm, updSection,  get D() { return D; }, get ses() { return ses; }, get sel() { return sel; }, get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
   runTo, motion, usable, mate: async (t, ...L) => { MU.start(t); for (const [id, p] of L) { const it = SB.leaf(id), v = new THREE.Vector3(...p).applyMatrix4(mat4(it)); await MU.tapped({ object: { userData: { id } }, point: v, face: { normal: new THREE.Vector3(0, 0, 1) }, faceIndex: 0 }); } const m = MU.st?.m, err = MU.st?.err; if (m && !err) MU.ok(); MU.stop(); return err || (m ? '' : 'nothing made'); } };
 }

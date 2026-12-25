@@ -556,7 +556,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     if (!ok && now() !== first && !sure) { sure = true; const b = $('#skCancel'), t = b.textContent; b.textContent = 'Throw away?'; setTimeout(() => { sure = false; b.textContent = t; }, 3500); return; }
     closeMod(ok);
     finishDraft(); if (ok && trim?.cut) { toastS('Finish trimming first: tap the loose pieces, or pick another tool to cancel'); return; }
-    clearInterval(draftT); modal.classList.remove('show'); window.removeEventListener('keydown', key); ro.disconnect(); vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); modal.style.height = modal.style.top = ''; modal.classList.remove('kb', 'more', 'drawing'); document.documentElement.classList.remove('sketching');
+    clearInterval(draftT); removeEventListener('pagehide', keepDraft); modal.classList.remove('show'); window.removeEventListener('keydown', key); ro.disconnect(); vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); modal.style.height = modal.style.top = ''; modal.classList.remove('kb', 'more', 'drawing'); document.documentElement.classList.remove('sketching');
     for (const e of ents) if (e.link && !isLinked(e)) delete e.link; if (ok) onDone({ ...sk, draft: undefined, shape: 'sketch', ents, cons }); else onCancel && onCancel();
   };
   $('#skOk').onclick = () => close(true); $('#skCancel').onclick = () => close(false);
@@ -569,7 +569,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     if (!e.altKey && !e.ctrlKey && !e.metaKey) { const k = e.key.toLowerCase(), a = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (a) { e.preventDefault(); V.ox += a[0] * 40; V.oy += a[1] * 40; draw(); return; } if (k === 'z') { const f = e.shiftKey ? 1.25 : 0.8, x = cv.clientWidth / 2, y = cv.clientHeight / 2; V.ox = x - (x - V.ox) * f; V.oy = y - (y - V.oy) * f; V.s *= f; draw(); return; } if (k === 'f' && e.shiftKey) { fit(); return; } }
     const m = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && Object.keys(LET).find(k => LET[k] === e.key.toLowerCase()); if (m && TOOLS.some(t => t[0] === m)) setTool(m);
   };
-  let lastDraft = now(); const draftT = setInterval(() => { const j = now(); if (j === lastDraft) return; lastDraft = j; onDraft && onDraft({ ents, cons, ...(draft?.t === 'line' ? { draft: clone(draft) } : {}) }); }, 1200); // kept in case the page closes
+  let lastDraft = now(); const keepDraft = () => { const j = now(); if (j === lastDraft) return; lastDraft = j; onDraft && onDraft({ ents, cons, ...(draft?.t === 'line' ? { draft: clone(draft) } : {}) }); }, draftT = setInterval(keepDraft, 1200); addEventListener('pagehide', keepDraft); // kept in case the page closes
   window.addEventListener('keydown', key); const ro = new ResizeObserver(resized); ro.observe(cv);
   // keep the size boxes above the phone's keyboard
   const vv = window.visualViewport, kb = () => { if (!phone()) return; const up = window.innerHeight - vv.height > 120; modal.classList.toggle('kb', up); modal.style.height = up ? vv.height + 'px' : ''; modal.style.top = up ? vv.offsetTop + 'px' : ''; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); document.documentElement.classList.add('sketching');

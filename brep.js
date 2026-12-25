@@ -7,6 +7,7 @@ import { solveSketch, CONS } from './solver.js';
 import { GLYPHS } from './glyphs.js';
 import { tree, meets as cross2 } from './collide.js';
 import { recognise, remember } from './recog.js';
+import { flange, unfold } from './sheetmetal.js';
 import { gearPts, splineBez, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
@@ -505,6 +506,7 @@ export class Exact {
         const a = ev(p.a, 'Angle'); if (!(Math.abs(a) > 0 && Math.abs(a) < 60)) throw new Error('Angle must be between 0 and 60'); const bb = this.bb(body), z = p.neutral === 'top' ? bb.max[2] : bb.min[2], F = this.pickFaces(body, p, env), all = K.getSubShapes(body, 'face'); if (F.some(g => g.n && Math.abs(g.n[0][2]) > 0.9)) throw new Error('Pick the upright sides, not the top or bottom');
         const bad = 'These sides cannot be drafted by this angle. Try a smaller angle, or add draft before the fillets'; let r; try { r = K.draft(this.solids(body)[0], F.map(g => all[g.i]), a * RAD, ZD, { origin: v3(0, 0, z), normal: ZD }); } catch (e) { if (/memory/i.test(e.message)) throw e; throw new Error(bad); } if (this.solids(body).length > 1) throw new Error('Draft works on a single body'); return ok(r, bad);
       }
+      case 'flange': { const { list, A } = this.pickEdges(body, { ...p, rule: 'pick' }, env), r = ev(p.r, 'Bend radius'), h = ev(p.h, 'Length'), ang = ev(p.ang, 'Angle'), z = v => (v == null || String(v).trim() === '' ? 0 : ev(v, 'End left free')); if (!(h > 0)) throw new Error('The length has to be above 0'); if (!(r >= 0)) throw new Error('The bend radius cannot be below 0'); if (!(ang >= 1 && ang <= 180)) throw new Error('The angle has to be between 1 and 180'); return ok(flange(this, body, list, A, { h, ang, r: Math.max(r, 1e-4), s0: z(p.s0), s1: z(p.s1), flip: !!p.flip, meas: p.meas || 'outer' }, polyLoop), 'The flange does not fit there. Try a smaller radius or length, or leave the ends free'); }
       case 'moveface': case 'delface': {
         const del = f.type === 'delface', G = this.pickFaces(body, { ...p, open: 'pick' }, env), d = del ? 0 : ev(p.d, 'Distance'), all = K.getSubShapes(body, 'face'), want = new Set(G.map(g => g.i)), one = this.solids(body).length === 1, soft = i => this.analyse(body, env.q).edges.some(e => e.smooth && (e.f[0] === i) !== (e.f[1] === i)), how = p.how === 'auto' || !p.how ? (!del && G.every(g => g.n) && G.some(g => soft(g.i)) ? 'stretch' : 'offset') : p.how; if (!del && Math.abs(d) < 1e-9) return body; if (!del && how === 'stretch' && G.some(g => !g.n)) throw new Error('Stretching needs a flat face');
         const bad = del ? 'The faces around this cannot close the gap. Tap every face of the hole, boss or round you want to take away' : `These faces cannot move by ${+d.toFixed(3)}. ${how === 'stretch' ? 'Try Neighbours stay in line' : 'Try a smaller distance, or Stretches'}`; let out;
@@ -573,7 +575,7 @@ export class Exact {
             const loose = K.getSubShapes(S[0], 'vertex').map(q => K.vertexPosition(q)).some(q => ixf(M, [q.x, q.y, q.z])[2] < -1.99 * R); if (loose) throw new Error('Part of the rib has nothing under it to stop at'); if (p.walls && K.getSubShapes(S[0], 'vertex').map(q => K.vertexPosition(q)).some(q => { const g = ixf(M, [q.x, q.y, q.z]); return Math.abs((g[0] - A[0]) * d[0] + (g[1] - A[1]) * d[1]) > R * 0.99; })) throw new Error('The rib reaches past the part without meeting a wall. Turn off Extend to walls');
             c.tool = { L: [S[0]], op: 'add' }; apply('add', [S[0]]);
           }
-          else if (['fillet', 'chamfer', 'draft', 'shell', 'round', 'planecut', 'scale', 'moveface', 'delface'].includes(f.type)) { if (body == null) throw new Error('No solid yet'); c.body = this.bodyOp(f, body, ev, env); }
+          else if (['fillet', 'chamfer', 'flange', 'draft', 'shell', 'round', 'planecut', 'scale', 'moveface', 'delface'].includes(f.type)) { if (body == null) throw new Error('No solid yet'); c.body = this.bodyOp(f, body, ev, env); }
           else if (['lpattern', 'cpattern', 'mirror'].includes(f.type)) {
             const ref = p.ref === 'body' ? (body == null ? null : { L: this.solids(body), op: 'add' }) : tools[p.ref]; if (!ref) throw new Error(p.ref === 'body' ? 'No solid yet' : 'Pick a feature above this one to repeat');
             env.prev = body; const L = this.copies(f, ref.L, ev, env); c.tool = { L: [...ref.L, ...L], op: ref.op }; if (L.length) apply(ref.op, L);
@@ -756,6 +758,8 @@ export class Exact {
     }
     this.free(mark); return { items: R.map(({ kind, vals, line }) => ({ kind, vals, line })), pair };
   }
+  // a bent part laid flat. Sizes come back in mm
+  unfold(doc, meshes, fits, k, base) { return this.holding(() => { const b = this.build(doc, { meshes, fits, returnBody: true }).body; if (b == null) throw new Error('Make a solid first'); const S = this.solids(b); if (S.length > 1) throw new Error('This part is more than one solid. A flat shape needs one'); return unfold(this, S[0], k, base); }); }
   // exact drawing views with visible and hidden lines: 2D curves in mm, X right and Y up
   project(items, views, fits) { return this.holding(() => this._project(items, views, fits)); }
   _project(items, views, fits) {

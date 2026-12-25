@@ -95,7 +95,7 @@ main{height:calc(100% - 162px);display:grid;grid-template-columns:270px minmax(0
 .tools .btn{height:46px;flex-direction:column;gap:1px;padding:0 7px;min-width:50px;font-size:12px!important;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px);font-size:13px}
 .status{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:8px;align-items:flex-end;pointer-events:none;flex-wrap:wrap}
 .pill{background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--line);border-radius:16px;padding:4px 11px;font-size:12.5px;white-space:nowrap}
-.pill.busy{color:var(--acc)}.pill.bad{color:var(--cut)}
+.pill.busy{color:var(--acc)}#stStop{color:var(--cut);font-weight:600}#stStop[hidden]{display:none!important}.pill.bad{color:var(--cut)}
 .secbar{position:absolute;right:10px;top:54px;width:220px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 10px;display:none}
 .f input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc)}.secbar.show{display:block}.secbar input[type=range]{width:100%}
 .measure{position:absolute;right:10px;bottom:44px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font:13px "IBM Plex Mono",monospace;display:none;max-width:260px}
@@ -229,7 +229,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}inp
  .btn,.ib,.seg button{min-height:44px}.ib{min-width:40px}.tools .btn{backdrop-filter:none;background:var(--panel)}.tools{scrollbar-width:none;overscroll-behavior-x:contain}.tools::-webkit-scrollbar{display:none}
  .toast{bottom:auto;top:calc(112px + env(safe-area-inset-top))}.measure{bottom:52px}.secbar{top:64px}
  body.m-dwg #dZoom{display:flex;position:absolute;right:12px;bottom:12px;z-index:3}
- .status{flex-wrap:nowrap;overflow:hidden}#stBuild:not(.busy):not(.bad){display:none}#stBuild{overflow:hidden;text-overflow:ellipsis}.tapbar{bottom:50px}.tapp{min-height:36px;padding:0 14px}
+ .status{flex-wrap:nowrap;overflow:hidden}#stBuild:not(.busy):not(.bad){display:none}#stStop:not([hidden])~#stDims{display:none}#stBuild{overflow:hidden;text-overflow:ellipsis}.tapbar{bottom:50px}.tapp{min-height:36px;padding:0 14px}
  .modal .card{max-height:calc(100% - env(safe-area-inset-top))}
 }
 @media(max-height:500px) and (pointer:coarse){
@@ -353,7 +353,7 @@ body.mating .status,body.measuring .tapbar,body.mating .tapbar{display:none!impo
     <div class="measure" id="measBox"></div>
     <svg id="dimSvg" aria-hidden="true"></svg><div id="dimLay"></div><svg id="measSvg" aria-hidden="true"></svg><div id="measLay"></div><svg id="hndSvg" aria-hidden="true"></svg><button id="hndChip" type="button" aria-label="Type the exact amount"></button>
     <div class="tapbar" id="tapbar"></div>
-    <div class="status"><span class="pcon" id="stTip"></span><span class="pill" id="stBuild">Loading kernel…</span><span class="pill" id="stDims"></span><button class="pill tapp" id="stUnit" aria-label="Units">mm</button><button class="pill tapp" id="stOnly" style="display:none"></button><button class="pill tapp" id="stHid" style="display:none"></button><button class="pill tapp" id="stSub" style="display:none"></button></div>
+    <div class="status"><span class="pcon" id="stTip"></span><span class="pill" id="stBuild">Loading kernel…</span><button class="pill tapp" id="stStop" title="Stop this rebuild (Esc)" hidden>Stop</button><span class="pill" id="stDims"></span><button class="pill tapp" id="stUnit" aria-label="Units">mm</button><button class="pill tapp" id="stOnly" style="display:none"></button><button class="pill tapp" id="stHid" style="display:none"></button><button class="pill tapp" id="stSub" style="display:none"></button></div>
     <button class="btn" id="dZoom">Zoom in</button><div id="sheetWrap"></div><div id="dwgBar"></div><div id="bomWrap"></div>
   </section>
   <div id="mateBox" role="group" aria-label="Mate"></div><div id="measCard" role="group" aria-label="Measure"></div><div id="feaCard" role="group" aria-label="Stress check"></div>

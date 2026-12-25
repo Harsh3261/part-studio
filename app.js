@@ -147,7 +147,7 @@ const engine = lead => ({
   seq: 0, pending: new Map(),
   spawn() {
     this.w = window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' }))) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
+    this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); if (e.data.progress?.step) p.step = e.data.progress.step; else this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
       e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data);
       if (e.data.out?.heap > 6e8 && !this.pending.size) this.restart(); };
     this.w.onerror = e => { e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); if (lead) setStatus(m, 'bad'); };
@@ -230,6 +230,13 @@ let hadSolid = false, refit = false, needFit = true, buildSeq = 0, buildT = 0, b
 // A free-form body's exact volume can take a second or more. The rebuild shows a close one at once, and this puts the exact one in its place when nothing else is going on
 async function exactly(pt, out, cfg, plain) { if (!out?.stats?.rough) return out; const key = keyOf(pt, cfg), q = (await K.call({ kind: 'build', doc: plain ? docS(pt, cfg) : docFor(pt, cfg), opts: { exact: true, meshes: meshesFor(pt.doc) } })).out; if (q.stats && keyOf(pt, cfg) === key) { out.stats.volume = q.stats.volume; delete out.stats.rough; } return out; }
 let surerT; function surer(pt, out) { clearTimeout(surerT); surerT = setTimeout(async () => { if (activeOut !== out || rollback != null || pickBase() != null) return; if (K.pending.size) { surer(pt, out); return; } try { await exactly(pt, out); } catch (e) { return; } if (activeOut === out) renderCheck(); }, 700); }
+// A step the engine cannot finish (a hollow in a cast shape with hundreds of free-form faces, say) must not lock the app: after four seconds the status bar names the step, counts, and offers Stop
+let longT; const running = () => [...K.pending.values()].find(p => p.msg.tag === 'active');
+function longBuild(my) { clearInterval(longT); $('#stStop').hidden = true; const t0 = performance.now(); longT = setInterval(() => { const p = running(); if (my !== buildSeq || !p) { clearInterval(longT); $('#stStop').hidden = true; return; } const s = (performance.now() - t0) / 1000; if (s < 4 || /Loading kernel/.test($('#stBuild').textContent)) return; const f = fOf(p.step); setStatus(`Rebuilding${f ? ' ' + f.name : ''}… ${Math.round(s)} s`, 'busy'); $('#stStop').hidden = false; }, 500); }
+function stopBuild() {
+  const p = running(); if (!p) return; const f = fOf(p.step); buildSeq++; clearInterval(longT); clearTimeout(busyT); $('#stStop').hidden = true; K.restart(); crash(0);
+  if (f) { f.off = true; commit(); toast(`${f.name} stopped and suppressed. Change it, then unsuppress it to try again`); setStatus(`${f.name} stopped`, 'bad'); } else { undo(); toast('Stopped, and the last change is taken back'); } renderTree(); renderProps(); buildActive();
+}
 function scheduleBuild(d = 150) { clearTimeout(buildT); buildT = setTimeout(buildActive, d); }
 let activeOut = null;
 async function buildActive() {
@@ -237,7 +244,7 @@ async function buildActive() {
   const pt = part(); const my = ++buildSeq;
   if (pt.kind === 'mesh') { activeOut = await outFor(pt); renderPartView(); renderTree(); renderCheck(); return; }
   for (const p of K.pending.values()) if (p.msg.tag === 'active' && performance.now() - p.t > 15000) { K.restart(); break; }
-  clearTimeout(busyT); busyT = setTimeout(() => setStatus(/Loading kernel/.test($('#stBuild').textContent) ? 'Loading kernel…' : 'Rebuilding…', 'busy'), 180); crash(1);
+  clearTimeout(busyT); busyT = setTimeout(() => setStatus(/Loading kernel/.test($('#stBuild').textContent) ? 'Loading kernel…' : 'Rebuilding…', 'busy'), 180); longBuild(my); crash(1);
   try {
     const before = pickBase(), rollback0 = rollback, r = await K.call({ kind: 'build', tag: 'active', doc: pt.doc, opts: { ghost: sel, outline: true, rollback: before ?? rollback, meshes: meshesFor(pt.doc) } });
     crash(0); if (my !== buildSeq) return; clearTimeout(busyT);
@@ -1827,7 +1834,7 @@ function makeEditable() {
 
 // ---------------- global ----------------
 $('#docName').oninput = e => { P.name = e.target.value; const r = $('#compList .root .nm'); if (r && !P.asm.open && !P.open) r.textContent = P.name; }; $('#docName').onchange = commit;
-$('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
+$('#stStop').onclick = stopBuild; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 window.addEventListener('keydown', e => {
   if (e.target !== document.activeElement && e.target.matches?.('input,textarea,select')) return; // a box that took this key itself and closed
   if ($('#mSketch').classList.contains('show')) return; const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
@@ -1839,6 +1846,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Delete' && !inField && mode === 'asm' && asmSel) { const it = P.asm.items.find(i => i.id === asmSel), n = it && itemName(it); $('#iDel')?.click(); if (n) toast(`Removed ${n}. Undo brings it back`); return; }
   if (e.key === 'Enter' && ses && !e.ctrlKey && e.target.closest?.('#props [data-ik], #props .ig')) { e.preventDefault(); okEdit(); return; }
   if (MU.on && !e.target.matches?.('input,select')) { if (e.key === 'Escape') { MU.stop(); return; } if (e.key === 'Enter') { if (MU.ok()) e.preventDefault(); return; } }
+  if (e.key === 'Escape' && !$('#stStop').hidden) { stopBuild(); return; }
   if (e.key === 'Escape') { if ($('#menu') || $('.dimed') || $('#ctx')) { closeMenu(); closeDim(); D?.closeCtx(); return; } if (want) { endWant(); tapbar(null); return; } if (MS.on && !modalEl?.classList.contains('show')) { MS.stop(); return; } if (ST.on && !modalEl?.classList.contains('show')) { ST.stop(); return; } if (V?.moveMode && mode === 'asm') { $('#tMove').click(); return; } if (modalEl?.classList.contains('show')) { modalEl.classList.remove('show'); return; } if (!pickFor && !MU.on && ses && document.body.classList.contains('propopen') && mode === 'part' && !D?.S.two) { cancelEdit(); return; } tapbar(null); if (pickFor) { endPick(); return; } modalEl?.classList.remove('show');  }
 });
 function renderAll() { $('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; renderPartSel(); setMode(mode); }

@@ -262,9 +262,11 @@ export class Viewer {
     const rad = empty ? 40 : Math.max(8, b.getSize(new THREE.Vector3()).length() / 2);
     const dirs = { iso: [1, -1.15, 0.85], top: [0, -0.0001, 1], front: [0, -1, 0], right: [1, 0, 0], back: [0, 1, 0], left: [-1, 0, 0], bottom: [0, 0.0001, -1] };
     const d = new THREE.Vector3(...(dirs[name] || dirs.iso)).normalize();
-    this.keep(); const as = this.pcam.aspect, dist = rad / Math.sin(this.pcam.fov * Math.PI / 360) * (as < 1 ? 1.25 / as : 1.1);
+    this.keep(); const as = this.pcam.aspect, sphere = rad / Math.sin(this.pcam.fov * Math.PI / 360) * (as < 1 ? 1.25 / as : 1.1);
     if (name === 'fit') { const cur = this.camera.position.clone().sub(this.controls.target).normalize(); d.copy(cur); }
-    this.controls.target.copy(c); if (!this.persp) { const D = Math.max(rad * 12, 100); this.ohh = rad * (as < 1 ? 1.12 / as : 1.12); this.ocam.zoom = 1; this.ocam.near = 0.01; this.ocam.far = D * 4; this.ocam.position.copy(c).addScaledVector(d, D); this.resize(); this.controls.update(); return; } this.camera.position.copy(c).addScaledVector(d, dist);
+    // as close as the box round the model allows from this side, not the ball round it
+    let dist = sphere, half = rad * (as < 1 ? 1.12 / as : 1.12); if (!empty) { const up = Math.abs(d.z) > 0.9999 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1), x = new THREE.Vector3().crossVectors(up, d).normalize(), y = new THREE.Vector3().crossVectors(d, x), tv = Math.tan(this.pcam.fov * Math.PI / 360), th = tv * as; let hx = 0, hy = 0, far = 0; for (let i = 0; i < 8; i++) { const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c), a = Math.abs(p.dot(x)), e = Math.abs(p.dot(y)), z = p.dot(d); hx = Math.max(hx, a); hy = Math.max(hy, e); far = Math.max(far, a / th + z, e / tv + z); } half = Math.max(hy, hx / as, 2) * 1.18; dist = Math.max(far * 1.14, rad * 0.05 + 2); }
+    this.controls.target.copy(c); if (!this.persp) { const D = Math.max(rad * 12, 100); this.ohh = half; this.ocam.zoom = 1; this.ocam.near = 0.01; this.ocam.far = D * 4; this.ocam.position.copy(c).addScaledVector(d, D); this.resize(); this.controls.update(); return; } this.camera.position.copy(c).addScaledVector(d, dist);
     this.camera.near = dist / 200; this.camera.far = dist * 20; this.camera.updateProjectionMatrix(); this.controls.update(); this.render();
   }
   // turn to look straight at a face

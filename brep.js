@@ -556,10 +556,18 @@ export class Exact {
     if (!bytes) throw new Error('Imported solid is missing; import the STEP file again'); return this.K.fromBREPBinary(bytes);
   }
 
+  // which faces of the finished body a step made that has no tool of its own (fillet, shell, draft …): they lie on the body after that step, but not on the one before it
+  madeBy(body, A, [before, after]) {
+    const K = this.K, t0 = performance.now(), mk = K.checkpoint(), b = this.bb(body), e = 1e-4 * Math.max(1e-3, len(sub(b.max, b.min))), out = new Set(), of = B => K.getSubShapes(B, 'face').map(f => ({ f, b: this.bb(f) }));
+    const big = new Map(); for (let i = 0; i < A.tf.length; i++) { const P = [0, 1, 2].map(k => { const v = 3 * A.tri[3 * i + k]; return [A.pos[v], A.pos[v + 1], A.pos[v + 2]]; }), a = len(cross(sub(P[1], P[0]), sub(P[2], P[0]))), q = big.get(A.tf[i]); if (!q || a > q.a) big.set(A.tf[i], { a, p: [0, 1, 2].map(k => (P[0][k] + P[1][k] + P[2][k]) / 3) }); }
+    const F = K.getSubShapes(body, 'face'), B0 = of(before), B1 = after === body ? null : of(after), on = (L, p, V) => L.some(q => p.every((v, k) => v > q.b.min[k] - e && v < q.b.max[k] + e) && K.distanceBetween(V, q.f) < e);
+    for (const [i, { p }] of big) { if (performance.now() - t0 > 400) break; let P = p; try { const r = K.projectPointOnFace(F[i], v3(...p)); P = [r.x, r.y, r.z]; } catch (x) { } const V = K.makeVertex(...P); if (!on(B0, P, V) && (!B1 || on(B1, P, V))) out.add(i); }
+    K.releaseSince(mk); return out;
+  }
   build(doc, opts = {}) {
     const K = this.K, u = unitK(doc.units), q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; K.nextTurn(); this.trail = [];
     const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
-    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}; let body = null, ghost = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
+    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}; let body = null, ghost = null, mine = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
     const stop = opts.rollback ?? doc.features.length, ev = (x, l) => { try { return evalExpr(x, scope); } catch (e) { throw new Error((l ? l + ': ' : '') + e.message); } };
     for (let i = 0; i < doc.features.length && i < stop; i++) {
       const f = doc.features[i]; if (f.off) continue; const t0 = performance.now(), js = JSON.stringify([f.id, f.type, f.op, f.p, f.sk]);
@@ -606,7 +614,7 @@ export class Exact {
       }
       if (opts.sketches && c.frame && !c.err && (f.sk || f.type === 'rib')) opts.sketches.push({ id: f.id, name: f.name, M: c.frame, ents: c.ents, L: c.tool?.L || [] });
       c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; else if (c.warn) warns[f.id] = c.warn; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
-      if (opts.ghost === f.id) { if (c.tool) ghost = c.tool.L; hl = c.hl; frame = c.frame; ents = c.ents; before = prev; }
+      if (opts.ghost === f.id) { if (c.tool) ghost = c.tool.L; else if (prev != null && c.body !== prev && !c.err) mine = [prev, c.body]; hl = c.hl; frame = c.frame; ents = c.ents; before = prev; }
     }
     this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
     if (body != null) {
@@ -614,6 +622,7 @@ export class Exact {
       out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines); out.sharp = A.sharp; out.er = A.er.slice(); out.fid = Uint32Array.from(A.tf);
       const vk = doc.features[0]?.id || '', V = () => { const t = performance.now(), v = K.getVolume(body) * u ** 3, d = performance.now() - t; if (d > 1 || !this.volMs.has(vk)) this.volMs.set(vk, d); return v; }, rough = !opts.exact && this.volMs.get(vk) > 120 && !K.volKnown(body); // the exact volume of a free-form body can take a second: give a close one now, the app asks for the exact one when nothing else is going on
       out.stats = { volume: rough ? triVol(A) : V(), ...(rough ? { rough: true } : {}), area: K.getSurfaceArea(body) * u * u, tris: A.tri.length / 3, parts: so.length, bb: { min: mul(b.min, u), max: mul(b.max, u) }, faces: K.subShapeCount(body, 'face'), open: A.open };
+      if (mine) try { const F = this.madeBy(body, A, mine), E = A.edges.filter(c => c.f.some(q => F.has(q))); if (F.size) { out.mine = Uint32Array.from(F); out.mineL = new Float32Array(E.flatMap(c => c.pts.slice(1).flatMap((p, i) => [...c.pts[i], ...p])).map(v => v * u)); } } catch (e) { /* only a help for the eye */ }
       if (ghost) { let src = doc.features.find(q => q.id === opts.ghost); for (let k = 0; k < 5 && src && ['lpattern', 'cpattern', 'fpattern', 'mirror'].includes(src.type) && src.p.ref !== 'body'; k++) { const r = src.p.ref; src = doc.features.find(q => q.id === r); } const cutting = src?.op === 'cut' || ['hole', 'thread'].includes(src?.type); if (cutting && before != null) try { const e = 0.02 * len(sub(b.max, b.min)) + 0.2, B = this.bb(before), box = K.makeBoxFromCorners(v3(...B.min.map(q => q - e)), v3(...B.max.map(q => q + e))); ghost = ghost.flatMap(s => this.solids(K.common(s, box))); } catch (er) { } const g = ghost.map(s => this.analyse(s, env.q)), pos = [], tri = [], ln = []; let base = 0; const reach = len(sub(b.max, b.min)); for (const a of g) { for (let i = 0; i < a.pos.length; i++) pos.push(i % 3 === 2 && Math.abs(a.pos[i]) > 500 / u && Math.abs(a.pos[i]) > 4 * reach ? Math.sign(a.pos[i]) * reach : a.pos[i]); for (const t of a.tri) tri.push(t + base); base += a.pos.length / 3; ln.push(...a.lines); } out.ghost = { pos: S(new Float32Array(pos)), tri: new Uint32Array(tri) }; }
       if (opts.returnBody) out.body = u === 1 ? body : K.scale(body, O, u);
     }

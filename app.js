@@ -283,7 +283,8 @@ function renderPartView() {
   if (!V || mode !== 'part') return;
   const pt = part(); const out = activeOut; const items = [];
   if (out?.mesh) { const geo = geoFromMesh(out.mesh); items.push({ id: 'part', geo, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, pick: pickOf(out), color: pt.color, metal: metalOf(pt), clear: pt.clear }); }
-  if (out?.hl?.length) items.push({ id: 'hl', hl: linesFrom(out.hl) });
+  if (out?.mine?.length && showTool) { const F = new Set(out.mine), T = []; for (let i = 0; i < out.fid.length; i++) if (F.has(out.fid[i])) T.push(out.mesh.tri[3 * i], out.mesh.tri[3 * i + 1], out.mesh.tri[3 * i + 2]); items.push({ id: 'ghost', ghost: true, geo: geoFromMesh({ pos: out.mesh.pos, tri: Uint32Array.from(T) }), edges: linesFrom(out.mineL), color: 0x3b82f6 }); }
+  if (out?.hl?.length && (!out.mine?.length || !showTool || picking(fOf(sel)))) items.push({ id: 'hl', hl: linesFrom(out.hl) });
   if (out?.ghost && showTool) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
   V.setItems(items); addLooks(); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.setPlanes(P.space.planes || nf || needPlane, (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => P.space.planes || q.sel || needPlane)); drawDims();
   const st = out?.stats; sizeNow = () => { $('#stDims').textContent = st ? `${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid'; }; sizeNow();

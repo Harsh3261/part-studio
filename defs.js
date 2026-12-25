@@ -108,6 +108,7 @@ export const DEFS = {
     fields: [['ref', 'Mirror', 'r', 'body'], ['plane', 'Mirror plane', 's', [['YZ', 'Right Plane (left to right)'], ['XZ', 'Front Plane (front to back)'], ['XY', 'Top Plane (top to bottom)']], null, null, 'planes'], ['off', 'Plane offset']] },
   scale: { label: 'Scale', g: 'Other', def: { sx: '100', sy: '', sz: '' }, fields: [['sx', 'Scale X %'], ['sy', 'Scale Y %', 'e', null, null, 'Blank = same as X'], ['sz', 'Scale Z %', 'e', null, null, 'Blank = same as X']],
     note: 'Scales the whole solid — use it for shrink compensation.' },
+  part: { label: 'Part', g: 'Features', solid: true, def: { src: '', mir: '' }, fields: [['src', 'Part', 'P'], ['mir', 'Mirrored', 's', [['', 'As it is'], ['YZ', 'Left to right (opposite hand)'], ['XZ', 'Front to back'], ['XY', 'Top to bottom']]]], note: 'The solid of another part, as a step in this one. It follows when that part changes. Use it for opposite-hand parts, or to cut several parts out of one shape.' },
   step: { label: 'Imported solid', g: 'Other', solid: true, noAdd: true, def: {}, fields: [], note: 'Exact solid from a STEP file. You can cut, round and add to it, but its original sketches are not in the file.' },
   stl: { label: 'Imported mesh', g: 'Other', solid: true, noAdd: true, def: { s: '100' }, fields: [['s', 'Scale %']] }
 };

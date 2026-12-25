@@ -15,6 +15,8 @@ export function hands(A) {
   }, true);
   // a component that was just inserted hangs on the pointer until it is clicked down somewhere
   const drop = (ok, e) => { const m = g; if (!m) return; if (m.raf) cancelAnimationFrame(m.raf); g = null; A.toast(''); A.carry(m.id, ok ? m.d || new THREE.Vector3() : null, true, e); draw(); };
+  // going to a button instead puts it down where it is, so the next click in the view belongs to that button
+  addEventListener('pointerdown', e => { if (g?.kind === 'carry' && e.target.closest?.('button, select, input, a, li') && !e.target.closest('#hud')) drop(true); }, true);
   const carry = id => { const c = A.centre(); if (!c) return; const s = new THREE.Vector3(...c); g = { kind: 'carry', id, s, live: true }; };
   const move = e => { if (g?.kind === 'carry') { if (e.pointerType === 'touch' || e.target !== dom || e.buttons) return; g.e = e; if (!g.raf) g.raf = requestAnimationFrame(step); return; } if (!g || e.pointerId !== g.pid) return; const far = Math.hypot(e.clientX - g.x, e.clientY - g.y); if (!g.live) { if (far < (g.thr || 5)) return; g.live = true; if (g.kind === 'no') { if (g.held || !told.has(g.id)) A.toast(g.why); told.add(g.id); return; } if (g.kind === 'copy') g.id = A.copy(g.id); g.px = g.x; g.py = g.y; document.body.classList.add('grabbing'); chip.classList.remove('show'); last = null; } g.e = e; if (!g.raf) g.raf = requestAnimationFrame(step); };
   function step() {

@@ -678,6 +678,11 @@ export class Exact {
     if (H) { if (out.edge) out.edge.H = K.getSubShapes(body, 'edge')[find(E(), ref ? far : tol).c.e.i]; if (out.face || (!out.face && (!ref || ref.k === 'flat' || ref.k === 'round'))) { const h = find(list, ref ? far : Infinity); if (h) { out.face ||= { k: 'other', p: h.c.mid, what: 'Curved face', ref: h.ref, line: seg(A.edges.filter(c => (c.f[0] === h.c.i) !== (c.f[1] === h.c.i))), tri: new Float32Array(h.c.T.flatMap(t => [...t[0], ...t[1], ...t[2]])) }; out.face.H = K.getSubShapes(body, 'face')[h.c.i]; } } if (out.point) out.point.H = K.makeVertex(...out.point.p); return out; }
     this.free(mark); return out;
   }
+  // from the rim of a counterbore or countersink down to the edge a screw of this size really sits on: a spot on that edge
+  stepIn(doc, meshes, { p, n, r }, lo, hi, fits) { return this.holding(() => {
+    const K = this.K, body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) return null; let best = null, far = Infinity; const a = norm(n);
+    for (const e of K.getSubShapes(body, 'edge')) { const D = K.curveData(e); if (D.kind !== 'circle' || D.radius >= r - 1e-4 || 2 * D.radius < lo || 2 * D.radius > hi || Math.abs(dot(norm(V3a(D.axis)), a)) < 0.99999) continue; const w = sub(V3a(D.center), p), t = dot(w, a); if (len(sub(w, mul(a, t))) > 1e-3 || Math.abs(t) >= far) continue; far = Math.abs(t); const u = norm(cross(a, Math.abs(a[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])); best = add(V3a(D.center), mul(u, D.radius)); }
+    this.free(mark); return best; }); }
   // every hole like the one picked: same size, same direction, opening at the same level. Used to put a bolt in each
   likeHoles(doc, meshes, ref, fits) { return this.holding(() => this._likeHoles(doc, meshes, ref, fits)); }
   _likeHoles(doc, meshes, ref, fits) {

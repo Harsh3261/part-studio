@@ -34,6 +34,9 @@ WHERE A STEP GOES
 - In "revolve" the sketch x is the radius and the sketch y is the height, turned around Z.
 - A "hole" goes straight down from z. For a hole through everything use "end":"all". Put more holes of the same size in "more": "20, 10; 20, -10".
 
+TOLERANCES
+A size can carry one, next to the sizes of its step: "p":{"d":"25",...,"tol":{"d":{"k":"fitv","c":"H7"}}}. The key is the name of the size. "k" is sym (with "up":"0.1" for ±0.1), dev or lim ("up":"0.1","lo":"-0.05"), min, max, fit or fitv ("c":"H7", millimetres, up to 500), basic or ref. They show on the model and on the drawing. The shape itself is built at the plain size. Give a tolerance only where I ask for one or where a fit needs it, and tell me why.
+
 SKETCHES
 "sk" is {"shape":"sketch","ents":[...]} with outlines {"t":"poly","pts":[[x,y,r], ...]} (r rounds that corner, 0 for sharp) and {"t":"circle","c":[x,y],"d":10}. Numbers here are plain numbers, not strings. Do not repeat the first point at the end. An outline must not cross itself. An outline inside another one is a hole.
 Ready shapes, with string values that can hold formulas: ${Object.entries(sk).map(([s, L]) => `"${s}": ${L.join(', ')}`).join('. ')}.

@@ -42,7 +42,11 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Hydraulic cylinder example (File menu): 9 parts, 19 mated components, resizes from four numbers. Example proportions only, not a design
 - Feature tree with step-by-step build history: back, forward and play
 - Phone layout with the model always in view; sketch by dragging or tapping, with a magnifier
-- Millimetres and inches: switch the whole project without changing real sizes, or type `1in`, `3/4"` or `10mm + 1/8in` in any size box
+- Unit systems at the bottom of the window: MMGS, MM KG, CGS, MKS, IPS, FPS, with mass in grams, kilograms or pounds. Switching keeps real sizes; type `1in`, `3/4"` or `10mm + 1/8in` in any size box
+- Tolerances in the model: double-click a size and give it ±, + and −, limits, MIN, MAX, basic, or a fit such as H7 (ISO 286-2, sizes to 500 mm). They follow onto the drawing, the hole callouts and the inspection sheet
+- Three ways to write sizes on a drawing (ISO, ANSI, DIN), with decimal comma, number above or in the line, arrow style, arrows inside or outside, and a diameter shown with one arrow, two arrows or as a length
+- A sheet for every part with one tap; an exploded view on the assembly sheet; gears drawn in the sketcher; OBJ, STL, 3MF, STEP and DXF out
+- Transparency with a slider for a part or one component. Choose a step and what it made lights up: the shape it adds or cuts, or the faces of a fillet, draft or shell
 - Hide, transparent, isolate, suppress and fix components; linear and circular component patterns; mass and centre of mass
 - Convert entities keeps the copied outline linked to the face it came from
 - Coloured, hatched section view; see-through view; look straight at a face; balloons and second-unit dimensions on drawings

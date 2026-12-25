@@ -4,7 +4,7 @@
 // Constraint: {t, a, b?, v?(expression string), x?, y?}
 
 export const CONS = {
-  h: { label: 'Horizontal', sym: 'H' }, v: { label: 'Vertical', sym: 'V' }, coin: { label: 'Coincident', sym: '•' }, on: { label: 'Coincident', sym: '•' }, mid: { label: 'Midpoint', sym: 'M' }, cen: { label: 'Centred on', sym: '⌖' },
+  h: { label: 'Horizontal', sym: 'H' }, v: { label: 'Vertical', sym: 'V' }, coin: { label: 'Coincident', sym: '•' }, on: { label: 'Coincident', sym: '•' }, mid: { label: 'Midpoint', sym: 'M' }, cen: { label: 'Centred on', sym: '⌖' }, reg: { label: 'Regular polygon', sym: '⬡' },
   col: { label: 'Collinear', sym: '⫽' }, par: { label: 'Parallel', sym: '∥' }, perp: { label: 'Perpendicular', sym: '⊥' }, tan: { label: 'Tangent', sym: 'T' }, eq: { label: 'Equal', sym: '=' },
   conc: { label: 'Concentric', sym: '◎' }, cor: { label: 'Coradial', sym: '◉' }, sym: { label: 'Symmetric', sym: '⇹' }, fix: { label: 'Fix', sym: '⚓' },
   hv: { label: 'Level with each other', sym: '—' }, vv: { label: 'Above each other', sym: '|' },
@@ -84,6 +84,9 @@ export function solveSketch(ents, cons, ev, opts = {}) {
         case 'sym': { // about line m: the middle lies on it, and the join crosses it square. Lines pair their ends, round things their centres and sizes
           const l = S(c.m, X), u = unit(l), put = (p, q) => R.push(off([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l), (q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1]); if (isPoint(c.a) || isRound(ents, c.a)) { put(P(c.a, X), P(c.b, X)); if (isRound(ents, c.a)) R.push(R0(c.a, X) - R0(c.b, X)); } else { const [a, b] = S(c.a, X), [p, q] = S(c.b, X); c.x2 ? (put(a, q), put(b, p)) : (put(a, p), put(b, q)); } break;
         }
+        case 'reg': { // every corner is the one before it, turned about the centre
+          const e = ents[c.a.e], n = e.pts.length, Q = e.pts.map((_, i) => P({ k: 'pt', e: c.a.e, i }, X)), C = [Q.reduce((a, p) => a + p[0], 0) / n, Q.reduce((a, p) => a + p[1], 0) / n]; let A = 0; e.pts.forEach((p, i) => { const q = e.pts[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; });
+          const t = (A < 0 ? -1 : 1) * 2 * Math.PI / n, co = Math.cos(t), si = Math.sin(t); for (let i = 0; i < n; i++) { const p = Q[i], q = Q[(i + 1) % n], x = p[0] - C[0], y = p[1] - C[1]; R.push(q[0] - C[0] - co * x + si * y, q[1] - C[1] - si * x - co * y); } if (c.m) { const m = P(c.m, X); R.push(C[0] - m[0], C[1] - m[1]); } break; }
         case 'cen': { const p = P(c.a, X), q = P(c.b, X), m = P(c.m, X); R.push((p[0] + q[0]) / 2 - m[0], (p[1] + q[1]) / 2 - m[1]); break; }
         case 'hv': { const p = P(c.a, X), q = P(c.b, X); R.push(p[1] - q[1]); break; }
         case 'vv': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] - q[0]); break; }

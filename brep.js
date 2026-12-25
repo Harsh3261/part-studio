@@ -140,7 +140,7 @@ export class Exact {
     const K = this.K; if (unify) { try { const u = K.unifySameDomain(s); if (Math.abs(K.getVolume(u) - K.getVolume(s)) < 1e-6 * Math.max(1, K.getVolume(s))) s = u; } catch (e) { } }
     const so = this.solids(s); if (!so.length) return null; return so.length === 1 ? so[0] : K.makeCompound(so);
   }
-  pose(p, ev, body, env) { const b = this.base(p.on, body, env), m = this.matrix(p, ev); return b && m ? mat34(b, m) : b || m; }
+  pose(p, ev, body, env) { const b = this.base(p.on, body, env, p.on?.round ? ev(p.onA || 0, 'Angle around') : 0), m = this.matrix(p, ev); return b && m ? mat34(b, m) : b || m; }
   matrix(p, ev) {
     const [a, b, c] = ['rx', 'ry', 'rz'].map(k => ev(p[k] || 0) * RAD), [x, y, z] = ['x', 'y', 'z'].map(k => ev(p[k] || 0));
     if (!a && !b && !c && !x && !y && !z) return null; return poseMatrix([x, y, z], [a, b, c]);
@@ -148,10 +148,13 @@ export class Exact {
   // working plane of a flat face: origin is the part origin dropped onto it, X stays level, Z points out of the solid
   frameFrom(n, c) { const Z = norm(n), o = mul(Z, dot(Z, c)), X = Math.abs(Z[2]) > 0.9999 ? [1, 0, 0] : norm(cross([0, 0, 1], Z)), Y = cross(Z, X); return [X[0], Y[0], Z[0], o[0], X[1], Y[1], Z[1], o[1], X[2], Y[2], Z[2], o[2]]; }
   // where a feature sits: on the part axes, on a plane feature, or on a picked flat face
-  base(on, body, env) {
+  base(on, body, env, turn) {
     if (!on) return null; if (on.plane) { const m = env.planes[on.plane]; if (!m) throw new Error('The plane this sits on is missing, or is below it in the tree'); return m; }
-    if (body == null) throw new Error('There is no face to sit on yet'); const r = this.oneFace(body, on.face, env, 'The face this sits on no longer matches the model after a change. Pick it again'); env.on = r.ref; const X = this.flatOf(body, r.g), M = this.frameFrom(X.n, X.p); if (env.wantFace) env.face = this.K.transform(this.K.getSubShapes(body, 'face')[r.g.i], inv34(M)); return M;
+    if (body == null) throw new Error('There is no face to sit on yet'); if (on.round) { const { list, bb } = this.faceList(body, env), r = this.match(list, [on.face], bb, Math.max(0.5, 0.02 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error('The round face this sits on no longer matches the model after a change. Pick it again'); env.on = r.refs[0]; const R = this.roundOf(body, r.hit[0]); if (!R) throw new Error('That face is not a cylinder. Pick a flat face or a cylinder'); return this.onRound(R, turn, on.in); } const r = this.oneFace(body, on.face, env, 'The face this sits on no longer matches the model after a change. Pick it again'); env.on = r.ref; const X = this.flatOf(body, r.g), M = this.frameFrom(X.n, X.p); if (env.wantFace) env.face = this.K.transform(this.K.getSubShapes(body, 'face')[r.g.i], inv34(M)); return M;
   }
+  // a cylinder's axis, as the foot of the part origin on it, with the direction that counts as 0 degrees: up when it lies down, X when it stands
+  roundOf(body, g) { const D = this.K.surfaceData(this.K.getSubShapes(body, 'face')[g.i]); if (D.kind !== 'cylinder') return null; const fix = v => v.map(x => Math.abs(x) < 1e-12 ? 0 : x); let a = fix(norm(V3a(D.axis))); const k = a.findIndex(v => Math.abs(v) > 0.7); if (a[k < 0 ? 0 : k] < 0) a = fix(mul(a, -1)); const L = V3a(D.location), c = sub(L, mul(a, dot(L, a))), u = fix(norm(Math.abs(a[2]) > 0.9999 ? [1, 0, 0] : sub([0, 0, 1], mul(a, a[2])))); return { c, a, r: D.radius, u, v: cross(a, u) }; }
+  onRound(R, deg, inner) { const t = deg * RAD, q = Math.abs(deg % 90) < 1e-9 ? [[1, 0], [0, 1], [-1, 0], [0, -1]][((Math.round(deg / 90) % 4) + 4) % 4] : [Math.cos(t), Math.sin(t)], d = add(mul(R.u, q[0]), mul(R.v, q[1])), Z = inner ? mul(d, -1) : d, X = cross(R.a, Z), o = add(R.c, mul(d, R.r)); return [X[0], R.a[0], Z[0], o[0], X[1], R.a[1], Z[1], o[1], X[2], R.a[2], Z[2], o[2]]; }
   // exact plane of a flat face: the display mesh is only good to single precision
   flatOf(body, g) { const D = this.K.surfaceData(this.K.getSubShapes(body, 'face')[g.i]); if (D.kind !== 'plane') return { n: g.n[0], p: g.mid }; let n = norm(V3a(D.normal)); if (dot(n, g.n[0]) < 0) n = mul(n, -1); n = n.map(v => Math.abs(v) < 1e-13 ? 0 : v); const L = V3a(D.location); return { n, p: sub(g.mid, mul(n, dot(sub(g.mid, L), n))) }; }
   oneFace(body, pick, env, lost) {
@@ -252,6 +255,11 @@ export class Exact {
     const r = this.match(C, [pick], bb, Math.max(1, 0.03 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error(Array.isArray(pick) ? 'There is no corner that close. Tap nearer to a corner' : 'The corner picked no longer matches the model after a change. Pick it again'); (env.more ||= {})[key] = r.refs[0]; return ixf(env.M, r.hit[0].mid)[2];
   }
   // a picked face as something to stop at, in the sketch's own axes
+  // the axis of a picked face: a round one gives its own, a flat one the line square to it through its middle
+  axisOf(body, pick, key, env) {
+    if (body == null || !pick) throw new Error('Pick a round face for the axis'); const K = this.K, { list, bb } = this.faceList(body, env), r = this.match(list, [pick], bb, Math.max(0.5, 0.02 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error('The face picked for the axis no longer matches the model after a change. Pick it again'); (env.more ||= {})[key] = r.refs[0]; const g = r.hit[0];
+    if (g.n) { const X = this.flatOf(body, g), c = K.getCenterOfMass(K.getSubShapes(body, 'face')[g.i]), q = c ? [c.x, c.y, c.z] : g.mid; return { p: q.every(isFinite) && len(sub(q, g.mid)) < len(sub(bb.max, bb.min)) ? q : g.mid, n: X.n }; } const S = K.surfaceData(K.getSubShapes(body, 'face')[g.i]); if (!S.axis) throw new Error('That face has no axis. Pick a round one'); return { p: V3a(S.location), n: norm(V3a(S.axis)) };
+  }
   stopFace(pick, key, env) {
     const K = this.K, b = env.prev; if (b == null) throw new Error('There is no solid to reach yet'); const { list, bb } = this.faceList(b, env), r = this.match(list, [pick], bb, Math.max(0.5, 0.02 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error('The face to extrude to no longer matches the model after a change. Pick it again'); (env.more ||= {})[key] = r.refs[0]; const g = r.hit[0], N = v => sub(ixf(env.M, v), ixf(env.M, [0, 0, 0]));
     if (g.n) { const X = this.flatOf(b, g); return { plane: true, p: ixf(env.M, X.p), n: N(X.n) }; } const S = K.surfaceData(K.getSubShapes(b, 'face')[g.i]); if (S.kind === 'cylinder') return { cyl: true, p: ixf(env.M, V3a(S.location)), n: norm(N(V3a(S.axis))), r: S.radius }; if (S.kind === 'sphere') return { ball: true, p: ixf(env.M, V3a(S.location)), r: S.radius };
@@ -350,7 +358,7 @@ export class Exact {
     // [depth, half the groove's width at the outside, and at the root], all in pitches. BSP crests and roots are drawn flat, not rounded
     const [hP, wO, wR] = p.form === 'trap' ? [0.3, 0.4, 0.1] : t?.fam === 'g' ? [0.640327, 5 / 12, 1 / 12] : t?.fam === 'acme' ? [0.5, 0.31465, 0.18535] : t?.fam === 'tr' ? [0.5, 0.317, 0.183] : [5 / 8 * 0.8660254, 7 / 16, 1 / 8];
     const cut = f.op === 'cut', rM = D / 2 + (cut ? (blank(p.clr) ? 0.15 * ku : ev(p.clr)) : 0), H = hP * P, rm = rM - H;
-    if (p.simple) { const c = Math.min(rM - rm, L / 2.5); return [cut ? this.cyl(rm, L + 0.02 * ku, -0.01 * ku) : p.chamfer === false ? this.cyl(rM, L) : this.turned([[0, 0], [rM - c, 0], [rM, c], [rM, L - c], [rM - c, L], [0, L]])]; }
+    if (p.simple) { const c = Math.min(rM - rm, L / 2.5); return [cut ? this.cyl(rm, L + 0.02 * ku, -0.01 * ku) : p.chamfer === false ? this.cyl(rM, L) : this.turned([[0, 0], [rM - c, 0], [rM, c], ...(p.chamfer === 'start' ? [[rM, L]] : [[rM, L - c], [rM - c, L]]), [0, L]])]; }
     // Built as short identical lengths stacked on shared flat ends: much faster than cutting one long helix.
     const seg = l => this.shift(this.cyl(rM, l), K.threadGroove(O, ZD, { pitch: P, length: l, coverRadius: rM, rootRadius: rm, coverHalfWidth: wO * P, rootHalfWidth: wR * P }));
     const m = 4 * P, n = Math.max(0, Math.ceil(L / m - 1e-9) - 1); let rest = L - n * m, full = n, extra = 0; if (n && rest < P) { full = n - 1; extra = rest + m; rest = extra; }
@@ -358,12 +366,24 @@ export class Exact {
     const mid = full ? one(seg(m)) : null, last = one(seg(rest)), top = L - rest; let parts = Array.from({ length: full }, (_, i) => i ? K.translate(mid, 0, 0, i * m) : mid); parts.push(top ? K.translate(last, 0, 0, top) : last);
     if (!cut && p.chamfer !== false) { // 45° lead at both ends
       const c = Math.min(rM - rm, L / 2.5), e = P, ring = q => this.turned(q), lo = ring([[rM - c, 0], [rM + e, c + e], [rM + e, -e], [rM - c, -e]]), hi = ring([[rM - c, L], [rM - c, L + e], [rM + e, L + e], [rM + e, L - c - e]]), z = parts.length - 1;
-      parts[0] = one(K.cut(parts[0], lo)); parts[z] = one(K.cut(parts[z], hi));
+      parts[0] = one(K.cut(parts[0], lo)); if (p.chamfer !== 'start') parts[z] = one(K.cut(parts[z], hi));
     }
     let out = parts[0]; if (parts.length > 1) { let ok = false; try { out = K.booleanOp(0, [parts[0]], parts.slice(1), { glue: 2 }).result; ok = this.solids(out).length === 1 && K.isValid(out); } catch (e) { if (/memory/i.test(e.message)) throw e; } if (!ok) out = K.fuseAll(parts); }
     out = [one(out)];
     return p.hand === 'left' ? out.map(s => K.mirror(s, O, v3(1, 0, 0))) : out;
   }
+
+  // a thread cut on a shaft, or in a hole, that is already there: that length of the shaft is swapped for a threaded one
+  threadOn(f, body, ev, env) {
+    const K = this.K, p = f.p, { list, bb } = this.faceList(body, env), r = this.match(list, [p.tf], bb, Math.max(0.5, 0.02 * len(sub(bb.max, bb.min)))); if (r.lost.length) throw new Error('The shaft or hole picked for this thread no longer matches the model after a change. Pick it again'); (env.more ||= {}).tf = r.refs[0];
+    const R = this.roundOf(body, r.hit[0]); if (!R) throw new Error('Pick a round shaft or hole'); const [t0, t1] = this.spanOf(body, r.hit[0], R), L0 = t1 - t0, L = blank(p.len) ? L0 : ev(p.len, 'Length'); if (L > L0 + 1e-6) throw new Error(`The thread is longer than the ${p.tin ? 'hole' : 'shaft'}, which is ${+L0.toFixed(3)} long`);
+    const t = p.size === 'custom' ? null : threadOf(p.size || 'M6'), D = t ? t.D * env.ku : ev(p.d, 'Major Ø'), d = 2 * R.r; if (!p.tin && Math.abs(D - d) > 0.06 * d) throw new Error(`This shaft is Ø${+d.toFixed(3)}, so it cannot take a thread of Ø${+D.toFixed(3)}. Change the size or the shaft`); if (p.tin && !(D > d + 1e-6)) throw new Error(`This hole is Ø${+d.toFixed(3)}: a thread of Ø${+D.toFixed(3)} would not cut into it`);
+    const Z = p.tflip ? mul(R.a, -1) : R.a, X = R.u, Y = cross(Z, X), o = add(R.c, mul(R.a, p.tflip ? t1 : t0)), M = env.M = [X[0], Y[0], Z[0], o[0], X[1], Y[1], Z[1], o[1], X[2], Y[2], Z[2], o[2]], all = Math.abs(L - L0) < 1e-6;
+    const T = this.thread({ ...f, op: p.tin ? 'cut' : 'add', p: { ...p, len: String(L), chamfer: 'start' } }, ev, env.ku).map(s => K.transform(s, M)); if (p.tin) return { M, tool: { L: T, op: 'cut' }, body: this.tidy(K.cutAll(body, T)) };
+    const e = Math.max(0.02 * env.ku, (D - d) / 2 + 0.01 * env.ku), gone = K.transform(this.turned([[0, 0], [R.r + e, 0], [R.r + e, L], [0, L]]), M), rest = K.cut(body, gone); return { M, tool: { L: T, op: 'add' }, body: this.solids(rest).length ? this.tidy(K.fuseAll([rest, ...T]), false) : T[0], all };
+  }
+  // how far a round face runs along its axis
+  spanOf(body, g, R) { const K = this.K, f = K.getSubShapes(body, 'face')[g.i]; let a = Infinity, b = -Infinity; for (const e of K.getSubShapes(f, 'edge')) { const w = K.wireframe(e, { deflection: 0.05 }); for (let i = 0; i < w.points.length; i += 3) { const t = dot(sub([w.points[i], w.points[i + 1], w.points[i + 2]], R.c), R.a); a = Math.min(a, t); b = Math.max(b, t); } } return [a, b]; }
 
   // ----- mesh of a solid with exact edges -----
   analyse(shape, q) {
@@ -486,7 +506,8 @@ export class Exact {
       const [dx, dy, dz, ex, ey] = ['dx', 'dy', 'dz', 'ex', 'ey'].map(k => ev(p[k] || 0)); for (let a = 0; a < n; a++) for (let b = 0; b < n2; b++) if (a || b) each([1, 0, 0, a * dx + b * ex, 0, 1, 0, a * dy + b * ey, 0, 0, 1, a * dz]);
     } else if (f.type === 'cpattern') {
       const ax = p.axis || 'Z', n = Math.round(ev(p.n, 'Count')), tot = blank(p.angle) ? 360 : ev(p.angle); if (!(n >= 2 && n <= 360)) throw new Error('Count must be 2 to 360');
-      const st = (tot >= 360 ? 360 / n : tot / (n - 1)) * RAD, cx = ev(p.cx || 0), cy = ev(p.cy || 0); for (let k = 1; k < n; k++) { const c = Math.cos(k * st), s = Math.sin(k * st); each(ax === 'X' ? [1, 0, 0, 0, 0, c, -s, cx - c * cx + s * cy, 0, s, c, cy - s * cx - c * cy] : ax === 'Y' ? [c, 0, s, cx - c * cx - s * cy, 0, 1, 0, 0, -s, 0, c, cy + s * cx - c * cy] : [c, -s, 0, cx - c * cx + s * cy, s, c, 0, cy - s * cx - c * cy, 0, 0, 1, 0]); }
+      const st = (tot >= 360 ? 360 / n : tot / (n - 1)) * RAD; if (ax === 'pick') { const { p: o, n: a } = this.axisOf(env.prev, p.axp, 'axp', env); for (let k = 1; k < n; k++) { const c = Math.cos(k * st), s = Math.sin(k * st), t = 1 - c, [x, y, z] = a, R = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; each([0, 1, 2].flatMap(i => [R[3 * i], R[3 * i + 1], R[3 * i + 2], o[i] - R[3 * i] * o[0] - R[3 * i + 1] * o[1] - R[3 * i + 2] * o[2]])); } return out; }
+      const cx = ev(p.cx || 0), cy = ev(p.cy || 0); for (let k = 1; k < n; k++) { const c = Math.cos(k * st), s = Math.sin(k * st); each(ax === 'X' ? [1, 0, 0, 0, 0, c, -s, cx - c * cx + s * cy, 0, s, c, cy - s * cx - c * cy] : ax === 'Y' ? [c, 0, s, cx - c * cx - s * cy, 0, 1, 0, 0, -s, 0, c, cy + s * cx - c * cy] : [c, -s, 0, cx - c * cx + s * cy, s, c, 0, cy - s * cx - c * cy, 0, 0, 1, 0]); }
     } else if (/^pl:/.test(p.plane)) { const m = env.planes[p.plane.slice(3)]; if (!m) throw new Error('The mirror plane is missing, or is below this in the tree'); const n = [m[2], m[6], m[10]]; out.push(...ref.map(s => K.mirror(s, v3(...add([m[3], m[7], m[11]], mul(n, ev(p.off || 0)))), v3(...n)))); }
     else { const n = p.plane === 'XZ' ? [0, 1, 0] : p.plane === 'XY' ? [0, 0, 1] : [1, 0, 0]; out.push(...ref.map(s => K.mirror(s, v3(...mul(n, ev(p.off || 0))), v3(...n)))); }
     return out;
@@ -518,7 +539,8 @@ export class Exact {
             if (r == null) throw new Error('This removes the whole part'); if (!(K.getVolume(r) > 0)) throw new Error('This step did not make a valid solid'); if (op === 'cut' && K.subShapeCount(r, 'face') === K.subShapeCount(body, 'face') && Math.abs(K.getVolume(r) - K.getVolume(body)) < 1e-9 * K.getVolume(body)) c.warn = 'This takes nothing away: it does not touch the solid. Check its position and direction'; c.body = r;
           };
           if (f.type === 'step') { const L = this.move([this.imported(f.id, opts.meshes?.[f.id]?.raw)], this.matrix(p, ev)); if (u !== 1) L[0] = K.scale(L[0], O, 1 / u); const L2 = L.flatMap(s => this.solids(s)); c.tool = { L: L2, op: f.op }; apply(f.op, L2); }
-          else if (f.type === 'plane') { let m = p.on ? this.base(p.on, body, env) : { XY: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], XZ: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0], YZ: [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0] }[p.base || 'XY']; c.frame = mat34(m, poseMatrix([0, 0, ev(p.off || 0, 'Offset')], [ev(p.ax || 0) * RAD, ev(p.ay || 0) * RAD, 0])); }
+          else if (f.type === 'plane') { let m = p.on ? this.base(p.on, body, env, p.on.round ? ev(p.onA || 0, 'Angle around') : 0) : { XY: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], XZ: [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0], YZ: [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0] }[p.base || 'XY']; c.frame = mat34(m, poseMatrix([0, 0, ev(p.off || 0, 'Offset')], [ev(p.ax || 0) * RAD, ev(p.ay || 0) * RAD, 0])); }
+          else if (f.type === 'thread' && p.tf) { if (body == null) throw new Error('There is no shaft or hole to thread yet'); env.ku = 1 / u; const T = this.threadOn(f, body, ev, env); c.frame = T.M; c.tool = T.tool; c.body = T.body; }
           else if (f.type === 'rib') {
             if (body == null) throw new Error('A rib needs a solid to stand on'); const M = c.frame = this.pose(p, ev, body, env) || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], t = ev(p.t, 'Thickness'), A = [ev(p.x1, 'Start X'), ev(p.y1, 'Start Y')], B = [ev(p.x2, 'End X'), ev(p.y2, 'End Y')], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (!(t > 0 && L > 0)) throw new Error('Thickness and length must be above 0');
             const R = this.reach(body, M), d = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], w = [-d[1] * t / 2, d[0] * t / 2], e = p.walls ? R : 0, P0 = [A[0] - d[0] * e, A[1] - d[1] * e], P1 = [B[0] + d[0] * e, B[1] + d[1] * e];
@@ -530,7 +552,7 @@ export class Exact {
           else if (['fillet', 'chamfer', 'draft', 'shell', 'round', 'planecut', 'scale', 'moveface', 'delface'].includes(f.type)) { if (body == null) throw new Error('No solid yet'); c.body = this.bodyOp(f, body, ev, env); }
           else if (['lpattern', 'cpattern', 'mirror'].includes(f.type)) {
             const ref = p.ref === 'body' ? (body == null ? null : { L: this.solids(body), op: 'add' }) : tools[p.ref]; if (!ref) throw new Error(p.ref === 'body' ? 'No solid yet' : 'Pick a feature above this one to repeat');
-            const L = this.copies(f, ref.L, ev, env); c.tool = { L: [...ref.L, ...L], op: ref.op }; if (L.length) apply(ref.op, L);
+            env.prev = body; const L = this.copies(f, ref.L, ev, env); c.tool = { L: [...ref.L, ...L], op: ref.op }; if (L.length) apply(ref.op, L);
           } else {
             const M = this.pose(p, ev, body, env); c.frame = M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; 
             env.M = c.frame; env.prev = body; env.bodyL = null; env.more = null; env.pts = null; env.R = body == null ? null : this.reach(body, c.frame);
@@ -592,7 +614,7 @@ export class Exact {
     let e = null, ed = tol; for (const c of A.edges) if (!c.smooth) { const x = segDist(Q, c.pts); if (x < ed) { ed = x; e = c; } }
     const f = K.getSubShapes(body, 'face')[g.i]; let P = Q; try { const r = K.projectPointOnFace(f, v3(...Q)); P = [r.x, r.y, r.z]; } catch (er) { } const V = K.makeVertex(...P); let owner = null;
     for (let i = this.trail.length - 1; i >= 0; i--) { const b = this.trail[i].before; if (b == null || K.distanceBetween(V, K.makeCompound(K.getSubShapes(b, 'face'))) > 1e-4 * Math.max(1, len(sub(A_bb(A).max, A_bb(A).min)))) { owner = this.trail[i].id; break; } }
-    const line = (E) => new Float32Array(E.flatMap(c => c.pts.slice(1).flatMap((p, i) => [...c.pts[i], ...p])).map(v => v * u)), res = { owner, flat: !!g.n, n: g.n?.[0] || null, face: line(A.edges.filter(c => (c.f[0] === g.i) !== (c.f[1] === g.i))), edge: e ? line([e]) : null, p: P }; if (g.n) { const M = this.frameFrom(g.n[0], g.mid); res.local = ixf(M, P); }
+    const line = (E) => new Float32Array(E.flatMap(c => c.pts.slice(1).flatMap((p, i) => [...c.pts[i], ...p])).map(v => v * u)), res = { owner, flat: !!g.n, n: g.n?.[0] || null, face: line(A.edges.filter(c => (c.f[0] === g.i) !== (c.f[1] === g.i))), edge: e ? line([e]) : null, p: P }; if (g.n) { const M = this.frameFrom(g.n[0], g.mid); res.local = ixf(M, P); } else { const R = this.roundOf(body, g); if (R) { const w = sub(P, R.c), x = dot(w, R.u), y = dot(w, R.v); const s = this.spanOf(body, g, R); res.round = { t: s, ang: Math.atan2(y, x) / RAD, y: dot(w, R.a), r: R.r, out: norm(add(mul(R.u, x), mul(R.v, y))) }; } }
     this.free(mark); return res;
   }
   // a face used by a mate: its exact plane or axis in the part's own mm axes, found again after size changes

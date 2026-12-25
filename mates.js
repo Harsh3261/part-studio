@@ -68,7 +68,7 @@ export function begin(m, items) {
   const at = placer(bodies(items)), A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type), near = () => (A.n && B?.n && dot(A.n, B.n) < 0 ? -1 : 1);
   if (['axis', 'par', 'width', 'slot', 'dist', 'tan', 'perp', 'screw', 'sym'].includes(m.type) && m.al == null) m.al = m.type === 'dist' && A.k === 'plane' && B.k === 'plane' && Math.abs(dot(A.n, B.n)) < 0.7 ? -1 : m.type === 'sym' ? undefined : near();
   if (m.type === 'face' && lineLike(A) && lineLike(B) && m.al == null) m.al = near();
-  if (m.type === 'dist' && m.flip == null) { const pl = B.k === 'plane' || (B.circ && A.k === 'plane') ? B : A.k === 'plane' ? A : B.circ ? B : null; if (pl) { const o = pl === B ? A : B; m.flip = dot(sub(o.p, pl.p), pl.n) < 0; } }
+  if (m.type === 'dist' && m.flip == null) { const pl = B.k === 'plane' || (B.circ && A.k === 'plane') ? B : A.k === 'plane' ? A : B.circ ? B : null; if (pl) { const o = pl === B ? A : B; m.flip = dot(sub(o.p, pl.p), pl.n) < 0 && !(A.k === 'plane' && B.k === 'plane' && m.al === -1); } } // two faces that look at each other keep a gap; they do not pass through
   if (m.type === 'tan' && lineLike(A) && lineLike(B) && m.along == null) m.along = Math.abs(dot(A.n, B.n)) > 0.9; if (m.type === 'tan' && m.flip == null) m.flip = false; // outside the material
   if (m.type === 'ang' && !m.ax) { let c = cross(B.n, A.n); if (len(c) < 1e-6) { const h = m.about && at(m.about, 'axis').n; c = h && Math.abs(dot(h, B.n)) < 0.1 ? h : side(B.n); } m.ax = ap(tr(B.b.R), norm(c)); }
   if (m.type === 'hinge') { if (m.al == null) m.al = -Math.sign(dot(A.n, at(m.mov2, 'face').n) || 1) * Math.sign(dot(B.n, at(m.fix2, 'face').n) || 1); }

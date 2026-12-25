@@ -534,6 +534,6 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   window.addEventListener('keydown', key); const ro = new ResizeObserver(resized); ro.observe(cv);
   // keep the size boxes above the phone's keyboard
   const vv = window.visualViewport, kb = () => { if (!phone()) return; const up = window.innerHeight - vv.height > 120; modal.classList.toggle('kb', up); modal.style.height = up ? vv.height + 'px' : ''; modal.style.top = up ? vv.offsetTop + 'px' : ''; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); document.documentElement.classList.add('sketching');
-  window.__sk = { toS, solve, refresh, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; } };
+  window.__sk = { toS, solve, refresh, get hits() { return hits; }, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; } };
   modal.classList.add('show'); setTool(draft ? draft.sp ? 'spline' : 'line' : ents.length ? 'select' : 'rect'); requestAnimationFrame(fit);
 }

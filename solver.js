@@ -8,7 +8,7 @@ export const CONS = {
   col: { label: 'Collinear', sym: '⫽' }, par: { label: 'Parallel', sym: '∥' }, perp: { label: 'Perpendicular', sym: '⊥' }, tan: { label: 'Tangent', sym: 'T' }, eq: { label: 'Equal', sym: '=' },
   conc: { label: 'Concentric', sym: '◎' }, cor: { label: 'Coradial', sym: '◉' }, sym: { label: 'Symmetric', sym: '⇹' }, fix: { label: 'Fix', sym: '⚓' },
   hv: { label: 'Level with each other', sym: '—' }, vv: { label: 'Above each other', sym: '|' },
-  len: { label: 'Length', dim: true }, dia: { label: 'Diameter', dim: true }, rad: { label: 'Radius', dim: true }, ang: { label: 'Angle', dim: true },
+  len: { label: 'Length', dim: true }, dia: { label: 'Diameter', dim: true }, rad: { label: 'Radius', dim: true }, alen: { label: 'Arc length', dim: true }, ang: { label: 'Angle', dim: true },
   dist: { label: 'Distance', dim: true }, dx: { label: 'Horizontal distance', dim: true }, dy: { label: 'Vertical distance', dim: true },
   ang2: { label: 'Angle between', dim: true }, ang3: { label: 'Angle at a corner', dim: true }, pl: { label: 'Distance to line', dim: true },
   sy: { label: 'Mirrored left and right', sym: '⇹' }, sx: { label: 'Mirrored up and down', sym: '⇳' }
@@ -45,7 +45,7 @@ export function valid(ref, ents) {
 }
 
 // a side that was bent or straightened can leave a relation without meaning
-function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q); switch (c.t) { case 'tan': return r(c.a) || r(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': return r(c.a); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !isPoint(c.b) && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m); case 'cen': case 'ang3': return !!c.m && isPoint(c.a) && isPoint(c.b) && isPoint(c.m); } return true; }
+function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q); switch (c.t) { case 'tan': return r(c.a) || r(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': case 'alen': return r(c.a) && (c.t === 'rad' || c.a.k === 'seg'); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !isPoint(c.b) && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m); case 'cen': case 'ang3': return !!c.m && isPoint(c.a) && isPoint(c.b) && isPoint(c.m); } return true; }
 
 export function solveSketch(ents, cons, ev, opts = {}) {
   ents = ents || []; cons = (cons || []).filter(c => valid(c.a, ents) && (!c.b || valid(c.b, ents)) && (!c.m || valid(c.m, ents)) && fits(c, ents));
@@ -64,7 +64,7 @@ export function solveSketch(ents, cons, ev, opts = {}) {
   const resid = X => {
     const R = [];
     cons.forEach((c, k) => {
-      if (c.ref) return; const v = c.t === 'pl' && c.dbl ? vals[k] / 2 : vals[k]; if (CONS[c.t]?.dim && !isFinite(v)) return;
+      if (c.ref) return; const v = c.t === 'pl' && c.dbl ? vals[k] / 2 : c.t === 'dia' && c.half ? vals[k] * 2 : vals[k]; if (CONS[c.t]?.dim && !isFinite(v)) return;
       switch (c.t) {
         case 'h': { const [a, b] = S(c.a, X); R.push(b[1] - a[1]); break; }
         case 'v': { const [a, b] = S(c.a, X); R.push(b[0] - a[0]); break; }
@@ -98,6 +98,7 @@ export function solveSketch(ents, cons, ev, opts = {}) {
         case 'fix': if (isPoint(c.a)) { const p = P(c.a, X); R.push(p[0] - c.x, p[1] - c.y); } else if (c.a.k === 'circ') { const p = P(c.a, X); R.push(p[0] - c.x, p[1] - c.y, D(c.a, X) - c.z); } else { const [a, b] = S(c.a, X); R.push(a[0] - c.x, a[1] - c.y, b[0] - c.x2, b[1] - c.y2); if (isArc(ents, c.a)) R.push(X[L.arc[c.a.e][c.a.i]] - c.z * BK); } break;
         case 'dia': R.push(D(c.a, X) - v); break;
         case 'rad': R.push(R0(c.a, X) - v); break;
+        case 'alen': R.push(Arc(c.a, X).r * 4 * Math.atan(Math.abs(X[L.arc[c.a.e][c.a.i]] / BK)) - v); break;
         case 'dist': { const p = P(c.a, X), q = P(c.b, X); R.push(Math.hypot(q[0] - p[0], q[1] - p[1]) - v); break; }
         case 'dx': { const p = P(c.a, X), q = P(c.b, X); R.push(Math.abs(q[0] - p[0]) - Math.abs(v)); break; }
         case 'dy': { const p = P(c.a, X), q = P(c.b, X); R.push(Math.abs(q[1] - p[1]) - Math.abs(v)); break; }

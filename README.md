@@ -44,6 +44,7 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Phone layout with the model always in view; sketch by dragging or tapping, with a magnifier
 - Unit systems at the bottom of the window: MMGS, MM KG, CGS, MKS, IPS, FPS, with mass in grams, kilograms or pounds. Switching keeps real sizes; type `1in`, `3/4"` or `10mm + 1/8in` in any size box
 - Tolerances in the model: double-click a size and give it ±, + and −, limits, MIN, MAX, basic, or a fit such as H7 (ISO 286-2, sizes to 500 mm). They follow onto the drawing, the hole callouts and the inspection sheet
+- Views in third angle or first angle, with the matching sign in the title block
 - Three ways to write sizes on a drawing (ISO, ANSI, DIN), with decimal comma, number above or in the line, arrow style, arrows inside or outside, and a diameter shown with one arrow, two arrows or as a length
 - A sheet for every part with one tap; an exploded view on the assembly sheet; gears drawn in the sketcher; OBJ, STL, 3MF, STEP and DXF out
 - Transparency with a slider for a part or one component. Choose a step and what it made lights up: the shape it adds or cuts, or the faces of a fillet, draft or shell

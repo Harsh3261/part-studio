@@ -1665,6 +1665,11 @@ $('#bomSet').addEventListener('click', e => {
 function saveProject() { saveFile(fileName(P.name) + '.partstudio.json', new Blob([serialize(true)], { type: 'application/json' }), toast); }
 const fileName = s => (s || 'part').replace(/[^\w\- ]+/g, '').trim() || 'part';
 async function partObj(pt, matrix, cfg) { const out = await outFor(pt, cfg); if (!out?.mesh) throw new Error(pt.name + ' has no solid'); return { name: pt.name, pos: out.mesh.pos, tri: out.mesh.tri, matrix: matrix ? matrix.elements : null }; }
+// one part for the printer: turned the way it is set to print, and standing on the plate
+async function printObj(pt) {
+  const o = await partObj(pt); if (!pt.down) return o; const [rx, ry] = DOWN[pt.down], R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx * Math.PI / 180, ry * Math.PI / 180, 0)), v = new THREE.Vector3(); let z = Infinity;
+  for (let i = 0; i < o.pos.length; i += 3) z = Math.min(z, v.set(o.pos[i], o.pos[i + 1], o.pos[i + 2]).applyMatrix4(R).z); toast(`${pt.name} is saved with its ${pt.down} side down, as set under Print with`); return { ...o, matrix: R.premultiply(new THREE.Matrix4().makeTranslation(0, 0, -z)).elements };
+}
 async function asmObjs() { const objs = []; for (const it of leaves()) { const pt = P.parts.find(p => p.id === it.part); if (pt) objs.push(await partObj(pt, mat4(it), it.cfg)); } if (!objs.length) throw new Error('Assembly is empty'); return objs; }
 // ---- parts laid out on the printer's bed: every copy the assembly needs, turned to its printing side, grouped by material
 const DOWN = { '': [0, 0], front: [90, 0], back: [-90, 0], left: [0, -90], right: [0, 90], top: [180, 0] };
@@ -1705,8 +1710,8 @@ async function saveStep(asm) {
 }
 $('#bExport').onclick = e => menu(e.currentTarget, [
   [`${part().name} → STEP (exact, for CAD and machine shops)`, () => saveStep(false)],
-  [`${part().name} → STL`, async () => { try { saveFile(fileName(part().name) + '.stl', new Blob([stl([await partObj(part())])]), toast); } catch (er) { toast(er.message); } }],
-  [`${part().name} → 3MF`, async () => { try { saveFile(fileName(part().name) + '.3mf', threeMF([await partObj(part())]), toast); } catch (er) { toast(er.message); } }],
+  [`${part().name} → STL`, async () => { try { saveFile(fileName(part().name) + '.stl', new Blob([stl([await printObj(part())])]), toast); } catch (er) { toast(er.message); } }],
+  [`${part().name} → 3MF`, async () => { try { saveFile(fileName(part().name) + '.3mf', threeMF([await printObj(part())]), toast); } catch (er) { toast(er.message); } }],
   [`${part().name} → OBJ`, async () => { try { saveFile(fileName(part().name) + '.obj', new Blob([obj([await partObj(part())])], { type: 'model/obj' }), toast); } catch (er) { toast(er.message); } }],
   ['Flat face → DXF (laser, waterjet, router)', () => { if (mode !== 'part') setMode('part'); askPlane('dxf', 'DXF'); }],
   null,

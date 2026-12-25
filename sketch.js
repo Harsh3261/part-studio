@@ -72,7 +72,8 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   const sz = () => { const r = cv.getBoundingClientRect(); const d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); return r; };
   const toS = (x, y) => [V.ox + x * V.s, V.oy - y * V.s];
   const toW = (px, py) => [(px - V.ox) / V.s, (V.oy - py) / V.s];
-  const sn = v => snap ? Math.round(v / snap) * snap : Math.round(v * 1000) / 1000;
+  const gsnap = () => { if (!snap) return 0; for (const k of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]) if (snap * k * V.s >= 3) return snap * k; return snap * 1000; }; // zoomed far out, a grid finer than three dots on the screen only gives odd numbers
+  const sn = v => { const g = gsnap(); return g ? Math.round(v / g) * g : Math.round(v * 1000) / 1000; };
   const phone = () => matchMedia('(max-width:860px),(max-height:500px) and (pointer:coarse)').matches;
   // the drawing stays where it is when the screen area changes (keyboard, address bar)
   let lastR = null; const resized = () => { const o = lastR, r = sz(); if (o && r.width && (o.width !== r.width || o.height !== r.height)) { V.ox += (r.width - o.width) / 2; if (r.width !== o.width) V.oy += (r.height - o.height) / 2; } lastR = r; draw(); };
@@ -84,7 +85,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     const lo = inch ? 0.4 : 10, w = Math.max(lo, x1 - x0), h = Math.max(lo, y1 - y0);
     const wide = r.width > r.height * 1.5 && phone(), H = r.height - (phone() && !wide ? 130 : 0), W = r.width - (wide ? 290 : 0); V.s = Math.min(W / (w * 1.4), H / (h * 1.4)); V.ox = W / 2 - (x0 + x1) / 2 * V.s; V.oy = H / 2 + (y0 + y1) / 2 * V.s; draw();
   }
-  function gridStep() { const raw = 40 / V.s; const st = inch ? [0.0625, 0.125, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100] : [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200]; return st.find(s => s >= raw) || 500; }
+  function gridStep() { const raw = 40 / V.s; const st = inch ? [0.0625, 0.125, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100] : [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]; return st.find(s => s >= raw) || 5000; }
   const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
   const cssCache = {}; const css = n => cssCache[n] || (probe.style.color = `var(${n})`, cssCache[n] = getComputedStyle(probe).color);
   function draw() {
@@ -99,7 +100,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     ctx.strokeStyle = '#e0524a'; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(W, oy); ctx.stroke();
     ctx.strokeStyle = revolve ? '#4a8fe0' : '#4cbf6e'; ctx.setLineDash(revolve ? [8, 5] : []); ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(ox, H); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = css('--mute'); ctx.font = '12px "IBM Plex Mono",monospace'; ctx.fillText(revolve ? 'axis' : 'Y', ox + 5, 14); ctx.fillText('X', W - 14, oy - 5);
-    ctx.fillText(`grid ${st} ${unit}`, 8, H - 8);
+    ctx.fillText(`grid ${st} ${unit}${snap && gsnap() > snap * 1.001 ? `, points land on ${+gsnap().toFixed(3)}` : ''}`, 8, H - 8);
     if (behind?.shade) { const [ox1, oy1] = toS(0, 0), [ux, uy] = toS(1, 1); ctx.save(); ctx.transform(ux - ox1, 0, 0, uy - oy1, ox1, oy1); ctx.globalAlpha = 0.09; ctx.fillStyle = css('--mute'); ctx.fill(behind.shade); ctx.restore(); }
     if (behind?.length) { ctx.strokeStyle = css('--mute'); ctx.globalAlpha = 0.38; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < behind.length; i += 4) { const [x, y] = toS(behind[i], behind[i + 1]), [x2, y2] = toS(behind[i + 2], behind[i + 3]); ctx.moveTo(x, y); ctx.lineTo(x2, y2); } ctx.stroke(); ctx.globalAlpha = 1; }
     // the face being drawn on

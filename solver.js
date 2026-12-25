@@ -4,7 +4,7 @@
 // Constraint: {t, a, b?, v?(expression string), x?, y?}
 
 export const CONS = {
-  h: { label: 'Horizontal', sym: 'H' }, v: { label: 'Vertical', sym: 'V' }, coin: { label: 'Coincident', sym: '•' }, on: { label: 'Coincident', sym: '•' }, mid: { label: 'Midpoint', sym: 'M' },
+  h: { label: 'Horizontal', sym: 'H' }, v: { label: 'Vertical', sym: 'V' }, coin: { label: 'Coincident', sym: '•' }, on: { label: 'Coincident', sym: '•' }, mid: { label: 'Midpoint', sym: 'M' }, cen: { label: 'Centred on', sym: '⌖' },
   col: { label: 'Collinear', sym: '⫽' }, par: { label: 'Parallel', sym: '∥' }, perp: { label: 'Perpendicular', sym: '⊥' }, tan: { label: 'Tangent', sym: 'T' }, eq: { label: 'Equal', sym: '=' },
   conc: { label: 'Concentric', sym: '◎' }, cor: { label: 'Coradial', sym: '◉' }, sym: { label: 'Symmetric', sym: '⇹' }, fix: { label: 'Fix', sym: '⚓' },
   hv: { label: 'Level with each other', sym: '—' }, vv: { label: 'Above each other', sym: '|' },
@@ -45,7 +45,7 @@ export function valid(ref, ents) {
 }
 
 // a side that was bent or straightened can leave a relation without meaning
-function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q); switch (c.t) { case 'tan': return r(c.a) || r(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': return r(c.a); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !isPoint(c.b) && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m); } return true; }
+function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q); switch (c.t) { case 'tan': return r(c.a) || r(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': return r(c.a); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !isPoint(c.b) && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m); case 'cen': return !!c.m && isPoint(c.a) && isPoint(c.b) && isPoint(c.m); } return true; }
 
 export function solveSketch(ents, cons, ev, opts = {}) {
   ents = ents || []; cons = (cons || []).filter(c => valid(c.a, ents) && (!c.b || valid(c.b, ents)) && (!c.m || valid(c.m, ents)) && fits(c, ents));
@@ -84,6 +84,7 @@ export function solveSketch(ents, cons, ev, opts = {}) {
         case 'sym': { // about line m: the middle lies on it, and the join crosses it square. Lines pair their ends, round things their centres and sizes
           const l = S(c.m, X), u = unit(l), put = (p, q) => R.push(off([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], l), (q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1]); if (isPoint(c.a) || isRound(ents, c.a)) { put(P(c.a, X), P(c.b, X)); if (isRound(ents, c.a)) R.push(R0(c.a, X) - R0(c.b, X)); } else { const [a, b] = S(c.a, X), [p, q] = S(c.b, X); c.x2 ? (put(a, q), put(b, p)) : (put(a, p), put(b, q)); } break;
         }
+        case 'cen': { const p = P(c.a, X), q = P(c.b, X), m = P(c.m, X); R.push((p[0] + q[0]) / 2 - m[0], (p[1] + q[1]) / 2 - m[1]); break; }
         case 'hv': { const p = P(c.a, X), q = P(c.b, X); R.push(p[1] - q[1]); break; }
         case 'vv': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] - q[0]); break; }
         case 'fix': if (isPoint(c.a)) { const p = P(c.a, X); R.push(p[0] - c.x, p[1] - c.y); } else if (c.a.k === 'circ') { const p = P(c.a, X); R.push(p[0] - c.x, p[1] - c.y, D(c.a, X) - c.z); } else { const [a, b] = S(c.a, X); R.push(a[0] - c.x, a[1] - c.y, b[0] - c.x2, b[1] - c.y2); if (isArc(ents, c.a)) R.push(X[L.arc[c.a.e][c.a.i]] - c.z * BK); } break;

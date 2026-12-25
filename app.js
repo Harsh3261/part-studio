@@ -179,7 +179,7 @@ function setStatus(t, cls = '') { const s = $('#stBuild'); s.textContent = t; s.
 function crash(on) { try { on ? localStorage.setItem('partstudio.busy', String(1 + (+localStorage.getItem('partstudio.busy') || 0))) : localStorage.removeItem('partstudio.busy'); } catch (e) { } }
 function commitQuiet() { last = snapshot(); save(); }
 function setSpace() { V?.setBed(P.printer.name, P.printer.dims, !!P.space.bed); $('#tBed').classList.toggle('on', !!P.space.bed); $('#tPlanes').classList.toggle('on', !!P.space.planes); }
-let refit = false, needFit = true, buildSeq = 0, buildT = 0, busyT = 0;
+let hadSolid = false, refit = false, needFit = true, buildSeq = 0, buildT = 0, busyT = 0;
 function scheduleBuild(d = 150) { clearTimeout(buildT); buildT = setTimeout(buildActive, d); }
 let activeOut = null;
 async function buildActive() {
@@ -209,6 +209,7 @@ function renderPartView() {
   if (out?.ghost && showTool) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
   V.setItems(items); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.setPlanes(P.space.planes || nf || needPlane, (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => P.space.planes || q.sel || needPlane)); drawDims();
   const st = out?.stats; sizeNow = () => { $('#stDims').textContent = st ? `${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid'; }; sizeNow();
+  if (st && !hadSolid) needFit = true; hadSolid = !!st;
   if (needFit && (st || !pt.doc?.features?.length)) { needFit = refit = false; V.view('iso'); } else if (refit && st) { refit = false; V.view('fit'); }
   updSection();
 }
@@ -353,6 +354,16 @@ function renderPartSel() {
 }
 function setActive(id) { P.active = id; sel = null; rollback = null; needFit = true; activeOut = null; commit(); renderPartSel(); renderTree(); renderProps(); renderVars(); renderCheck(); buildActive(); }
 $('#partSel').onchange = e => setActive(e.target.value);
+// the part's own card: name, number, material, colour, and copying or removing it
+function partCard() {
+  const pt = part(), used = SB.every().filter(i => i.part === pt.id).length, f = (id, l, v, x = '') => `<div class="f"><label for="${id}">${l}</label><input id="${id}" value="${esc(v || '')}" ${x} autocomplete="off"></div>`;
+  modal('This part', f('ptName', 'Name', pt.name) + f('ptNo', 'Part number', pt.partNo) + `<div class="f"><label for="ptMat">Material</label><select id="ptMat">${matOpts(pt.material)}</select></div><div class="f"><label for="ptCol">Colour</label><input type="color" id="ptCol" value="${esc(pt.color || '#8fa3b8')}"></div>` + f('ptNote', 'Note', pt.note) + `<div class="acts" style="margin-top:12px"><button class="btn pri" id="ptOk">OK</button><button class="btn" id="ptDup">Duplicate part</button><button class="btn" id="ptDel" style="color:var(--cut)" ${P.parts.length < 2 ? 'disabled' : ''}>Delete part</button></div>${used ? `<p class="note">Used ${used} time${used > 1 ? 's' : ''} in the assembly.</p>` : ''}`, (e, close) => {
+    const id = e.target.id, take = () => { const n = $('#ptName').value.trim(); if (n) pt.name = n; pt.partNo = $('#ptNo').value.trim(); if ($('#ptMat').value !== pt.material) setMat(pt, $('#ptMat').value); if ($('#ptCol').value !== pt.color) { pt.color = $('#ptCol').value; pt.colSet = true; } pt.note = $('#ptNote').value.trim(); };
+    const show = () => { renderPartSel(); if (mode === 'part') { renderTree(); renderCheck(); renderPartView(); } else if (mode === 'bom') renderBom(); };
+    if (id === 'ptOk') { take(); close(); commit(); show(); } if (id === 'ptDup') { take(); const c = JSON.parse(JSON.stringify(pt)); c.id = uid(); c.name = pt.name + ' copy'; if (blobs[pt.id]) blobs[c.id] = blobs[pt.id]; P.parts.push(c); close(); commit(); setActive(c.id); setMode('part'); }
+    if (id === 'ptDel') { if (used) { toast(`${pt.name} is still used in the assembly. Remove it there first`); return; } P.parts = P.parts.filter(p => p !== pt); P.active = P.parts[0].id; close(); commit(); setActive(P.active); setMode('part'); toast(pt.name + ' deleted. Undo brings it back'); }
+  }); setTimeout(() => { const i = $('#ptName'); if (i && !matchMedia('(pointer:coarse)').matches) { i.focus(); i.select(); } }, 60);
+}
 $('#bNewPart').onclick = () => { const p = newPart('Part ' + (P.parts.length + 1), partDoc([], [], P.units)); P.parts.push(p); setActive(p.id); setMode('part'); };
 
 // ---------------- feature tree ----------------
@@ -471,7 +482,7 @@ function fieldsHTML(f, fields) {
     const [k, label, kind = 'e', opts, show, hint] = fd;
     if (k === '#') { close(); if (kind && kind !== 'e' && !kind(p, f)) { g = false; continue; } const id = f.type + ':' + label, on = pgOpen[id] ?? !!(opts && opts(p, f)); h += `<details class="pg" data-pg="${esc(id)}" ${on ? 'open' : ''}><summary>${esc(label)}</summary><div>`; g = true; continue; }
     if (g === false || (show && !show(p, f))) continue; const o = typeof opts === 'function' ? opts(p, f) : opts;
-    if (kind === 'i') { const v = p[k] || o[0][0], c = o.find(q => q[0] === v) || o[0]; h += `<div class="igl" id="lb_${k}">${esc(label)}: <b>${esc(c[1])}</b></div><div class="ig" role="radiogroup" aria-labelledby="lb_${k}">${o.map(q => `<button role="radio" aria-checked="${q[0] === c[0]}" class="${q[0] === c[0] ? 'on' : ''}" data-ik="${k}" data-iv="${q[0]}" title="${esc(q[1])}">${icon((k === 'kind' ? 'h_' : 'end_') + q[0], '')}<span>${esc(q[1])}</span></button>`).join('')}</div>`; continue; }
+    if (kind === 'i') { const v = p[k] || o[0][0], c = o.find(q => q[0] === v) || o[0]; h += `<div class="igl" id="lb_${k}">${esc(label)}: <b>${esc(c[1])}</b></div><div class="ig" role="radiogroup" aria-labelledby="lb_${k}">${o.map(q => `<button role="radio" aria-checked="${q[0] === c[0]}" class="${q[0] === c[0] ? 'on' : ''}" data-ik="${k}" data-iv="${q[0]}" title="${esc(q[1])}">${icon((k === 'kind' ? 'h_' : 'end_') + q[0], '')}<span>${esc(q[1]).replace(/Counter(?=[bs])/g, 'Counter&shy;')}</span></button>`).join('')}</div>`; continue; }
     if (kind === 'p') { const on = pickFor?.k === k; h += `<div class="f"><label>${esc(label)}</label><button class="btn pk ${on ? 'on' : ''} ${p[k] ? 'has' : ''}" data-pickf="${k}">${on ? (opts === 'vertex' ? 'Tap near a corner…' : 'Tap a face…') : p[k] ? label + ' picked · change' : opts === 'vertex' ? 'Pick a corner' : 'Pick a face'}</button></div>`; continue; }
     if (kind === 's' && o && !o.some(q => q[0] === String(p[k] ?? ''))) { h += fieldHTML(k, label, 's', [[String(p[k] ?? ''), '— choose —'], ...o], p[k] ?? '', hint); continue; }
     if (fd[6] === 'planes') { h += fieldHTML(k, label, 's', o.concat(planeOpts(f)), p[k] ?? '', hint); continue; }
@@ -616,6 +627,12 @@ function offerDraft() {
   if (!pt?.doc || !(q.f?.sk?.ents?.length || q.f?.sk?.draft)) { dropDraft(); return; }
   modal('Your last sketch was not finished', `<p class="note" style="margin-top:0">The drawing in “${esc(q.f.name)}” was kept when the page closed.</p><div class="acts"><button class="btn pri" data-dr="y">Continue it</button><button class="btn" data-dr="n">Discard it</button></div>`, (e, close) => { const k = e.target.closest('[data-dr]')?.dataset.dr; if (!k) return; close(); dropDraft(); if (k === 'n') { if (hollow) { pt.doc.features = pt.doc.features.filter(f => f !== g0); if (sel === g0.id) sel = null; commit(); renderTree(); renderProps(); buildActive(); } return; } if (P.active !== pt.id) setActive(pt.id); if (mode !== 'part') setMode('part'); const g = fOf(q.f.id); if (g) g.sk = q.f.sk; else pt.doc.features.push(q.f); sel = q.f.id; commit(); renderTree(); renderProps(); showTab('edit'); buildActive().then(() => editSketch(fOf(q.f.id), hollow || !g)); });
 }
+// the part as seen from straight in front of a sketch: its edges, flattened onto the sketch plane
+function edgesBehind(f) {
+  const M = sel === f.id && activeOut?.frame, L = activeOut?.lines; if (!M || !L?.length || L.length > 3e6) return null; const u = doc().units === 'in' ? 25.4 : 1, c = DEFS[f.type].revolve ? [0, 2] : [0, 1], out = new Float32Array(L.length / 3 * 2); let k = 0;
+  const flat = (A, i) => { const x = A[i] - M[3], y = A[i + 1] - M[7], z = A[i + 2] - M[11]; return c.map(j => (x * M[j] + y * M[4 + j] + z * M[8 + j]) / u); }; for (let i = 0; i < L.length; i += 3) { const q = flat(L, i); out[k++] = q[0]; out[k++] = q[1]; }
+  const { pos, tri } = activeOut.mesh || {}; if (tri && tri.length < 2.4e5) { const S = new Path2D(); for (let i = 0; i < tri.length; i += 3) { const [a, b, d] = [0, 1, 2].map(q => flat(pos, 3 * tri[i + q])); if ((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) < 1e-9) continue; S.moveTo(a[0], a[1]); S.lineTo(b[0], b[1]); S.lineTo(d[0], d[1]); S.closePath(); } out.shade = S; } return out;
+}
 function editSketch(f, fresh) {
   const s = f.sk; const sc = scope(); const ev = (x, d = 0) => { try { const v = evalExpr(x, sc); return isFinite(v) ? v : d; } catch (e) { return d; } };
   let ents = s.ents || [];
@@ -630,7 +647,7 @@ function editSketch(f, fresh) {
     else if (s.shape === 'dxf') ents = (s.loops || []).map(l => ({ t: 'poly', pts: l.map(p => [p[0], p[1], 0]) }));
     for (const part of String(s.shape === 'face' ? '' : s.cutouts || '').split(';')) { const n = part.split(',').map(t => ev(t.trim(), NaN)); if (n.length === 3 && n.every(isFinite) && n[2] > 0) ents.push({ t: 'circle', c: [n[0], n[1]], d: n[2] }); }
   }
-  openSketch({ ev: x => evalExpr(x, sc), sk: { ...s, ents }, revolve: !!DEFS[f.type].revolve, refs: sel === f.id && !DEFS[f.type].revolve ? activeOut?.outline : null, loops: sel === f.id && !DEFS[f.type].revolve ? activeOut?.loops : null, fresh, unit: doc().units || 'mm', show: v => nl(v, doc().units), showA: na, title: `${f.name}: sketch`, onDraft: q => { try { localStorage.setItem('partstudio.draft', JSON.stringify({ part: P.active, name: P.name, f: { ...f, sk: { ...s, ...q, shape: 'sketch', cutouts: '', fillet: '0' } }, t: Date.now() })); } catch (e) { } }, onCancel: () => { dropDraft(); if (fresh) delFeature(f.id); }, onDone: ns => { dropDraft(); if (fresh && !ns.ents.length) { delFeature(f.id); toast('Nothing was drawn, so nothing was added'); return; } f.sk = { ...s, ...ns, shape: 'sketch', cutouts: '', fillet: '0' }; delete f.sk.loops; commit(); renderProps(); buildActive(); } });
+  openSketch({ behind: edgesBehind(f), ev: x => evalExpr(x, sc), sk: { ...s, ents }, revolve: !!DEFS[f.type].revolve, refs: sel === f.id && !DEFS[f.type].revolve ? activeOut?.outline : null, loops: sel === f.id && !DEFS[f.type].revolve ? activeOut?.loops : null, fresh, unit: doc().units || 'mm', show: v => nl(v, doc().units), showA: na, title: `${f.name}: sketch`, onDraft: q => { try { localStorage.setItem('partstudio.draft', JSON.stringify({ part: P.active, name: P.name, f: { ...f, sk: { ...s, ...q, shape: 'sketch', cutouts: '', fillet: '0' } }, t: Date.now() })); } catch (e) { } }, onCancel: () => { dropDraft(); if (fresh) delFeature(f.id); }, onDone: ns => { dropDraft(); if (fresh && !ns.ents.length) { delFeature(f.id); toast('Nothing was drawn, so nothing was added'); return; } f.sk = { ...s, ...ns, shape: 'sketch', cutouts: '', fillet: '0' }; delete f.sk.loops; commit(); renderProps(); buildActive(); } });
 }
 
 // ---------------- variables + settings ----------------
@@ -910,7 +927,6 @@ async function bringIn(o) { // another project becomes a subassembly here
   renderPartSel(); if (mode !== 'asm') setMode('asm'); await asmGeos(leaves()); if (n0 && !box.isEmpty()) { const b = new THREE.Box3(); for (const q of leaves([r.inst])) { const g = geoCache[ck(P.parts.find(p => p.id === q.part), q.cfg)]; if (g?.geo) b.union(g.geo.boundingBox.clone().applyMatrix4(mat4(q))); } if (!b.isEmpty()) r.inst.x = Math.ceil(box.max.x - b.min.x + 0.15 * (b.max.x - b.min.x)); }
   asmSel = r.inst.id; needFit = true; commit(); await solveMates(); const q = Object.entries(r.renamed); toast(`${r.sub.name} is in, as one component` + (q.length ? `. ${q.length} shared size${q.length > 1 ? 's' : ''} got a new name, because the old one was taken` : '')); return r;
 }
-$('#fBring').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await bringIn(JSON.parse(await f.text())); } catch (er) { toast(er.message); } };
 $('#bIns').onclick = () => { const pick = $('#insSel').value; if (pick === 'prj:file') { $('#fBring').click(); return; } if (pick.startsWith('prj:')) { bringIn(BRING[+pick.slice(4)][1]()).catch(e => toast(e.message)); return; } const it = { id: uid(), ...(pick.startsWith('sub:') ? { sub: pick.slice(4) } : { part: pick }), x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }; if (!P.asm.items.length) { it.fixed = true; toast('The first part stays put. Mate the others to it'); } P.asm.items.push(it); asmSel = it.id; commit(); renderAsm(); };
 function renderInst() {
   const it = P.asm.items.find(i => i.id === asmSel); const box = $('#instProps');
@@ -1404,6 +1420,7 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
   ['Import STL into this part…', () => $('#fStl').click()],
   ['Import DXF as sketch…', () => $('#fDxf').click()],
   null,
+  ['This part: name, number, material…', () => partCard()],
   ['New empty project', () => { const prev = last; loadProject(blankProject()); undoS = [prev]; updUndo(); afterLoad('part'); toast('Started a new project. Undo brings the old one back'); }],
   ['Hydraulic cylinder…', showCylinder],
   ['Gear reducer', () => { const prev = last; loadProject(reducerProject()); undoS = [prev]; updUndo(); afterLoad('asm'); toast('Gear reducer opened. Example proportions, not a design'); }],
@@ -1426,25 +1443,33 @@ function showTemplates() {
     const p = t.make(); P.parts.push(p); setActive(p.id); setMode('part'); renderPartSel();
   });
 }
-$('#fOpen').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const prev = last; loadProject(await f.text()); undoS = [prev]; updUndo(); afterLoad(P.asm.items.length ? 'asm' : 'part'); toast('Opened ' + f.name); } catch (er) { toast(er.message); } };
-$('#fStl').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+// Phones grey out files whose type they do not know, STEP and DXF among them, so there every file can be picked. What it is, is read from the file itself
+if (navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches) for (const id of ['fOpen', 'fBring', 'fStl', 'fStep', 'fDxf']) $('#' + id).removeAttribute('accept');
+async function kindOfFile(f) {
+  const h = new Uint8Array(await f.slice(0, 1024).arrayBuffer()), t = new TextDecoder('latin1').decode(h).replace(/^\u00ef\u00bb\u00bf/, '').trimStart(), n = f.name.toLowerCase(); if (/^ISO-10303-21/i.test(t)) return 'step'; if (t[0] === '{') return 'json'; if (/\.(igs|iges)$/.test(n) || /^.{72}S\s*1\s*$/m.test(t)) return 'iges'; if (/\.dxf$/.test(n) || /^(999[\s\S]*?)?0\s*[\r\n]+\s*SECTION/.test(t)) return 'dxf'; if (/\.stl$/.test(n) || /^solid\s/.test(t) || (f.size > 84 && f.size === 84 + 50 * new DataView(h.buffer).getUint32(80, true))) return 'stl'; if (/\.(step|stp)$/.test(n)) return 'step'; if (/\.(json|partstudio)$/.test(n)) return 'json'; return null;
+}
+// one way in for every file, whichever menu entry or drop it came from
+async function takeFile(f, want) {
+  if (!f) return; let k; try { k = await kindOfFile(f); } catch (er) { toast('The phone could not hand over that file. If it is in iCloud, open it once in Files so it downloads, then try again'); return; }
+  if (!k) { toast(/\.(sldprt|sldasm|ipt|iam|prt|x_t|x_b|catpart|3dm|f3d)$/i.test(f.name) ? 'That format belongs to another CAD program. Save it there as STEP, then import that' : 'This file is not a project, STEP, IGES, STL or DXF'); return; }
+  if (k === 'json') { if (want === 'bring') { try { await bringIn(JSON.parse(await f.text())); } catch (er) { toast(er.message); } } else await openFile(f); return; } if (k === 'dxf') await dxfFile(f); else if (k === 'stl') await stlFile(f); else await stepFile(f, k);
+}
+for (const [id, w] of [['fOpen', 'open'], ['fBring', 'bring'], ['fStl', 'stl'], ['fStep', 'step'], ['fDxf', 'dxf']]) $('#' + id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; takeFile(f, w); };
+if (V) { const h = V.host.parentElement; h.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); }); h.addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f) { e.preventDefault(); takeFile(f); } }); }
+async function openFile(f) { try { const prev = last; loadProject(await f.text()); undoS = [prev]; updUndo(); afterLoad(P.asm.items.length ? 'asm' : 'part'); toast('Opened ' + f.name); } catch (er) { toast(er.message); } }
+async function stlFile(f) {
   if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; }
-  try { const soup = readSTL(await f.arrayBuffer()); const nf = addFeature('stl'); nf.name = f.name.replace(/\.stl$/i, ''); blobs[nf.id] = soup; commit(); renderTree(); buildActive(); toast(`Imported ${(soup.length / 9).toLocaleString()} triangles`); } catch (er) { toast(er.message); }
-};
-$('#fDxf').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const soup = readSTL(await f.arrayBuffer()); const nf = addFeature('stl'); nf.name = f.name.replace(/\.stl$/i, ''); blobs[nf.id] = soup; commit(); renderTree(); buildActive(); toast(`Imported ${(soup.length / 9).toLocaleString()} triangles`); } catch (er) { toast(er.message); }}
+async function dxfFile(f) {
   if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; }
   try {
     const r = readDXF(await f.text()); if (!r.loops.length) { toast('No closed outlines found in this DXF'); return; }
     const ents = r.loops.map(l => ({ t: 'poly', pts: l.map(p => [+p[0].toFixed(4), +p[1].toFixed(4), 0]) }));
     addFeature('extrude', { p: { h: '5' }, sk: { shape: 'sketch', ents } });
     toast(`${r.loops.length} outline${r.loops.length > 1 ? 's' : ''} imported${r.open ? `; ${r.open} open chain${r.open > 1 ? 's were' : ' was'} skipped` : ''}. Edit the sketch to change it.`);
-  } catch (er) { toast('Could not read DXF: ' + er.message); }
-};
-$('#fStep').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const fmt = /\.(igs|iges)$/i.test(f.name) ? 'iges' : 'step'; setStatus('Reading ' + f.name + '…', 'busy'); toast('Reading ' + f.name + ' — large files take a while');
+  } catch (er) { toast('Could not read DXF: ' + er.message); }}
+async function stepFile(f, fmt) {
+  setStatus('Reading ' + f.name + '…', 'busy'); toast('Reading ' + f.name + ' — large files take a while');
   if (fmt === 'step') {
     try {
       const r = await K.call({ kind: 'importStep', buffer: await f.arrayBuffer() });
@@ -1467,8 +1492,7 @@ $('#fStep').onchange = async e => {
     if (d.parts.length > 1) { needFit = true; setMode('asm'); } else setActive(ids[0]);
   };
   w.onerror = er => { w.terminate(); toast('STEP reader failed: ' + (er.message || 'unknown error')); };
-  w.postMessage({ format: fmt, buffer: buf }, [buf]);
-};
+  w.postMessage({ format: fmt, buffer: buf }, [buf]);}
 function makeEditable() {
   const pt = part(); if (pt.kind !== 'mesh') return; const f = feat('stl', pt.name + ' body', 'add'); blobs[f.id] = blobs[pt.id];
   pt.kind = 'feature'; pt.doc = partDoc([], [f], 'mm'); commit(); sel = f.id; renderTree(); renderProps(); buildActive();
@@ -1498,7 +1522,7 @@ function select(id) { sel = id; renderTree(); renderProps(); tapbar(null); sched
 function editColour() {
   const pt = part(), was = pt.color, C = ['#8f98a3', '#b4bbc3', '#c5cad1', '#646a71', '#2c2f33', '#d9dde2', '#b88752', '#c4453a', '#3f7fd0', '#2f9e6b', '#7a5cc4', '#d9739a']; modal('Appearance: ' + pt.name, `<div class="sws">${C.map(c => `<button data-sw="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div><div class="f"><label for="apC">Any colour</label><input type="color" id="apC" value="${esc(was)}" style="padding:3px"></div><button class="btn" data-sw="mat">Use the material’s own colour</button>`, e => { const c = e.target.closest('[data-sw]')?.dataset.sw; if (!c) return; if (c === 'mat') { pt.colSet = false; pt.color = LOOKS[matOf(pt.material).g]?.[0] || '#8fb3d9'; } else { pt.color = c; pt.colSet = true; } $('#apC').value = pt.color; commit(); renderPartView(); renderCheck(); }); $('#apC').oninput = e => { pt.color = e.target.value; pt.colSet = true; renderPartView(); }; $('#apC').onchange = () => { commit(); renderCheck(); };
 }
-let simple; D = desk({ smartDim: () => smartDim(), MATES, itemName: it => itemName(it), subs: () => SB.all(), subOf: it => SB.asmOf(it.sub), openSub: id => openSub(id), newSub: () => newSub(), dofs, freeText: id => MU.freeText(id), editMate: i => MU.edit(P.asm.mates[i]), mateSup, mateDel, simple: () => simple(true), $, $$, esc, icon, V, menu, modal, toast, DEFS, get P() { return P; }, get mode() { return mode; }, get sel() { return sel; }, get asmSel() { return asmSel; }, get activeOut() { return activeOut; }, get rollback() { return rollback; }, get pickFor() { return pickFor; }, get showTool() { return showTool; }, get dimsOn() { return dimsOn; }, get editing() { return !!ses; },
+let simple; D = desk({ partCard: () => partCard(), smartDim: () => smartDim(), MATES, itemName: it => itemName(it), subs: () => SB.all(), subOf: it => SB.asmOf(it.sub), openSub: id => openSub(id), newSub: () => newSub(), dofs, freeText: id => MU.freeText(id), editMate: i => MU.edit(P.asm.mates[i]), mateSup, mateDel, simple: () => simple(true), $, $$, esc, icon, V, menu, modal, toast, DEFS, get P() { return P; }, get mode() { return mode; }, get sel() { return sel; }, get asmSel() { return asmSel; }, get activeOut() { return activeOut; }, get rollback() { return rollback; }, get pickFor() { return pickFor; }, get showTool() { return showTool; }, get dimsOn() { return dimsOn; }, get editing() { return !!ses; },
   doc, part, fOf, cfgs, cfgLabel, activeCfg, partErr, addFeature, newRevolve, editSketch, showTab, sizeTable, pickMaterial, commit, renderAsm, renderPartView, renderTree, setActive, setMode, saveProject, drawDims, runCmd, editColour, tapDo, select, moveF, dupFeature, delFeature, endPick, okEdit, probe, storeCfg, setCfg, renameCfg, dropCfg,
   lookAtSel: () => { const M = activeOut?.frame; if (tapAt?.n) V.look(tapAt.n, tapAt.at); else if (M) V.look([M[2], M[6], M[10]], [M[3], M[7], M[11]]); else { toast('Click a flat face or a feature first'); return; } drawDims(); },
   pageNew, explode: () => asmX.play(), rebuild: () => { cache = {}; geoCache = {}; projCache = null; K.restart(); mode === 'asm' ? renderAsm() : buildActive(); }, toggleDims: () => { dimsOn = !dimsOn; drawDims(); }, togglePreview: () => { showTool = !showTool; renderProps(); renderPartView(); }, edit: id => { if (sel !== id) select(id); showTab('edit'); }, suppress: id => { const f = fOf(id); if (!f) return; f.off = !f.off; commit(); renderTree(); renderProps(); buildActive(); }, roll: n => { rollback = n; if (n != null && doc().features.findIndex(f => f.id === sel) >= n) sel = null; renderTree(); renderProps(); buildActive(); }, selectItem: id => { asmSel = id; renderAsm(); } });

@@ -223,7 +223,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   }
   let hint = ''; // what the last point caught on
   function snapPt(px, py, exclude) {
-    let [x, y] = toW(px, py);
+    let [x, y] = toW(px, py); if (free) { hint = ''; const p = draft?.pts?.[0]; if (p && Math.hypot(...toS(p[0], p[1]).map((v, i) => v - [px, py][i])) < near(8)) return [p[0], p[1]]; return [revolve ? Math.max(0, sn(x)) : sn(x), sn(y)]; }
     let best = null, bd = near(10); // snap to existing vertices
     for (const p of refPts) { const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }
     ents.forEach((e, ei) => { if (e.pts) e.pts.forEach((p, i) => { if (exclude && exclude.e === ei && exclude.i === i) return; const [sx, sy] = toS(p[0], p[1]); const d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = [p[0], p[1]]; } }); });
@@ -236,7 +236,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     x = sn(x); y = sn(y);
     const last = draft?.t === 'line' ? draft.pts[draft.pts.length - 1] : null; // horizontal/vertical inference
     if (draft?.t === 'cl') { if (Math.abs((y - draft.a[1]) * V.s) < 7) y = draft.a[1]; if (Math.abs((x - draft.a[0]) * V.s) < 7) x = draft.a[0]; }
-    if (last) { if (Math.abs((y - last[1]) * V.s) < 7) y = last[1]; if (Math.abs((x - last[0]) * V.s) < 7) x = last[0]; }
+    if (last) { const near4 = snap && !finger ? 4 : 7; /* the grid has already taken out the shake of the hand: one step up is meant */ if (Math.abs((y - last[1]) * V.s) < near4) y = last[1]; if (Math.abs((x - last[0]) * V.s) < near4) x = last[0]; }
     if (revolve) x = Math.max(0, x);
     return [x, y];
   }
@@ -273,7 +273,8 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   // A mouse draws the same two ways. It pans with the middle or right button, or by dragging empty space with Select.
   const DRAW = new Set(['line', 'cline', 'arc', 'spline', 'rect', 'crect', 'circle', 'slot', 'polygon']);
   const ptrs = new Map(); let drag = null, pinch = null, fin = null;
-  const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  let free = false; // Ctrl held: the point goes where the pointer is, on the grid, and catches on nothing
+  const at = e => { free = (e.ctrlKey || e.metaKey) && DRAW.has(tool); const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const lay = on => modal.classList.toggle('drawing', on);
   const dropAll = () => { ptrs.clear(); pinch = null; drag = null; fin = null; loupe = null; hover = null; lay(false); };
   let multi = false;
@@ -488,7 +489,9 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
       if (k === 'len' && v > 0) L = v; if (k === 'swp') { if (Math.abs(v) >= 359) { toastS('An arc can turn up to 359°'); refresh(); return; } p[3] = Math.tan(v * Math.PI / 720); if (Math.abs(p[3]) < 1e-6) p.length = 3; refresh(); keepVisible(); return; } if (k === 'ang') A = v * Math.PI / 180;
       q[0] = +fmt(p[0] + L * Math.cos(A)); q[1] = +fmt(p[1] + L * Math.sin(A)); if (revolve) q[0] = Math.max(0, q[0]);
     } else if (en.t === 'circle') { if (k === 'cx') en.c[0] = v; if (k === 'cy') en.c[1] = v; if (k === 'd' && v > 0) en.d = v; }
-    solve(); refresh();
+    // a typed position is kept as typed; whatever is related to it moves along instead of meeting it half way
+    const held = sel.k === 'pt' && (k === 'x' || k === 'y') ? { ref: { k: 'pt', e: sel.e, i: sel.i }, x: en.pts[sel.i][0], y: en.pts[sel.i][1], w: 1e4 } : en.t === 'circle' && (k === 'cx' || k === 'cy') ? { ref: { k: 'ctr', e: sel.e }, x: en.c[0], y: en.c[1], w: 1e4 } : null;
+    solve(held); refresh();
   };
   side.onclick = e => {
     const rb = e.target.closest('[data-rel]'); if (rb) { makeRel(rb.dataset.rel); return; }

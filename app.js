@@ -23,6 +23,7 @@ import { mateui, MATES } from './mateui.js';
 import { subs, at as moved, along as turned3, poseM, after, inv } from './subs.js';
 import { tree, meets } from './collide.js';
 import { measure } from './measure.js';
+import { stress } from './stress.js';
 import { dxf, zip, stl, threeMF, readSTL, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
 
 {
@@ -113,7 +114,7 @@ const engine = lead => ({
   seq: 0, pending: new Map(),
   spawn() {
     this.w = window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' }))) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
+    this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
       e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data);
       if (e.data.out?.heap > 6e8 && !this.pending.size) this.restart(); };
     this.w.onerror = e => { e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); if (lead) setStatus(m, 'bad'); };
@@ -227,7 +228,7 @@ function renderPartView() {
   const st = out?.stats; sizeNow = () => { $('#stDims').textContent = st ? `${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid'; }; sizeNow();
   if (st && !hadSolid) needFit = true; hadSolid = !!st;
   if (needFit && (st || !pt.doc?.features?.length)) { needFit = refit = false; V.view('iso'); } else if (refit && st) { refit = false; V.view('fit'); }
-  updSection();
+  updSection(); if (ST?.on) ST.repaint();
 }
 // ---------------- working on the model: tap a face or edge, see and change its dimensions ----------------
 let tapSeq = 0, tapAt = null, tapPt = null;
@@ -354,7 +355,7 @@ function setMode(m) {
   mode = m; document.body.className = 'm-' + m + ' ' + sheet;
   for (const b of $('#modes').children) b.classList.toggle('on', b.dataset.m === m);
   $('#partSel').style.display = $('#bNewPart').style.display = m === 'part' ? '' : 'none';
-  tabs(); if (MS.on) MS.stop(); measReset(); closeDim(); want = null; needPlane = false; tapbar(null); ribbon(); if (m !== 'part') { V?.setPlanes(false); drawDims(); }
+  tabs(); if (MS.on) MS.stop(); if (ST.on) ST.stop(); measReset(); closeDim(); want = null; needPlane = false; tapbar(null); ribbon(); if (m !== 'part') { V?.setPlanes(false); drawDims(); }
   if (m === 'part') { needFit = true; renderTree(); renderProps(); renderVars(); buildActive(); }
   if (m === 'asm') { needFit = true; renderAsm(); if (P.asm.mates?.length) solveMates(); } else if (V) { V.moveMode = false; $('#tMove').classList.remove('on'); }
   if (m === 'dwg') { if (isAsmSrc(P.dwg.src) ? !SB.asmOf(null).items.length : !P.parts.some(p => p.id === String(P.dwg.src).split('|')[0])) drawOf(P.active); renderDwg(); }
@@ -787,7 +788,7 @@ function massOf(st, mat, infill) {
 function matFacts(n) {
   const m = matOf(n), r = []; if (m.d) r.push(['Density', `${m.d} g/cm³`]); if (m.E) r.push(['Stiffness (E)', `${m.E} GPa`]); if (m.nu) r.push(['Poisson’s ratio', m.nu]); if (m.a) r.push(['Expansion', `${m.a} × 10⁻⁶ /K`]); if (m.s?.[0]) r.push(['Yield', `${m.s[0]} MPa`]); if (m.s?.[1]) r.push(['Tensile', `${m.s[1]} MPa`]);
   const s = m.s && (m.s[2] || m.s[3] || m.s[4]) ? [m.s[2], m.s[3], m.s[4]].filter(Boolean).join('. ') : '';
-  return `${r.length ? `<dl class="stats">${r.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl>` : ''}${s ? `<p class="note">Strength is for: ${esc(s)}.</p>` : ''}${m.n || m.note ? `<p class="note">${esc(m.n || m.note)}</p>` : ''}${m.d ? '' : '<p class="note">No density is confirmed for this one, so mass is left out. Type the value from your certificate below.</p>'}`;
+  return `${r.length ? `<dl class="stats">${r.map(q => `<dt>${q[0]}</dt><dd>${esc(q[1])}</dd>`).join('')}</dl>` : ''}${s ? `<p class="note">Strength is for: ${esc(s)}.</p>` : ''}${m.n || m.note ? `<p class="note">${esc(m.n || m.note)}</p>` : ''}${m.usual ? `<p class="note">No density is confirmed for this grade, so the everyday figure for ${esc(m.g.toLowerCase())} is used. Type the value from your certificate below to replace it.</p>` : m.d ? '' : '<p class="note">No density is confirmed for this one, so mass is left out. Type the value from your certificate below.</p>'}`;
 }
 function pickMaterial(pt = part(), done) {
   let cur = pt.material, q = '';
@@ -863,7 +864,7 @@ $('#check').addEventListener('click', e => {
 
 // ---------------- ribbon: every everyday tool one tap away ----------------
 const RIB = {
-  part: [[['a:sk', 'sketchV', 'Sketch'], ['x:smart', 'dimV', 'Smart dimension'], ['a:sk', 'boss', 'Extruded boss'], ['a:sketchcut', 'cutx', 'Extruded cut'], ['a:revsk', 'revolve', 'Revolve'], ['f:sweep', 'sweep', 'Sweep'], ['f:loft', 'loft', 'Loft'], ['a:outline', 'outline', 'Use outline'], ['a:text', 'text', 'Text']], [['a:hole', 'hole', 'Hole'], ['f:thread', 'thread', 'Thread'], ['f:insert', 'insert', 'Insert hole']], [['e:fillet', 'fillet', 'Fillet'], ['e:chamfer', 'chamfer', 'Chamfer'], ['f:shell', 'shell', 'Shell'], ['f:draft', 'draft', 'Draft'], ['f:rib', 'rib', 'Rib'], ['e:moveface', 'moveface', 'Move face'], ['e:delface', 'delface', 'Delete face']], [['f:lpattern', 'lpattern', 'Linear pattern'], ['f:cpattern', 'cpattern', 'Circular pattern'], ['f:mirror', 'mirror', 'Mirror'], ['a:plane', 'plane', 'Plane']], [['f:box', 'box', 'Box'], ['f:cylinder', 'cylinder', 'Cylinder'], ['c:bAdd', 'scale', 'All tools']], [['c:tMeas', 'measureV', 'Measure']]],
+  part: [[['a:sk', 'sketchV', 'Sketch'], ['x:smart', 'dimV', 'Smart dimension'], ['a:sk', 'boss', 'Extruded boss'], ['a:sketchcut', 'cutx', 'Extruded cut'], ['a:revsk', 'revolve', 'Revolve'], ['f:sweep', 'sweep', 'Sweep'], ['f:loft', 'loft', 'Loft'], ['a:outline', 'outline', 'Use outline'], ['a:text', 'text', 'Text']], [['a:hole', 'hole', 'Hole'], ['f:thread', 'thread', 'Thread'], ['f:insert', 'insert', 'Insert hole']], [['e:fillet', 'fillet', 'Fillet'], ['e:chamfer', 'chamfer', 'Chamfer'], ['f:shell', 'shell', 'Shell'], ['f:draft', 'draft', 'Draft'], ['f:rib', 'rib', 'Rib'], ['e:moveface', 'moveface', 'Move face'], ['e:delface', 'delface', 'Delete face']], [['f:lpattern', 'lpattern', 'Linear pattern'], ['f:cpattern', 'cpattern', 'Circular pattern'], ['f:mirror', 'mirror', 'Mirror'], ['a:plane', 'plane', 'Plane']], [['f:box', 'box', 'Box'], ['f:cylinder', 'cylinder', 'Cylinder'], ['c:bAdd', 'scale', 'All tools']], [['c:tMeas', 'measureV', 'Measure'], ['x:stress', 'stressV', 'Stress check']]],
   asm: [[['c:bIns', 'insertC', 'Insert part'], ['m:new', 'mateV', 'Mate'], ['c:tMove', 'moveV', 'Move']], [['s:hide', 'eyeOff', 'Hide'], ['s:glass', 'glassV', 'Transparent'], ['s:iso', 'soloV', 'Isolate'], ['s:lin', 'lpattern', 'Pattern'], ['x:sub', 'subV', 'Subassembly']], [['c:iChk', 'clash', 'Interference'], ['c:tMeas', 'measureV', 'Measure']]],
   dwg: [[['c:dAuto', 'autoV', 'Dimension for me'], ['c:dAddDim', 'dimV', 'Smart dimension'], ['c:dAddNote', 'noteV', 'Note'], ['c:dAddDet', 'detailV', 'Detail view'], ['c:dAddG', 'frameV', 'Tolerance frame'], ['c:dAddD', 'datumV', 'Datum']], [['c:dPdf', 'pdfV', 'Save PDF']]], bom: []
 };
@@ -874,7 +875,7 @@ $('#ribbon').onclick = e => {
 function newRevolve(cut) { const pl = planeAt; tapbar(null); const f = addFeature('revolve', { sk: { shape: 'sketch', ents: [] } }, true); if (cut) { f.op = 'cut'; f.name = f.name.replace('Revolve', 'Cut-Revolve'); } if (pl) { setOnPlane(f, pl.plane); commit(); } buildActive().then(() => editSketch(f, true)); }
 function runCmd(key, l) {
   const [k, v] = key.split(':'); if (mode === 'asm' && ['iChk'].includes(v)) showTab('inst');
-  if (key === 'x:smart') { smartDim(); return; } if (k === 'c') { const t = $('#' + v); if (t) t.click(); else toast('Open the panel below first'); return; } if (k === 's') { const t = $(`[data-as="${v}"]`); if (t) t.click(); else toast('Tap a component first'); return; } if (key === 'x:sub') { newSub(); return; } if (k === 'm') { MU.start(v === 'new' ? null : v); return; }
+  if (key === 'x:smart') { smartDim(); return; } if (key === 'x:stress') { ST.start(); return; } if (k === 'c') { const t = $('#' + v); if (t) t.click(); else toast('Open the panel below first'); return; } if (k === 's') { const t = $(`[data-as="${v}"]`); if (t) t.click(); else toast('Tap a component first'); return; } if (key === 'x:sub') { newSub(); return; } if (k === 'm') { MU.start(v === 'new' ? null : v); return; }
   if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; } if (k === 'a') { askPlane(v, l); return; }
   if (k === 'e' && ['moveface', 'delface'].includes(v)) { if (tapAt?.q) { tapDo(v, { hit: tapAt }); return; } if (!doc().features.length) { toast('Make a solid first'); return; } addFeature(v); return; } if (k === 'e' && tapAt?.edge) { tapDo(v, { hit: tapAt }); return; } if (k === 'e' || ['shell', 'draft', 'rib', 'moveface', 'delface', 'lpattern', 'cpattern', 'mirror'].includes(v)) { if (!doc().features.length) { toast('Make a solid first'); return; } }
   if (v === 'revolve') { newRevolve(); return; } if (v === 'thread' && activeOut?.stats) { const t = tapAt?.round ? tapAt : null; const f = addFeature(v, null, !!t); if (t) { sitThread(f, t, t.q); tapbar(null); commit(); renderProps(); buildActive(); } else startPick('tf'); return; } addFeature(v);
@@ -899,6 +900,12 @@ $('#tEdge').onclick = () => { V.showEdges = !V.showEdges; $('#tEdge').classList.
 $('#tOver').onclick = () => { V.overhang = !V.overhang; $('#tOver').classList.toggle('on', V.overhang); mode === 'asm' ? renderAsm() : renderPartView(); };
 let measPts = [];
 $('#tMeas').onclick = () => { MS.on && !MS.smart ? MS.stop() : MS.start(false); measReset(); };
+// ---------- stress check ----------
+const ST = stress({ box: $('#feaCard'), get V() { return V; }, esc, toast, part, L: v => L(v), UL, len: mm => { const v = mm / UF(); return Math.abs(v) >= 0.01 ? L(mm) : String(+v.toPrecision(2)); }, matOf, commit: () => commit(), small: () => narrow() || matchMedia('(pointer:coarse)').matches, num: x => { try { return +evalExpr(String(x), scope()); } catch (e) { return NaN; } },
+  face: async (q, ref) => { const r = await K.call({ kind: 'mateRefs', doc: part().doc, meshes: meshesFor(part().doc), q, tol: 0.4, ...(ref ? { ref, show: true } : {}) }); return r.refs?.face; },
+  solve: async (q, told) => { K.told = told; try { return (await K.call({ kind: 'fea', doc: part().doc, meshes: meshesFor(part().doc), q })).r; } finally { K.told = null; } }, stop: () => { cache = {}; geoCache = {}; K.restart(); },
+  begin: () => { if (MS.on) MS.stop(); if (ses) okEdit(); sel = null; tapbar(null); closeDim(); renderTree(); renderPartView(); if (narrow()) { ST.sheet = sheet; setSheet('shut'); } $('#tStress')?.classList.add('on'); }, done: () => { renderPartView(); if (narrow() && ST.sheet) setSheet(ST.sheet); },
+  plain: () => renderPartView(), show: (pos, col, tri) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(tri, 1)); g.computeVertexNormals(); V.setItems([{ id: 'fea', geo: g, edges: new THREE.BufferGeometry(), color: 0xffffff, vcol: true }]); } });
 function smartDim() { if (mode === 'dwg') { $('#dAddDim')?.click(); return; } MS.on && MS.smart ? MS.stop() : MS.start(true); measReset(); }
 function measReset() { measPts = []; V?.clearMeasure(); $('#measBox').classList.remove('show'); }
 // double-click: straight to the settings of the feature under the pointer, with its sizes on the model. In an assembly it opens that part there
@@ -913,6 +920,7 @@ if (V) V.onPick = (hit, ev) => {
   if (mode === 'asm' && hit?.object && asmX.tapped(SB.topId(hit.object.userData.id))) return;
   if (ev) { const b = V.host.getBoundingClientRect(), t = performance.now(), l = lastTap; tapPt = [ev.clientX - b.left, ev.clientY - b.top]; lastTap = { t, p: tapPt, hit: hit && !hit.plane ? hit : null }; if (l && t - l.t < 420 && Math.hypot(l.p[0] - tapPt[0], l.p[1] - tapPt[1]) < (ev.pointerType === 'touch' ? 26 : 8) && hit && !hit.plane && !MS.on && !want && !pickFor && !MU.on) { lastTap = null; if (openHit(hit)) return; } }
   closeDim();
+  if (ST.on) { ST.tapped(hit); return; }
   if (MS.on) { if (hit && !hit.plane) edgeOf(hit, ev).then(measureTap); return; }
   if (mode === 'part') {
     if (want && hit?.plane) { if (want === 'outline' || want === 'dxf') { toast('Tap a flat face of the solid'); return; } tapDo(endWant(), { plane: hit.plane, name: hit.name }); return; }
@@ -1689,7 +1697,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Delete' && !inField && mode === 'asm' && asmSel) { const it = P.asm.items.find(i => i.id === asmSel), n = it && itemName(it); $('#iDel')?.click(); if (n) toast(`Removed ${n}. Undo brings it back`); return; }
   if (e.key === 'Enter' && ses && !e.ctrlKey && e.target.closest?.('#props [data-ik], #props .ig')) { e.preventDefault(); okEdit(); return; }
   if (MU.on && !e.target.matches?.('input,select')) { if (e.key === 'Escape') { MU.stop(); return; } if (e.key === 'Enter') { if (MU.ok()) e.preventDefault(); return; } }
-  if (e.key === 'Escape') { if ($('#menu') || $('.dimed') || $('#ctx')) { closeMenu(); closeDim(); D?.closeCtx(); return; } if (want) { endWant(); tapbar(null); return; } if (MS.on && !modalEl?.classList.contains('show')) { MS.stop(); return; } if (V?.moveMode && mode === 'asm') { $('#tMove').click(); return; } if (modalEl?.classList.contains('show')) { modalEl.classList.remove('show'); return; } if (!pickFor && !MU.on && ses && document.body.classList.contains('propopen') && mode === 'part' && !D?.S.two) { cancelEdit(); return; } tapbar(null); if (pickFor) { endPick(); return; } modalEl?.classList.remove('show');  }
+  if (e.key === 'Escape') { if ($('#menu') || $('.dimed') || $('#ctx')) { closeMenu(); closeDim(); D?.closeCtx(); return; } if (want) { endWant(); tapbar(null); return; } if (MS.on && !modalEl?.classList.contains('show')) { MS.stop(); return; } if (ST.on && !modalEl?.classList.contains('show')) { ST.stop(); return; } if (V?.moveMode && mode === 'asm') { $('#tMove').click(); return; } if (modalEl?.classList.contains('show')) { modalEl.classList.remove('show'); return; } if (!pickFor && !MU.on && ses && document.body.classList.contains('propopen') && mode === 'part' && !D?.S.two) { cancelEdit(); return; } tapbar(null); if (pickFor) { endPick(); return; } modalEl?.classList.remove('show');  }
 });
 function renderAll() { $('#docName').value = P.name; $('#stUnit').textContent = UL(); renderPartSel(); setMode(mode); }
 
@@ -1700,7 +1708,7 @@ function select(id) { sel = id; renderTree(); renderProps(); tapbar(null); sched
 function editColour() {
   const pt = part(), was = pt.color, C = ['#8f98a3', '#b4bbc3', '#c5cad1', '#646a71', '#2c2f33', '#d9dde2', '#b88752', '#c4453a', '#3f7fd0', '#2f9e6b', '#7a5cc4', '#d9739a']; modal('Appearance: ' + pt.name, `<div class="sws">${C.map(c => `<button data-sw="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div><div class="f"><label for="apC">Any colour</label><input type="color" id="apC" value="${esc(was)}" style="padding:3px"></div><button class="btn" data-sw="mat">Use the material’s own colour</button>`, e => { const c = e.target.closest('[data-sw]')?.dataset.sw; if (!c) return; if (c === 'mat') { pt.colSet = false; pt.color = LOOKS[matOf(pt.material).g]?.[0] || '#8fb3d9'; } else { pt.color = c; pt.colSet = true; } $('#apC').value = pt.color; commit(); renderPartView(); renderCheck(); }); $('#apC').oninput = e => { pt.color = e.target.value; pt.colSet = true; renderPartView(); }; $('#apC').onchange = () => { commit(); renderCheck(); };
 }
-let simple; D = desk({ partCard: () => partCard(), oppHand: () => oppHand(part()), delPart: () => delPart(part()), smartDim: () => smartDim(), MATES, itemName: it => itemName(it), subs: () => SB.all(), subOf: it => SB.asmOf(it.sub), openSub: id => openSub(id), newSub: () => newSub(), dofs, freeText: id => MU.freeText(id), editMate: i => MU.edit(P.asm.mates[i]), mateSup, mateDel, simple: () => simple(true), $, $$, esc, icon, V, menu, modal, toast, DEFS, get P() { return P; }, get mode() { return mode; }, get sel() { return sel; }, get asmSel() { return asmSel; }, get activeOut() { return activeOut; }, get rollback() { return rollback; }, get pickFor() { return pickFor; }, get showTool() { return showTool; }, get dimsOn() { return dimsOn; }, get editing() { return !!ses; },
+let simple; D = desk({ partCard: () => partCard(), oppHand: () => oppHand(part()), delPart: () => delPart(part()), smartDim: () => smartDim(), MATES, itemName: it => itemName(it), subs: () => SB.all(), subOf: it => SB.asmOf(it.sub), openSub: id => openSub(id), newSub: () => newSub(), dofs, freeText: id => MU.freeText(id), editMate: i => MU.edit(P.asm.mates[i]), mateSup, mateDel, simple: () => simple(true), stress: () => ST.start(), $, $$, esc, icon, V, menu, modal, toast, DEFS, get P() { return P; }, get mode() { return mode; }, get sel() { return sel; }, get asmSel() { return asmSel; }, get activeOut() { return activeOut; }, get rollback() { return rollback; }, get pickFor() { return pickFor; }, get showTool() { return showTool; }, get dimsOn() { return dimsOn; }, get editing() { return !!ses; },
   doc, part, fOf, cfgs, cfgLabel, activeCfg, partErr, addFeature, newRevolve, stdParts, editSketch, showTab, sizeTable, pickMaterial, commit, renderAsm, renderPartView, renderTree, setActive, setMode, saveProject, drawDims, runCmd, editColour, tapDo, select, moveF, dupFeature, delFeature, endPick, okEdit, probe, storeCfg, setCfg, renameCfg, dropCfg,
   lookAtSel: () => { const M = activeOut?.frame; if (tapAt?.n) V.look(tapAt.n, tapAt.at); else if (M) V.look([M[2], M[6], M[10]], [M[3], M[7], M[11]]); else { toast('Click a flat face or a feature first'); return; } drawDims(); },
   pageNew, explode: () => asmX.play(), rebuild: () => { cache = {}; geoCache = {}; projCache = null; K.restart(); mode === 'asm' ? renderAsm() : buildActive(); }, toggleDims: () => { dimsOn = !dimsOn; drawDims(); }, togglePreview: () => { showTool = !showTool; renderProps(); renderPartView(); }, edit: id => { if (sel !== id) select(id); showTab('edit'); }, suppress: id => { const f = fOf(id); if (!f) return; f.off = !f.off; commit(); renderTree(); renderProps(); buildActive(); }, roll: n => { rollback = n; if (n != null && doc().features.findIndex(f => f.id === sel) >= n) sel = null; renderTree(); renderProps(); buildActive(); }, selectItem: id => { asmSel = id; renderAsm(); } });
@@ -1721,6 +1729,6 @@ try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else 
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
 $('#docName').value = P.name; $('#stUnit').textContent = UL(); setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); offerDraft();
-window.__ps = { HN, MU, stdParts, insertStd, moveBy, turnBy, MS, bringIn, FX, smartDim, SB, openSub, newSub, swapPart, leaves, bomRows, asmX, driveGear, renderAsm, updSection,  get D() { return D; }, get ses() { return ses; }, get sel() { return sel; }, get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
+window.__ps = { ST, HN, MU, stdParts, insertStd, moveBy, turnBy, MS, bringIn, FX, smartDim, SB, openSub, newSub, swapPart, leaves, bomRows, asmX, driveGear, renderAsm, updSection,  get D() { return D; }, get ses() { return ses; }, get sel() { return sel; }, get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
   MU, runTo, motion, usable, mate: async (t, ...L) => { MU.start(t); for (const [id, p] of L) { const it = SB.leaf(id), v = new THREE.Vector3(...p).applyMatrix4(mat4(it)); await MU.tapped({ object: { userData: { id } }, point: v, face: { normal: new THREE.Vector3(0, 0, 1) }, faceIndex: 0 }); } const m = MU.st?.m, err = MU.st?.err; if (m && !err) MU.ok(); MU.stop(); return err || (m ? '' : 'nothing made'); } };
 }

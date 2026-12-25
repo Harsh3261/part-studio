@@ -190,7 +190,8 @@ export class Viewer {
       let geo = it.geo;
       const see = it.glass || this.xray; const mat = this.material(it.color, { ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
       if (see) { mat.transparent = true; mat.opacity = 0.22; mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
-      const line = !see && !this.overhang && ['hidden', 'dashed', 'wire'].includes(this.style); if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
+      if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
+      const line = !it.vcol && !see && !this.overhang && ['hidden', 'dashed', 'wire'].includes(this.style); if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
       const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: this.style !== 'wire', depthWrite: this.style !== 'wire' }) : mat); mesh.castShadow = !see && !line; mesh.receiveShadow = !see && !line; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
       g.add(mesh); this.pickables.push(mesh);
       if (this.clipOn && !see) this.cap(it, g, bbAll);

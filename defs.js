@@ -151,6 +151,7 @@ export const ICONS = {
   rightV: 'M20 7.5L12 12v9l8-4.5z|M20 7.5L12 3 4 7.5v9l8 4.5 M12 12L4 7.5',
   fitV: 'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M8.5 8.5h7v7h-7z',
   sectionV: 'M4 8l8-4.5L20 8v8l-8 4.5L4 16z M12 3.5v17 M12 8l5-2.8 M12 12.5l8-4.5 M12 17l8-4.5',
+  stressV: 'M3 20h18 M5 20V9 M5 9c6 0 11 2 14 6 M19 4v7 M16.5 8.5L19 11l2.5-2.5',
   measureV: 'M3 15.5L15.5 3 21 8.5 8.5 21z M7 11.5l2 2 M10 8.5l3 3 M13 5.5l2 2',
   overV: 'M4 5h16v4H13v11H9V9H4z M16 12v5 M14.5 15.5L16 17l1.5-1.5',
   edgesV: 'M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8',

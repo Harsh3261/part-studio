@@ -7,7 +7,7 @@ import { CONS } from './solver.js';
 const COL = [0xff7a1a, 0x22a06b, 0x7a5cf0, 0xd6488f], CSS = ['#c74f00', '#1f7a46', '#5a3fd0', '#a8286a'];
 export function measure(A) {
   const { $, esc, icon, V, K } = A, card = $('#measCard'), lay = $('#measLay'), svg = $('#measSvg'); let on = false, smart = false, sum = false, picks = [], res = null, main = null, seq = 0, find = null, kept = [], keptSeq = 0;
-  const f3 = v => +(+v).toFixed(3), show = (v, t) => v == null ? '' : t === 'l' ? `${A.L(v, 3)} ${A.UL()}` : t === 'a' ? `${f3(v)}°` : A.inch() ? `${+(v / 645.16).toFixed(4)} in²` : `${+v.toFixed(2)} mm²`, other = (v, t) => t !== 'l' ? '' : A.inch() ? `${+v.toFixed(3)} mm` : `${+(v / 25.4).toFixed(4)} in`;
+  const f3 = v => +(+v).toFixed(3), show = (v, t) => v == null ? '' : t === 'l' ? `${A.L(v)} ${A.UL()}` : t === 'a' ? `${A.na(v)}°` : A.inch() ? `${+(v / 645.16).toFixed(4)} in²` : `${+v.toFixed(2)} mm²`, other = (v, t) => t !== 'l' ? '' : A.inch() ? `${+v.toFixed(3)} mm` : `${+(v / 25.4).toFixed(4)} in`;
   const lim = px => matchMedia('(pointer:coarse)').matches ? { point: 9 * px, edge: 7 * px } : { point: 7 * px, edge: 5 * px };
   // what each pick is for the engine now: the part as it stands, and where it stands
   const live = (k, docs) => { const b = A.where(k.id); return b && { doc: docs || b.doc, meshes: b.meshes, T: b.T, ...(k.ref ? { ref: k.ref, as: k.as } : { q: k.q, tol: k.tol, lim: k.lim, as: k.as }) }; };
@@ -67,5 +67,5 @@ export function measure(A) {
   card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-msv]')) { e.preventDefault(); go(); } });
   card.addEventListener('change', e => { const t = e.target; if (t.dataset.msa != null) { const k = picks[+t.dataset.msa]; k.as = t.value; delete k.ref; main = null; run(); } if ('msum' in t.dataset) { sum = t.checked; } });
   function start(s) { smart = !!s; on = true; picks = []; res = null; main = null; find = null; draw(); A.changed(); } function stop() { on = false; smart = false; seq++; picks = []; res = null; find = null; draw(); A.changed(); }
-  return { start, stop, tap, place, refresh, get on() { return on; }, get smart() { return smart; }, get res() { return res; }, get find() { return find; }, get kept() { return kept; }, look, choose, reset() { if (on) stop(); kept = []; lines(); } };
+  return { start, stop, tap, place, refresh, get on() { return on; }, get smart() { return smart; }, get res() { return res; }, get find() { return find; }, get kept() { return kept; }, look, choose, redraw() { if (on) draw(); else lines(); }, reset() { if (on) stop(); kept = []; lines(); } };
 }

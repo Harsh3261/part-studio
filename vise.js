@@ -1,4 +1,5 @@
 // Small bench vise sized for a 180 × 180 mm printer. An original design made of shared sizes. Not strength-tested: light duty only.
+import { readable } from './reducer.js';
 import { feat, newPart, partDoc, uid } from './defs.js';
 
 export function viseProject({ open = 50, gap = 0.25, tight = 0.1 } = {}) {
@@ -44,7 +45,7 @@ export function viseProject({ open = 50, gap = 0.25, tight = 0.1 } = {}) {
   const tn = part('Test nut', 'BV-T1', '#a4abb5', 'PETG', [cyl('Ring', 'add', { d: '30', h: '8' }), feat('thread', 'Thread', 'cut', { size: 'custom', form: 'trap', d: 'sd', pitch: 'sp', len: '20', z: '-5', clr: 'gap' })], 'Print this and the test screw first. If they bind, raise gap by 0.05.');
   const ts = part('Test screw', 'BV-T2', '#5d6672', 'PETG', [feat('thread', 'Thread', 'add', { size: 'custom', form: 'trap', d: 'sd', pitch: 'sp', len: '20' }), box('Flat for printing', 'cut', { w: '60', d: '10', h: '60', y: '-12', z: '-5' })], 'Print lying on its flat, like the real screw.');
   screw.down = ts.down = 'front';
-  const parts = [base, jaw, screw, nut, knob, pin, pad, tn, ts], items = [], mates = [];
+  const parts = [base, jaw, screw, nut, knob, pin, pad, tn, ts], items = [], mates = []; readable(shared, parts, { W: 'width', sd: 'screw_dia', sp: 'screw_pitch', bx: 'base_length', px: 'pad_x' });
   const put = (p, x, y, z, rx = 0, ry = 0, rz = 0, o = {}) => { const it = { id: uid(), part: p.id, x, y, z, rx, ry, rz, ...o }; items.push(it); return it; };
   const x0 = 28, b = put(base, 0, 0, 0, 0, 0, 0, { fixed: true }), j = put(jaw, x0, 0, 0, 90, 0, 90), n = put(nut, px + 0.5, 0, 34, 90, 0, 90), s = put(screw, x0 + 12.5, 0, 34, 90, 0, 90), k = put(knob, x0 + 12.5 + 68 + open, 0, 34, 90, 0, 90),
     pn = put(pin, px + 8.25, -29, 53.3, -90), p1 = put(pad, 25, 0, 36, 90, 0, -90), p2 = put(pad, 25, 0, 36, 90, 0, 90);

@@ -1,5 +1,6 @@
 // Tie-rod hydraulic cylinder built from shared sizes. The proportions are examples for modelling practice, not a design:
 // nothing here is a strength, pressure, seal or tolerance calculation.
+import { readable } from './reducer.js';
 import { feat, newPart, partDoc, uid } from './defs.js';
 
 export function cylinderProject({ bore = 40, rod = 22, stroke = 100, wall = 5 } = {}) {
@@ -36,7 +37,7 @@ export function cylinderProject({ bore = 40, rod = 22, stroke = 100, wall = 5 } 
   const topZ = 'tubeL-2*lip+capT', tieL = '(tubeL-2*lip+2*capT+9.3+9.3)';
   const tierod = part('Tie rod M8', 'HC-108', '#5d6672', [feat('cylinder', 'Shank', 'add', { d: '6.6', h: tieL }), feat('thread', 'Bottom thread', 'add', { size: 'M8', len: '16.25' }), feat('thread', 'Top thread', 'add', { size: 'M8', len: '14.3', z: tieL + '-14.3' })]);
   const nut = part('Hex nut M8', 'HC-109', '#a4abb5', [feat('extrude', 'Hexagon', 'add', { h: '6.8' }, { shape: 'polygon', n: '6', d: '13', across: 'flats' }), feat('thread', 'Thread', 'cut', { size: 'M8', len: '6.8' })]);
-  const parts = [base, tube, head, piston, rodP, bolt, eye, tierod, nut], items = [], mates = []; const put = (p, x, y, z, rx = 0) => { const it = { id: uid(), part: p.id, x, y, z, rx, ry: 0, rz: 0 }; items.push(it); return it; };
+  const parts = [base, tube, head, piston, rodP, bolt, eye, tierod, nut], items = [], mates = []; readable(shared, parts, { tubeOD: 'tube_outside', pisL: 'piston_length', tubeL: 'tube_length', capA: 'cap_size', capT: 'cap_thick', tieX: 'tie_rod', spig: 'spigot', rodL: 'rod_length' }); const put = (p, x, y, z, rx = 0) => { const it = { id: uid(), part: p.id, x, y, z, rx, ry: 0, rz: 0 }; items.push(it); return it; };
   const top = tubeL - 2 * lip, h1 = put(base, 0, 0, 0), t1 = put(tube, 0, 0, -lip), h2 = put(head, 0, 0, top), p1 = put(piston, 0, 0, -lip), r1 = put(rodP, 0, 0, -lip), b1 = put(bolt, 0, 0, -lip + 1.5), e1 = put(eye, 0, 0, -lip + pisL + rodL);
   const mate = (type, a, pa, b, pb, x = {}) => mates.push({ id: uid(), type, mov: { item: a.id, p: pa, n: [0, 0, 1], pick: pa }, fix: { item: b.id, p: pb, n: [0, 0, 1], pick: pb }, off: 0, flip: false, ...x });
   mate('axis', t1, [0, tubeOD / 2, tubeL / 2], h1, [0, tubeOD / 2 + 0.1, -2]); mate('face', t1, [0, tubeOD / 2 - wall / 2, 0], h1, [0, bore / 4, -lip]);

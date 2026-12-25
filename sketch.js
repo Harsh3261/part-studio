@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 const fmt = v => (Math.round(v * 1000) / 1000).toString();
 
-export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, onDraft, ev, refs, loops: faceLoops }) {
+export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA = fmt, onDone, onCancel, onDraft, ev, refs, loops: faceLoops }) {
   faceLoops = faceLoops || [];
   refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, loupeC = null;
   const flat = (pts, open) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; if (open && i === pts.length - 1) return [[p[0], p[1]]]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
@@ -105,13 +105,13 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
         if (sides(e)) e.pts.slice(0, sides(e)).forEach((p, i) => {
           const q = e.pts[(i + 1) % e.pts.length]; const [x1, y1] = toS(p[0], p[1]), [x2, y2] = toS(q[0], q[1]);
           if (isSel && sel.k === 'seg' && sel.i === i) { ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 3; ctx.beginPath(); segPts(e, i).forEach((r, j) => { const [x, y] = toS(r[0], r[1]); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); }
-          if (isSel || ents.length === 1) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 0 && Math.hypot(x2 - x1, y2 - y1) > 46) { ctx.fillStyle = css('--ink'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.textAlign = 'center'; const nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny); const ar = Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]) : null, mm = ar ? toS(ar.m[0], ar.m[1]) : [(x1 + x2) / 2, (y1 + y2) / 2]; ctx.fillText(ar ? 'R' + fmt(ar.r) : fmt(L), mm[0] + nx / nl * 12, mm[1] + ny / nl * 12 + 4); ctx.textAlign = 'start'; } }
+          if (isSel || ents.length === 1) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 0 && Math.hypot(x2 - x1, y2 - y1) > 46) { ctx.fillStyle = css('--ink'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.textAlign = 'center'; const nx = -(y2 - y1), ny = x2 - x1, nl = Math.hypot(nx, ny); const ar = Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]) : null, mm = ar ? toS(ar.m[0], ar.m[1]) : [(x1 + x2) / 2, (y1 + y2) / 2]; ctx.fillText(ar ? 'R' + show(ar.r) : show(L), mm[0] + nx / nl * 12, mm[1] + ny / nl * 12 + 4); ctx.textAlign = 'start'; } }
         });
-        e.pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); const s = isSel && sel.k === 'pt' && sel.i === i; ctx.fillStyle = s ? '#ff7a1a' : css('--panel'); ctx.strokeStyle = s ? '#ff7a1a' : css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, s ? 6 : 4.5, 0, 7); ctx.fill(); ctx.stroke(); if (p[2] > 0) { ctx.fillStyle = css('--mute'); ctx.font = '11px "IBM Plex Mono",monospace'; ctx.fillText('R' + fmt(p[2]), x + 7, y - 7); } });
+        e.pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); const s = isSel && sel.k === 'pt' && sel.i === i; ctx.fillStyle = s ? '#ff7a1a' : css('--panel'); ctx.strokeStyle = s ? '#ff7a1a' : css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, s ? 6 : 4.5, 0, 7); ctx.fill(); ctx.stroke(); if (p[2] > 0) { ctx.fillStyle = css('--mute'); ctx.font = '11px "IBM Plex Mono",monospace'; ctx.fillText('R' + show(p[2]), x + 7, y - 7); } });
       } else if (e.t === 'circle') {
         const [x, y] = toS(e.c[0], e.c[1]); ctx.strokeStyle = isSel ? '#ff7a1a' : ink; ctx.lineWidth = isSel ? 3 : 1.5;
         if (!e.con || isSel) { ctx.beginPath(); ctx.arc(x, y, e.d / 2 * V.s, 0, 7); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
-        ctx.fillStyle = css('--ink'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText('Ø' + fmt(e.d), x + e.d / 2 * V.s * 0.72 + 4, y - e.d / 2 * V.s * 0.72 - 4);
+        ctx.fillStyle = css('--ink'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText('Ø' + show(e.d), x + e.d / 2 * V.s * 0.72 + 4, y - e.d / 2 * V.s * 0.72 - 4);
       }
     });
     // relations and dimensions
@@ -121,7 +121,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
     const placed = {}; hits = [];
     cons.forEach((c, ci) => { curC = ci;
       if (!valid(c.a, ents) || (c.b && !valid(c.b, ents)) || (c.m && !valid(c.m, ents)) || c.auto) return;
-      const D = CONS[c.t]; const val = D.dim ? (/^-?[\d.]+$/.test(String(c.v)) ? fmt(+c.v) : `${c.v}=${fmt(evx(c.v))}`) : '';
+      const D = CONS[c.t]; const sh = c.t === 'ang' || c.t === 'ang2' ? showA : show, val = D.dim ? (/^-?[\d.]+$/.test(String(c.v)) ? sh(+c.v) : `Σ ${sh(evx(c.v))}`) : '';
       if (c.t === 'len') { const [x, y] = segMid(c.a, -16); tag(x, y, val, true); return; }
       if (c.t === 'ang') { const [x, y] = segMid(c.a, -16); tag(x, y, val + '°', true); return; }
       if (c.t === 'dia') { const e = ents[c.a.e]; const [x, y] = toS(e.c[0] + e.d / 2 * 0.71, e.c[1] + e.d / 2 * 0.71); tag(x + 14, y - 10, 'Ø' + val, true); return; }
@@ -156,14 +156,14 @@ export function openSketch({ sk, revolve, title, unit = 'mm', onDone, onCancel, 
       if (draft.t === 'circle' && hover) { const [x, y] = toS(draft.c[0], draft.c[1]); ctx.beginPath(); ctx.arc(x, y, Math.hypot(hover[0] - draft.c[0], hover[1] - draft.c[1]) * V.s, 0, 7); ctx.stroke(); }
       for (const p of [...(draft.pts || []), ...(draft.mid ? [draft.mid] : [])]) { const [x, y] = toS(p[0], p[1]); ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); }
     }
-    if (draft && hover && (fin || !finger)) { const u = v => fmt(Math.abs(v)), a = draft.a || draft.c || draft.p?.[0] || draft.pts?.[draft.pts.length - 1]; if (a) { const dx = hover[0] - a[0], dy = hover[1] - a[1], t = draft.t === 'rect' ? `${u(dx)} × ${u(dy)}` : draft.kind === 'crect' ? `${u(2 * dx)} × ${u(2 * dy)}` : draft.t === 'circle' ? 'Ø' + u(2 * Math.hypot(dx, dy)) : u(Math.hypot(dx, dy)); live = t; } } else live = null;
+    if (draft && hover && (fin || !finger)) { const u = v => show(Math.abs(v)), a = draft.a || draft.c || draft.p?.[0] || draft.pts?.[draft.pts.length - 1]; if (a) { const dx = hover[0] - a[0], dy = hover[1] - a[1], t = draft.t === 'rect' ? `${u(dx)} × ${u(dy)}` : draft.kind === 'crect' ? `${u(2 * dx)} × ${u(2 * dy)}` : draft.t === 'circle' ? 'Ø' + u(2 * Math.hypot(dx, dy)) : u(Math.hypot(dx, dy)); live = t; } } else live = null;
     if (live && finger) { ctx.font = '600 17px "IBM Plex Mono",monospace'; const w = ctx.measureText(live).width + 24; ctx.fillStyle = css('--acc'); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(W / 2 - w / 2, 10, w, 34, 8) : ctx.rect(W / 2 - w / 2, 10, w, 34); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(live, W / 2, 33); ctx.textAlign = 'left'; }
     if (hover && finger && (fin || draft)) { const [x, y] = toS(hover[0], hover[1]); ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x + 14, y); ctx.moveTo(x, y - 14); ctx.lineTo(x, y + 14); ctx.stroke(); }
     if (loupe && finger) { // what is under the finger, magnified beside it
       const R = 52, k = 2, d = devicePixelRatio || 1, [lx, ly] = loupe, cx = Math.max(R + 6, Math.min(W - R - 6, lx)), cy = ly - 105 > R ? ly - 105 : ly + 105; loupeC = loupeC || document.createElement('canvas'); loupeC.width = loupeC.height = 2 * R * d; const g = loupeC.getContext('2d'); g.fillStyle = css('--panel'); g.fillRect(0, 0, 2 * R * d, 2 * R * d); g.drawImage(cv, (lx - R / k) * d, (ly - R / k) * d, 2 * R / k * d, 2 * R / k * d, 0, 0, 2 * R * d, 2 * R * d);
       ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip(); ctx.drawImage(loupeC, cx - R, cy - R, 2 * R, 2 * R); ctx.restore(); ctx.strokeStyle = css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
     }
-    if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${fmt(hover[0])}, ${fmt(hover[1])}${hint ? '  ' + hint : ''}`, x + 10, y + 18); if (live) { ctx.font = '600 13px "IBM Plex Mono",monospace'; ctx.fillStyle = css('--acc'); ctx.fillText(live, x + 10, y + 34); } }
+    if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${show(hover[0])}, ${show(hover[1])}${hint ? '  ' + hint : ''}`, x + 10, y + 18); if (live) { ctx.font = '600 13px "IBM Plex Mono",monospace'; ctx.fillStyle = css('--acc'); ctx.fillText(live, x + 10, y + 34); } }
   }
 
   // ----- hit testing -----

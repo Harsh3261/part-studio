@@ -2,6 +2,14 @@
 // Made-up proportions for modelling practice. No strength, life, lubrication or tolerance calculation stands behind them.
 import { feat, newPart, partDoc, uid } from './defs.js';
 
+// short names while building, readable ones in the finished project
+const NAMES = { m: 'module', z1: 'teeth_in', z2: 'teeth_out', gw: 'face_width', a: 'centre_dist', ri: 'gear_r_in', ro: 'gear_r_out', hc: 'shaft_height', xm: 'middle', cl: 'cavity_length', ht: 'case_height', wi: 'cavity_half', wo: 'boss_half', b1: 'bearing_in', b2: 'bearing_out', play: 'backlash' }, OWN = {
+  Housing: { k1: 'screw_in', k2: 'screw_out' }, 'Pinion shaft': { f: 'shaft_end' }, 'Output shaft': { f: 'shaft_end' }, 'Ball bearing': { d: 'bore', D: 'outside', B: 'width', db: 'ball' }, 'End cap': { D: 'bearing', pc: 'screw_circle', sp: 'spigot', sh: 'shaft' }, 'Parallel key': { b: 'key_width', h: 'key_height', l: 'key_length' }, 'Socket head screw': { dr: 'shank', dh: 'head_dia', hh: 'head_height', s: 'socket', L: 'length' } };
+export function readable(shared, parts, NM = NAMES) {
+  const put = (s, M) => typeof s === 'string' ? s.replace(/[A-Za-z_]\w*/g, w => Object.hasOwn(M, w) ? M[w] : w) : s, words = new Set(['shape', 'rule', 'end', 'kind', 'fam', 'tsize', 'std', 'plane', 'axis', 'ref', 'across', 'text', 'pstd', 'port', 'fitc', 'picks', 'on']), walk = (o, M) => { for (const k in o) if (!words.has(k)) o[k] = put(o[k], M); };
+  shared.forEach(v => { v.expr = put(v.expr, NM); v.name = NM[v.name] || v.name; });
+  for (const p of parts) { const M = { ...NM, ...(NM === NAMES ? OWN[p.name] : {}) }, d = p.doc; d.vars.forEach(v => { v.expr = put(v.expr, M); v.name = M[v.name] || v.name; }); for (const c of d.configs || []) c.vars = Object.fromEntries(Object.entries(c.vars).map(([k, x]) => [M[k] || k, put(x, M)])); for (const f of d.features) { walk(f.p, M); if (f.sk) { walk(f.sk, M); (f.sk.cons || []).forEach(c => { c.v = put(c.v, M); }); } } }
+}
 export function reducerProject({ m = 2, z1 = 20, z2 = 50, gw = 20 } = {}) {
   // sizes shared by all parts
   const shared = [['m', m], ['z1', z1], ['z2', z2], ['gw', gw], ['play', 0.1], ['a', 'm*(z1+z2)/2'], ['ri', 'm*z1/2+m'], ['ro', 'm*z2/2+m'], ['hc', 'ro+18'], ['xm', '(a+ro-ri)/2'], ['cl', 'a+ro+ri+16'], ['ht', 'hc+ro+8'], ['wi', 'gw/2+8'], ['wo', 'gw/2+30'], ['b1', 47], ['b2', 52]].map(([name, e]) => ({ name, expr: String(e) }));
@@ -50,7 +58,7 @@ export function reducerProject({ m = 2, z1 = 20, z2 = 50, gw = 20 } = {}) {
   const dowel = part('Dowel pin 6 × 16', 'GR-111', '#c9cfd6', 'AISI 4140', [], [cyl('Pin', 'add', { d: '6', h: '16' }), feat('chamfer', 'Ends', '', { r: '0.6', rule: 'all', curved: true })]);
   const drain = part('Drain plug NPT 1/4', 'GR-112', '#5d6672', 'C36000 brass', [], [cyl('Tapered body', 'add', { d: '10.55', d2: '11.3', h: '12', z: '-12' }), feat('extrude', 'Hexagon socket', 'cut', { h: '7', z: '-6' }, { shape: 'polygon', n: '6', d: '6', across: 'flats' })], 'Drawn at the root of the thread');
   const breather = part('Breather', 'GR-113', '#c4453a', 'C36000 brass', [], [cyl('Stem', 'add', { d: '12.6', h: '11', z: '-11' }), feat('extrude', 'Hexagon', 'add', { h: '7' }, { shape: 'polygon', n: '6', d: '19', across: 'flats' }), cyl('Dome', 'add', { d: '17', h: '9', z: '7' }), feat('fillet', 'Dome round', '', { r: '4', rule: 'pick', picks: [[8.5, 0, 16]] }), hole('Vent', { d: '4', depth: '22', z: '11', end: 'blind', rx: '0' }), cyl('Cross vent', 'cut', { d: '2.5', h: '30', x: '-15', z: '10', ry: '90' })], 'Stem drawn at the root of the thread');
-  const parts = [housing, cover, pinion, output, gear, bearing, cap, spacer, key, screw, dowel, drain, breather];
+  const parts = [housing, cover, pinion, output, gear, bearing, cap, spacer, key, screw, dowel, drain, breather]; readable(shared, parts);
 
   // ---- assembly ----
   const items = [], mates = [], pats = []; const put = (p, x, y, z, r = [0, 0, 0], cfg) => { const it = { id: uid(), part: p.id, x, y, z, rx: r[0], ry: r[1], rz: r[2], ...(cfg ? { cfg } : {}) }; items.push(it); return it; };

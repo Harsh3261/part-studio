@@ -21,7 +21,12 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Text; a face's outline as the profile, with offset (convert and offset entities)
 - Sketcher with lines, arcs, splines, slots, polygons, relations, driving dimensions, convert edges, offset, mirror and circular copies
 - Reference planes, draft, ribs, end-to-end varying fillets, patterns about X, Y or Z
-- Measure faces, edges and corners: length, diameter, angle, area, axis and centre distances
+- Measure: one thing for its own size, two for how they relate (between faces, hole to face, nearest and farthest side, centres, angle), more to add them up. Keep a measurement on the model and it follows every change
+- Smart dimension on the model: type the size you want and the app finds the feature size or variable behind it, or moves the face itself
+- Subassemblies, and other projects brought in as one. Let the parts inside move and a gearbox turns the machine around it. Swap a part and its mates move over; parts can stop where they touch while dragged
+- Move or delete a face, also on imported parts; save a flat face as DXF with true arcs
+- Boxes show their number, with the formula behind it one tap away; decimals for lengths and angles; sizes set by others show in brackets
+- The part shows behind the sketch you are drawing
 - Drawings with exact visible and hidden lines, hatched sections, detail views, placed dimensions with tolerances that follow the model and turn red when their feature is gone
 - Drag a part and it moves the way its mates allow
 - Mate limits with a slider and Play; variables shared by every part; tapped holes with thread callouts; trim; hold a finger on the model for an aiming crosshair

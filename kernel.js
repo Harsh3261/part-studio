@@ -215,7 +215,7 @@ function toolFor(W, f, ev, env) {
       const w = ev(p.w, 'Width'), d = ev(p.d, 'Depth'), h = ev(p.h, 'Height'), r = ev(p.r || 0);
       if (!(w > 0 && d > 0 && h > 0)) throw new Error('Size must be above 0');
       let cs = CrossSection.square([w, d], true);
-      if (r > 0) { if (2 * r >= Math.min(w, d)) throw new Error('Corner radius too large'); cs = cs.offset(-r, 'Round').offset(r, 'Round'); }
+      if (r > 0) { if (2 * r > Math.min(w, d) * (1 + 1e-9)) throw new Error('Corner radius too large'); cs = cs.offset(-Math.min(r, Math.min(w, d) / 2 - 1e-3), 'Round').offset(r, 'Round'); }
       let m = cs.extrude(h);
       if (p.anchor === 'corner') m = m.translate([w / 2, d / 2, 0]);
       else if (p.anchor === 'center') m = m.translate([0, 0, -h / 2]);

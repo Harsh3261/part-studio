@@ -281,7 +281,8 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   cv.onpointerdown = e => {
     multi = e.ctrlKey || e.metaKey || e.shiftKey;
     if (e.isPrimary) dropAll(); // a touch the phone interrupted never sends its end, so start clean
-    const [x, y] = at(e); finger = e.pointerType !== 'mouse'; const tg = !e.button && ptrs.size === 0 && ['select', 'dim', 'relate'].includes(tool) ? tagAt(x, y) : null;
+    const [x, y] = at(e); finger = e.pointerType !== 'mouse'; let tg = !e.button && ptrs.size === 0 && ['select', 'dim', 'relate'].includes(tool) ? tagAt(x, y) : null;
+    if (tg) { const h = hit(x, y), q = h?.k === 'pt' ? ents[h.e].pts[h.i] : h?.k === 'ctr' ? ents[h.e].c : null, d = q ? Math.hypot(...toS(q[0], q[1]).map((v, i) => v - [x, y][i])) : 99; if (d < (tg.dim ? 3 : finger ? 9 : 6)) tg = null; } // a corner under a relation sign can still be picked
     chain = null; if (mod) { if (tg && tg.i === mod.i) { e.preventDefault(); return; } const m = mod, as = m.inp && m.inp.value.trim() === String(m.was); closeMod(true); if (m.first && as && !tg) chain = m.c; } if (document.activeElement?.tagName === 'INPUT') document.activeElement.blur(); try { cv.setPointerCapture(e.pointerId); } catch (er) { } ptrs.set(e.pointerId, [x, y]);
     if (ptrs.size === 2) {
       if (fin?.began) { draft = fin.before; } if (drag?.kind === 'pt') hist.pop(); drag = null; fin = null; loupe = null; hover = null; lay(false);
@@ -491,7 +492,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     } else if (en.t === 'circle') { if (k === 'cx') en.c[0] = v; if (k === 'cy') en.c[1] = v; if (k === 'd' && v > 0) en.d = v; }
     // a typed position is kept as typed; whatever is related to it moves along instead of meeting it half way
     const held = sel.k === 'pt' && (k === 'x' || k === 'y') ? { ref: { k: 'pt', e: sel.e, i: sel.i }, x: en.pts[sel.i][0], y: en.pts[sel.i][1], w: 1e4 } : en.t === 'circle' && (k === 'cx' || k === 'cy') ? { ref: { k: 'ctr', e: sel.e }, x: en.c[0], y: en.c[1], w: 1e4 } : null;
-    solve(held); refresh();
+    solve(held); if (held) for (let t = 0; t < 4 && stat.ok; t++) { const en = ents[sel.e], q = sel.k === 'pt' ? en.pts[sel.i] : en.c; if (Math.abs(q[0] - held.x) + Math.abs(q[1] - held.y) < 1e-9) break; q[0] = held.x; q[1] = held.y; solve(held); } refresh();
   };
   side.onclick = e => {
     const rb = e.target.closest('[data-rel]'); if (rb) { makeRel(rb.dataset.rel); return; }

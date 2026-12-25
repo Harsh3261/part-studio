@@ -109,8 +109,8 @@ const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.le
 const box = P => [[0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), Infinity)), [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -Infinity))];
 export class Exact {
   constructor(K) {
-    if (!K.volMemo) { // the exact volume of a shape with many blended corners takes a second or more, so it is worked out once per shape
-      const m = K.volMemo = new Map(), gv = K.getVolume.bind(K), gr = K.release.bind(K); K.getVolume = h => { let v = m.get(h); if (v === undefined) { v = gv(h); m.set(h, v); } return v; }; K.release = h => { m.delete(h); return gr(h); };
+    if (!K.volMemo) { // the exact volume of a shape with many blended corners takes a second or more, so it is worked out once per shape; the same goes for the soundness check
+      const m = K.volMemo = new Map(), ok = new Map(), gv = K.getVolume.bind(K), iv = K.isValid.bind(K), gr = K.release.bind(K); K.getVolume = h => { let v = m.get(h); if (v === undefined) { v = gv(h); m.set(h, v); } return v; }; K.isValid = h => { let v = ok.get(h); if (v === undefined) { v = iv(h); ok.set(h, v); } return v; }; K.release = h => { m.delete(h); ok.delete(h); return gr(h); };
     }
     this.K = K; this.cache = new Map(); this.tick = 0; this.imports = new Map(); }
 
@@ -168,7 +168,14 @@ export class Exact {
   move(list, m) { return m ? list.map(s => this.K.transform(s, m)) : list; }
   cyl(r, h, z = 0) { const c = this.K.makeCylinder(r, h); return z ? this.K.translate(c, 0, 0, z) : c; }
   cone(r1, r2, h, z = 0) { if (Math.abs(r1 - r2) < 1e-9) return this.cyl(r1, h, z); const c = this.K.makeCone(r1, r2, h); return z ? this.K.translate(c, 0, 0, z) : c; }
-  bb(s) { const b = this.K.getBoundingBox(s); return { min: [b.xmin, b.ymin, b.zmin], max: [b.xmax, b.ymax, b.zmax] }; }
+  // the exact box. The exact size of a face is slow to find on free-form shapes, so only faces that can reach further than what is already known are worked out
+  bb(s) {
+    const K = this.K, six = b => [-b.xmin, -b.ymin, -b.zmin, b.xmax, b.ymax, b.zmax], back = v => ({ min: [-v[0], -v[1], -v[2]], max: [v[3], v[4], v[5]] }); let F = []; try { F = K.getSubShapes(s, 'face'); } catch (e) { }
+    if (F.length < 12) return back(six(K.getBoundingBox(s)));
+    const L = [-Infinity, -Infinity, -Infinity, -Infinity, -Infinity, -Infinity], R = F.map(f => six(K.getBoundingBox(f, { precise: false }))), done = new Uint8Array(F.length);
+    for (let d = 0; d < 6; d++) for (;;) { let k = -1; for (let i = 0; i < F.length; i++) if (!done[i] && R[i][d] > L[d] + 1e-6 && (k < 0 || R[i][d] > R[k][d])) k = i; if (k < 0) break; done[k] = 1; const e = six(K.getBoundingBox(F[k])); for (let j = 0; j < 6; j++) L[j] = Math.max(L[j], e[j]); }
+    return L.every(isFinite) ? back(L) : back(six(K.getBoundingBox(s)));
+  }
 
   // ----- feature solids: returns a list of solids that act together -----
   tool(f, ev, env) {
@@ -176,7 +183,7 @@ export class Exact {
     switch (f.type) {
       case 'box': {
         const w = ev(p.w, 'Width'), d = ev(p.d, 'Depth'), h = ev(p.h, 'Height'), r = ev(p.r || 0); if (!(w > 0 && d > 0 && h > 0)) throw new Error('Size must be above 0');
-        if (r > 0 && 2 * r >= Math.min(w, d)) throw new Error('Corner radius too large');
+        if (r > 0 && 2 * r > Math.min(w, d) * (1 + 1e-9)) throw new Error('Corner radius too large');
         const cx = p.anchor === 'corner' ? w / 2 : 0, cy = p.anchor === 'corner' ? d / 2 : 0, z = p.anchor === 'center' ? -h / 2 : 0;
         const l = polyLoop([[cx - w / 2, cy - d / 2, r], [cx + w / 2, cy - d / 2, r], [cx + w / 2, cy + d / 2, r], [cx - w / 2, cy + d / 2, r]]);
         return [K.extrude(this.faces([l], (x, y) => v3(x, y, z))[0], 0, 0, h)];
@@ -543,7 +550,7 @@ export class Exact {
             if (f.type !== 'thread' && (!sound(r) || odd(r)) && K.isValid(body)) { let g = null; for (const z of [1e-4, 1e-3]) { try { const q = fit(z); if (q != null && K.isValid(q) && !odd(q)) { g = q; break; } } catch (e) { if (/memory/i.test(e.message)) throw e; } } if (g) r = g; else if (this.analyse(r, env.q).open) throw new Error('This step meets the solid exactly on an edge and leaves a broken shape. Change a size or position slightly'); }
             if (r == null) throw new Error('This removes the whole part'); if (!(K.getVolume(r) > 0)) throw new Error('This step did not make a valid solid'); if (op === 'cut' && K.subShapeCount(r, 'face') === K.subShapeCount(body, 'face') && Math.abs(K.getVolume(r) - K.getVolume(body)) < 1e-9 * K.getVolume(body)) c.warn = 'This takes nothing away: it does not touch the solid. Check its position and direction'; c.body = r;
           };
-          if (f.type === 'step') { const L = this.move([this.imported(f.id, opts.meshes?.[f.id]?.raw)], this.matrix(p, ev)); if (u !== 1) L[0] = K.scale(L[0], O, 1 / u); const L2 = L.flatMap(s => this.solids(s)); c.tool = { L: L2, op: f.op }; apply(f.op, L2); }
+          if (f.type === 'step') { let src = this.imported(f.id, opts.meshes?.[f.id]?.raw); if (!K.isValid(src)) { let g = null; for (const fix of [q => K.fixShape(q), q => K.healSolid(q, .01)]) { try { const q = fix(src); if (q != null && K.isValid(q) && this.solids(q).length && K.getVolume(q) > 0) { g = q; break; } } catch (e) { } } if (g != null) { const d = 100 * (K.getVolume(g) / K.getVolume(src) - 1); c.warn = `The solid in the file has faulty faces. They were repaired${Math.abs(d) > .005 ? `, and the volume changed by ${Math.abs(d).toFixed(2)} %` : ''}. Compare it with the original`; src = g; } } const L = this.move([src], this.matrix(p, ev)); if (u !== 1) L[0] = K.scale(L[0], O, 1 / u); const L2 = L.flatMap(s => this.solids(s)); c.tool = { L: L2, op: f.op }; apply(f.op, L2); }
           else if (f.type === 'part') { // another part's solid
             const src = p.$doc; if (!src) throw new Error(p.src ? 'The part this starts from is gone, or is made from this one' : 'Choose the part to bring in'); const old = this.trail, m0 = K.checkpoint(); this.hold = (this.hold || 0) + 1; let inner; try { inner = this.build(src, { meshes: opts.meshes, fits: opts.fits, returnBody: true }); } finally { this.hold--; } const bad = Object.keys(inner?.errors || {})[0]; if (bad) throw new Error(`That part has a step that fails: ${inner.errors[bad]}`); const b = this.last, k = (src.units === 'in' ? 25.4 : 1) / u; this.trail = old; if (b == null) throw new Error('That part has no solid yet'); this.free(m0); env.skip = [m0, K.checkpoint()];
             let L = this.solids(b).map(s => p.mir ? K.mirror(s, O, v3(...{ YZ: [1, 0, 0], XZ: [0, 1, 0], XY: [0, 0, 1] }[p.mir])) : K.transform(s, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0])); if (Math.abs(k - 1) > 1e-9) L = L.map(s => K.scale(s, O, k)); const M = this.pose(p, ev, body, env); c.frame = M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; L = this.move(L, M); c.tool = { L, op: f.op }; apply(f.op, L); }
@@ -576,7 +583,7 @@ export class Exact {
     if (body != null) {
       const A = this.analyse(body, env.q), S = a => { if (u !== 1) for (let i = 0; i < a.length; i++) a[i] *= u; return a; }, so = this.solids(body), b = this.bb(body);
       out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines);
-      out.stats = { volume: K.getVolume(body) * u ** 3, area: K.getSurfaceArea(body) * u * u, tris: A.tri.length / 3, parts: so.length, bb: { min: mul(b.min, u), max: mul(b.max, u) }, faces: K.subShapeCount(body, 'face'), open: A.open };
+      out.stats = { volume: K.getVolume(body) * u ** 3, area: opts.light ? triArea(A) : K.getSurfaceArea(body) * u * u, tris: A.tri.length / 3, parts: so.length, bb: { min: mul(b.min, u), max: mul(b.max, u) }, faces: K.subShapeCount(body, 'face'), open: A.open };
       if (ghost) { let src = doc.features.find(q => q.id === opts.ghost); for (let k = 0; k < 5 && src && ['lpattern', 'cpattern', 'mirror'].includes(src.type) && src.p.ref !== 'body'; k++) { const r = src.p.ref; src = doc.features.find(q => q.id === r); } const cutting = src?.op === 'cut' || ['hole', 'thread'].includes(src?.type); if (cutting && before != null) try { const e = 0.02 * len(sub(b.max, b.min)) + 0.2, B = this.bb(before), box = K.makeBoxFromCorners(v3(...B.min.map(q => q - e)), v3(...B.max.map(q => q + e))); ghost = ghost.flatMap(s => this.solids(K.common(s, box))); } catch (er) { } const g = ghost.map(s => this.analyse(s, env.q)), pos = [], tri = [], ln = []; let base = 0; const reach = len(sub(b.max, b.min)); for (const a of g) { for (let i = 0; i < a.pos.length; i++) pos.push(i % 3 === 2 && Math.abs(a.pos[i]) > 500 / u && Math.abs(a.pos[i]) > 4 * reach ? Math.sign(a.pos[i]) * reach : a.pos[i]); for (const t of a.tri) tri.push(t + base); base += a.pos.length / 3; ln.push(...a.lines); } out.ghost = { pos: S(new Float32Array(pos)), tri: new Uint32Array(tri) }; }
       if (opts.returnBody) out.body = u === 1 ? body : K.scale(body, O, u);
     }
@@ -761,21 +768,24 @@ export class Exact {
   }
   // A STEP file as it was put together: each different solid once, and where every copy of it stands. { parts: [{ name, color, bytes, vol }], root: { name, kids: [{ p, M } | { a, M }] }, subs: [{ name, kids }] }
   importStep(buffer) {
-    const K = this.K, mark = K.checkpoint(), text = new TextDecoder().decode(buffer), ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
-    const whole = K.importStep(buffer), n = this.solids(whole), sum = L => { let V = 0; const c = [0, 0, 0]; for (const [b, M] of L) { const v = b.vol ?? K.getVolume(b), q = b.c || (g => [g.x, g.y, g.z])(K.getCenterOfMass(b)), w = M ? [0, 1, 2].map(k => M[4 * k] * q[0] + M[4 * k + 1] * q[1] + M[4 * k + 2] * q[2] + M[4 * k + 3]) : q; V += v; for (let k = 0; k < 3; k++) c[k] += v * w[k]; } return [V, ...c.map(x => x / (V || 1))]; };
-    const parts = [], subs = [], byP = new Map(), byA = new Map(), one = (L, name, color) => { const [vol, ...c] = sum(L.map(b => [b])); return parts.push({ name, color, bytes: K.toBREPBinary(L.length > 1 ? K.makeCompound(L) : L[0]), vol, c, n: L.length }) - 1; };
+    const K = this.K, mark = K.checkpoint(), text = new TextDecoder().decode(buffer), ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], dull = n => !n || /^(solid|compound|compsolid|shell|part|body|unnamed|none|=>.*|open cascade.*)$/i.test(n.trim());
+    const parts = [], subs = [], hs = [], byP = new Map(), byA = new Map(), one = (L, name, color) => { hs.push(L); return parts.push({ name, color, bytes: K.toBREPBinary(L.length > 1 ? K.makeCompound(L) : L[0]), n: L.length }) - 1; };
+    const boxes = L => { const t = [0, 0, 0, 0, 0, 0]; for (const b of L) { const q = K.getBoundingBox(b, { precise: false }); [q.xmin, q.ymin, q.zmin, q.xmax, q.ymax, q.zmax].forEach((v, i) => { t[i] += v; }); } return t; };
     let root = null, D = null;
     try {
       D = K.importXCAFFromSTEP(text); const rigid = M => { const d = (a, b) => M[a] * M[b] + M[a + 4] * M[b + 4] + M[a + 8] * M[b + 8]; return Math.abs(d(0, 0) - 1) + Math.abs(d(1, 1) - 1) + Math.abs(d(2, 2) - 1) + Math.abs(d(0, 1)) + Math.abs(d(0, 2)) + Math.abs(d(1, 2)) < 1e-6 && M[0] * (M[5] * M[10] - M[6] * M[9]) - M[1] * (M[4] * M[10] - M[6] * M[8]) + M[2] * (M[4] * M[9] - M[5] * M[8]) > 0; };
       const kidsOf = (labels, nm, col, depth) => { const out = []; if (depth > 20) return out; for (const lb of labels) {
-        const I = D.getLabelInfo(lb), L = D.getLocation(lb), M = L.length >= 12 && I.isComponent ? [...L].slice(0, 12) : ID, ref = I.isComponent ? D.getReferredLabel(lb) : null, R = ref != null ? D.getLabelInfo(ref) : I, tgt = ref ?? lb, c = I.hasColor ? I.color : R.hasColor ? R.color : col, name = R.name || I.name || nm, below = R.isAssembly ? D.getChildren(tgt) : [], key = tgt + '|' + (c ? [...c].join() : '');
-        if (!rigid(M)) throw new Error('scaled'); if (below.length) { let a = byA.get(key); if (a == null) { const kids = kidsOf(below, name, c, depth + 1); a = subs.push({ name, kids }) - 1; byA.set(key, a); } if (subs[a].kids.length) out.push({ a, M }); continue; }
-        if (R.shapeHandle == null) continue; if (!byP.has(key)) { const L = this.solids(R.shapeHandle); byP.set(key, L.length ? one(L, name, c) : null); } if (byP.get(key) != null) out.push({ p: byP.get(key), M }); } return out; };
-      const kids = kidsOf(D.getRoots(), '', null, 0); root = { name: '', kids }; D.close(); D = null;
-      const flat = (k, M) => k.flatMap(q => { const W = mat34(M, q.M); return q.a != null ? flat(subs[q.a].kids, W) : [[parts[q.p], W]]; }), F = flat(kids, ID), a = sum(n.map(b => [b])), b = sum(F), size = Math.cbrt(Math.max(a[0], 1));
-      if (F.reduce((k, [q]) => k + q.n, 0) !== n.length || Math.abs(a[0] - b[0]) > 1e-6 * Math.max(1, a[0]) || Math.hypot(a[1] - b[1], a[2] - b[2], a[3] - b[3]) > 1e-4 * size) root = null; // names and places could not be read safely: keep the geometry as it is
+        const I = D.getLabelInfo(lb), L = D.getLocation(lb), M = L.length >= 12 && I.isComponent ? [...L].slice(0, 12) : ID, ref = I.isComponent ? D.getReferredLabel(lb) : null, R = ref != null ? D.getLabelInfo(ref) : I, tgt = ref ?? lb, c = I.hasColor ? I.color : R.hasColor ? R.color : col, own = !dull(R.name) ? R.name : !dull(I.name) ? I.name : '', name = own || nm, below = R.isAssembly ? D.getChildren(tgt) : [], key = tgt + '|' + (c ? [...c].join() : '');
+        if (!rigid(M)) throw new Error('scaled'); if (below.length) { let a = byA.get(key); if (a == null) { const kids = kidsOf(below, name, c, depth + 1); a = kids.length === 1 && kids[0].p != null && kids[0].plain ? { q: kids[0] } : { a: subs.push({ name, kids }) - 1 }; byA.set(key, a); } if (a.q) out.push({ p: a.q.p, M: mat34(M, a.q.M) }); else if (subs[a.a].kids.length) out.push({ a: a.a, M }); continue; }
+        if (R.shapeHandle == null) continue; if (!byP.has(key)) { const L = this.solids(R.shapeHandle); byP.set(key, L.length ? one(L, name, c) : null); } if (byP.get(key) != null) out.push({ p: byP.get(key), M, ...(own ? {} : { plain: 1 }) }); } return out; }; // plain: a solid without a name of its own takes the name of the group it is alone in
+      const top = D.getRoots(), kids = kidsOf(top, '', null, 0); root = { name: '', kids };
+      const flat = (k, M) => k.flatMap(q => { const W = mat34(M, q.M); return q.a != null ? flat(subs[q.a].kids, W) : [[q.p, W]]; }), F = flat(kids, ID), held = parts.reduce((k, q) => k + q.n, 0) >= (text.match(/=\s*(MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS|FACETED_BREP)\s*\(/g) || []).length;
+      // the same solids, in the same places, as the file read in one piece; a big file is not read a second time when nothing can have been left out
+      const n = held ? top.flatMap(l => { const s = D.getLabelInfo(l).shapeHandle; return s == null ? [] : this.solids(s); }) : this.solids(K.importStep(buffer)), a = boxes(n), b = boxes(F.flatMap(([i, W]) => hs[i].map(h => K.transform(h, W)))), size = Math.max(1, ...a.map(v => Math.abs(v) / (n.length || 1)));
+      if (F.reduce((k, [i]) => k + parts[i].n, 0) !== n.length || a.some((v, i) => Math.abs(v - b[i]) > 1e-4 * size * n.length)) root = null; // names and places could not be read safely: keep the geometry as it is
+      D.close(); D = null;
     } catch (e) { root = null; try { D?.close(); } catch (x) { } }
-    if (!root) { parts.length = 0; subs.length = 0; root = { name: '', kids: n.map(b => ({ p: one([b], '', null), M: ID })) }; }
+    if (!root) { parts.length = 0; subs.length = 0; root = { name: '', kids: this.solids(K.importStep(buffer)).map(b => ({ p: one([b], '', null), M: ID })) }; }
     // one assembly that holds everything is the project itself
     while (root.kids.length === 1 && root.kids[0].a != null) { const { a, M } = root.kids[0]; root = { name: subs[a].name || root.name, kids: subs[a].kids.map(q => ({ ...q, M: mat34(M, q.M) })) }; }
     this.free(mark); if (!parts.length) throw new Error('This file has no solid bodies (it may hold only surfaces)'); return { parts, subs, root };
@@ -786,6 +796,7 @@ const xf = (M, p) => [0, 4, 8].map(i => M[i] * p[0] + M[i + 1] * p[1] + M[i + 2]
 const ixf = (M, p) => { const q = [p[0] - M[3], p[1] - M[7], p[2] - M[11]]; return [0, 1, 2].map(j => M[j] * q[0] + M[4 + j] * q[1] + M[8 + j] * q[2]); };
 const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const segDist = (q, pts) => { let b = Infinity; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], v = sub(pts[i], a), t = Math.max(0, Math.min(1, dot(sub(q, a), v) / (dot(v, v) || 1))); b = Math.min(b, len(sub(q, add(a, mul(v, t))))); } return b; };
+const triArea = A => { let a = 0; for (let t = 0; t < A.tri.length; t += 3) { const [p, q, r] = [0, 1, 2].map(k => { const i = 3 * A.tri[t + k]; return [A.pos[i], A.pos[i + 1], A.pos[i + 2]]; }); a += len(cross(sub(q, p), sub(r, p))) / 2; } return a; }; // close enough for the plastic estimate in an assembly
 const A_bb = A => { const b = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }; for (let i = 0; i < A.pos.length; i++) { b.min[i % 3] = Math.min(b.min[i % 3], A.pos[i]); b.max[i % 3] = Math.max(b.max[i % 3], A.pos[i]); } return b; };
 function chain(L) { const out = L.length ? [...L.shift()] : []; while (L.length) { const e = out[out.length - 1]; let bi = 0, bd = Infinity, rev = false; L.forEach((p, i) => { const a = Math.hypot(p[0][0] - e[0], p[0][1] - e[1]), b = Math.hypot(p[p.length - 1][0] - e[0], p[p.length - 1][1] - e[1]); if (a < bd) { bd = a; bi = i; rev = false; } if (b < bd) { bd = b; bi = i; rev = true; } }); const [p] = L.splice(bi, 1); out.push(...(rev ? p.reverse() : p).slice(1)); } return out; }
 const inv34 = M => { const t = [M[3], M[7], M[11]], r = []; for (let i = 0; i < 3; i++) { const c = [M[i], M[4 + i], M[8 + i]]; r.push(...c, -dot(c, t)); } return r; };

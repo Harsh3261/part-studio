@@ -109,19 +109,27 @@ function loadProject(json) {
 }
 
 // ---------------- kernel ----------------
-const K = {
+const engine = lead => ({
   seq: 0, pending: new Map(),
   spawn() {
     this.w = window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' }))) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
       e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data);
       if (e.data.out?.heap > 6e8 && !this.pending.size) this.restart(); };
-    this.w.onerror = e => { e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); setStatus(m, 'bad'); };
+    this.w.onerror = e => { e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); if (lead) setStatus(m, 'bad'); };
   },
   call(msg, retried) { if (!retried) { msg = { ...msg }; if (msg.doc) msg.doc = full(msg.doc); if (msg.items) msg.items = msg.items.map(i => i.doc ? { ...i, doc: full(i.doc) } : i); if (msg.picks) msg.picks = msg.picks.map(i => i?.doc ? { ...i, doc: full(i.doc) } : i); } if (msg.opts) msg.opts.fits = P.settings.fits; else msg.fits = P.settings.fits; return new Promise((res, rej) => { const id = ++this.seq; this.pending.set(id, { res, rej, t: performance.now(), msg, retried }); this.w.postMessage({ ...msg, id }); }); },
   restart() { this.w.terminate(); for (const p of this.pending.values()) p.rej(new Error('cancelled')); this.pending.clear(); this.spawn(); }
-};
+}), K = engine(true);
 K.spawn();
+// Many parts to build at once (an assembly just opened, a STEP file with a hundred parts): on a computer with cores to spare, helpers build them side by side. Phones keep to one, for their memory.
+const crew = { L: [], n: () => window.__crew ?? (matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 4 ? 0 : Math.max(0, Math.min(3, (navigator.hardwareConcurrency || 2) - 2))),
+  async build(jobs, step) { // jobs: [[part, configuration, plain]]
+    const todo = jobs.filter(([pt, cfg, plain]) => pt.kind !== 'mesh' && cache[ck(pt, cfg) + (plain && hasThread(pt) ? '~' : '')]?.key !== keyOf(pt, cfg)), n = Math.min(this.n(), Math.floor(todo.length / 2)); if (n < 1) return;
+    clearTimeout(this.t); while (this.L.length < n) { const e = engine(false); e.spawn(); this.L.push(e); } const size = ([pt]) => pt.doc.features.reduce((s, f) => s + 2000 + (blobs[f.id]?.byteLength || 0), 0); todo.sort((a, b) => size(b) - size(a)); let done = 0, all = todo.length;
+    const run = async e => { for (let j; (j = todo.shift());) { step?.(++done, all); try { await outFor(j[0], j[1], j[2], false, e); } catch (er) { if (er.message === 'cancelled') return; } } }; // a part that fails here is tried again, and named, by the ordinary way
+    await Promise.all([K, ...this.L.slice(0, n)].map(run)); this.t = setTimeout(() => { for (const e of this.L) e.w.terminate(); this.L = []; }, 20000);
+  } };
 // If the engine never answers, say so instead of showing "Loading kernel…" forever.
 setTimeout(() => { if (/Loading kernel/.test($('#stBuild').textContent)) setStatus('The geometry engine has not started. This viewer may block it — open Part Studio in Chrome, Edge or Safari.', 'bad'); }, 60000);
 if (typeof WebAssembly !== 'object') setStatus('This browser has WebAssembly turned off, which the geometry engine needs.', 'bad');
@@ -152,12 +160,12 @@ function adopt(pt, out) {
     if (q.on && Array.isArray(f.p.on?.face)) { f.p.on.face = q.on; ch = true; } for (const k in q.x || {}) if (Array.isArray(f.p[k])) { f.p[k] = q.x[k]; ch = true; }
   } return ch;
 }
-async function outFor(pt, cfg, plain, again) {
+async function outFor(pt, cfg, plain, again, by = K) {
   plain = plain && hasThread(pt); const key = keyOf(pt, cfg), id = ck(pt, cfg) + (plain ? '~' : '');
   if (cache[id]?.key === key) return cache[id].out;
   let out;
   if (pt.kind === 'mesh') { const s = blobs[pt.id]; out = s ? { mesh: { pos: s, tri: null }, stats: meshStats(s), errors: {} } : { mesh: null, stats: null, errors: { _: 'Mesh data missing' } }; }
-  else out = (await K.call({ kind: 'build', doc: plain ? docS(pt, cfg) : docFor(pt, cfg), opts: { meshes: meshesFor(pt.doc) } })).out;
+  else out = (await by.call({ kind: 'build', doc: plain ? docS(pt, cfg) : docFor(pt, cfg), opts: { light: true, meshes: meshesFor(pt.doc) } })).out;
   if (!cfg && adopt(pt, out)) { cache[id] = { key: keyOf(pt, cfg), out }; commitQuiet(); return out; }
   if (pt.kind !== 'mesh' && !again && keyOf(pt, cfg) !== key) return outFor(pt, cfg, plain, true); // the part changed while it was being built
   cache[id] = { key, out }; return out;
@@ -927,6 +935,7 @@ const mat4 = it => new THREE.Matrix4().compose(new THREE.Vector3(+it.x || 0, +it
 let asmSeq = 0;
 async function asmGeos(items) {
   const res = [], all = new Set(items.map(i => i.part)).size, seen = new Set();
+  if (all > 3) await crew.build([...new Map(items.map(i => [i, P.parts.find(p => p.id === i.part)]).filter(q => q[1]).map(([i, pt]) => [ck(pt, i.cfg), [pt, i.cfg, plainOn()]])).values()], (k, n) => { if (mode === 'asm') setStatus(`Building part ${k} of ${n}…`, 'busy'); });
   for (const it of items) { if (!seen.has(it.part)) { seen.add(it.part); const p0 = P.parts.find(p => p.id === it.part), c0 = p0 && (cache[ck(p0, it.cfg) + '~'] || cache[ck(p0, it.cfg)]); if (all > 2 && mode === 'asm' && c0?.key !== (p0 && keyOf(p0, it.cfg))) setStatus(`Building part ${seen.size} of ${new Set(items.map(i => i.part)).size}…`, 'busy'); }
     const pt = P.parts.find(p => p.id === it.part); if (!pt) continue;
     try { const out = await outFor(pt, it.cfg, plainOn()); const g = geoFor(pt, out, it.cfg, plainOn()); if (g) res.push({ it, pt, g }); } catch (e) { if (e.message !== 'cancelled') toast(pt.name + ': ' + e.message); }
@@ -1633,7 +1642,7 @@ async function stepFile(f, fmt) {
       const r = await K.call({ kind: 'importStep', buffer: await f.arrayBuffer() });
       if (!r.unavailable) {
         const base = f.name.replace(/\.(step|stp)$/i, ''), copies = r.root.kids.length > 1 || r.root.kids.some(q => q.a != null), hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
-        const go = await whereTo(f.name, `${r.parts.length} different part${r.parts.length > 1 ? 's' : ''}`); if (!go) { setStatus('Nothing imported'); return; } const undo = last; if (go === 'new') { loadProject(blankProject()); P.name = base; } dropEmptyParts();
+        const go = await whereTo(f.name, `${r.parts.length} different part${r.parts.length > 1 ? 's' : ''}`); if (!go) { setStatus('Nothing imported'); return; } const undo = last; if (go === 'new') { loadProject(blankProject()); P.name = base; } dropEmptyParts(); if (!P.parts.length && /^(untitled.*)?$/i.test(P.name.trim())) { P.name = base; $('#docName').value = base; }
         const seen = {}, ids = r.parts.map((q, i) => { let name = q.name || (r.parts.length > 1 ? `${base} ${i + 1}` : base); if (seen[name]) name += ' ' + ++seen[name]; else seen[name] = 1; const ft = feat('step', 'Imported solid', 'add'); blobs[ft.id] = new Uint8Array(q.bytes); const p = newPart(name, partDoc([], [ft], 'mm'), { color: q.color ? hex([...q.color]) : '#9aa8b8' }); P.parts.push(p); return p.id; }), sid = r.subs.map(() => uid());
         const items = k => k.map((q, i) => { const a = anglesOf([0, 1, 2, 4, 5, 6, 8, 9, 10].map(n => q.M[n])), v = x => +(+x).toFixed(7); return { id: uid(), ...(q.a != null ? { sub: sid[q.a] } : { part: ids[q.p] }), x: v(q.M[3]), y: v(q.M[7]), z: v(q.M[11]), rx: v(a[0]), ry: v(a[1]), rz: v(a[2]), ...(i ? {} : { fixed: true }) }; });
         r.subs.forEach((q, i) => { if (q.kids.length) (P.subs ||= []).push({ id: sid[i], name: q.name || `${base} group ${i + 1}`, asm: { items: items(q.kids), mates: [] } }); }); const n = SB.leaves(items(r.root.kids)).length;

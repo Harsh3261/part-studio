@@ -1,8 +1,7 @@
 // One part made into two that fit together again: cut by a plane, lined up by pins. Both halves stay linked to the part they came from.
 import { feat, partDoc } from './defs.js';
+import { depthIn } from './area.js';
 const AX = { X: [[0, 1], 0, 'left', 'right'], Y: [[0, 2], 1, 'front', 'back'], Z: [[0, 1], 2, 'lower', 'upper'] };
-// how far a spot is inside the cut faces; below 0 outside them. loops: [{loops: [[x, y]…]}]
-export function depthIn(faces, p) { let inn = false, d = Infinity; for (const f of faces) { let c = false; for (const l of f.loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if (a[1] > p[1] !== b[1] > p[1] && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); d = Math.min(d, Math.hypot(p[0] - a[0] - t * x, p[1] - a[1] - t * y)); } if (c) inn = true; } return inn ? d : -d; }
 // where n pins of radius r can stand with a wall of w round them, as far apart as the cut face allows
 export function pinSpots(faces, n, r, w = 1.6) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const f of faces) for (const l of f.loops) for (const p of l) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const N = 44, C = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const p = [x0 + (x1 - x0) * i / N, y0 + (y1 - y0) * j / N], d = depthIn(faces, p); if (d >= r + w) C.push([...p, d]); } if (!C.length) return [];

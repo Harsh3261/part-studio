@@ -400,7 +400,7 @@ export function edgeSelect(edges, p, bb) {
   return [...sel].map(i => edges[i]);
 }
 
-const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern']);
+const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern', 'fpattern', 'flange']);
 
 export function build(W, doc, opts = {}) {
   const { Manifold } = W;

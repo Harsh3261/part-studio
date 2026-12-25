@@ -62,10 +62,6 @@ export class Viewer {
     this.camera.position.set(220, -260, 200); this.controls.target.set(0, 0, 20);
     new ResizeObserver(() => this.resize()).observe(host); this.resize();
     const loop = () => { if (this.controls.update()) this.render(); requestAnimationFrame(loop); }; loop();
-    // dragging a component (Move tool): it slides in the plane facing the viewer
-    let mv = null; host.addEventListener('pointerdown', e => { if (!this.moveMode || e.target !== r.domElement) return; const h = this.raycast(e); if (!h || h.plane) return; this.controls.enabled = false; mv = { id: h.object.userData.id, s: h.point.clone(), pl: new THREE.Plane().setFromNormalAndCoplanarPoint(this.camera.getWorldDirection(new THREE.Vector3()), h.point), n: 0 }; r.domElement.setPointerCapture(e.pointerId); }, true);
-    r.domElement.addEventListener('pointermove', e => { if (!mv) return; const b = r.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera); const p = rc.ray.intersectPlane(mv.pl, new THREE.Vector3()); if (!p) return; mv.d = p.sub(mv.s); this.onMove && this.onMove(mv.id, mv.d, false, mv.s); });
-    const end = () => { if (!mv) return; const m = mv; mv = null; this.controls.enabled = true; if (m.d) this.onMove && this.onMove(m.id, m.d, true, m.s); }; r.domElement.addEventListener('pointerup', end); r.domElement.addEventListener('pointercancel', end);
     // hold to aim (touch): a crosshair above the finger picks what it points at when the finger lifts
     const aim = document.createElement('div'); aim.className = 'aim'; aim.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="14"/><path d="M24 2v15M24 31v15M2 24h15M31 24h15"/><circle class="d" cx="24" cy="24" r="1.6"/></svg>'; host.append(aim); let am = null; const LIFT = 64;
     const showAim = () => { const b = host.getBoundingClientRect(); am.cx = am.x; am.cy = am.y - LIFT; aim.style.transform = `translate(${am.cx - b.left}px,${am.cy - b.top}px)`; };

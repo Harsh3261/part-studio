@@ -534,7 +534,8 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     if (e.key === 'Enter' && !draft && !e.target.closest?.('button')) { e.preventDefault(); $('#skOk').click(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') $('#skDel').click();
     if ((e.ctrlKey || e.metaKey) && ['z', 'Z', 'y'].includes(e.key)) { e.preventDefault(); e.key === 'y' || e.shiftKey ? redo() : undo(); }
-    const m = !e.ctrlKey && !e.metaKey && !e.altKey && Object.keys(LET).find(k => LET[k] === e.key.toLowerCase()); if (m && TOOLS.some(t => t[0] === m)) setTool(m);
+    if (!e.altKey && !e.ctrlKey && !e.metaKey) { const k = e.key.toLowerCase(), a = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (a) { e.preventDefault(); V.ox += a[0] * 40; V.oy += a[1] * 40; draw(); return; } if (k === 'z') { const f = e.shiftKey ? 1.25 : 0.8, x = cv.clientWidth / 2, y = cv.clientHeight / 2; V.ox = x - (x - V.ox) * f; V.oy = y - (y - V.oy) * f; V.s *= f; draw(); return; } if (k === 'f' && e.shiftKey) { fit(); return; } }
+    const m = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && Object.keys(LET).find(k => LET[k] === e.key.toLowerCase()); if (m && TOOLS.some(t => t[0] === m)) setTool(m);
   };
   let lastDraft = now(); const draftT = setInterval(() => { const j = now(); if (j === lastDraft) return; lastDraft = j; onDraft && onDraft({ ents, cons, ...(draft?.t === 'line' ? { draft: clone(draft) } : {}) }); }, 1200); // kept in case the page closes
   window.addEventListener('keydown', key); const ro = new ResizeObserver(resized); ro.observe(cv);

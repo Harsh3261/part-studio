@@ -92,6 +92,8 @@ export class Viewer {
   state() { return { at: ++this.tick, p: this.camera.position.clone(), t: this.controls.target.clone(), z: this.camera.zoom, h: this.ohh, o: !this.persp }; }
   keep() { const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
   prev() { const s = this.hist.pop(); if (!s) return false; if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
+  // go close to a spot, keeping the direction; prev() brings the earlier view back
+  closer(p, f) { this.keep(); const c = this.camera, t = this.controls.target, d = p.clone().sub(t); c.position.add(d); t.copy(p); if (this.persp) c.position.sub(t).multiplyScalar(f).add(t); else { c.zoom /= f; c.updateProjectionMatrix(); } this.controls.update(); this.render(); }
   zoomBy(k) { this.keep(); if (this.persp) { const t = this.controls.target; this.camera.position.sub(t).multiplyScalar(1 / k).add(t); } else { this.camera.zoom *= k; this.camera.updateProjectionMatrix(); } this.controls.update(); this.render(); }
   mouse(style) { this.mstyle = style; }
   turn(a, b, roll = 0) { // degrees: around the vertical, up and down, around the line of sight

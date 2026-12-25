@@ -22,6 +22,8 @@ export const itemsOf = m => [...new Set(REFS.map(k => m[k]?.item).filter(Boolean
 const lineLike = o => o.k === 'line' || o.k === 'axis', asPlane = (o, q) => o.circ && q.k === 'plane' ? { ...o, k: 'plane' } : o;
 const between = (v, lim, T) => { let [a, b] = [Math.min(...lim), Math.max(...lim)]; if (T) { const c = (a + b) / 2; v = c + wrap(v - c, T); } return v > b ? v - b : v < a ? v - a : 0; };
 
+// While things move, a gear remembers where it was at the start of the step. The teeth then keep the turn they are in, however fast a small gear spins
+let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + q * b + c, st); let t = TR.get(m); if (!t) TR.set(m, t = { a, b, r: wrap(a + q * b + c, st) }); return t.r + wrap(a - t.a, TAU) + q * wrap(b - t.b, TAU); };
 // How far a mate is from being met, as lengths in mm. Turns are multiplied by L, the size of the assembly, so both kinds count alike. drv: { m, v } drives one mate to a value
 export function residual(m, at, L, drv) {
   let A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type); const out = [], D = drv && drv.m === m ? drv.v : null, off = m.off || 0;
@@ -51,8 +53,8 @@ export function residual(m, at, L, drv) {
     case 'slot': { const e = at(m.fix2, 'axis'), d = flatTo(sub(e.p, B.p), B.n), l = len(d) || 1, u = mul(d, 1 / l), q = sub(A.p, B.p), s = dot(q, u); para(A.n, B.n, m.al); out.push(dot(q, cross(B.n, u)), D != null ? s - D : m.at === 'mid' ? s - l / 2 : m.at === 'dist' ? s - off : between(s, [0, l])); break; }
     case 'lock': { const r = m.rel, R = mm(B.b.R, [r[0], r[4], r[8], r[1], r[5], r[9], r[2], r[6], r[10]]), t = add(B.b.t, ap(B.b.R, [r[12], r[13], r[14]])); out.push(...sub(A.b.t, t)); for (let i = 0; i < 9; i++) out.push(L * (A.b.R[i] - R[i]) * Math.SQRT1_2); break; }
     case 'gear': { if (!(m.za > 0 && m.zb > 0)) break; const N = B.n, d = flatTo(sub(B.p, A.p), N), as = norm(flatTo(A.s, N)), st = TAU / m.za;
-      if (m.same) { const w = side(N); out.push(L * wrap(angAbout(w, as, N) - angAbout(w, B.s, N) * m.zb / m.za - (m.c0 || 0), st)); break; }
-      if (len(d) < 1e-9) break; const u = norm(d); /* a tooth of one sits in the gap of the other on the line between their centres */ out.push(L * wrap(angAbout(u, as, N) + (0.5 - (Math.PI - angAbout(u, B.s, N)) / (TAU / m.zb)) * st - (m.phase || 0) * D2R, st)); break; }
+      if (m.same) { const w = side(N); out.push(L * turned(m, angAbout(w, as, N), angAbout(w, B.s, N), -m.zb / m.za, -(m.c0 || 0), st)); break; }
+      if (len(d) < 1e-3) break; const u = norm(d); /* a tooth of one sits in the gap of the other on the line between their centres */ out.push(L * turned(m, angAbout(u, as, N), angAbout(u, B.s, N), m.zb / m.za, (0.5 - m.zb / 2) * st - (m.phase || 0) * D2R, st)); break; }
     case 'screw': out.push(L * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - D); break;
     case 'rack': { const a = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n), s = dot(sub(A.p, B.p), A.n); out.push(wrap(s - (m.s0 || 0) - (m.flip ? -1 : 1) * (m.dir || 1) * m.dia / 2 * (a - (m.a0 || 0)), Math.PI * m.dia)); if (D != null) out.push(s - (m.s0 || 0) - D); break; }
   }
@@ -73,6 +75,7 @@ export function begin(m, items) {
   if (m.type === 'ang' && !m.ax) { let c = cross(B.n, A.n); if (len(c) < 1e-6) { const h = m.about && at(m.about, 'axis').n; c = h && Math.abs(dot(h, B.n)) < 0.1 ? h : side(B.n); } m.ax = ap(tr(B.b.R), norm(c)); }
   if (m.type === 'hinge') { if (m.al == null) m.al = -Math.sign(dot(A.n, at(m.mov2, 'face').n) || 1) * Math.sign(dot(B.n, at(m.fix2, 'face').n) || 1); }
   if (m.type === 'rack' && m.a0 == null) { const e = flatTo(flatTo(sub(A.p, B.p), B.n), norm(flatTo(A.n, B.n))); m.dir = len(e) > 1e-6 && dot(cross(B.n, e), A.n) < 0 ? -1 : 1; m.a0 = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n); m.s0 = dot(sub(A.p, B.p), A.n); }
+  if (m.type === 'gear' && !m.same && len(flatTo(sub(B.p, A.p), B.n)) < 0.01) m.same = true; // on one line there is nowhere to mesh: it is a coupling
   if (m.type === 'gear' && m.same && m.c0 == null) { const w = side(B.n); m.c0 = angAbout(w, norm(flatTo(A.s, B.n)), B.n) - angAbout(w, B.s, B.n) * m.zb / m.za; }
   if (m.type === 'screw' && m.a0 == null) m.a0 = angAbout(B.s, A.s, B.n) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch;
   if (m.type === 'lock' && !m.rel) { const R = mm(tr(B.b.R), A.b.R), t = ap(tr(B.b.R), sub(A.b.t, B.b.t)); m.rel = [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, ...t, 1]; }
@@ -109,22 +112,31 @@ function solve(M, B, free, { L = sizeOf(M), iters = 60, pull = null, drv = null,
   for (const m of mine) { const q = itemsOf(m).filter(i => free.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); }
   const G = new Map(); for (const i of free) { const g = find(i); if (!G.has(g)) G.set(g, { ids: [], ms: [] }); G.get(g).ids.push(i); } for (const m of mine) G.get(find(itemsOf(m).find(i => free.has(i)))).ms.push(m);
   for (const { ids, ms } of G.values()) {
-    if (!ms.length && !(pull && ids.includes(pull.id))) continue; const n = 6 * ids.length, col = new Map(ids.map((i, k) => [i, 6 * k]));
+    if (!ms.length && !(pull && ids.includes(pull.id))) continue; const n = 6 * ids.length, col = new Map(inLine(ids, ms).map((i, k) => [i, 6 * k])), at6 = ids.map(i => col.get(i));
     const rowsAt = slopes => { const rows = slopesOf(ms, at, B, col, L, drv, slopes); if (pull && col.has(pull.id)) { const b = B.get(pull.id), a = ap(b.R, pull.p), c = col.get(pull.id), k = 0.03; for (let i = 0; i < 3; i++) { const e = [0, 0, 0]; e[i] = 1; const g = cross(a, e); rows.push({ v: k * (b.t[i] + a[i] - pull.to[i]), J: [[c + i, k], [c + 3, k * g[0] / L], [c + 4, k * g[1] / L], [c + 5, k * g[2] / L]] }); } } if (rw !== 1) for (const r of rows) for (const e of r.J) if (e[0] % 6 > 2) e[1] *= rw; return rows; };
-    const cost = r => r.reduce((s, q) => s + q.v * q.v, 0), keep = () => ids.map(i => { const b = B.get(i); return [b.t, b.R]; }), back = s => ids.forEach((i, k) => { const b = B.get(i); [b.t, b.R] = s[k]; }), move = d => ids.forEach((i, k) => { const b = B.get(i); b.t = add(b.t, [d[6 * k], d[6 * k + 1], d[6 * k + 2]]); b.R = mm(turnM([d[6 * k + 3] * rw / L, d[6 * k + 4] * rw / L, d[6 * k + 5] * rw / L]), b.R); });
+    const cost = r => r.reduce((s, q) => s + q.v * q.v, 0), keep = () => ids.map(i => { const b = B.get(i); return [b.t, b.R]; }), back = s => ids.forEach((i, k) => { const b = B.get(i); [b.t, b.R] = s[k]; }), move = d => ids.forEach((i, q) => { const b = B.get(i), k = at6[q]; b.t = add(b.t, [d[k], d[k + 1], d[k + 2]]); b.R = mm(turnM([d[k + 3] * rw / L, d[k + 4] * rw / L, d[k + 5] * rw / L]), b.R); });
     let rows = rowsAt(true), c = cost(rows), lam = pull ? 1e-8 : 1e-3;
     for (let it = 0; it < iters && c > 1e-20; it++) {
-      const N = Array.from({ length: n }, () => new Float64Array(n)), g = new Float64Array(n); for (const r of rows) for (const [a, x] of r.J) { g[a] -= x * r.v; const q = N[a]; for (const [b, y] of r.J) q[b] += x * y; }
+      const N = Array.from({ length: n }, () => new Float64Array(n)), g = new Float64Array(n), from = Uint32Array.from({ length: n }, (_, i) => i); for (const r of rows) for (const [a, x] of r.J) { g[a] -= x * r.v; const q = N[a]; for (const [b, y] of r.J) if (b <= a) { q[b] += x * y; if (b < from[a]) from[a] = b; } }
       let ok = false; for (let k = 0; k < 10; k++) {
-        const d = chol(N, g, lam); if (!d) { lam = Math.max(lam * 10, 1e-8); continue; } let big = 0; for (let i = 0; i < ids.length; i++) big = Math.max(big, Math.hypot(d[6 * i + 3], d[6 * i + 4], d[6 * i + 5]) * rw / L); if (big > 0.7) for (let i = 0; i < n; i++) d[i] *= 0.7 / big;
-        const s = keep(); move(d); const c2 = cost(rowsAt(false)); if (c2 < c) { ok = c - c2 > 1e-10 * c; c = c2; lam = Math.max(lam / 15, 1e-9); break; } back(s); lam = Math.max(lam * 8, 1e-8); } if (!ok) break; rows = rowsAt(true);
+        const d = chol(N, g, lam, from); if (!d) { lam = Math.max(lam * 10, 1e-8); continue; } let big = 0; for (let i = 0; i < ids.length; i++) big = Math.max(big, Math.hypot(d[6 * i + 3], d[6 * i + 4], d[6 * i + 5]) * rw / L); if (big > 0.7) for (let i = 0; i < n; i++) d[i] *= 0.7 / big;
+        const s = keep(); move(d); const c2 = cost(rowsAt(false)); if (c2 < c) { ok = c - c2 > (pull ? 1e-7 : 1e-10) * c; c = c2; lam = Math.max(lam / 15, 1e-9); break; } back(s); lam = Math.max(lam * 8, 1e-8); } if (!ok) break; rows = rowsAt(true);
     }
   }
 }
 function slopesOf(ms, at, B, col, L, drv, slopes) {
   const rows = []; for (const m of ms) { const r0 = residual(m, at, L, drv), J = r0.map(() => []); if (slopes) for (const id of itemsOf(m)) { const c = col.get(id); if (c == null) continue; const b = B.get(id), R0 = b.R, t0 = b.t, h = 1e-4; for (let j = 0; j < 6; j++) { const go = s => { if (j < 3) { b.t = t0.slice(); b.t[j] += s * h; } else { const w = [0, 0, 0]; w[j - 3] = s * h / L; b.R = mm(turnM(w), R0); } const q = residual(m, at, L, drv); b.R = R0; b.t = t0; return q; }, p = go(1), q = go(-1); for (let i = 0; i < r0.length; i++) { const v = (p[i] - q[i]) / (2 * h); if (Math.abs(v) > 1e-10 && Math.abs(v) < 1e4) J[i].push([c + j, v]); } } } r0.forEach((v, i) => rows.push({ v, J: J[i], m })); } return rows;
 }
-function chol(N, b, lam) { const n = b.length, A = N.map((q, i) => { const z = Float64Array.from(q); z[i] += lam * (q[i] + 1) + 1e-11; return z; }); for (let j = 0; j < n; j++) { const Aj = A[j]; let s = Aj[j]; for (let k = 0; k < j; k++) s -= Aj[k] * Aj[k]; if (!(s > 0)) return null; const d = Aj[j] = Math.sqrt(s); for (let i = j + 1; i < n; i++) { const Ai = A[i]; let t = Ai[j]; for (let k = 0; k < j; k++) t -= Ai[k] * Aj[k]; Ai[j] = t / d; } } const x = Float64Array.from(b); for (let i = 0; i < n; i++) { let s = x[i]; const Ai = A[i]; for (let k = 0; k < i; k++) s -= Ai[k] * x[k]; x[i] = s / Ai[i]; } for (let i = n - 1; i >= 0; i--) { let s = x[i]; for (let k = i + 1; k < n; k++) s -= A[k][i] * x[k]; x[i] = s / A[i][i]; } return x; }
+// parts that share mates stand next to each other, so that the equations stay close to the diagonal (Cuthill and McKee, back to front)
+function inLine(ids, ms) {
+  if (ids.length < 4) return ids; const nb = new Map(ids.map(i => [i, new Set()])); for (const m of ms) { const q = itemsOf(m).filter(i => nb.has(i)); for (const a of q) for (const b of q) if (a !== b) nb.get(a).add(b); }
+  const out = [], seen = new Set(), by = (a, b) => nb.get(a).size - nb.get(b).size; for (const s of [...ids].sort(by)) { if (seen.has(s)) continue; seen.add(s); out.push(s); for (let k = out.length - 1; k < out.length; k++) for (const x of [...nb.get(out[k])].filter(i => !seen.has(i)).sort(by)) { seen.add(x); out.push(x); } } return out.reverse();
+}
+// N holds the lower half, row by row; from[i] is where row i begins, and nothing before it ever fills in
+function chol(N, b, lam, from) {
+  const n = b.length, A = new Array(n), x = Float64Array.from(b); for (let i = 0; i < n; i++) { const q = A[i] = N[i].slice(0, i + 1), f = from[i]; q[i] += lam * (q[i] + 1) + 1e-11; for (let j = f; j < i; j++) { const p = A[j]; let s = q[j]; for (let k = Math.max(f, from[j]); k < j; k++) s -= q[k] * p[k]; q[j] = s / p[j]; } let s = q[i], t = x[i]; for (let k = f; k < i; k++) { s -= q[k] * q[k]; t -= q[k] * x[k]; } if (!(s > 0)) return null; q[i] = Math.sqrt(s); x[i] = t / q[i]; }
+  for (let i = n - 1; i >= 0; i--) { const q = A[i], v = x[i] /= q[i]; for (let k = from[i]; k < i; k++) x[k] -= q[k] * v; } return x;
+}
 
 const errsOf = (M, B, L, drv) => { const at = placer(B); return M.map(m => Math.max(0, ...residual(m, at, L, drv).map(Math.abs))); };
 const copyB = B => new Map([...B].map(([k, b]) => [k, { R: b.R, t: b.t }]));
@@ -132,7 +144,10 @@ function write(items, B, ids) { const r = v => +(+v).toFixed(7); for (const i of
 
 // Put every component where its mates want it. mover: the component a new mate should move, if it can do it alone.
 // Gives { ok, bad: Map(mate → true) }: mates that cannot be met with the ones before them are left out and named
-export function settle(items, mates, { mover = null, hold = null, drv = null } = {}) {
+export function settle(items, mates, o = {}) {
+  if (!o.drv) return settleAll(items, mates, o); const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id))); try { TR = new Map(); errsOf(M, bodies(items), 1); return settleAll(items, mates, o); } finally { TR = null; }
+}
+function settleAll(items, mates, { mover = null, hold = null, drv = null }) {
   const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id)) && itemsOf(m).length), B = bodies(items), L = sizeOf(M), stay = new Set(items.filter(i => i.fixed || i.pat || hold?.has(i.id)).map(i => i.id));
   if (!M.length || Math.max(...errsOf(M, B, L, drv)) < 1e-7) return { ok: true, bad: new Map() };
   const used = new Set(M.flatMap(itemsOf)), movs = new Set(M.map(m => m.mov.item)), pick = f => new Set([...used].filter(i => !stay.has(i) && f(i))), stages = [mover && pick(i => i === mover), pick(i => movs.has(i)), pick(() => true)].filter((s, i, a) => s && s.size && !(i && a[i - 1] && a[i - 1].size === s.size));
@@ -146,12 +161,24 @@ export function settle(items, mates, { mover = null, hold = null, drv = null } =
 }
 // While a component is dragged: its mates hold, and the point under the finger follows as well as they allow
 export function drag(items, mates, { id, p, to }, hold = null) {
-  const M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))), B0 = bodies(items), L = sizeOf(M), movs = new Set(M.map(m => m.mov.item)), free = new Set(items.filter(i => !i.fixed && !i.pat && !hold?.has(i.id) && (i.id === id || movs.has(i.id))).map(i => i.id)); if (!free.has(id)) return false;
-  const b0 = B0.get(id), from = add(b0.t, ap(b0.R, p)), gears = M.some(m => ['gear', 'screw', 'rack'].includes(m.type)), n = gears ? Math.min(24, Math.max(1, Math.ceil(len(sub(to, from)) / (0.02 * L)))) : 1; let B = B0;
+  const all = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))), B0 = bodies(items), L = sizeOf(all), movs = new Set(all.map(m => m.mov.item)), loose = new Set(items.filter(i => !i.fixed && !i.pat && !hold?.has(i.id) && (i.id === id || movs.has(i.id))).map(i => i.id)); if (!loose.has(id)) return false;
+  // only what hangs together with it can move
+  const free = new Set([id]); for (let n = 0; n !== free.size;) { n = free.size; for (const m of all) { const q = itemsOf(m).filter(i => loose.has(i)); if (q.some(i => free.has(i))) q.forEach(i => free.add(i)); } }
+  const M = all.filter(m => itemsOf(m).some(i => free.has(i))), pull = { id, p, to }, gap = N => { const b = N.get(id); return len(sub(add(b.t, ap(b.R, p)), to)); }, held = N => Math.max(0, ...errsOf(M, N, L)) <= TOL;
   // slide as far as that goes, then turn for the rest
-  for (let k = 1; k <= n; k++) {
-    const aim = add(from, mul(sub(to, from), k / n)), pull = { id, p, to: aim }, go = (from, rw) => { const N = copyB(from); solve(M, N, free, { L, iters: 20, rw, pull }); solve(M, N, free, { L, iters: 12 }); return Math.max(0, ...errsOf(M, N, L)) > TOL ? null : N; }, gap = N => { const b = N.get(id); return len(sub(add(b.t, ap(b.R, p)), aim)); };
-    let N = go(B, 0) || B; if (gap(N) > 0.01) { const T = go(N, 0.05); if (T && gap(T) < gap(N)) N = T; } if (N === B) break; B = N; } if (B === B0) return false; write(items, B, free); return true;
+  const slide = copyB(B0); solve(M, slide, free, { L, iters: 20, rw: 0, pull }); solve(M, slide, free, { L, iters: 12 }); let B = held(slide) ? slide : copyB(B0); if (gap(B) > 0.01) B = crawl(M, B, free, { L, pull, gap, held }); if (gap(B) >= gap(B0) - 1e-9) return false; write(items, B, free); return true;
+}
+// Follow the pull in short straight steps, each put back on the mates before the next. A gear may have to turn many times while the finger goes a little way
+function crawl(M, B, free, { L, pull, gap, held }) {
+  const ids = [...free], n = 6 * ids.length, col = new Map(inLine(ids, M).map((i, k) => [i, 6 * k])), k = 0.03; let cap = 0.35, g = gap(B);
+  try { for (let it = 0; it < 60 && g > 0.01 && cap > 0.01; it++) {
+    TR = new Map(); const at = placer(B), rows = slopesOf(M, at, B, col, L, null, true), b = B.get(pull.id), a = ap(b.R, pull.p), c = col.get(pull.id);
+    for (let i = 0; i < 3; i++) { const e = [0, 0, 0]; e[i] = 1; const q = cross(a, e); rows.push({ v: k * (b.t[i] + a[i] - pull.to[i]), J: [[c + i, k], [c + 3, k * q[0] / L], [c + 4, k * q[1] / L], [c + 5, k * q[2] / L]] }); }
+    const N = Array.from({ length: n }, () => new Float64Array(n)), v = new Float64Array(n), from = Uint32Array.from({ length: n }, (_, i) => i); for (const r of rows) for (const [i, x] of r.J) { v[i] -= x * r.v; const q = N[i]; for (const [j, y] of r.J) if (j <= i) { q[j] += x * y; if (j < from[i]) from[i] = j; } }
+    const d = chol(N, v, 1e-11, from) || chol(N, v, 1e-7, from); if (!d) break; let big = 0; for (let i = 0; i < n; i += 6) big = Math.max(big, Math.hypot(d[i + 3], d[i + 4], d[i + 5]) / L); if (!(big < 1e9)) break;
+    let took = false; while (cap > 0.01) { const f = Math.min(1, cap / (big || 1e-9)), X = copyB(B); for (const i of ids) { const q = X.get(i), j = col.get(i); q.t = add(q.t, [f * d[j], f * d[j + 1], f * d[j + 2]]); q.R = mm(turnM([f * d[j + 3] / L, f * d[j + 4] / L, f * d[j + 5] / L]), q.R); } solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < g - 1e-4 * Math.min(g, 1)) { B = X; took = g - g1 > 2e-3 * g; g = g1; if (f < 1) cap = Math.min(0.7, cap * 1.4); break; } cap /= 3; if (f === 1 && big < cap) cap = big / 3; }
+    if (!took) break;
+  } } finally { TR = null; } return B;
 }
 // How each component can still move: Map(id → { n, slide, turn }), and which are held
 export function freedom(items, mates) {

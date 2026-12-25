@@ -1366,7 +1366,7 @@ const GDT = [['⌖', 'Position'], ['⏥', 'Flatness'], ['⏤', 'Straightness'], 
     if (!dg) return; const D = P.dwg, q = dg, i = +q.id.slice(3), kind = q.id.slice(0, 3), [SW, SHt] = SHEETS[D.sheet] || SHEETS['ANSI-B']; dg = null; if (Math.hypot(q.dx, q.dy) <= 0.5) { if (q.id.startsWith('vw')) { if (dwgSel >= 0) pickSize(-1); SH.choose(q.id.slice(2)); return; } const n = kind === 'dim' ? i : -1; if (n !== dwgSel) { SH.sel = null; SH.after(); pickSize(n); } return; }
     const mv = q.id.startsWith('vw') && (D.more || []).find(v => v.id === q.id.slice(2)); if (mv) { const b = lastSheet.box[mv.id]; mv.x = +(b.x + b.w / 2 + q.dx).toFixed(2); mv.y = +(b.y + b.h / 2 + q.dy).toFixed(2); } else if (q.id.startsWith('vw')) { const n = q.id.slice(2), o = (D.pos ||= {})[n] || [0, 0]; D.pos[n] = [+(o[0] + q.dx).toFixed(2), +(o[1] + q.dy).toFixed(2)]; }
     else if (kind === 'hta') { const b = lastSheet.box.htab; D.htab.x = +(b.x + q.dx).toFixed(2); D.htab.y = +(b.y + q.dy).toFixed(2); }
-    else if (kind === 'det') { const t = D.details[i]; t.x = (t.x ?? SW * 0.5) + q.dx; t.y = (t.y ?? SHt * 0.62) + q.dy; }
+    else if (kind === 'det') { const t = D.details[i]; const o = lastSheet.det?.[i] || [SW * 0.5, SHt * 0.62]; t.x = (t.x ?? o[0]) + q.dx; t.y = (t.y ?? o[1]) + q.dy; }
     else if (kind === 'dim') { const t = D.dims[i], m = lastSheet.maps[t.v]; if (!SH.dragged(i, q.dx, q.dy)) dimShift(t, q.dx, q.dy, m.S); }
     else { const o = (kind === 'gdt' ? D.gdt : D.datums)?.[i]; if (!o) return; if (o.at && o.off) o.off = [o.off[0] + q.dx, o.off[1] + q.dy]; else { o.x = Math.max(0, Math.min(SW - 10, (o.x ?? 24) + q.dx)); o.y = Math.max(0, Math.min(SHt - 8, (o.y ?? 100) + q.dy)); } }
     commit(); renderDwg(); });

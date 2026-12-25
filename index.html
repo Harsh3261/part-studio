@@ -25,6 +25,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex San
 button,input,select{font:inherit;color:inherit}
 .mono,input.ex{font-family:"IBM Plex Mono",ui-monospace,monospace}
 header{height:50px;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1 small{font-size:11px;font-weight:500;color:var(--mute)}.lean{list-style:none;margin:6px 0 14px;padding:0}.lean li{display:flex;gap:8px;align-items:center;padding:5px 0}.lean svg{width:18px;height:18px}
 header h1{font-size:16px;font-weight:600;margin:0 8px 0 2px;white-space:nowrap}
 header .name{width:clamp(90px,18vw,220px);height:34px;border:1px solid transparent;background:transparent;border-radius:6px;padding:0 8px}
 header .name:hover,header .name:focus{border-color:var(--line);background:var(--panel2)}
@@ -112,6 +113,7 @@ body:not(.m-asm) #tMove,body:not(.m-part) #tPlanes{display:none}
 .tree li.ref{min-height:32px;color:var(--mute)}.tree li.ref .ic{width:18px;height:18px}
 .dimed{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.3);padding:8px;width:216px;z-index:4}
 .dimed label{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}
+@media (pointer:fine){.mod .tolb:not(:has(input)){position:absolute;top:7px;right:8px;margin:0}.mod .tolb:not(:has(input)) .tolr{margin:0}.mod .tolb:not(:has(input)) select{width:104px;height:22px;min-height:0;padding:0 2px;border:0;background:none;color:var(--acc);font-size:12px;cursor:pointer}.mod:has(.tolb)>label{display:block;max-width:calc(100% - 104px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .tolr{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px}.tolr select,.tolr input{flex:1 1 84px;min-width:0;height:38px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:6px;padding:0 8px;font:14px "IBM Plex Sans",sans-serif}.tolr select{flex:1 1 100%}.dl .tolr select,.dl .tolr input{height:44px}@media(pointer:coarse){.tolr select,.tolr input{height:44px;font-size:16px}}
 .mod{position:absolute;z-index:6;width:236px;background:var(--panel);border:1px solid var(--line);border-radius:7px;box-shadow:0 8px 26px rgba(0,0,0,.3);padding:9px}.mod label{display:block;font-size:13px;color:var(--mute);margin-bottom:5px}.mod .r{display:flex;gap:5px}.mod .mk .btn{flex:1 1 auto;padding:0 7px;white-space:nowrap}.mod:has(.mk){width:272px}.mod .r+.hint{min-height:18px}.mod .hint{font-size:12px;color:var(--mute);line-height:18px}.mod .hint.bad{color:var(--cut)}.mod .r .btn{height:40px;flex:1;padding:0 6px}.mod .r .btn[data-m='1'],.mod .r .btn[data-m='-1']{flex:0 0 42px;font-size:20px}.mod input{flex:1;min-width:0;width:100%;height:40px;font:16px "IBM Plex Mono",monospace;border:1px solid var(--acc);border-radius:5px;background:var(--panel2);color:var(--ink);padding:0 8px}.pc .mod{width:208px}.pc .mod .r .btn{height:30px}.pc .mod .r .btn[data-m='1'],.pc .mod .r .btn[data-m='-1']{flex-basis:32px}.pc .mod input{height:30px;font-size:14px}
 .tapbar{position:absolute;left:10px;right:10px;bottom:46px;display:none;gap:6px;align-items:center;overflow-x:auto;pointer-events:none}.tapbar.show{display:flex}.tapbar>*{flex:none;pointer-events:auto}.tapbar b{font-weight:500;font-size:13px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 10px;height:44px;display:flex;align-items:center}.tapbar .btn{height:44px}
@@ -320,7 +322,7 @@ body.mating .status,body.measuring .tapbar,body.mating .tapbar{display:none!impo
 </head>
 <body>
 <header>
-  <h1>Part Studio</h1>
+  <h1>Part Studio <small id="ver" title="Version"></small></h1>
   <input class="name" id="docName" aria-label="Project name" value="Project">
   <button class="btn pcon" id="qSave" title="Save project (Ctrl+S)" aria-label="Save project"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z M8 4v5h7V4 M8 20v-6h8v6"/></svg></button>
   <button class="btn" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>

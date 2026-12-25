@@ -29,6 +29,9 @@ const screwed = p => !['tap', 'ttap', 'port'].includes(p.kind || 'simple'), cust
 const threadFams = [...FAMILIES, ['custom', 'Custom']];
 
 // field: [key, label, kind ('e' expr | 's' select | 'c' check | 'r' feature ref), options, showIf(p, f)]
+// sizes that make no shape at 0 or below. A blank box is left to the step itself
+const MORE0 = { box: 'w d h', cylinder: 'd h', sphere: 'd', tube: 'od id h', extrude: 'h h2 thin', hole: 'd depth cbd cbh csd sl', thread: 'd pitch len', insert: 'd depth', fillet: 'r', chamfer: 'r', round: 'r', shell: 't', rib: 't', flange: 'h r', loft: 'h w2 h2 d2', sweep: 'cd pitch ch', lpattern: 'n n2', cpattern: 'n', fpattern: 'sp', scale: 's' }, SK0 = 'w h d th gm gz n';
+export const mustBeMore = (type, key, sk) => (sk ? SK0 : MORE0[type] || '').split(' ').includes(key);
 export const DEFS = {
   box: { label: 'Box', g: 'Primitives', solid: true, def: { w: '30', d: '20', h: '10', r: '0', anchor: 'bottom' },
     fields: [['w', 'Width (X)'], ['d', 'Depth (Y)'], ['h', 'Height (Z)'], ['r', 'Corner radius'], ['anchor', 'Origin', 's', [['bottom', 'Bottom centre'], ['center', 'Centre'], ['corner', 'Corner']]]] },

@@ -62,5 +62,5 @@ export function hands(A) {
       const u = n[(i + 1) % 3].clone(), w = n[(i + 2) % 3].clone(); if (u.dot(eye) > 0) u.negate(); if (w.dot(eye) > 0) w.negate(); let d = '', d2 = ''; for (let q = 0; q <= 12; q++) { const t = q / 12 * Math.PI / 2, p = at(u.clone().multiplyScalar(r * Math.cos(t)).addScaledVector(w, r * Math.sin(t))), s = p[0].toFixed(1) + ' ' + p[1].toFixed(1); d += (q ? 'L' : 'M') + s; if (q >= 3 && q <= 9) d2 += (d2 ? 'L' : 'M') + s; } const thin = Math.abs(a.dot(eye)) < 0.1; Q[i].G.style.display = thin || (g?.live && (g.kind !== 'ring' || g.i !== i)) ? 'none' : ''; Q[i].l.setAttribute('d', d); Q[i].hit.setAttribute('d', d2); });
     if (chip.classList.contains('show')) placeChip();
   }
-  return { draw, carry, get busy() { return !!g?.live; }, stop() { if (g) end(true); last = null; chip.classList.remove('show'); closeBox(); draw(); } };
+  return { draw, carry, /* a component still hanging on the pointer is put down where it is */ putDown() { if (g?.kind === 'carry') drop(true); }, get busy() { return !!g?.live; }, stop() { if (g) end(true); last = null; chip.classList.remove('show'); closeBox(); draw(); } };
 }

@@ -49,6 +49,12 @@ const nk = p => Math.round(p[0] * 1e4) + ',' + Math.round(p[1] * 1e4);
 const degrees = E => { const D = new Map(); for (const e of E) for (const p of [e.a, e.b]) D.set(nk(p), (D.get(nk(p)) || 0) + 1); return D; };
 // drop loose ends left behind by a cut
 export function pruneLoose(E) { for (;;) { const D = degrees(E), n = E.filter(e => D.get(nk(e.a)) > 1 && D.get(nk(e.b)) > 1); if (n.length === E.length) return n; E = n; } }
+// pieces that belong together: parts of one line or one arc with nothing else meeting between them. Gives each piece the number of its group
+export function trimRuns(E) {
+  const D = degrees(E), G = E.map((e, i) => i), top = i => G[i] === i ? i : G[i] = top(G[i]), at = new Map(); E.forEach((e, i) => { for (const p of [e.a, e.b]) { const k = nk(p); if (!at.has(k)) at.set(k, []); at.get(k).push(i); } });
+  for (const [k, L] of at) if (D.get(k) === 2 && L.length === 2) { const [s, u] = L.map(i => E[i]); let one; if (!s.k !== !u.k) one = false; else if (s.k) { const g = arcOf(s), h = arcOf(u); one = P2(g.c, h.c) < 1e-5 && Math.abs(g.r - h.r) < 1e-5; } else { const x = [s.b[0] - s.a[0], s.b[1] - s.a[1]], y = [u.b[0] - u.a[0], u.b[1] - u.a[1]]; one = Math.abs(x[0] * y[1] - x[1] * y[0]) < 1e-7 * Math.hypot(...x) * Math.hypot(...y); } if (one) G[top(L[0])] = top(L[1]); }
+  return G.map((g, i) => top(i));
+}
 // closed outlines once every joint has exactly two pieces, else null
 export function closeLoops(E) {
   if ([...degrees(E).values()].some(d => d !== 2)) return null; const L = [], left = E.slice();

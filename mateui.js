@@ -1,6 +1,6 @@
 // Mating by hand: tap two things and the part moves there at once. Only the mates that make sense for those two are offered,
 // the likeliest one is already chosen, and the panel says what the part can still do afterwards.
-import { fit, settle, begin, freedom, reading, itemsOf } from './mates.js';
+import { itemsOf } from './mates.js';
 export const MATES = {
   face: ['Coincident', 'faceM', 'Two faces touch, or an edge or corner sits on something'], axis: ['Concentric', 'axisM', 'Round things share one centre line'], dist: ['Distance', 'distM', 'Keep them this far apart'], ang: ['Angle', 'angM', 'Keep them at this angle'], par: ['Parallel', 'parM', 'Same direction, any distance'], perp: ['Perpendicular', 'perpM', 'Square to each other'], tan: ['Tangent', 'tanM', 'A round face just touches'], lock: ['Lock', 'lockM', 'Move as one'],
   width: ['Width', 'widthM', 'Centre a tab in a gap'], sym: ['Symmetric', 'symM', 'Mirror each other about a plane'], hinge: ['Hinge', 'hingeM', 'Swings, and nothing else'], slot: ['Slot', 'slotM', 'A pin or bolt in a slot'], gear: ['Gear', 'gearV', 'One turns the other'], rack: ['Rack and pinion', 'rackM', 'Turning becomes sliding'], screw: ['Screw', 'thread', 'Turning moves it along']
@@ -18,11 +18,11 @@ const PLANES = { Front: ['plane', [0, -1, 0]], Top: ['plane', [0, 0, 1]], Right:
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), POSE = ['x', 'y', 'z', 'rx', 'ry', 'rz'], lineLike = r => r.k === 'line' || r.k === 'axis';
 
 export function mateui(A) {
-  const { $, esc, icon } = A, box = $('#mateBox'), items = () => A.P.asm.items, item = id => items().find(i => i.id === id), live = () => items().filter(i => !i.sup);
+  const { $, esc, icon } = A, box = $('#mateBox'), items = () => A.P.asm.items, item = id => items().find(i => i.id === id), live = () => items().filter(i => !i.sup), { fit, settle, begin, freedom, reading } = A.FX, kids = () => A.FX.kids(live());
   let st = null, seq = 0; const lid = r => r.path ? r.item + '/' + r.path : r.item;
   const nm = id => { if (!id) return 'Assembly'; const it = item(id); return it ? A.itemName(it) : '(removed)'; };
   const usable = m => !m.sup && !m.bad && itemsOf(m).every(id => { const i = item(id); return i && !i.sup; }), others = () => (A.P.asm.mates || []).filter(m => m !== st?.edit && usable(m));
-  const save = () => ({ pose: new Map(items().map(i => [i.id, POSE.map(k => i[k])])), al: (A.P.asm.mates || []).map(m => [m, m.al, m.flip]) }), load = b => { for (const i of items()) { const p = b.pose.get(i.id); if (p) POSE.forEach((k, j) => { i[k] = p[j]; }); } for (const [m, al, f] of b.al) { if (al === undefined) delete m.al; else m.al = al; m.flip = f; } };
+  const save = () => ({ pose: new Map([...items().map(i => [i.id, i]), ...kids()].map(([id, i]) => [id, POSE.map(k => i[k])])), al: (A.P.asm.mates || []).map(m => [m, m.al, m.flip]) }), load = b => { for (const [id, i] of [...items().map(q => [q.id, q]), ...kids()]) { const p = b.pose.get(id); if (p) POSE.forEach((k, j) => { i[k] = p[j]; }); } for (const [m, al, f] of b.al) { if (al === undefined) delete m.al; else m.al = al; m.flip = f; } };
   const len = v => +(v / A.UF()).toFixed(A.UF() > 1 ? 4 : 3);
 
   // ---------------- what fits two picks, the likeliest first ----------------
@@ -35,7 +35,7 @@ export function mateui(A) {
   const good = (r, want) => !!r && (want === 'any' || (want === 'flat' ? r.k === 'plane' : want === 'side' ? r.k === 'plane' || (r.k === 'axis' && !r.circ) : want === 'round' ? r.k === 'axis' : want === 'line' ? lineLike(r) : false));
   const MISS = { flat: 'Tap a flat face', side: 'Tap a flat or round face', round: 'Tap something round: a hole, a shaft or a round edge', line: 'Tap a straight edge' };
   async function read(hit, want) {
-    const lid = hit.object.userData.id, id = A.topId(lid), path = lid === id ? null : lid.slice(id.length + 1), it = A.leaf(lid), pt = it && A.P.parts.find(p => p.id === it.part), B = path && A.rel(lid); if (!pt) return null; if (want === 'comp') return { item: id, k: 'comp', p: [0, 0, 0], what: 'Whole part', alt: {} }; const loc = A.localRef(hit), touch = matchMedia('(pointer:coarse)').matches; let R = null;
+    const lid = hit.object.userData.id, id = A.topId(lid), path = lid === id ? null : lid.slice(id.length + 1), it = A.leaf(lid), pt = it && A.P.parts.find(p => p.id === it.part), B = path && A.rel(lid); if (!pt) return null; if (want === 'comp') { const kid = path && A.FX.moving(items().find(i => i.id === id))?.get(path.split('/')[0]); return { item: id, ...(kid ? { path: kid.id, p: [+kid.x || 0, +kid.y || 0, +kid.z || 0] } : { p: [0, 0, 0] }), k: 'comp', what: 'Whole part', alt: {} }; } const loc = A.localRef(hit), touch = matchMedia('(pointer:coarse)').matches; let R = null;
     if (pt.kind !== 'mesh') { const r = await A.K.call({ kind: 'mateRefs', doc: A.docS(pt, it.cfg), meshes: A.meshesFor(pt.doc), q: loc.pL.toArray(), tol: (touch ? 14 : 8) * A.V.mmPerPx(hit.point) }); if (r.refs) { R = r.refs; const k = A.keyFor(pt, it.cfg); for (const q of Object.values(R)) { if (q.p) q.key = k; if (q.end) q.end.key = k; } } }
     if (!R) { const ax = A.cylAxis(loc.it, loc.tri); R = { face: ax ? { k: 'axis', p: ax.c.toArray(), n: ax.d.toArray(), r: ax.r, what: 'Round face' } : { k: 'plane', p: loc.pL.toArray(), n: loc.nL.toArray(), what: 'Flat face' } }; }
     const px = A.V.mmPerPx(hit.point), lim = touch ? { point: 8, edge: 5.5 } : { point: 6, edge: 4.5 }, sure = k => good(R[k], want) && (k === 'face' || R[k].d <= lim[k] * px), any = k => good(R[k], want), pick = ['point', 'edge', 'face'].find(sure) || ['face', 'edge', 'point'].find(any); if (!pick) return { miss: MISS[want] || 'Nothing to hold on to there' }; for (const k in R) if (!good(R[k], want)) delete R[k]; if (path) for (const q of Object.values(R)) lift(q, B, path); return { ...R[pick], item: id, alt: R, as: pick };

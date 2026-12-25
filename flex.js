@@ -1,0 +1,42 @@
+// Flexible subassemblies: the parts inside keep moving the way their own mates allow, so a shaft of a gearbox turns the whole machine.
+// For the solver, a flexible component becomes its frame (everything inside that is fixed) plus its moving parts, with the inner mates in front of the outer ones.
+import * as S from './mates.js';
+import { poseM, after, inv, at, along } from './subs.js';
+const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['al', 'flip', 'ax', 'rel', 'a0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
+const toPose = M => { const a = S.anglesOf(M.R); return { x: r9(M.t[0]), y: r9(M.t[1]), z: r9(M.t[2]), rx: r9(a[0]), ry: r9(a[1]), rz: r9(a[2]) }; }, unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+export function flexing(SB, keyOf) {
+  // what can move inside a flexible component
+  const moving = it => { const a = it?.sub && it.flex && SB.asmOf(it.sub); if (!a) return null; const held = new Set((a.mates || []).filter(m => !m.sup && !m.bad).flatMap(S.itemsOf)); return new Map(a.items.filter(c => !c.fixed && !c.pat && !c.sup && held.has(c.id)).map(c => [c.id, c])); };
+  function flat(items, mates, only) {
+    const F = items.filter(i => i.sub && i.flex && !i.sup); if (!F.length) return null; const out = [...items], inner = [], kids = [], live = new Map(), outer = [], pair = new Map();
+    for (const it of F) {
+      const a = SB.asmOf(it.sub), mv = moving(it); if (!mv) continue; live.set(it.id, mv); const M = poseM(it), all = new Map(a.items.map(c => [c.id, c]));
+      for (const c of mv.values()) { const px = { id: it.id + '/' + c.id, ...toPose(after(M, poseM(c))) }; out.push(px); kids.push({ px, c, it }); }
+      if (!only) for (const m of a.mates || []) { if (m.sup || m.bad || !S.itemsOf(m).every(id => all.has(id) && !all.get(id).sup)) continue; const q = { ...m };
+        for (const k of REFS) { const r = m[k]; if (!r) continue; if (mv.has(r.item)) { q[k] = { ...r, item: it.id + '/' + r.item }; continue; } const c = all.get(r.item), B = c && poseM(c); q[k] = { ...r, item: it.id, ...(B && r.p ? { p: at(B, r.p) } : {}), ...(B && r.n ? { n: along(B, r.n), s: along(B, S.side(unit(r.n))) } : {}) }; if (B && k === 'fix') { if (m.ax) q.ax = along(B, m.ax); if (m.rel) { const e = m.rel, R = after(B, { R: [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]], t: [e[12], e[13], e[14]] }); q.rel = [R.R[0], R.R[3], R.R[6], 0, R.R[1], R.R[4], R.R[7], 0, R.R[2], R.R[5], R.R[8], 0, ...R.t, 1]; } } }
+        inner.push(q); }
+    }
+    // mates of the open assembly that hold on to a part that moves inside
+    for (const m of mates) { let q = m; for (const k of REFS) { const r = m[k], mv = r?.path && live.get(r.item), c = mv && mv.get(String(r.path).split('/')[0]); if (!c) continue; if (q === m) q = { ...m }; const B = inv(poseM(c)); q[k] = { ...r, item: r.item + '/' + c.id, ...(r.p ? { p: at(B, r.p) } : {}), ...(r.n ? { n: along(B, r.n) } : {}) }; pair.set(q[k], { r, c, it: items.find(i => i.id === r.item) }); } outer.push(q); }
+    const back = () => {
+      for (const { px, c, it } of kids) { const q = toPose(after(inv(poseM(it)), poseM(px))); for (const k of P6) if (Math.abs((+c[k] || 0) - q[k]) > 2e-7) c[k] = +q[k].toFixed(7); }
+      for (const [q, { r, c }] of pair) { const B = poseM(c); if (q.p) r.p = at(B, q.p); if (q.n) r.n = along(B, q.n); if (r.key != null) r.key = keyOf(r); }
+      outer.forEach((q, i) => { const m = mates[i]; if (q !== m) for (const k of DER) if (q[k] !== undefined) m[k] = q[k]; });
+    };
+    return { items: out, mates: [...inner, ...outer], outer, back, of: m => outer[mates.indexOf(m)] || m, bad: r => ({ ok: r.ok, bad: new Map([...r.bad.keys()].map(m => outer.indexOf(m)).filter(i => i >= 0).map(i => [mates[i], true])) }) };
+  }
+  const read = (m, items, fn) => { const f = flat(items, [m], true); return f ? fn(f.outer[0], f.items) : fn(m, items); };
+  return {
+    moving, flat,
+    begin: (m, items) => { const f = flat(items, [m], true); if (!f) return S.begin(m, items); S.begin(f.outer[0], f.items); if (f.outer[0] !== m) for (const k of DER) if (f.outer[0][k] !== undefined) m[k] = f.outer[0][k]; return m; },
+    reading: (m, items) => read(m, items, S.reading), spinNow: (m, items) => read(m, items, S.spinNow),
+    settle: (items, mates, o = {}) => { const f = flat(items, mates); if (!f) return S.settle(items, mates, o); const r = S.settle(f.items, f.mates, { ...o, ...(o.drv ? { drv: { ...o.drv, m: f.of(o.drv.m) } } : {}) }); f.back(); return f.bad(r); },
+    fit: (m, items, others, mover) => { const all = [...others.filter(o => o !== m), m], f = flat(items, all); if (!f) return S.fit(m, items, others, mover); const q = f.of(m), r = S.fit(q, f.items, f.mates.filter(x => x !== q), mover); f.back(); return f.bad(r); },
+    drag: (items, mates, o, hold) => { const f = flat(items, mates); if (!f) return S.drag(items, mates, o, hold); const r = S.drag(f.items, f.mates, o, hold); f.back(); return r; },
+    freedom: (items, mates) => { const f = flat(items, mates); return f ? S.freedom(f.items, f.mates) : S.freedom(items, mates); },
+    // the parts inside, for undoing a step of a drag
+    kids: items => items.filter(i => i.sub && i.flex && !i.sup).flatMap(it => [...(moving(it)?.values() || [])].map(c => [it.id + '/' + c.id, c])),
+    // switched on or off: turns are counted from another place, so note again where things stand
+    renew: (id, mates, items, on) => { for (const m of mates) if (REFS.some(k => m[k]?.item === id && m[k].path)) { for (const k of ['rel', 'ax', 'a0', 'c0', 's0']) delete m[k]; } }
+  };
+}

@@ -15,9 +15,9 @@ export function subs(A) {
   }
   const topId = id => String(id).split('/')[0];
   // the part behind a path, with where it stands in the open assembly
-  function leaf(id) { const s = String(id).split('/'), it = P().asm.items.find(i => i.id === s[0]); if (!it || s.length === 1) return it?.sub ? null : it || null; return leaves([{ ...it, sup: false }]).find(l => l.id === id) || null; }
+  function leaf(id, a = P().asm) { const s = String(id).split('/'), it = a.items.find(i => i.id === s[0]); if (!it || s.length === 1) return it?.sub ? null : it || null; return leaves([{ ...it, sup: false }]).find(l => l.id === id) || null; }
   // where a part inside stands, seen from the subassembly it came in with
-  function rel(id) { const s = String(id).split('/'); if (s.length === 1) return null; let a = asmOf(P().asm.items.find(i => i.id === s[0])?.sub), M = null; for (const k of s.slice(1)) { const it = a?.items.find(i => i.id === k); if (!it) return null; M = M ? after(M, poseM(it)) : poseM(it); a = it.sub ? asmOf(it.sub) : null; } return M; }
+  function rel(id, a0 = P().asm) { const s = String(id).split('/'); if (s.length === 1) return null; let a = asmOf(a0.items.find(i => i.id === s[0])?.sub), M = null; for (const k of s.slice(1)) { const it = a?.items.find(i => i.id === k); if (!it) return null; M = M ? after(M, poseM(it)) : poseM(it); a = it.sub ? asmOf(it.sub) : null; } return M; }
   function open(id) { const p = P(); if ((p.open || null) === (id || null)) return; if (p.open) get(p.open).asm = p.asm; else p.root = p.asm; if (id) { p.open = id; const s = get(id); p.asm = s.asm; s.asm = null; } else { delete p.open; p.asm = p.root; delete p.root; } }
   const holds = (a, id, seen = new Set()) => (a?.items || []).some(i => i.sub && (i.sub === id || (!seen.has(i.sub) && seen.add(i.sub) && holds(asmOf(i.sub), id, seen))));
   // a subassembly may not end up inside itself

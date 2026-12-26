@@ -306,6 +306,11 @@ export class Viewer {
     // a tap goes through a transparent component to the solid one behind it
     return hits.find(h => !h.object.userData.glass) || hits[0] || null;
   }
+  // every face under a spot on the screen, the nearest first, so a tap can go on to the ones that are covered
+  through(e) {
+    const b = this.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera);
+    const L = []; for (const h of rc.intersectObjects(this.pickables, false)) { if (this.clipOn && this.clip.distanceToPoint(h.point) < 0 || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(rc.ray.direction) > -1e-3 && !(h.object.matrixWorld.determinant() < 0)) continue; const l = L[L.length - 1]; if (l && l.object === h.object && h.distance - l.distance < 1e-3) continue; L.push(h); } return L;
+  }
   // a tap just outside an outline lands on what is behind it: is there something clearly in front, a few pixels away?
   nearer(e, hit) {
     if (!hit?.object || !e) return null; const rect = this.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(), touch = e.pointerType === 'touch', jump = 14 * this.mmPerPx(hit.point); let best = null;

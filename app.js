@@ -50,7 +50,7 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 // people click with a mouse and tap with a finger
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')) : t;
 { const fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { if (!/[Tt]ap /.test(t.data)) continue; const v = words(t.data); if (v !== t.data) t.data = v; } }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3 && /[Tt]ap /.test(n.data)) { const v = words(n.data); if (v !== n.data) n.data = v; } }); for (const k of ['#props', '#mates', '#instProps', '#dwgSet', '#tapbar', '#tree', '#skPts', '#compList']) { const e = document.querySelector(k); if (e) ob.observe(e, { childList: true, subtree: true }); } }
-const VERSION = '18'; // the same number as in sw.js
+const VERSION = '19'; // the same number as in sw.js
 let toastT; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
 
 // ---------------- state ----------------
@@ -402,8 +402,15 @@ $('#tBed').onclick = () => { P.space.bed = !P.space.bed; setSpace(); commit(); }
 const exactPart = pt => pt && pt.kind !== 'mesh' && !pt.doc.features.some(f => f.type === 'stl' && !f.off);
 let onlyK = null; const only = v => { if (v === undefined) return onlyK; onlyK = v; const b = $('#stOnly'); b.style.display = v ? '' : 'none'; b.textContent = v ? `${{ edge: 'Edges', point: 'Corners', face: 'Faces' }[v]} only ✕` : ''; document.querySelectorAll('[data-only]').forEach(x => x.setAttribute('aria-pressed', String((x.dataset.only || null) === v))); return v; };
 // pick only one kind of thing: a finger has no E, V, X keys
-const onlyBar = () => `<div class="onlyb" role="group" aria-label="What to pick">${[['', 'Any'], ['face', 'Face'], ['edge', 'Edge'], ['point', 'Corner']].map(([k, l]) => `<button type="button" data-only="${k}" aria-pressed="${(k || null) === onlyK}">${l}</button>`).join('')}</div>`;
-document.addEventListener('click', e => { const b = e.target.closest('[data-only]'); if (b) only(b.dataset.only || null); }); $('#stOnly').onclick = () => only(null);
+const onlyBar = () => `<div class="onlyb" role="group" aria-label="What to pick">${[['', 'Any'], ['face', 'Face'], ['edge', 'Edge'], ['point', 'Corner'], ['behind', 'Behind']].map(([k, l]) => `<button type="button" ${k === 'behind' ? 'title="Take the next face under the spot you just tapped" ' : ''}data-only="${k}" aria-pressed="${(k || null) === onlyK}">${l}</button>`).join('')}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest('[data-only]'); if (b) { if (b.dataset.only === 'behind') goBehind(); else only(b.dataset.only || null); } });
+// the face wanted is covered by another one: take the next one under the same spot
+let under = null;
+function goBehind() {
+  if (!under) { toast('Tap where it is first. Behind then takes what is covered there'); return; } if (under.L.length < 2) { toast('There is nothing behind that spot'); return; }
+  under.n = (under.n + 1) % under.L.length; if (!under.n) toast('Back at the front one'); if (!onlyK) only('face'); const h = under.L[under.n];
+  if (under.pose && MU.on) { toPoses(under.pose); applyPats(); place(); } if (MU.on) MU.again(h); else if (MS.on) MS.again(h);
+} $('#stOnly').onclick = () => only(null);
 const MS = measure({ onlyBar, only, na, soon: (p, ms = 7000) => new Promise((res, rej) => { const t = setTimeout(() => { K.restart(); rej(new Error('slow')); }, ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); }), $, esc, icon, V, K, L: (v, d) => L(v, d), UL, UF, inch: () => P.units === 'in', lenOf: x => lenOf(x), numOf: x => { try { return +evalExpr(x, resolveVars([], P.settings.fits).scope); } catch (e) { return NaN; } }, toast: m => toast(m), mode: () => mode,
   idOf: h => mode === 'asm' ? h.object.userData.id : null, nameOf: id => { const it = id && SB.leaf(id); return it ? itemName(it) : ''; },
   where: id => { if (id == null) { const d = doc(); return exactPart(part()) && activeOut?.engine === 'exact' ? { doc: rollback == null ? d : { ...d, features: d.features.slice(0, rollback) }, meshes: meshesFor(d), T: null } : null; } const it = SB.leaf(id), pt = it && P.parts.find(p => p.id === it.part); return exactPart(pt) ? { doc: plainOn() ? docS(pt, it.cfg) : docFor(pt, it.cfg), meshes: meshesFor(pt.doc), T: ['x', 'y', 'z', 'rx', 'ry', 'rz'].map(k => +it[k] || 0) } : null; },
@@ -1040,6 +1047,7 @@ if (V) V.onPick = (hit, ev) => {
   if (ev) { const b = V.host.getBoundingClientRect(), t = performance.now(), l = lastTap; tapPt = [ev.clientX - b.left, ev.clientY - b.top]; lastTap = { t, p: tapPt, hit: hit && !hit.plane ? hit : null }; if (l && t - l.t < 420 && Math.hypot(l.p[0] - tapPt[0], l.p[1] - tapPt[1]) < (ev.pointerType === 'touch' ? 26 : 8) && hit && !hit.plane && !MS.on && !want && !pickFor && !MU.on) { lastTap = null; if (openHit(hit)) return; } }
   closeDim();
   if (ST.on) { ST.tapped(hit); return; }
+  if (MS.on || MU.on) under = hit && ev && !hit.plane ? { L: V.through(ev), n: 0, pose: mode === 'asm' ? poses() : null } : null;
   if (MS.on) { if (hit && !hit.plane) edgeOf(hit, ev).then(measureTap); else MS.tap(null); return; }
   if (mode === 'part') {
     if (want && hit?.plane) { if (want === 'outline' || want === 'dxf') { toast('Tap a flat face of the solid'); return; } tapDo(endWant(), { plane: hit.plane, name: hit.name }); return; }
@@ -1076,7 +1084,7 @@ async function asmGeos(items) {
 $('#cThr').onchange = e => { P.settings.realThreads = e.target.checked; projCache = null; commit(); renderAsm(); };
 async function renderAsm() {
   $('#cThr').checked = !!P.settings.realThreads;
-  renderComp(); renderInst(); renderMates();
+  renderComp(); renderInst(); renderMates(); if (MU?.on) MU.marks();
   if (!V || mode !== 'asm') return; const my = ++asmSeq;
   const slow = setTimeout(() => setStatus('Building parts…', 'busy'), 180);
   const full = await asmGeos(leaves()); clearTimeout(slow); if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide);
@@ -1880,7 +1888,7 @@ window.addEventListener('keydown', e => {
   if ((e.key === 'Delete') && !inField && mode === 'part' && sel) delFeature(sel);
   if (e.key === 'Delete' && !inField && mode === 'asm' && asmSel) { const it = P.asm.items.find(i => i.id === asmSel), n = it && itemName(it); $('#iDel')?.click(); if (n) toast(`Removed ${n}. Undo brings it back`); return; }
   if (e.key === 'Enter' && ses && !e.ctrlKey && e.target.closest?.('#props [data-ik], #props .ig')) { e.preventDefault(); okEdit(); return; }
-  if (MU.on && !e.target.matches?.('input,select')) { if (e.key === 'Escape') { MU.stop(); return; } if (e.key === 'Enter') { if (MU.ok()) e.preventDefault(); return; } }
+  if (MU.on && !e.target.matches?.('input,select')) { if (e.key === 'Escape') { if (!MU.stepBack()) MU.stop(); return; } if (e.key === 'Enter') { if (MU.ok()) e.preventDefault(); return; } }
   if (e.key === 'Escape' && !$('#stStop').hidden) { stopBuild(); return; }
   if (e.key === 'Escape') { if ($('#menu') || $('.dimed') || $('#ctx')) { closeMenu(); closeDim(); D?.closeCtx(); return; } if (want) { endWant(); tapbar(null); return; } if (MS.on && !modalEl?.classList.contains('show')) { MS.stop(); return; } if (ST.on && !modalEl?.classList.contains('show')) { ST.stop(); return; } if (V?.moveMode && mode === 'asm') { $('#tMove').click(); return; } if (modalEl?.classList.contains('show')) { modalEl.classList.remove('show'); return; } if (!pickFor && !MU.on && ses && document.body.classList.contains('propopen') && mode === 'part' && !D?.S.two) { cancelEdit(); return; } tapbar(null); if (pickFor) { endPick(); return; } modalEl?.classList.remove('show');  }
 });

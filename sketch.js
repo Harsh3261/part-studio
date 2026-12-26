@@ -20,7 +20,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   $('#skT').textContent = title;
   let ents = clone(sk.ents || []);
   for (const e of ents) if (e.pts) e.pts = e.pts.map(p => [p[0], p[1], p[2] || 0, ...(p[3] ? [p[3]] : [])]);
-  fdig = unit === 'mm' ? 3 : 4; const inch = unit === 'in' || unit === 'ft', mk = inch ? (unit === 'ft' ? 1 / 12 : 1) : 1 / unitK(unit), sc = (a, b) => (inch ? a : b).map(v => +(v * mk).toPrecision(6)); /* steps in round numbers of the unit in use */ let tool = 'select', snap = sc([0.125], [1])[0], sel = null, draft = sk.draft ? clone(sk.draft) : null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null, over = null;
+  fdig = unit === 'mm' ? 3 : 4; const inch = unit === 'in' || unit === 'ft', mk = inch ? (unit === 'ft' ? 1 / 12 : 1) : 1 / unitK(unit), sc = (a, b) => (inch ? a : b).map(v => +(v * mk).toPrecision(6)); /* steps in round numbers of the unit in use */ let tool = 'select', snap = sc([0.125], [1])[0], sel = null, draft = sk.draft ? clone(sk.draft) : null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null, over = null, place = null;
   const near = v => finger ? v * 1.8 : v; // fingers need bigger targets
   let cons = clone(sk.cons || []), picks = [], stat = { dof: null, ok: true };
   const evx = v => { try { return ev ? ev(v) : parseFloat(v); } catch (e) { return NaN; } };
@@ -29,7 +29,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   let img = null, imgW = parseFloat($('#skImgW').value) || +(100 / unitK(unit)).toFixed(3), imgO = 0.5;
   const ctx = cv.getContext('2d');
   const hist = []; let future = []; const now = () => JSON.stringify({ ents, cons, draft }), push = () => { hist.push(now()); future = []; if (hist.length > 80) hist.shift(); };
-  const back = (from, to) => { if (!from.length) return; to.push(now()); const h = JSON.parse(from.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; draft = h.draft || null; solve(); refresh(); };
+  const back = (from, to) => { if (!from.length) return; to.push(now()); const h = JSON.parse(from.pop()); ents = h.ents; cons = h.cons; sel = null; picks = []; place = null; draft = h.draft || null; solve(); refresh(); };
   // undo takes back the last point of a line being drawn before it touches anything finished
   const undo = () => { if (tool === 'trim' && trim?.hist?.length) { trim.E = trim.hist.pop(); trim.cut--; refresh(); return; } if (draft) { if (draft.t === 'line') { if (draft.mid) draft.mid = null; else { draft.pts.pop(); const l = draft.pts[draft.pts.length - 1]; if (l) l.length = Math.min(l.length, 3); else draft = null; } } else draft = null; refresh(); return; } back(hist, future); }, redo = () => { if (!draft) back(future, hist); };
 
@@ -78,7 +78,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   const LET = { line: 'l', arc: 'a', rect: 'r', circle: 'c', fillet: 'f', dim: 'd', select: 's', relate: 'k', cline: 'e', trim: 't', slot: 'o', polygon: 'p', spline: 'b' }; // one letter each, as in the bigger programs
   const btn = (k, l) => `<button data-tool="${k}" title="${l}${LET[k] ? ` (${LET[k].toUpperCase()})` : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[k]}"/></svg><span>${l}</span></button>`;
   bar.innerHTML = TOOLS.map(t => btn(t[0], t[1])).join('') + btn('undo', 'Undo');
-  const setTool = t => { closeMod(true); if (t === 'undo') { undo(); return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) { const L = trimRest(); if (L) { trimKeep(L); toastS('Trimmed. The loose ends were left out'); } else toastS('Trim was not finished, so the outlines are back as they were'); } trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); const on = bar.querySelector('.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: 'smooth' }); refresh(); };
+  const setTool = t => { closeMod(true); place = null; if (t === 'undo') { undo(); return; } if (!(draft?.t === 'line' && !draft.sp && (t === 'line' || t === 'arc'))) finishDraft(); else draft.mid = null; if (tool === 'trim' && trim?.cut) { const L = trimRest(); if (L) { trimKeep(L); toastS('Trimmed. The loose ends were left out'); } else toastS('Trim was not finished, so the outlines are back as they were'); } trim = null; tool = t; if (t === 'trim') startTrim(); picks = []; sel = null; for (const b of bar.children) b.classList.toggle('on', b.dataset.tool === t); const on = bar.querySelector('.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: on.offsetLeft - bar.clientWidth / 2 + on.offsetWidth / 2, behavior: 'smooth' }); refresh(); };
   bar.onclick = e => { const b = e.target.closest('button'); if (b) setTool(b.dataset.tool); };
 
   const sz = () => { const r = cv.getBoundingClientRect(); const d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); return r; };
@@ -113,6 +113,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     return 'Distance ' + show(Math.hypot(dx, dy)) + (dx > 1e-6 && dy > 1e-6 ? '   across ' + show(dx) + '   up ' + show(dy) : '');
   }
   function drawPeek() {
+    if (place?.at) { ctx.save(); ctx.font = '12px "IBM Plex Sans",sans-serif'; ctx.fillStyle = '#4a5563'; ctx.textAlign = 'left'; ctx.fillText('Click to place, or type the size', Math.min(place.at[0] + 18, cv.clientWidth - 190), place.at[1] + 30); ctx.restore(); return; }
     if (tool !== 'dim' || !over || drag) return; let t; try { t = peek(over.h); } catch (e) { return; }
     ctx.save(); ctx.font = '600 12.5px "IBM Plex Mono",monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const w = ctx.measureText(t).width + 14, W = cv.clientWidth, x = over.x + 16 + w > W ? over.x - 16 - w : over.x + 16, y = over.y > 34 ? over.y - 20 : over.y + 26;
     ctx.fillStyle = '#1f2a37'; ctx.fillRect(x, y - 11, w, 22); ctx.fillStyle = '#fff'; ctx.fillText(t, x + 7, y + 0.5); ctx.restore();
@@ -321,6 +322,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   let multi = false;
   cv.onpointerdown = e => {
     multi = e.ctrlKey || e.metaKey || e.shiftKey;
+    if (place && e.pointerType === 'mouse' && !e.button) { e.preventDefault(); putDown(); return; } if (place && e.pointerType !== 'mouse') place = null;
     if (e.isPrimary) dropAll(); // a touch the phone interrupted never sends its end, so start clean
     const [x, y] = at(e); finger = e.pointerType !== 'mouse'; let tg = !e.button && ptrs.size === 0 && ['select', 'dim', 'relate'].includes(tool) ? tagAt(x, y) : null;
     if (tg) { const h = hit(x, y), q = h?.k === 'pt' ? ents[h.e].pts[h.i] : h?.k === 'ctr' ? ents[h.e].c : null, d = q ? Math.hypot(...toS(q[0], q[1]).map((v, i) => v - [x, y][i])) : 99; if (d < (tg.dim ? 3 : finger ? 9 : 6)) tg = null; } // a corner under a relation sign can still be picked
@@ -335,6 +337,10 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     if (tool === 'select' && !multi && h && (h.k === 'pt' || h.k === 'ctr')) { push(); drag = { kind: 'pt', h, moved: false, x, y }; sel = h; picks = [h]; refresh(); }
     else drag = { kind: 'pan', x, y, ox: V.ox, oy: V.oy, moved: false, h };
   };
+  function dragDim(x, y) { let { c, u, n, a, mid, m } = drag.tg.put; const p = toW(x, y); if (['dx', 'dy', 'dist'].includes(c.t) && isPoint(c.a) && isPoint(c.b) && (c.ref || /^-?[\d.]+$/.test(String(c.v)))) { const A = Pref(c.a), B = Pref(c.b), g = 6 / V.s, inx = p[0] > Math.min(A[0], B[0]) - g && p[0] < Math.max(A[0], B[0]) + g, iny = p[1] > Math.min(A[1], B[1]) - g && p[1] < Math.max(A[1], B[1]) + g, w = Math.abs(A[0] - B[0]), h = Math.abs(A[1] - B[1]), t = inx && !iny && w > 1e-6 ? 'dx' : iny && !inx && h > 1e-6 ? 'dy' : inx && iny && w > 1e-6 && h > 1e-6 ? 'dist' : c.t; if (t !== c.t) { if (!drag.put) { drag.put = true; push(); } c.t = t; c.v = fmt(nowOf(c)); delete c.o; draw(); const z = hits.find(q => q.i === cons.indexOf(c)); if (z?.put) { drag.tg = z; ({ c, u, n, a, mid, m } = z.put); } } } if (!drag.put) { drag.put = true; push(); } if (drag.tg.put.ang) { if (c.t === 'ang2' && sizeOf(c) < 180) { const was = [...c.q], n = sector({ ...c }, p); if (Math.hypot(p[0] - m[0], p[1] - m[1]) * V.s > 14 && (n.q[0] !== was[0] || n.q[1] !== was[1])) { if (n.q[0] * n.q[1] !== was[0] * was[1]) c.v = c.ref ? fmt(sizeOf(n)) : less(180, c.v); c.q = n.q; c.g = n.g; } } c.o = [p[0] - m[0], p[1] - m[1]]; draw(); return; } c.o = m ? [p[0] - m[0], p[1] - m[1]] : [p[0] * n[0] + p[1] * n[1] - a[1], p[0] * u[0] + p[1] * u[1] - mid]; draw(); }
+  // a new size between two things hangs on the mouse: where it goes decides across, up or straight, and the next click puts it down
+  function carry(x, y) { const z = hits.find(q => q.i === cons.indexOf(place.c)); if (!z?.put) return; drag = { kind: 'dim', tg: z, moved: true, put: true }; try { dragDim(x, y); } finally { drag = null; } place.at = [x, y]; draw(); }
+  function putDown() { const c = place.c; place = null; if (cons.includes(c)) openNew(c); refresh(); }
   cv.onpointerleave = () => { if (over) { over = null; draw(); } };
   cv.onpointermove = e => {
     const [x, y] = at(e); if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [x, y]); else if (e.pointerType !== 'mouse') return;
@@ -344,6 +350,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
       if (!fin.moved) { fin.moved = true; if (finger) lay(true); if (!draft) { fin.began = true; tap(fin.x, fin.y, fin.h, true); } }
       hover = snapPt(x, y); if (finger) loupe = [x, y]; draw(); return;
     }
+    if (place && !cons.includes(place.c)) place = null; if (place && !drag) { hover = null; over = null; carry(x, y); return; }
     hover = tool !== 'select' && !finger ? snapPt(x, y) : null;
     over = null; if (tool === 'dim' && !drag && e.pointerType === 'mouse' && !tagAt(x, y)) { let h = hit(x, y); if (h) over = { h, x, y }; }
     if (!drag) { draw(); return; }
@@ -353,7 +360,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
       if (cons.length) solve({ ref: drag.h, x: p[0], y: p[1], w: 1 });
       else if (drag.h.k === 'pt') { en.pts[drag.h.i][0] = p[0]; en.pts[drag.h.i][1] = p[1]; } else en.c = [p[0], p[1]];
       draw(); if (!finger) inspector();
-    } else if (drag.kind === 'dim' && drag.moved) { let { c, u, n, a, mid, m } = drag.tg.put; const p = toW(x, y); if (['dx', 'dy', 'dist'].includes(c.t) && isPoint(c.a) && isPoint(c.b) && (c.ref || /^-?[\d.]+$/.test(String(c.v)))) { const A = Pref(c.a), B = Pref(c.b), g = 6 / V.s, inx = p[0] > Math.min(A[0], B[0]) - g && p[0] < Math.max(A[0], B[0]) + g, iny = p[1] > Math.min(A[1], B[1]) - g && p[1] < Math.max(A[1], B[1]) + g, w = Math.abs(A[0] - B[0]), h = Math.abs(A[1] - B[1]), t = inx && !iny && w > 1e-6 ? 'dx' : iny && !inx && h > 1e-6 ? 'dy' : inx && iny && w > 1e-6 && h > 1e-6 ? 'dist' : c.t; if (t !== c.t) { if (!drag.put) { drag.put = true; push(); } c.t = t; c.v = fmt(nowOf(c)); delete c.o; draw(); const z = hits.find(q => q.i === cons.indexOf(c)); if (z?.put) { drag.tg = z; ({ c, u, n, a, mid, m } = z.put); } } } if (!drag.put) { drag.put = true; push(); } if (drag.tg.put.ang) { if (c.t === 'ang2' && sizeOf(c) < 180) { const was = [...c.q], n = sector({ ...c }, p); if (Math.hypot(p[0] - m[0], p[1] - m[1]) * V.s > 14 && (n.q[0] !== was[0] || n.q[1] !== was[1])) { if (n.q[0] * n.q[1] !== was[0] * was[1]) c.v = c.ref ? fmt(sizeOf(n)) : less(180, c.v); c.q = n.q; c.g = n.g; } } c.o = [p[0] - m[0], p[1] - m[1]]; draw(); return; } c.o = m ? [p[0] - m[0], p[1] - m[1]] : [p[0] * n[0] + p[1] * n[1] - a[1], p[0] * u[0] + p[1] * u[1] - mid]; draw();
+    } else if (drag.kind === 'dim' && drag.moved) { dragDim(x, y);
     } else if (drag.kind === 'pan' && drag.moved) { V.ox = drag.ox + x - drag.x; V.oy = drag.oy + y - drag.y; draw(); }
   };
   cv.onpointerup = e => {
@@ -471,7 +478,10 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     const free = stat.dof; push(); if (c.t === 'fix') { const r = c.a; if (r.k === 'seg') { const [p, q] = Lref(r); Object.assign(c, { x: p[0], y: p[1], x2: q[0], y2: q[1], ...(p[3] ? { z: p[3] } : {}) }); } else { const p = Pref(r); c.x = p[0]; c.y = p[1]; if (r.k === 'circ') c.z = ents[r.e].d; } }
     cons.push(c); solve(); if (!stat.ok) { cons.pop(); solve(); if (CONS[c.t].dim && !cons.some(q => q.ref && q.t === c.t && JSON.stringify([q.a, q.b]) === JSON.stringify([c.a, c.b]))) { c.ref = true; c.v = fmt(nowOf(c)); cons.push(c); focus = false; solve(); toastS('The other sizes already set this one, so it is shown in brackets for reference'); } else toastS('That does not work with the relations already there, so it was not added'); } else if (CONS[c.t].dim && free != null && stat.dof === free) { if (c.t === 'len' && tool === 'dim' && !again) { cons.pop(); hist.pop(); solve(); picks = [c.a]; refresh(); toastS('Its length is set already. Tap another edge, corner or centre to measure to it, or this one again to note its length'); return; } c.ref = true; c.v = fmt(nowOf(c)); focus = false; toastS('The other sizes already set this one, so it is shown in brackets for reference'); solve(); }
     picks = []; refresh();
-    if (focus && CONS[c.t].dim && cons[cons.length - 1] === c) { openMod(cons.length - 1); if (mod && !behind?.length && !behind?.shade && !refs.length && !faceLoops.length && cons.every(q => q === c || !CONS[q.t].dim && q.t !== 'fix') && !ents.some(e => e.link)) mod.fresh = true; if (mod && ['len', 'dia', 'rad'].includes(c.t)) mod.first = true; }
+    if (focus && CONS[c.t].dim && cons[cons.length - 1] === c) { if (tool === 'dim' && !finger && c.b && !c.ref) { place = { c }; draw(); inspector(); return; } openNew(c); }
+  }
+  function openNew(c) {
+    { openMod(cons.indexOf(c)); if (mod && !behind?.length && !behind?.shade && !refs.length && !faceLoops.length && cons.every(q => q === c || !CONS[q.t].dim && q.t !== 'fix') && !ents.some(e => e.link)) mod.fresh = true; if (mod && ['len', 'dia', 'rad'].includes(c.t)) mod.first = true; }
   }
   function toastS(m) { const t = document.getElementById('toast'); if (t) { t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } }
   // the relations that make sense for what is picked, the likeliest first
@@ -532,6 +542,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     const st = !cons.length ? '' : !stat.ok ? '<div class="errbox">Relations conflict. Delete the last one you added.</div>' : stat.dof === 0 ? '<div class="verdict good" style="margin:8px 0">Fully defined</div>' : `<div class="verdict mid" style="margin:8px 0">Under-defined: ${stat.dof} degree${stat.dof === 1 ? '' : 's'} of freedom</div>`;
     const pickN = picks.length, near2 = picks.map(refName).join(' and ');
     if (tool === 'relate' || (tool === 'select' && pickN > 1)) h = `<p class="relsay">${!pickN ? 'Tap a line, corner, circle or axis.' : pickN === 1 ? `<b>${near2}</b>. Choose below, or tap a second thing.` : `<b>${near2}</b>${relOptions().length ? '' : '. Nothing fits these together. Tap one again to drop it.'}${pickN === 2 && picks.every(p => isPoint(p) || isRound(ents, p) || isLine(ents, p)) && relOptions().length ? ' For Symmetric, tap a centre line too.' : ''}`}</p>` + relTiles() + (tool === 'relate' ? '' : h);
+    else if (place) h = `<p class="note">Move the mouse to choose where it goes${['dx', 'dy', 'dist'].includes(place.c.t) ? ', and whether it reads across, up or straight' : ''}. Click to put it down, or just type the size. Esc drops it.</p>` + h;
     else if (tool === 'dim' && pickN) h = `<p class="note">Tap a second thing to measure from ${refName(picks[0])}.</p>` + h; else if (tool === 'cline') h = '<p class="note">A centre line guides the sketch and is never cut or extruded. Use it for symmetry and spacing.</p>' + h;
     h += st + `<div class="grp skrel">Relations and dimensions</div>` + consList() + `<p class="note" style="margin-top:10px">Dimension values accept variables, e.g. <span class="mono">L/2</span>. Snap: grid and existing corners.</p>`;
     side.innerHTML = h; const ca = $('#skConvAll'); if (ca) ca.onclick = () => convertAll(faceLoops);
@@ -601,6 +612,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   $('#skOk').onclick = () => close(true); $('#skCancel').onclick = () => close(false);
   const key = e => {
     if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') e.target.blur(); return; }
+    if (place) { if (e.key === 'Escape') { e.preventDefault(); undo(); return; } if (e.key === 'Enter' || /^[\d.]$/.test(e.key) && !e.ctrlKey && !e.metaKey) { if (e.key === 'Enter') e.preventDefault(); putDown(); return; } }
     if (e.key === 'Escape') { if (closable()) { finishDraft(); toastS('Outline closed. Undo opens it again'); refresh(); } else if (draft) { draft = null; refresh(); } else setTool('select'); }
     if (e.key === 'Enter' && !draft && !e.target.closest?.('button')) { e.preventDefault(); $('#skOk').click(); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') $('#skDel').click();
@@ -612,6 +624,6 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   window.addEventListener('keydown', key); const ro = new ResizeObserver(resized); ro.observe(cv);
   // keep the size boxes above the phone's keyboard
   const vv = window.visualViewport, kb = () => { if (!phone()) return; const up = window.innerHeight - vv.height > 120; modal.classList.toggle('kb', up); modal.style.height = up ? vv.height + 'px' : ''; modal.style.top = up ? vv.offsetTop + 'px' : ''; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); document.documentElement.classList.add('sketching');
-  window.__sk = { toS, solve, refresh, get hits() { return hits; }, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; }, get trim() { return trim; } };
+  window.__sk = { toS, solve, refresh, get hits() { return hits; }, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; }, get placing() { return !!place; }, get trim() { return trim; } };
   modal.classList.add('show'); setTool(draft ? draft.sp ? 'spline' : 'line' : ents.length ? 'select' : 'rect'); requestAnimationFrame(fit);
 }

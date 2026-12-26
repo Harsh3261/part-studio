@@ -75,5 +75,6 @@ export function measure(A) {
   card.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-msv]')) { e.preventDefault(); go(); } });
   card.addEventListener('change', e => { const t = e.target; if (t.dataset.msa != null) { const k = picks[+t.dataset.msa]; k.as = t.value; delete k.ref; main = null; run(); } if ('msum' in t.dataset) { sum = t.checked; } });
   function start(s) { smart = !!s; on = true; picks = []; res = null; main = null; find = null; draw(); A.changed(); } function stop() { A.only(null); on = false; smart = false; seq++; picks = []; res = null; find = null; draw(); A.changed(); }
-  return { start, stop, tap, place, refresh, back, get on() { return on; }, get smart() { return smart; }, get res() { return res; }, get find() { return find; }, get kept() { return kept; }, look, choose, redraw() { if (on) draw(); else lines(); }, reset() { if (on) stop(); kept = []; lines(); } };
+  const again = hit => { if (picks.length && res) picks.pop(); tap(hit); };
+  return { start, stop, tap, again, place, refresh, back, get on() { return on; }, get smart() { return smart; }, get res() { return res; }, get find() { return find; }, get kept() { return kept; }, look, choose, redraw() { if (on) draw(); else lines(); }, reset() { if (on) stop(); kept = []; lines(); } };
 }

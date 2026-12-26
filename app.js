@@ -13,7 +13,7 @@ import { holeSpec, threadOf, threadLabel, sizesOf, portNames, famOf } from './ho
 import { openSketch } from './sketch.js';
 import { gearPts, polyFlat } from './curves.js';
 import { desk } from './desk.js';
-import { anchors, autoDims, dimShift, seeSpots, edgeData, composeSheet, sheetSVG, sheetPNG, sheetCanvas, SHEETS, scaleLabel, findHoles, onSheet, offSheet } from './dwg.js';
+import { anchors, autoDims, dimShift, seeSpots, edgeData, composeSheet, sheetSVG, sheetDXF, sheetPNG, sheetCanvas, SHEETS, scaleLabel, findHoles, onSheet, offSheet } from './dwg.js';
 import { sheetui, resolve, baseOf, rebase, nextLetter } from './sheet.js';
 import { inspectui, lineOf } from './inspect.js';
 import { splitui } from './split.js';
@@ -50,7 +50,7 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 // people click with a mouse and tap with a finger
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')) : t;
 { const fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { if (!/[Tt]ap /.test(t.data)) continue; const v = words(t.data); if (v !== t.data) t.data = v; } }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3 && /[Tt]ap /.test(n.data)) { const v = words(n.data); if (v !== n.data) n.data = v; } }); for (const k of ['#props', '#mates', '#instProps', '#dwgSet', '#tapbar', '#tree', '#skPts', '#compList']) { const e = document.querySelector(k); if (e) ob.observe(e, { childList: true, subtree: true }); } }
-const VERSION = '22'; // the same number as in sw.js
+const VERSION = '23'; // the same number as in sw.js
 let toastT; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
 
 // ---------------- state ----------------
@@ -1505,7 +1505,7 @@ function renderDwgSet() {
   <div class="f"><label for="dRev">Revision</label><input id="dRev" value="${esc(D.rev || '')}"></div>
   ${SH.tbHTML()}
   <div class="f" style="align-items:start"><label for="dNotes">Notes</label><textarea id="dNotes" rows="3" style="width:100%;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:6px 8px;font:15px 'IBM Plex Sans',sans-serif;color:var(--ink)">${esc(unitNote(D.notes || ''))}</textarea></div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="dPdf">Save PDF${P.dwg.pages?.length > 1 ? `, ${P.dwg.pages.length} sheets` : ''}</button>${P.dwg.pages?.length > 1 ? '<button class="btn" id="dEarlier">Move sheet earlier</button><button class="btn" id="dLater">Move sheet later</button>' : ''}<button class="btn" id="dPng">Save PNG</button><button class="btn" id="dSvg">Save SVG</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="dPdf">Save PDF${P.dwg.pages?.length > 1 ? `, ${P.dwg.pages.length} sheets` : ''}</button>${P.dwg.pages?.length > 1 ? '<button class="btn" id="dEarlier">Move sheet earlier</button><button class="btn" id="dLater">Move sheet later</button>' : ''}<button class="btn" id="dPng">Save PNG</button><button class="btn" id="dSvg">Save SVG</button><button class="btn" id="dDxf">Save DXF</button></div>
   <p class="note">Views show visible edges and silhouettes. Holes found in the top view get centre marks and callouts; the assembly drawing carries the BOM table.</p>`;
 }
 // the usual ways of writing sizes. Each is a set of the switches below it, which can still be changed one by one
@@ -1626,6 +1626,7 @@ $('#dwgSet').addEventListener('click', async e => {
   const X = s => e.target.closest(s); if (e.target.id === 'dAddDim' || e.target.id === 'dAddDet') { if (!projCache?.r || !Object.keys(lastSheet.maps).length) { toast('Dimensions need the exact engine, and a front, top or right view'); return; } SH.start(e.target.id === 'dAddDim' ? 'dim' : 'det'); return; } if (X('[data-ddel]')) { D.dims.splice(+X('[data-ddel]').dataset.ddel, 1); dwgSel = -1; commit(); renderDwg(); return; } if (X('[data-dtdel]')) { D.details.splice(+X('[data-dtdel]').dataset.dtdel, 1); commit(); renderDwg(); return; }
   { const b = X('[data-g2]'), a = X('[data-gar]'); if (b) { const g = D.gdt[+b.dataset.g2]; if (g.t2) delete g.t2; else g.t2 = { dia: g.dia, tol: '', mod: '', dat: String(g.dat || '').split('|')[0] }; commit(); renderDwg(); return; } if (a) { const g = D.gdt[+a.dataset.gar]; if (!g.at?.a) { toast('Point the frame at an edge first'); return; } g.around = !g.around; commit(); renderDwg(); return; } } if (e.target.id === 'dInsp') { IN.open(); return; } if (e.target.id === 'dMeas' || e.target.id === 'dFrom') { if (!projCache?.r || !Object.keys(lastSheet.maps).length) { toast('This needs the exact engine, and a front, top or right view'); return; } SH.start(e.target.id === 'dMeas' ? 'meas' : 'from'); return; }
   const gd = e.target.closest('[data-gdel]'); if (gd) { D.gdt.splice(+gd.dataset.gdel, 1); commit(); renderDwg(); }
+  if (e.target.id === 'dDxf') saveFile(nm + '.dxf', new Blob([sheetDXF(lastSheet)], { type: 'application/dxf' }), m => toast(`${m}. Lines and text at the size of the paper; shaded pictures are left out`));
   if (e.target.id === 'dSvg') saveFile(nm + '.svg', new Blob([sheetSVG(lastSheet)], { type: 'image/svg+xml' }), toast);
 });
 

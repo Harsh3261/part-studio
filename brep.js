@@ -424,6 +424,16 @@ export class Exact {
   spanOf(body, g, R) { const K = this.K, f = K.getSubShapes(body, 'face')[g.i]; let a = Infinity, b = -Infinity; for (const e of K.getSubShapes(f, 'edge')) { const w = K.wireframe(e, { deflection: 0.05 }); for (let i = 0; i < w.points.length; i += 3) { const t = dot(sub([w.points[i], w.points[i + 1], w.points[i + 2]], R.c), R.a); a = Math.min(a, t); b = Math.max(b, t); } } return [a, b]; }
 
   // ----- mesh of a solid with exact edges -----
+  // is a round wall of the drill left with less of its turn than the drill itself has?
+  brokenOut(body, tools) {
+    const K = this.K;
+    try {
+      if (tools.length > 40 || K.subShapeCount(body, 'face') > 600) return false;
+      const walls = s => K.getSubShapes(s, 'face').flatMap(h => { const S = K.surfaceData(h); if (S.kind !== 'cylinder') return []; const B = K.uvBounds(h), p = V3a(S.location), a = V3a(S.axis), m = Math.hypot(...a); return [{ r: S.radius, p, a: a.map(v => v / m), w: B.uMax - B.uMin }]; });
+      const near = (x, y) => { if (Math.abs(x.r - y.r) > 1e-5) return false; const d = x.p.map((v, i) => v - y.p[i]), t = d[0] * y.a[0] + d[1] * y.a[1] + d[2] * y.a[2]; return Math.abs(Math.abs(x.a[0] * y.a[0] + x.a[1] * y.a[1] + x.a[2] * y.a[2]) - 1) < 1e-7 && Math.hypot(...d.map((v, i) => v - t * y.a[i])) < 1e-5; };
+      const W = walls(body); for (const s of tools) for (const t of walls(s)) { const M = W.filter(q => near(q, t)); if (M.length && Math.max(...M.map(q => q.w)) < t.w - 0.03) return true; }
+    } catch (e) { if (/memory/i.test(e.message)) throw e; } return false;
+  }
   analyse(shape, q) { const key = q.join(), old = this.K.seen.get(shape); if (old?.key === key) return old.A; const A = this.analyseNow(shape, q); const M = this.K.seen; if (M.size > 11) M.delete(M.keys().next().value); M.set(shape, { key, A }); return A; }
   analyseNow(shape, q) {
     const K = this.K, m = K.meshShape(shape, { linearDeflection: q[0], angularDeflection: q[1] }), wf = K.wireframe(shape, { source: 'triangulation' });
@@ -604,7 +614,7 @@ export class Exact {
             // edges that land within a rounding error of a face can leave a broken solid: try again with a looser fit, and never keep a broken one quietly
             const same = q => Math.abs(K.getSurfaceArea(q) - K.getSurfaceArea(body)) < 1e-9 * K.getSurfaceArea(body) && Math.abs(K.getVolume(q) - K.getVolume(body)) < 1e-9 * K.getVolume(body), odd = q => op === 'cut' && q != null && K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && same(q); // the area is quick to find, the volume of a free-form shape is not
             if (f.type !== 'thread' && (!sound(r) || odd(r)) && K.isValid(body)) { let g = null; for (const z of [1e-4, 1e-3]) { try { const q = fit(z); if (q != null && K.isValid(q) && !odd(q)) { g = q; break; } } catch (e) { if (/memory/i.test(e.message)) throw e; } } if (g) r = g; else if (this.analyse(r, env.q).open) throw new Error('This step meets the solid exactly on an edge and leaves a broken shape. Change a size or position slightly'); }
-            if (r == null) throw new Error('This removes the whole part'); if (!this.bulk(r)) throw new Error('This step did not make a valid solid'); if (op === 'cut' && K.subShapeCount(r, 'face') === K.subShapeCount(body, 'face') && same(r)) c.warn = 'This takes nothing away: it does not touch the solid. Check its position and direction'; c.body = r;
+            if (r == null) throw new Error('This removes the whole part'); if (!this.bulk(r)) throw new Error('This step did not make a valid solid'); if (op === 'cut' && K.subShapeCount(r, 'face') === K.subShapeCount(body, 'face') && same(r)) c.warn = 'This takes nothing away: it does not touch the solid. Check its position and direction'; else if (op === 'cut' && f.type === 'hole' && this.brokenOut(r, L)) c.warn = 'This hole breaks out through the side: it is not closed all round. Move it in or make it smaller, unless you want it open'; c.body = r;
           };
           if (f.type === 'step') { let src = this.imported(f.id, opts.meshes?.[f.id]?.raw); if (!K.isValid(src)) { let g = null; for (const fix of [q => K.fixShape(q), q => K.healSolid(q, .01)]) { try { const q = fix(src); if (q != null && K.isValid(q) && this.solids(q).length && K.getVolume(q) > 0) { g = q; break; } } catch (e) { } } if (g != null) { const d = 100 * (K.getVolume(g) / K.getVolume(src) - 1); c.warn = `The solid in the file has faulty faces. They were repaired${Math.abs(d) > .005 ? `, and the volume changed by ${Math.abs(d).toFixed(2)} %` : ''}. Compare it with the original`; src = g; } } const L = this.move([src], this.matrix(p, ev)); if (u !== 1) L[0] = K.scale(L[0], O, 1 / u); const L2 = L.flatMap(s => this.solids(s)); c.tool = { L: L2, op: f.op }; apply(f.op, L2); }
           else if (f.type === 'part') { // another part's solid

@@ -50,7 +50,7 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 // people click with a mouse and tap with a finger
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')) : t;
 { const fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { if (!/[Tt]ap /.test(t.data)) continue; const v = words(t.data); if (v !== t.data) t.data = v; } }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3 && /[Tt]ap /.test(n.data)) { const v = words(n.data); if (v !== n.data) n.data = v; } }); for (const k of ['#props', '#mates', '#instProps', '#dwgSet', '#tapbar', '#tree', '#skPts', '#compList']) { const e = document.querySelector(k); if (e) ob.observe(e, { childList: true, subtree: true }); } }
-const VERSION = '19'; // the same number as in sw.js
+const VERSION = '20'; // the same number as in sw.js
 let toastT; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
 
 // ---------------- state ----------------
@@ -1755,9 +1755,10 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
   ['This part: name, number, material…', () => partCard()],
   ['Parts in this project…', () => partsCard()],
   ['New empty project', () => newProject()],
-  ['Hydraulic cylinder…', showCylinder],
-  ['Gear reducer', () => { const prev = last; loadProject(reducerProject()); undoS = [prev]; updUndo(); afterLoad('asm'); toast('Gear reducer opened. Example proportions, not a design'); }],
-  ['Mini bench vise (for the A1 mini)', () => { const prev = last; loadProject(viseProject()); undoS = [prev]; updUndo(); afterLoad('asm'); toast('Print the two test pieces first. Undo brings your project back'); }],
+  null,
+  ['Example: hydraulic cylinder…', showCylinder],
+  ['Example: gear reducer', () => { const prev = last; loadProject(reducerProject()); undoS = [prev]; updUndo(); afterLoad('asm'); toast('Gear reducer opened. Example proportions, not a design'); }],
+  ['Example: mini bench vise', () => { const prev = last; loadProject(viseProject()); undoS = [prev]; updUndo(); afterLoad('asm'); toast('Print the two test pieces first. Undo brings your project back'); }],
   ['Open sample assembly', () => { snapUndo(); loadProject(sampleProject()); afterLoad('asm'); }],
   null,
   ['Part Studio, version ' + VERSION, () => toast(`Version ${VERSION}. If a newer one is out, it comes in the next time you open the page`)]

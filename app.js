@@ -50,7 +50,7 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 // people click with a mouse and tap with a finger
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')) : t;
 { const fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { if (!/[Tt]ap /.test(t.data)) continue; const v = words(t.data); if (v !== t.data) t.data = v; } }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3 && /[Tt]ap /.test(n.data)) { const v = words(n.data); if (v !== n.data) n.data = v; } }); for (const k of ['#props', '#mates', '#instProps', '#dwgSet', '#tapbar', '#tree', '#skPts', '#compList']) { const e = document.querySelector(k); if (e) ob.observe(e, { childList: true, subtree: true }); } }
-const VERSION = '16'; // the same number as in sw.js
+const VERSION = '17'; // the same number as in sw.js
 let toastT; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
 
 // ---------------- state ----------------
@@ -958,6 +958,7 @@ function renderCheck() {
   const issues = [];
   if (!fits) issues.push(fitsRot ? 'Too big for the plate straight on; it may fit turned diagonally.' : `Larger than the ${BX} × ${BY} × ${BZ} mm build volume. Split it with Plane cut.`);
   if (below) issues.push(`Part goes ${fx(-st.bb.min[2], 2)} mm below the plate. Slicers drop it to the plate on import, so the lowest point becomes the first layer.`);
+  if (pz > 40 && pz > 6 * Math.min(px, py)) issues.push(`Tall and thin (${fx(pz, 0)} mm high on ${fx(Math.min(px, py), 0)} mm): use a brim, or lay it down.`);
   if (st.parts > 1) issues.push(`${st.parts} separate bodies — they will print as loose pieces.`);
   if (oh > 0.04) issues.push(`${fx(oh * 100, 0)}% of the surface overhangs more than 45° and will need supports or reorienting. Turn on Overhangs to see where.`);
   const pn = esc(P.printer.name); h += `<div class="verdict ${!fits ? 'bad' : issues.length ? 'mid' : 'good'}">${!fits ? `Does not fit the ${pn} as it is.` : issues.length ? `Fits the ${pn}, with notes below.` : `Fits the ${pn} and prints without supports in this orientation.`}</div>`;
@@ -1407,7 +1408,8 @@ $('#interf').addEventListener('click', async e => {
   const items = leaves().map(it => { const pt = P.parts.find(p => p.id === it.part); if (!pt) return null; const d = pt.kind === 'mesh' ? partDoc([], [{ id: pt.id, type: 'stl', op: 'add', p: { s: '100' } }]) : docFor(pt, it.cfg); const meshes = pt.kind === 'mesh' ? { [pt.id]: { pos: blobs[pt.id] } } : meshesFor(pt.doc); return { id: it.id, key: ck(pt, it.cfg), doc: d, meshes, T: [+it.x, +it.y, +it.z, +it.rx, +it.ry, +it.rz], label: cfgLabel(pt, it.cfg) }; }).filter(Boolean);
   try {
     const res = await K.call({ kind: 'interfere', items }); const pairs = res.pairs;
-    r.innerHTML = pairs.length ? `<p class="note" style="color:var(--cut)">${pairs.length} interference${pairs.length > 1 ? 's' : ''} found.</p><ul class="pairs">${pairs.map(p => `<li>${esc(p.la)} ↔ ${esc(p.lb)} — ${fx(p.v, 2)} mm³</li>`).join('')}</ul>` : '<p class="note" style="color:var(--ok)">No interference between components.</p>'; if (res.fine) r.insertAdjacentHTML('beforeend', '<p class="note">Threaded parts were checked on a fine mesh, good to about 0.02 mm. Everything else is exact.</p>'); setStatus(pairs.length ? `${pairs.length} interference${pairs.length > 1 ? 's' : ''}` : 'Ready', pairs.length ? 'bad' : ''); toast(pairs.length ? `${pairs.length} overlap${pairs.length > 1 ? 's' : ''} found: ${pairs[0].la} and ${pairs[0].lb}${pairs.length > 1 ? ', and more in the list' : ''}` : 'No interference between components'); r.scrollIntoView({ block: 'nearest' });
+    r.innerHTML = pairs.length ? `<p class="note" style="color:var(--cut)">${pairs.length} interference${pairs.length > 1 ? 's' : ''} found.</p><ul class="pairs">${pairs.map(p => `<li>${esc(p.la)} ↔ ${esc(p.lb)} — ${fx(p.v, 2)} mm³</li>`).join('')}</ul>` : '<p class="note" style="color:var(--ok)">No interference between components.</p>'; { const held = new Set((P.asm.mates || []).filter(m => !m.sup).flatMap(m => itemsOf(m))), loose = P.asm.items.filter(i => !i.sup && !i.fixed && !i.pat && !held.has(i.id)); if (loose.length && P.asm.items.length > 1) r.insertAdjacentHTML('beforeend', `<p class="note">No mate and not fixed, so nothing here holds ${loose.length > 1 ? 'these' : 'this one'} in place: ${loose.map(i => esc(itemName(i))).join(', ')}.</p>`); }
+    if (res.fine) r.insertAdjacentHTML('beforeend', '<p class="note">Threaded parts were checked on a fine mesh, good to about 0.02 mm. Everything else is exact.</p>'); setStatus(pairs.length ? `${pairs.length} interference${pairs.length > 1 ? 's' : ''}` : 'Ready', pairs.length ? 'bad' : ''); toast(pairs.length ? `${pairs.length} overlap${pairs.length > 1 ? 's' : ''} found: ${pairs[0].la} and ${pairs[0].lb}${pairs.length > 1 ? ', and more in the list' : ''}` : 'No interference between components'); r.scrollIntoView({ block: 'nearest' });
   } catch (err) { r.innerHTML = `<div class="errbox">${esc(err.message)}</div>`; }
 });
 
@@ -1489,7 +1491,7 @@ function renderDwgSet() {
   <div class="f"><label for="dRev">Revision</label><input id="dRev" value="${esc(D.rev || '')}"></div>
   ${SH.tbHTML()}
   <div class="f" style="align-items:start"><label for="dNotes">Notes</label><textarea id="dNotes" rows="3" style="width:100%;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:6px 8px;font:15px 'IBM Plex Sans',sans-serif;color:var(--ink)">${esc(unitNote(D.notes || ''))}</textarea></div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="dPdf">Save PDF${P.dwg.pages?.length > 1 ? `, ${P.dwg.pages.length} sheets` : ''}</button><button class="btn" id="dPng">Save PNG</button><button class="btn" id="dSvg">Save SVG</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="dPdf">Save PDF${P.dwg.pages?.length > 1 ? `, ${P.dwg.pages.length} sheets` : ''}</button>${P.dwg.pages?.length > 1 ? '<button class="btn" id="dEarlier">Move sheet earlier</button><button class="btn" id="dLater">Move sheet later</button>' : ''}<button class="btn" id="dPng">Save PNG</button><button class="btn" id="dSvg">Save SVG</button></div>
   <p class="note">Views show visible edges and silhouettes. Holes found in the top view get centre marks and callouts; the assembly drawing carries the BOM table.</p>`;
 }
 // the usual ways of writing sizes. Each is a set of the switches below it, which can still be changed one by one
@@ -1599,6 +1601,7 @@ $('#sheetWrap').addEventListener('click', e => { const k = e.target.closest('[da
 $('#dwgSet').addEventListener('click', async e => {
   if (e.target.id === 'dPgDel') { pageDrop(); return; } { const b = e.target.closest('button'); if (b && SH.clicked(b)) return; } if (e.target.closest('[data-dsel]')) { pickSize(+e.target.closest('[data-dsel]').dataset.dsel); return; } if (!lastSheet) return; const nm = (P.dwg.title || P.name || 'drawing').replace(/[^\w\- ]+/g, '').trim() || 'drawing';
   if (e.target.id === 'dPng') { const b = await sheetPNG(lastSheet, 200); saveFile(nm + '.png', b, toast); }
+  if (e.target.id === 'dEarlier' || e.target.id === 'dLater') { const L = pages(), D = P.dwg, i = D.page, j = i + (e.target.id === 'dLater' ? 1 : -1); if (j < 0 || j >= L.length) { toast(j < 0 ? 'This is already the first sheet' : 'This is already the last sheet'); return; } [L[i], L[j]] = [L[j], L[i]]; D.page = j; commit(); renderDwg(); return; }
   if (e.target.id === 'dPdf') { saveFile((P.dwg.pages?.length > 1 ? (P.name || nm).replace(/[^\w\- ]+/g, '').trim() || nm : nm) + '.pdf', await drawingPDF(), toast); return; }
   if (e.target.id === 'dAuto') { autoDimension(); return; } if (e.target.id === 'dPos0') { delete P.dwg.pos; commit(); renderDwg(); return; }
   if (e.target.id === 'dAddNote' || e.target.id === 'dAddSurf' || e.target.closest('[data-lead]')) { if (!projCache?.r) { toast('This needs the exact engine'); return; } const l = e.target.closest('[data-lead]')?.dataset.lead; if (l) SH.start('lead', { on: l.slice(0, 3), i: +l.slice(3) }); else SH.start('note', { surf: e.target.id === 'dAddSurf' }); return; }

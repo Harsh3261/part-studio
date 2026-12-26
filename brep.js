@@ -224,6 +224,7 @@ export class Exact {
       case 'loft': return this.loft(f, ev);
       case 'frame': return this.weldFrame(f, ev, env);
       case 'surf': return this.curved(f, ev);
+      case 'smooth': return this.smooth(f, ev);
       case 'hole': {
         const H = this.holeDepth(p, ev, env), num = (v, l, raw) => ev(v, l) / (raw ? 1 : ku), fit = k => { const c = env.fits?.[k]; if (c == null || String(c).trim() === '' || !isFinite(+c)) throw new Error('No value set for this fit yet. Set it in Variables → Fits for my printer'); return +c; };
         const q = holeSpec(p, num, blank, { depth: H.depth / ku, through: H.through, comp: env.holeComp || 0, fit }), pr = q.prof.map(v => [v[0] * ku, v[1] * ku]); let L = [this.turned(pr)];
@@ -405,11 +406,77 @@ export class Exact {
     const N = []; for (const c of cuts) { const e = [...c.ends].sort((a, q) => String(a).localeCompare(String(q))), k = N.find(q => Math.abs(q.len - c.len) < 1e-3 && q.ends.join() === e.join()); if (k) k.n++; else N.push({ n: 1, len: c.len, ends: e }); }
     env.cut = { prof: p.prof, w: S.w, h: S.h, t: S.t, L: N.sort((a, q) => q.len - a.len) }; return list;
   }
+  // ---- smooth surfaces, worked out here: the engine's own smooth loft can swing far outside its sections
+  // slopes of a curve through points P at times t: curvature-continuous, held back where it would shoot past a point
+  slopes(P, t, closed, hold) {
+    const n = P.length, D = P[0].length, m = closed ? n : n - 1, h = Array.from({ length: m }, (_, i) => t[i + 1] - t[i]), out = P.map(() => Array(D).fill(0));
+    for (let c = 0; c < D; c++) { const s = h.map((v, i) => (P[(i + 1) % n][c] - P[i][c]) / v); let x = s.map((v, i) => i ? (s[i - 1] + v) / 2 : v); if (!closed) x.push(s[m - 1]);
+      if (n > 2) for (let k = 0; k < 200; k++) { let e = 0; for (let i = 0; i < n; i++) { const a = (i - 1 + n) % n, q = (i + 1) % n; let v; if (!closed && i === 0) v = (3 * s[0] - x[1]) / 2; else if (!closed && i === n - 1) v = (3 * s[m - 1] - x[n - 2]) / 2; else { const ha = h[closed ? a : i - 1], hb = h[i]; v = (3 * (hb * s[closed ? a : i - 1] + ha * s[i]) - hb * x[a] - ha * x[q]) / (2 * (ha + hb)); } e = Math.max(e, Math.abs(v - x[i])); x[i] = v; } if (e < 1e-10) break; }
+      if (hold) for (let i = 0; i < n; i++) { const a = i ? s[i - 1] : s[0], q = i < m ? s[i] : s[m - 1]; x[i] = i && i < n - 1 && a * q <= 0 ? 0 : Math.sign(a || q) * Math.max(0, Math.min(Math.abs(x[i]) * (Math.sign(x[i]) === Math.sign(a || q) ? 1 : 0), 3 * Math.min(Math.abs(a), Math.abs(q)))); }
+      for (let i = 0; i < n; i++) out[i][c] = x[i]; }
+    return out;
+  }
+  // its control points for a cubic with double knots at every point
+  poles(P, t, closed, hold) { const d = this.slopes(P, t, closed, hold), n = P.length, m = closed ? n : n - 1, L = [P[0]]; for (let i = 0; i < m; i++) { const k = (i + 1) % n, h = (t[i + 1] - t[i]) / 3; L.push(P[i].map((v, c) => v + d[i][c] * h), P[k].map((v, c) => v - d[k][c] * h)); } L.push(P[closed ? 0 : n - 1]); return L; }
+  // points along a curve through P, evenly spaced
+  evenly(P, N, closed) {
+    const n = P.length, m = closed ? n : n - 1, t = [0]; for (let i = 0; i < m; i++) { const l = len(sub(P[(i + 1) % n], P[i])); if (l < 1e-7) throw new Error('Two points in a row are on top of each other'); t.push(t[i] + Math.sqrt(l)); }
+    const d = this.slopes(P, t, closed, false), Q = [[...P[0]]], S = [0], K = 40; for (let i = 0; i < m; i++) { const a = P[i], e = P[(i + 1) % n], h = t[i + 1] - t[i], da = d[i], de = d[(i + 1) % n]; for (let k = 1; k <= K; k++) { const u = k / K, u2 = u * u, u3 = u2 * u; Q.push(a.map((v, c) => v * (2 * u3 - 3 * u2 + 1) + h * da[c] * (u3 - 2 * u2 + u) + e[c] * (3 * u2 - 2 * u3) + h * de[c] * (u3 - u2))); S.push(S[S.length - 1] + len(sub(Q[Q.length - 1], Q[Q.length - 2]))); } }
+    const T = S[S.length - 1], out = []; for (let i = 0, k = 0; i < N; i++) { const w = T * i / (closed ? N : N - 1); while (k < S.length - 2 && S[k + 1] < w) k++; const f = Math.min(1, (w - S[k]) / (S[k + 1] - S[k] || 1)); out.push(add(Q[k], mul(sub(Q[k + 1], Q[k]), f))); } return out;
+  }
+  // faces through a net of points G[row][along]; a closed net comes as two halves so that it has no seam
+  net(G, closed, hold) {
+    const K = this.K, N = G[0].length, t = [0]; for (let j = 1; j < G.length; j++) { let l = 0; for (let i = 0; i < N; i++) l += len(sub(G[j][i], G[j - 1][i])); if (l / N < 1e-7) throw new Error('Two sections are on top of each other'); t.push(t[j - 1] + l / N); }
+    const cols = Array.from({ length: N }, (_, i) => this.poles(G.map(r => r[i]), t, false, hold)), u = Array.from({ length: N + 1 }, (_, i) => i), rows = cols[0].map((_, r) => this.poles(cols.map(c => c[r]), u, closed, false));
+    const face = (a, b, R) => K.nurbsSurface({ degreeU: 3, degreeV: 3, poles: R.map(r => r.map(q => v3(...q))), knotsU: t, multiplicitiesU: t.map((_, i) => i && i < t.length - 1 ? 2 : 4), knotsV: u.slice(a, b + 1), multiplicitiesV: u.slice(a, b + 1).map((_, i) => i && i < b - a ? 2 : 4) });
+    if (!closed) return [face(0, N - 1, rows)]; const H = N / 2, k = 2 * H; /* where the halves meet the net has a point, midway between its two control points */
+    return [face(0, H, rows.map(r => [...r.slice(0, k + 1), mul(add(r[k], r[k + 1]), 0.5)])), face(H, N, rows.map(r => [mul(add(r[k], r[k + 1]), 0.5), ...r.slice(k + 1)]))];
+  }
+  // a solid that flows through cross-sections: grips, bottles, a computer mouse, a car body
+  smooth(f, ev) {
+    const K = this.K, p = f.p, e = { oval: 2, soft: 2.8, square: 5 }[p.round] || 2, bot = ev(p.bot || 0, 'Rounded start'), top = ev(p.top || 0, 'Rounded end'), wall = ev(p.wall || 0, 'Wall'), N = p.round === 'square' || p.kind && p.kind !== 'sizes' ? 48 : 32; let G;
+    if (wall < 0) throw new Error('Wall cannot be below 0');
+    if (bot < 0 || top < 0) throw new Error('A rounded end cannot be below 0');
+    if ((p.kind || 'sizes') === 'sizes') {
+      const S = String(p.secs || '').split(';').map(s => s.trim()).filter(Boolean).map(s => { const q = s.split(',').map(t => ev(t.trim(), 'Section')); if (q.length < 3 || q.length > 5) throw new Error('A section is written height, width, depth. Two more numbers move it sideways: x, y'); if (!(q[1] > 0 && q[2] > 0)) throw new Error('Width and depth of a section must be above 0'); return [q[0], q[1], q[2], q[3] || 0, q[4] || 0]; });
+      if (S.length < 2) throw new Error('A smooth body needs at least 2 sections'); if (S.length > 40) throw new Error('At most 40 sections'); if (S.some((q, i) => i && !(q[0] > S[i - 1][0] + 1e-6))) throw new Error('Each section must be higher than the one before');
+      const pw = v => Math.sign(v) * Math.pow(Math.abs(v), 2 / e); G = S.map(([z, w, d, x, y]) => Array.from({ length: N }, (_, i) => { const a = i * 2 * Math.PI / N; return [x + w / 2 * pw(Math.cos(a)), y + d / 2 * pw(Math.sin(a)), z]; }));
+    } else {
+      const R = String(p.outs || '').split('|').map(s => s.trim()).filter(Boolean).map(r => r.split(';').map(s => s.trim()).filter(Boolean).map(s => { const q = s.split(',').map(x => ev(x.trim(), 'Outline')); if (q.length !== 3) throw new Error('Points are written x, y, z; separated by ;  Outlines are separated by |'); return q; }));
+      if (R.length < 2) throw new Error('A smooth body needs at least 2 outlines'); if (R.length > 40) throw new Error('At most 40 outlines');
+      G = R.map(r => { let q = r; if (p.kind === 'half') { if (r.some(v => v[1] < -1e-6)) throw new Error('Half outlines stay on one side: every y must be 0 or more'); q = [...r, ...r.filter(v => v[1] > 1e-6).reverse().map(v => [v[0], -v[1], v[2]])]; } if (q.length < 4) throw new Error('Each outline needs at least 4 points, or 3 for a half'); return this.evenly(q, N, true); });
+    }
+    const dome = (R, Q, h) => { const c = mul(R.reduce(add), 1 / N), o = mul(Q.reduce(add), 1 / N); let n = [0, 0, 0]; R.forEach((q, i) => { n = add(n, cross(sub(q, c), sub(R[(i + 1) % N], c))); }); n = norm(n); if (dot(n, sub(c, o)) < 0) n = mul(n, -1); const E = 84 * RAD; return [14, 28, 42, 55, 67, 77, 84].map(g => R.map(q => add(add(c, mul(sub(q, c), Math.cos(g * RAD))), mul(n, h * Math.sin(g * RAD) / Math.sin(E))))); };
+    const L = [...(bot ? dome(G[0], G[1], bot).reverse() : []), ...G, ...(top ? dome(G[G.length - 1], G[G.length - 2], top) : [])];
+    const bad = 'No smooth body goes through these sections. Make the change from one to the next smaller, or add one in between', body = this.closeNet(L, bad); if (!wall) return this.solids(body);
+    // hollow: the same body again, moved in along the surface by the wall, and taken out
+    const thin = 'The wall is too thick for this shape. Try a thinner one', t = [0]; for (let j = 1; j < L.length; j++) t.push(t[j - 1] + L[j].reduce((s, q, i) => s + len(sub(q, L[j - 1][i])), 0) / N);
+    const col = Array.from({ length: N }, (_, i) => { const P = L.map(r => r[i]); return { P, d: this.slopes(P, t, false, true) }; }), a0 = bot ? 7 : 0, a1 = a0 + G.length - 1, R = [], D = [];
+    for (let j = a0; j <= a1; j++) for (let k = 0; k < (j < a1 ? 4 : 1); k++) { const u = k / 4, h = j < a1 ? t[j + 1] - t[j] : 1, u2 = u * u, u3 = u2 * u, q = [], d = []; for (const { P, d: S } of col) { const A = P[j], B = P[Math.min(j + 1, a1)], x = S[j], y = S[Math.min(j + 1, a1)]; q.push(A.map((v, c) => k ? v * (2 * u3 - 3 * u2 + 1) + h * x[c] * (u3 - 2 * u2 + u) + B[c] * (3 * u2 - 2 * u3) + h * y[c] * (u3 - u2) : v)); d.push(A.map((v, c) => k ? (v * (6 * u2 - 6 * u) + h * x[c] * (3 * u2 - 4 * u + 1) + B[c] * (6 * u - 6 * u2) + h * y[c] * (3 * u2 - 2 * u)) / h : x[c])); } R.push(q); D.push(d); }
+    const mid = r => mul(r.reduce(add), 1 / N), side = (r, o) => { const c = mid(r); let n = [0, 0, 0]; r.forEach((q, i) => { n = add(n, cross(sub(q, c), sub(r[(i + 1) % N], c))); }); n = norm(n); return { c, n: dot(n, sub(c, mid(o))) < 0 ? mul(n, -1) : n }; }, E0 = side(R[0], R[1]), E1 = side(R[R.length - 1], R[R.length - 2]);
+    const I = R.map((r, j) => { const c = mid(r); return r.map((q, i) => { let n = norm(cross(sub(r[(i + 1) % N], r[(i - 1 + N) % N]), D[j][i])); if (dot(n, sub(q, c)) < 0) n = mul(n, -1); return sub(q, mul(n, wall)); }); }), onto = (r, E, k) => r.map(q => add(q, mul(E.n, k - dot(sub(q, E.c), E.n))));
+    const open = p.open || 'none', cuts = [], end = (E, h, isOpen, ring) => { if (isOpen) return [onto(ring, E, 2 * wall)]; if (h > wall * 1.5) return dome(onto(ring, E, 0), ring.map(q => sub(q, mul(E.n, 1))), h - wall); cuts.push([E, (h || 0) - wall]); return [onto(ring, E, 2 * wall + (h || 0))]; };
+    const A = end(E0, bot, open === 'bottom' || open === 'both', I[0]), Z = end(E1, top, open === 'top' || open === 'both', I[I.length - 1]); /* rows that the move pushed past an end are dropped */ const M = I.filter((r, j) => (j === 0 || r.every(q => dot(sub(q, E0.c), E0.n) < 0.2 * wall)) && (j === I.length - 1 || r.every(q => dot(sub(q, E1.c), E1.n) < 0.2 * wall)));
+    if (bot > wall * 1.5 && open !== 'bottom' && open !== 'both') M[0] = onto(M[0], E0, 0); if (top > wall * 1.5 && open !== 'top' && open !== 'both') M[M.length - 1] = onto(M[M.length - 1], E1, 0);
+    let inner = this.closeNet([...A.reverse(), ...M, ...Z], thin); const far = 4 * (t[t.length - 1] + Math.max(...G.flat().map(q => len(sub(q, E0.c)))));
+    for (const [E, k] of cuts) { const X = norm(Math.abs(E.n[2]) < 0.9 ? cross([0, 0, 1], E.n) : cross([0, 1, 0], E.n)), F = this.frame(add(E.c, mul(E.n, k)), E.n, X); inner = K.cut(inner, K.extrude(this.one(this.faces([polyLoop([[-far, -far, 0], [far, -far, 0], [far, far, 0], [-far, far, 0]])], F)), ...mul(E.n, far))); }
+    const V = K.getVolume(body), W = K.getVolume(inner), out = K.cut(body, inner); if (!(W > 0 && W < V && K.isValid(out) && Math.abs(K.getVolume(out) - (V - W)) < 0.25 * V && K.getVolume(out) > 0.2 * wall * (K.getSurfaceArea(body) / 2))) throw new Error(thin); return this.solids(out);
+  }
+  // rows of points closed into a solid, with a flat face on the first and the last
+  closeNet(L, bad) {
+    const K = this.K, N = L[0].length; let s = null;
+    try {
+      const F = this.net(L, true, true), E = F.flatMap(q => K.getSubShapes(q, 'edge')), cap = R => K.makeFace(K.makeWire(E.filter(g => { const w = K.curveParameters(g), [a, b] = Array.isArray(w) ? w : [w.first, w.last]; return [0, 0.37, 0.71, 1].every(x => { const q = K.curvePointAtParam(g, a + (b - a) * x), v = [q.x, q.y, q.z]; return R.some((r, i) => { const d = sub(R[(i + 1) % N], r), l = dot(d, d), t = Math.max(0, Math.min(1, dot(sub(v, r), d) / l)); return len(sub(v, add(r, mul(d, t)))) < 0.2 * Math.sqrt(l); }); }); })));
+      s = K.sewAndSolidify([...F, cap(L[0]), cap(L[L.length - 1])], 1e-4); if (K.getVolume(s) < 0) s = K.reverseShape(s);
+    } catch (x) { if (/memory/i.test(x.message)) throw x; s = null; }
+    if (s == null || !K.isValid(s) || !this.solids(s).length) throw new Error(bad); return s;
+  }
   // a smooth sheet through rows of points, given a thickness
   curved(f, ev) {
     const K = this.K, p = f.p, t = ev(p.t, 'Thickness'); if (!(Math.abs(t) > 1e-9)) throw new Error('Thickness must not be 0');
     const R = String(p.rows || '').split('|').map(s => s.trim()).filter(Boolean).map(r => r.split(';').map(s => s.trim()).filter(Boolean).map(s => { const q = s.split(',').map(x => ev(x.trim(), 'Curve')); if (q.length !== 3) throw new Error('Points are written x, y, z; separated by ;  Curves are separated by |'); return q; }));
     if (R.length < 2 || R.some(r => r.length < 2)) throw new Error('A curved sheet needs at least 2 curves with at least 2 points each');
+    if (p.how !== 'straight') { const n = R[0].length === 2 && R.every(r => r.length === 2) ? 2 : 24; let F; try { F = this.net(R.map(r => this.evenly(r, n, false).reverse()), false, true); } catch (e) { if (/memory|top of/i.test(e.message)) throw e; throw new Error('No smooth sheet goes through these curves. Give them all in the same direction'); } return this.sheetSolid(F, t, 'The sheet is too thick for how tightly it curves. Try a thinner one'); }
     const W = R.map(r => { r.forEach((q, i) => { if (i && len(sub(q, r[i - 1])) < 1e-6) throw new Error('Two points in a row are on top of each other'); }); return K.makeWire([r.length === 2 ? K.makeLineEdge(v3(...r[0]), v3(...r[1])) : K.interpolatePoints(r.map(q => v3(...q)), false)]); });
     let s; try { s = K.loft(W, false, p.how === 'straight'); } catch (e) { if (/memory/i.test(e.message)) throw e; throw new Error('No smooth sheet goes through these curves. Give them all in the same direction'); }
     return this.sheetSolid([s], t, 'The sheet is too thick for how tightly it curves. Try a thinner one');

@@ -665,7 +665,7 @@ export class Exact {
   build(doc, opts = {}) {
     const K = this.K, u = unitK(doc.units), q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; K.nextTurn(); this.trail = [];
     const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
-    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}, cuts = {}; let body = null, ghost = null, mine = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
+    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}, cuts = {}, threads = []; let body = null, ghost = null, mine = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
     const stop = opts.rollback ?? doc.features.length, ev = (x, l) => { try { return evalExpr(x, scope); } catch (e) { throw new Error((l ? l + ': ' : '') + e.message); } };
     for (let i = 0; i < doc.features.length && i < stop; i++) {
       const f = doc.features[i]; if (f.off) continue; const t0 = performance.now(), js = JSON.stringify([f.id, f.type, f.op, f.p, f.sk]);
@@ -711,10 +711,10 @@ export class Exact {
         this.cache.set(key, c);
       }
       if (opts.sketches && c.frame && !c.err && (f.sk || f.type === 'rib')) opts.sketches.push({ id: f.id, name: f.name, M: c.frame, ents: c.ents, L: c.tool?.L || [] });
-      c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; else if (c.warn) warns[f.id] = c.warn; if (c.cut && !c.err) cuts[f.id] = c.cut; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
+      c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; else if (c.warn) warns[f.id] = c.warn; if (f.type === 'thread' && c.frame && !c.err) { const F = c.frame, q = f.p, N = x => { try { return String(x ?? '').trim() === '' ? '' : (ev(x) * u).toFixed(3); } catch (e) { return '?'; } }; threads.push({ o: [F[3] * u, F[7] * u, F[11] * u], n: [F[2], F[6], F[10]], sig: [q.size || 'M6', q.size === 'custom' ? N(q.d) : '', N(q.pitch), q.hand === 'left' ? 'left' : ''].join('|') }); } if (c.cut && !c.err) cuts[f.id] = c.cut; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
       if (opts.ghost === f.id) { if (c.tool) ghost = c.tool.L; else if (prev != null && c.body !== prev && !c.err) mine = [prev, c.body]; hl = c.hl; frame = c.frame; ents = c.ents; before = prev; }
     }
-    this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, cuts, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
+    this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, cuts, threads, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
     if (body != null) {
       const A0 = this.analyse(body, env.q), A = { ...A0, pos: A0.pos.slice(), tri: A0.tri.slice(), lines: A0.lines.slice() }, S = a => { if (u !== 1) for (let i = 0; i < a.length; i++) a[i] *= u; return a; }, so = this.solids(body), b = this.bb(body);
       out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines); out.sharp = A.sharp; out.er = A.er.slice(); out.fid = Uint32Array.from(A.tf);
@@ -931,8 +931,8 @@ export class Exact {
   extents(items, fits) { return this.holding(() => items.map(it => { const b = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }).body; return b == null ? null : this.bb(this.K.transform(b, poseMatrix(it.T.slice(0, 3), it.T.slice(3).map(a => a * RAD)))); })); }
   interfere(items, fits) { return this.holding(() => this._interfere(items, fits)); }
   _interfere(items, fits) {
-    const K = this.K, cache = {}, S = [], res = []; const mark = K.checkpoint();
-    for (const it of items) { if (!(it.key in cache)) cache[it.key] = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }).body ?? null; if (cache[it.key] == null) continue; const [x, y, z, a, b, c] = it.T; const m = K.transform(cache[it.key], poseMatrix([x, y, z], [a * RAD, b * RAD, c * RAD])); S.push({ m, bb: this.bb(m), it }); }
+    const K = this.K, cache = {}, thr = {}, S = [], res = []; const mark = K.checkpoint();
+    for (const it of items) { if (!(it.key in cache)) { const o = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }); cache[it.key] = o.body ?? null; thr[it.key] = o.threads || []; } if (cache[it.key] == null) continue; const [x, y, z, a, b, c] = it.T; const m = K.transform(cache[it.key], poseMatrix([x, y, z], [a * RAD, b * RAD, c * RAD])); S.push({ m, bb: this.bb(m), it }); }
     // Same two parts in the same relative position are worked out once. Pairs with many faces (threads) go to a fine mesh check: exact surfaces take minutes there.
     const done = new Map(), nf = new Map(), faces = it => { if (!nf.has(it.key)) nf.set(it.key, K.subShapeCount(cache[it.key], 'face')); return nf.get(it.key); }, mesh = [], vols = new Map(), vol = it => { if (!vols.has(it.key)) vols.set(it.key, K.getVolume(cache[it.key])); return vols.get(it.key); }, pose = it => poseMatrix(it.T.slice(0, 3), it.T.slice(3).map(a => a * RAD)), rec = (A, B, v) => res.push({ a: A.it.id, b: B.it.id, la: A.it.label, lb: B.it.label, v });
     // most neighbours have boxes that overlap and surfaces that never meet: a quick look at their triangles settles those, and only the rest go to the exact surfaces
@@ -951,15 +951,20 @@ export class Exact {
       done.set(k, v); if (v > 0.001) rec(A, B, v);
     }
     if (mesh.length) { const M = {}, need = new Set(mesh.flatMap(d => [d.A.key, d.B.key])); for (const k of need) { const a = this.analyse(K.copy(cache[k]), [0.008, 0.12]); M[k] = { pos: a.pos, tri: a.tri }; } res.mesh = { M, pairs: mesh.map(d => ({ a: d.A.key, b: d.B.key, TA: d.A.T, TB: d.B.T, also: d.also.map(([x, y]) => ({ a: x.it.id, b: y.it.id, la: x.it.label, lb: y.it.label })) })) }; }
+    // the same thread on one line, in both parts: a bolt in its nut. They overlap when one is not turned to suit the other
+    const ax = s => thr[s.it.key].map(t => { const M = pose(s.it), at = (v, k) => [0, 1, 2].map(i => M[4 * i] * v[0] + M[4 * i + 1] * v[1] + M[4 * i + 2] * v[2] + k * M[4 * i + 3]); return { o: at(t.o, 1), n: at(t.n, 0), sig: t.sig }; }), byId = new Map(S.map(s => [s.it.id, s])), touch = new Set(), pairs = [...res, ...(res.mesh?.pairs || []).flatMap(p => p.also)]; res.thr = [];
+    for (const p of pairs) { touch.add(p.a); touch.add(p.b); const A = byId.get(p.a), B = byId.get(p.b); if (A && B && ax(A).some(a => ax(B).some(b => a.sig === b.sig && len(cross(a.n, b.n)) < 1e-3 && len(cross(sub(b.o, a.o), a.n)) < 0.05))) res.thr.push(p.a + ' ' + p.b); }
+    // parts that nothing comes near: hanging in the air
+    res.far = []; const t0 = performance.now(), gapOf = (A, B) => Math.hypot(...[0, 1, 2].map(k => Math.max(0, A.bb.min[k] - B.bb.max[k], B.bb.min[k] - A.bb.max[k]))), NEAR = 0.35; if (S.length > 1) for (const A of S) { if (touch.has(A.it.id)) continue; if (performance.now() - t0 > 6000) { res.farCut = true; break; } let g = Infinity; for (const [B, q] of S.filter(s => s !== A).map(s => [s, gapOf(A, s)]).sort((p, q) => p[1] - q[1])) { if (q >= g) break; if (q > NEAR) { g = q; break; } if (faces(A.it) + faces(B.it) > 160) { g = 0; break; } const d = K.distanceBetween(A.m, B.m); g = Math.min(g, typeof d === 'number' ? d : d.value ?? d.distance ?? 0); if (g <= NEAR) { touch.add(B.it.id); break; } } if (g > NEAR) res.far.push({ id: A.it.id, la: A.it.label, gap: g }); }
     this.free(mark); return res;
   }
   // items: [{doc, meshes, name, color:[r,g,b], places: [[x,y,z,rx,ry,rz]…]}]; one item without places is a single part
   exportStep(items, name, fits) { return this.holding(() => this._exportStep(items, name, fits)); }
   _exportStep(items, name, fits) {
     const K = this.K, bodies = items.map(it => { if (usesMesh(it.doc)) throw new Error(`${it.name} contains an imported mesh, which has no exact surfaces. Export it as 3MF or STL`); const o = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }); const er = Object.keys(o.errors).length; if (o.body == null) throw new Error(it.name + ' has no solid'); if (er) throw new Error(`${it.name} has ${er} feature${er > 1 ? 's' : ''} with a problem. Fix ${er > 1 ? 'them' : 'it'} before exporting STEP`); return o.body; });
-    const D = K.createXCAFDocument(); try {
-      D.setLengthUnit('mm'); if (!items[0].places) D.addShape(bodies[0], { name: items[0].name, color: items[0].color });
-      else { const root = D.addShape(K.makeCompound([]), { name, assembly: true }); items.forEach((it, i) => { const lb = D.addShape(bodies[i], { name: it.name, color: it.color }); it.places.forEach((T, j) => D.addReference(root, lb, { name: it.places.length > 1 ? `${it.name} ${j + 1}` : it.name, matrix: poseMatrix(T.slice(0, 3), T.slice(3).map(a => a * RAD)) })); }); }
+    const rgb = c => typeof c === 'string' && /^#?[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map(i => parseInt(c.replace(/^#?/, '#').slice(i, i + 2), 16) / 255) : Array.isArray(c) ? (c.some(v => v > 1) ? c.map(v => Math.min(1, v / 255)) : c) : undefined; const D = K.createXCAFDocument(); try {
+      D.setLengthUnit('mm'); if (!items[0].places) D.addShape(bodies[0], { name: items[0].name, color: rgb(items[0].color) });
+      else { const root = D.addShape(K.makeCompound([]), { name, assembly: true }); items.forEach((it, i) => { const lb = D.addShape(bodies[i], { name: it.name, color: rgb(it.color) }); it.places.forEach((T, j) => D.addReference(root, lb, { name: it.places.length > 1 ? `${it.name} ${j + 1}` : it.name, matrix: poseMatrix(T.slice(0, 3), T.slice(3).map(a => a * RAD)) })); }); }
       return D.exportSTEP({ unit: 'mm', schema: 'AP214' });
     } finally { D.close(); }
   }

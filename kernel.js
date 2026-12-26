@@ -36,7 +36,7 @@ export function evalExpr(src, scope) {
 export function resolveVars(vars, fits, units) {
   const scope = { ...MATHS }, values = {}, errors = {}; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
   for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c / unitK(units); }
-  for (const v of [...(fits?.shared || []), ...(vars || [])]) {
+  for (const v of [...(Array.isArray(fits?.shared) ? fits.shared : []), ...(vars || [])]) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
     if (n in MATHS) { errors[n] = 'Reserved name'; continue; }

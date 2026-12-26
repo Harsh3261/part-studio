@@ -20,7 +20,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   $('#skT').textContent = title;
   let ents = clone(sk.ents || []);
   for (const e of ents) if (e.pts) e.pts = e.pts.map(p => [p[0], p[1], p[2] || 0, ...(p[3] ? [p[3]] : [])]);
-  fdig = unit === 'mm' ? 3 : 4; const inch = unit === 'in' || unit === 'ft', mk = inch ? (unit === 'ft' ? 1 / 12 : 1) : 1 / unitK(unit), sc = (a, b) => (inch ? a : b).map(v => +(v * mk).toPrecision(6)); /* steps in round numbers of the unit in use */ let tool = 'select', snap = sc([0.125], [1])[0], sel = null, draft = sk.draft ? clone(sk.draft) : null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null;
+  fdig = unit === 'mm' ? 3 : 4; const inch = unit === 'in' || unit === 'ft', mk = inch ? (unit === 'ft' ? 1 / 12 : 1) : 1 / unitK(unit), sc = (a, b) => (inch ? a : b).map(v => +(v * mk).toPrecision(6)); /* steps in round numbers of the unit in use */ let tool = 'select', snap = sc([0.125], [1])[0], sel = null, draft = sk.draft ? clone(sk.draft) : null, hover = null, finger = matchMedia('(pointer:coarse)').matches, loupe = null, over = null;
   const near = v => finger ? v * 1.8 : v; // fingers need bigger targets
   let cons = clone(sk.cons || []), picks = [], stat = { dof: null, ok: true };
   const evx = v => { try { return ev ? ev(v) : parseFloat(v); } catch (e) { return NaN; } };
@@ -100,6 +100,23 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   function gridStep() { const raw = 40 / V.s; const st = sc([0.0625, 0.125, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100], [0.1, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]); return st.find(s => s >= raw * 0.9999) || 5000 * mk; }
   const probe = document.createElement('i'); probe.style.display = 'none'; document.body.append(probe);
   const cssCache = {}; const css = n => cssCache[n] || (probe.style.color = `var(${n})`, cssCache[n] = getComputedStyle(probe).color);
+  // Smart Dimension, before the click: what is under the pointer, and what clicking it would measure
+  function peek(h) {
+    const c = mod?.first && cons.includes(mod.c) ? mod.c : chain && cons.includes(chain) ? chain : null, first = picks[0] || (c ? c.t === 'dia' ? { k: 'ctr', e: c.a.e } : c.t === 'rad' ? { ...c.a, k: 'actr' } : c.a : null);
+    const arc = r => r.k === 'seg' && isArc(ents, r), line = r => r.k === 'ax' || (r.k === 'seg' && !arc(r)), point = r => r.k === 'circ' ? { k: 'ctr', e: r.e } : arc(r) ? { ...r, k: 'actr' } : r;
+    const len = r => { const [p, q] = Lref(r); return Math.hypot(q[0] - p[0], q[1] - p[1]); };
+    if (!first || JSON.stringify(first) === JSON.stringify(h)) return h.k === 'circ' ? 'Diameter ' + show(ents[h.e].d) : arc(h) ? 'Radius ' + show(Rref(h)) : h.k === 'seg' ? 'Length ' + show(len(h)) : h.k === 'ax' ? 'Axis' : 'Point: now click a second thing';
+    if (line(first) && line(h)) { if (first.k === 'ax' || h.k === 'ax') return 'Distance or angle to the axis'; return +between(first, h) < 0.01 ? 'Distance ' + show(toLine({ k: 'pt', e: first.e, i: first.i }, h)) : 'Angle ' + showA(+between(first, h)) + '°'; }
+    if (line(h)) return 'Distance ' + show(toLine(point(first), h));
+    if (line(first)) return 'Distance ' + show(toLine(point(h), first));
+    const A = Pref(point(first)), B = Pref(point(h)), dx = Math.abs(B[0] - A[0]), dy = Math.abs(B[1] - A[1]);
+    return 'Distance ' + show(Math.hypot(dx, dy)) + (dx > 1e-6 && dy > 1e-6 ? '   across ' + show(dx) + '   up ' + show(dy) : '');
+  }
+  function drawPeek() {
+    if (tool !== 'dim' || !over || drag) return; let t; try { t = peek(over.h); } catch (e) { return; }
+    ctx.save(); ctx.font = '600 12.5px "IBM Plex Mono",monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; const w = ctx.measureText(t).width + 14, W = cv.clientWidth, x = over.x + 16 + w > W ? over.x - 16 - w : over.x + 16, y = over.y > 34 ? over.y - 20 : over.y + 26;
+    ctx.fillStyle = '#1f2a37'; ctx.fillRect(x, y - 11, w, 22); ctx.fillStyle = '#fff'; ctx.fillText(t, x + 7, y + 0.5); ctx.restore();
+  }
   function draw() {
     const r = cv.getBoundingClientRect(); const W = r.width, H = r.height;
     ctx.clearRect(0, 0, W, H);
@@ -192,7 +209,8 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
       if (c.b && lean(c.b)) { const [x2, y2] = segMid(c.b, 16, 0.24); tag(x2, y2, D.sym, false); }
     });
     curC = -1;
-    for (const p of picks) {
+    const ov = tool === 'dim' && over && !drag ? over : null;
+    for (const p of ov ? [...picks, ov.h] : picks) {
       ctx.strokeStyle = '#ff7a1a'; ctx.lineWidth = 3.5;
       if (p.k === 'ax') { ctx.beginPath(); p.i ? (ctx.moveTo(ox, 0), ctx.lineTo(ox, H)) : (ctx.moveTo(0, oy), ctx.lineTo(W, oy)); ctx.stroke(); }
       else if (p.k === 'seg' && valid(p, ents)) { ctx.beginPath(); segPts(ents[p.e], p.i).forEach((q, i) => { const A = toS(q[0], q[1]); i ? ctx.lineTo(...A) : ctx.moveTo(...A); }); ctx.stroke(); }
@@ -217,6 +235,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
       ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip(); ctx.drawImage(loupeC, cx - R, cy - R, 2 * R, 2 * R); ctx.restore(); ctx.strokeStyle = css('--acc'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
     }
     if (hover && tool !== 'select' && !finger) { const [x, y] = toS(hover[0], hover[1]); ctx.fillStyle = css('--mute'); ctx.font = '11.5px "IBM Plex Mono",monospace'; ctx.fillText(`${show(hover[0])}, ${show(hover[1])}${hint ? '  ' + hint : ''}`, x + 10, y + 18); if (live) { ctx.font = '600 13px "IBM Plex Mono",monospace'; ctx.fillStyle = css('--acc'); ctx.fillText(live, x + 10, y + 34); } }
+    drawPeek();
   }
 
   // ----- hit testing -----
@@ -316,6 +335,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     if (tool === 'select' && !multi && h && (h.k === 'pt' || h.k === 'ctr')) { push(); drag = { kind: 'pt', h, moved: false, x, y }; sel = h; picks = [h]; refresh(); }
     else drag = { kind: 'pan', x, y, ox: V.ox, oy: V.oy, moved: false, h };
   };
+  cv.onpointerleave = () => { if (over) { over = null; draw(); } };
   cv.onpointermove = e => {
     const [x, y] = at(e); if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [x, y]); else if (e.pointerType !== 'mouse') return;
     if (pinch) { if (ptrs.size < 2) return; const [a, b] = [...ptrs.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d; V.s = Math.max(0.02 / mk, Math.min(4000 / mk, pinch.s * k)); const q = V.s / pinch.s; V.ox = (a[0] + b[0]) / 2 - (pinch.cx - pinch.ox) * q; V.oy = (a[1] + b[1]) / 2 - (pinch.cy - pinch.oy) * q; draw(); return; }
@@ -325,6 +345,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
       hover = snapPt(x, y); if (finger) loupe = [x, y]; draw(); return;
     }
     hover = tool !== 'select' && !finger ? snapPt(x, y) : null;
+    over = null; if (tool === 'dim' && !drag && e.pointerType === 'mouse' && !tagAt(x, y)) { let h = hit(x, y); if (h) over = { h, x, y }; }
     if (!drag) { draw(); return; }
     if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) > (finger ? 9 : 4)) { drag.moved = true; if (finger && drag.kind === 'pt') lay(true); }
     if (drag.kind === 'pt' && drag.moved) {
@@ -336,6 +357,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     } else if (drag.kind === 'pan' && drag.moved) { V.ox = drag.ox + x - drag.x; V.oy = drag.oy + y - drag.y; draw(); }
   };
   cv.onpointerup = e => {
+    over = null;
     const [x, y] = at(e); if (!ptrs.delete(e.pointerId)) return; if (pinch) { if (!ptrs.size) pinch = null; drag = null; return; }
     if (fin) {
       const f = fin; fin = null; loupe = null; lay(false); hover = null;

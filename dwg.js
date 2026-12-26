@@ -199,6 +199,8 @@ function dimV(ops, y1, y2, x, xRef, txt) {
 }
 
 // meta: {title, partNo, material, mass, drawnBy, date, notes, sheet, scale ('auto'|number), views:{front,top,right,iso}, bom:[{item,partNo,name,qty,material}] }
+// a long note goes onto more lines instead of off the sheet
+const wrapNote = (t, n) => { const out = ['']; for (let w of t.split(' ')) { while (w.length > n) { out.push(w.slice(0, n)); w = w.slice(n); } const l = out[out.length - 1]; if (l && l.length + w.length + 1 > n) out.push(w); else out[out.length - 1] = l ? l + ' ' + w : w; } return out.filter(Boolean); };
 export function composeSheet(objs, meta) {
   const [SW, SH] = SHEETS[meta.sheet] || SHEETS['ANSI-B']; const ops = [];
   const look = { tp: meta.tp, ah: meta.ah, comma: meta.comma, mt: meta.mt }; // how sizes are written on this drawing
@@ -211,7 +213,7 @@ export function composeSheet(objs, meta) {
   const v = meta.views, pos = meta.pos || {}, secAx = meta.secAxis || 'Y', auto = meta.auto !== false, NM = ['front', 'top', 'right', 'section'], secLike = secAx === 'Z' ? 'top' : secAx === 'X' ? 'right' : 'front', secOn = secAx === 'Y' ? 'top' : 'front';
   const BB = {}, bbOf = n => BB[n] ||= PR?.[n]?.bb || (n === 'section' ? bbOf(secLike) : (q => [q.x0, q.y0, q.x1, q.y1])(projectBox(objs, VIEWS[n])));
   const brkOf = (n, bb) => { const w = PR?.[n] && meta.vw?.[n]?.brk; if (!w || !(w.f[1] - w.f[0] > 0.02)) return null; const i = w.ax === 'v' ? 1 : 0, l = bb[i + 2] - bb[i], a = bb[i] + w.f[0] * l, b = bb[i] + w.f[1] * l; return { i, a, b, g: Math.min(0.05 * (l - b + a), (b - a) * 0.8) }; }, size = n => { const q = bbOf(n), m = placed(0, 0, 1, q, brkOf(n, q)); return [Math.max(0.01, m.w), Math.max(0.01, m.h)]; }, full = (n, i) => { const q = bbOf(n); return q[i + 2] - q[i]; }, SZ = Object.fromEntries(NM.map(n => [n, v[n] ? size(n) : [0, 0]]));
-  const more = (meta.more || []).filter(q => PR?.[q.id] && !q.off), vw = n => meta.vw?.[n] || {}; const lostB = meta.spots?.length ? bom.filter(b => !b.lvl && !meta.spots.some(q => q.n === b.item)).map(b => b.item) : [], notes = [...String(meta.notes || '').split('\n').filter(Boolean), ...(lostB.length ? [`Item${lostB.length > 1 ? 's' : ''} ${lostB.join(', ')} cannot be seen in these views`] : [])], spotsOn = n => (meta.spots || []).filter(q => q.v === n).length;
+  const more = (meta.more || []).filter(q => PR?.[q.id] && !q.off), vw = n => meta.vw?.[n] || {}; const lostB = meta.spots?.length ? bom.filter(b => !b.lvl && !meta.spots.some(q => q.n === b.item)).map(b => b.item) : [], notes = [...String(meta.notes || '').split('\n').filter(Boolean).flatMap(t => wrapNote(t, Math.floor(SW * 0.5 / 1.7))), ...(lostB.length ? [`Item${lostB.length > 1 ? 's' : ''} ${lostB.join(', ')} cannot be seen in these views`] : [])], spotsOn = n => (meta.spots || []).filter(q => q.v === n).length;
   // how far sizes, notes, balloons, callouts and the cutting line reach past each view at scale S, in mm on the sheet
   const vs = n => meta.vs?.[n] || 1; // one view can be drawn larger or smaller than the sheet's scale
   const reach = S0 => { const R = {}; for (const n of NM) { const S = S0 * vs(n), [w, h] = SZ[n].map(q => q * S), g = R[n] = { l: 4, t: 4, r: 4, b: 4 }, put = (x0, y0, x1 = x0, y1 = y0) => { g.l = Math.max(g.l, -x0 + 2); g.r = Math.max(g.r, x1 - w + 2); g.t = Math.max(g.t, -y0 + 2); g.b = Math.max(g.b, y1 - h + 2); }; if (!v[n]) continue;

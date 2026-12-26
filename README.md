@@ -30,7 +30,7 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Drawings with exact visible and hidden lines, hatched sections, detail views, placed dimensions with tolerances that follow the model and turn red when their feature is gone
 - Work on the drawing itself: Smart Dimension for lengths, diameters, radii, angles, centre lines and arcs; read any distance without placing it; stacked and ordinate sizes from one point
 - Views of any kind on a sheet: sections along a line, slanting or stepped, views square to an edge, details, views from any side or as the model stands in the window. Each view has its own name, size, hidden lines and shading, can be cut open in one place (half, quarter, box or circle) or broken in the middle
-- Title block you can change box by box, with your logo, saved on the device for every project; revision table; hole table; tolerance frames with material conditions, projected zones and a second line; numbered sizes with an inspection sheet and CSV
+- Title block you can change box by box, with your logo, saved on the device for every project; revision table; hole table; weld symbols; a cut list for welded frames; tolerance frames with material conditions, projected zones and a second line; numbered sizes with an inspection sheet and CSV
 - Sheet metal: walls bent up along edges, a flat pattern with bend lines and K-factor, saved as DXF
 - Fill a face with holes in a honeycomb, grid or rings; split a part in two with pins and holes to join it; letters that follow a round face
 - Standard parts for assemblies: screws, nuts, washers, ball bearings, retaining rings, O-rings. Sizes that two sources did not confirm are left out

@@ -222,6 +222,8 @@ export class Exact {
       }
       case 'sweep': return this.sweep(f, ev);
       case 'loft': return this.loft(f, ev);
+      case 'frame': return this.weldFrame(f, ev, env);
+      case 'surf': return this.curved(f, ev);
       case 'hole': {
         const H = this.holeDepth(p, ev, env), num = (v, l, raw) => ev(v, l) / (raw ? 1 : ku), fit = k => { const c = env.fits?.[k]; if (c == null || String(c).trim() === '' || !isFinite(+c)) throw new Error('No value set for this fit yet. Set it in Variables → Fits for my printer'); return +c; };
         const q = holeSpec(p, num, blank, { depth: H.depth / ku, through: H.through, comp: env.holeComp || 0, fit }), pr = q.prof.map(v => [v[0] * ku, v[1] * ku]); let L = [this.turned(pr)];
@@ -354,6 +356,67 @@ export class Exact {
     return K.loft(w, true, false);
   }
   frame(o, t, x) { const Z = norm(t); let X = sub(x, mul(Z, dot(x, Z))); X = norm(len(X) > 1e-6 ? X : cross(Math.abs(Z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], Z)); const Y = cross(Z, X); return (a, b) => v3(...add(o, add(mul(X, a), mul(Y, b)))); }
+  // ---- welded frame: one straight piece per leg, mitred at corners, shaped to fit where it lands on another piece
+  frameRuns(p, ev, w, h) {
+    const P = (x, l) => { const v = ev(p[x], l); if (!(v > 0)) throw new Error(`${l} must be above 0`); return v; };
+    if (p.kind === 'points') return String(p.pts || '').split('|').map(s => s.trim()).filter(Boolean).map(r => r.split(';').map(s => s.trim()).filter(Boolean).map(s => { const q = s.split(',').map(t => ev(t.trim(), 'Path')); if (q.length !== 3) throw new Error('Points are written x, y, z; separated by ;'); return q; }));
+    const W = P('fw', 'Width') - w, D = P('fd', 'Depth') - w; if (!(W > 0 && D > 0)) throw new Error('The frame is smaller than its own tube'); const ring = z => [[-W / 2, -D / 2, z], [W / 2, -D / 2, z], [W / 2, D / 2, z], [-W / 2, D / 2, z], [-W / 2, -D / 2, z]];
+    if (p.kind === 'rect') return [ring(h / 2)];
+    const H = P('fh', 'Height'); if (H <= (p.kind === 'box' ? 2 : 1) * h) throw new Error('The frame is lower than its own tube'); const top = H - h / 2, low = p.kind === 'box' ? h / 2 : 0;
+    return [ring(top), ...(p.kind === 'box' ? [ring(low)] : []), ...ring(0).slice(0, 4).map(q => [[q[0], q[1], low], [q[0], q[1], top]])];
+  }
+  frameSection(p, ev) {
+    const P = (x, l) => { const v = ev(p[x], l); if (!(v > 0)) throw new Error(`${l} must be above 0`); return v; }, k = p.prof, w = P('w', k === 'pipe' || k === 'round' ? 'Outside Ø' : 'Width'), round = k === 'pipe' || k === 'round', h = round || k === 'square' ? w : P('h', 'Height'), solid = k === 'round' || k === 'flat', t = solid ? 0 : P('t', 'Wall'), r = !round && (k === 'square' || k === 'rect') ? ev(p.r || 0, 'Corner radius') : 0;
+    if (!solid && 2 * t >= Math.min(w, h)) throw new Error('The wall is too thick for this section'); if (r < 0 || 2 * r >= Math.min(w, h)) throw new Error('Corner radius too large');
+    const R = (a, c, q = 0) => polyLoop([[-a, -c, q], [a, -c, q], [a, c, q], [-a, c, q]]), x = w / 2, y = h / 2, pl = L => polyLoop(L.map(q => [...q, 0]));
+    const loops = k === 'pipe' ? [circleLoop(0, 0, x), circleLoop(0, 0, x - t)] : k === 'round' ? [circleLoop(0, 0, x)] : k === 'flat' ? [R(x, y)] : k === 'angle' ? [pl([[-x, -y], [x, -y], [x, -y + t], [-x + t, -y + t], [-x + t, y], [-x, y]])] : k === 'channel' ? [pl([[-x, -y], [x, -y], [x, -y + t], [-x + t, -y + t], [-x + t, y - t], [x, y - t], [x, y], [-x, y]])] : [R(x, y, r), R(x - t, y - t, Math.max(0, r - t))];
+    return { loops, hull: round ? [circleLoop(0, 0, x)] : [R(x, y, r)], w, h, t, r };
+  }
+  weldFrame(f, ev, env) {
+    const K = this.K, p = f.p, S = this.frameSection(p, ev), turn = ev(p.rot || 0, 'Turn') * RAD, runs = this.frameRuns(p, ev, S.w, S.h), M = [], reach = Math.hypot(S.w, S.h);
+    if (!runs.length) throw new Error('A frame needs at least 2 points');
+    const spin = (v, a, c, s) => add(add(mul(v, c), mul(cross(a, v), s)), mul(a, dot(a, v) * (1 - c)));
+    runs.forEach((R, run) => {
+      if (R.length < 2) throw new Error('Each run needs at least 2 points'); const n = R.length - 1, closed = n > 2 && len(sub(R[0], R[n])) < 1e-6, d = [];
+      for (let i = 0; i < n; i++) { const v = sub(R[i + 1], R[i]); if (len(v) < 1e-6) throw new Error('Two points in a row are on top of each other'); d.push(norm(v)); }
+      let X, Y; const Z = d[0]; if (Math.abs(Z[2]) < 0.9) { X = norm(cross([0, 0, 1], Z)); Y = cross(Z, X); } else { const o = d.find(v => len(cross(v, Z)) > 1e-3); X = o ? norm(cross(o, Z)) : [1, 0, 0]; X = norm(sub(X, mul(Z, dot(X, Z)))); Y = cross(Z, X); }
+      const c = Math.cos(turn), s = Math.sin(turn); [X, Y] = [add(mul(X, c), mul(Y, s)), add(mul(X, -s), mul(Y, c))]; const X0 = X;
+      const joint = (i, j) => { const q = dot(d[i], d[j]); if (q < -0.985) throw new Error('A corner folds back too sharply to mitre'); return { n: norm(add(d[i], d[j])), turn: Math.acos(Math.max(-1, Math.min(1, q))) }; };
+      for (let i = 0; i < n; i++) {
+        if (i) { const a = cross(d[i - 1], d[i]), l = len(a); if (l > 1e-9) { const A = mul(a, 1 / l), cs = dot(d[i - 1], d[i]); X = spin(X, A, cs, l); Y = spin(Y, A, cs, l); } }
+        M.push({ run, i, a: R[i], b: R[i + 1], d: d[i], X, Y, ja: i ? joint(i - 1, i) : closed ? joint(n - 1, 0) : null, jb: i < n - 1 ? joint(i, i + 1) : closed ? joint(n - 1, 0) : null });
+      }
+      if (closed) { const a = cross(d[n - 1], d[0]), l = len(a), x = l > 1e-9 ? spin(X, mul(a, 1 / l), dot(d[n - 1], d[0]), l) : X; if (S.w !== S.h || !['pipe', 'round'].includes(p.prof)) { const q = Math.abs(dot(x, X0)); if (q < 0.9999 && !(['square'].includes(p.prof) && q < 1e-4)) throw new Error('This loop is twisted, so the section does not line up where it closes. Leave it open there'); } }
+    });
+    if (M.length > 80) throw new Error('More than 80 pieces in one frame: split it into two');
+    const ext = j => j ? reach * Math.tan(j.turn / 2) + (j.turn > 1e-6 ? 1e-3 * reach : 0) : 0;
+    const make = (m, loops) => { const e0 = ext(m.ja), e1 = ext(m.jb), L = len(sub(m.b, m.a)), o = sub(m.a, mul(m.d, e0)), at = (x, y) => v3(...add(o, add(mul(m.X, x), mul(m.Y, y)))), v = mul(m.d, L + e0 + e1); let q = this.one(this.faces(loops, at).map(s => K.extrude(s, ...v)));
+      const far = 4 * (L + e0 + e1 + reach), trim = (pt, nn) => { const F = this.frame(add(pt, [0, 0, 0]), nn, m.X), box = K.extrude(this.one(this.faces([polyLoop([[-far, -far, 0], [far, -far, 0], [far, far, 0], [-far, far, 0]])], F)), ...mul(nn, far)); q = K.cut(q, box); };
+      if (m.ja && m.ja.turn > 1e-6) trim(m.a, mul(m.ja.n, -1)); if (m.jb && m.jb.turn > 1e-6) trim(m.b, m.jb.n); return q; };
+    const hull = []; const hullOf = i => hull[i] ??= make(M[i], S.hull), onto = (pt, m) => { const L = len(sub(m.b, m.a)), t = dot(sub(pt, m.a), m.d); return t > -1e-6 && t < L + 1e-6 && len(sub(pt, add(m.a, mul(m.d, t)))) < 1e-4 * reach + 1e-7 ? { end: t < 1e-6 ? 'a' : t > L - 1e-6 ? 'b' : null } : null; };
+    const list = [], cuts = [];
+    M.forEach((m, i) => {
+      let s = make(m, S.loops); const fit = { a: false, b: false };
+      for (const e of ['a', 'b']) if (!m['j' + e]) M.forEach((o, j) => { if (j === i || o.run === m.run && Math.abs(o.i - m.i) < 2) return; const g = onto(m[e], o); if (!g || len(cross(o.d, m.d)) < 1e-3) return; if (g.end && !o['j' + g.end] && j > i) return; s = K.cut(s, hullOf(j)); fit[e] = true; });
+      const P = this.solids(s).filter(q => this.bulk(q)); if (!P.length) throw new Error('One piece is shorter than the tube it runs into'); s = P.length > 1 ? P.reduce((a, q) => K.getVolume(q) > K.getVolume(a) ? q : a) : s;
+      const I = [m.X, m.Y, m.d], B = K.getBoundingBox(K.transform(K.copy(s), I.flatMap(v => [...v, -dot(v, m.a)])), false), say = e => m['j' + e] && m['j' + e].turn > 1e-6 ? +(m['j' + e].turn / RAD / 2).toFixed(2) : fit[e] ? 'shaped' : 0;
+      list.push(s); cuts.push({ len: B.zmax - B.zmin, ends: [say('a'), say('b')] });
+    });
+    const N = []; for (const c of cuts) { const e = [...c.ends].sort((a, q) => String(a).localeCompare(String(q))), k = N.find(q => Math.abs(q.len - c.len) < 1e-3 && q.ends.join() === e.join()); if (k) k.n++; else N.push({ n: 1, len: c.len, ends: e }); }
+    env.cut = { prof: p.prof, w: S.w, h: S.h, t: S.t, L: N.sort((a, q) => q.len - a.len) }; return list;
+  }
+  // a smooth sheet through rows of points, given a thickness
+  curved(f, ev) {
+    const K = this.K, p = f.p, t = ev(p.t, 'Thickness'); if (!(Math.abs(t) > 1e-9)) throw new Error('Thickness must not be 0');
+    const R = String(p.rows || '').split('|').map(s => s.trim()).filter(Boolean).map(r => r.split(';').map(s => s.trim()).filter(Boolean).map(s => { const q = s.split(',').map(x => ev(x.trim(), 'Curve')); if (q.length !== 3) throw new Error('Points are written x, y, z; separated by ;  Curves are separated by |'); return q; }));
+    if (R.length < 2 || R.some(r => r.length < 2)) throw new Error('A curved sheet needs at least 2 curves with at least 2 points each');
+    const W = R.map(r => { r.forEach((q, i) => { if (i && len(sub(q, r[i - 1])) < 1e-6) throw new Error('Two points in a row are on top of each other'); }); return K.makeWire([r.length === 2 ? K.makeLineEdge(v3(...r[0]), v3(...r[1])) : K.interpolatePoints(r.map(q => v3(...q)), false)]); });
+    let s; try { s = K.loft(W, false, p.how === 'straight'); } catch (e) { if (/memory/i.test(e.message)) throw e; throw new Error('No smooth sheet goes through these curves. Give them all in the same direction'); }
+    return this.sheetSolid([s], t, 'The sheet is too thick for how tightly it curves. Try a thinner one');
+  }
+  sheetSolid(F, t, bad) {
+    const K = this.K, out = []; for (const s of F) { let q = null; const area = K.getSurfaceArea(s); for (const tol of [1e-6, 1e-4, 1e-3]) { try { const g = K.thicken(s, t, tol), v = Math.abs(K.getVolume(g)); if (K.isValid(g) && this.solids(g).length && v > 0.3 * area * Math.abs(t) && v < 3 * area * Math.abs(t)) { q = g; break; } } catch (e) { if (/memory/i.test(e.message)) throw e; } } if (q == null) throw new Error(bad); out.push(...this.solids(q).map(g => K.getVolume(g) < 0 ? K.healSolid(g, 1e-6) : g)); } return out;
+  }
   sweep(f, ev) {
     const K = this.K, p = f.p, loops = profileLoops(f.sk || {}, ev, false); let spine, at, go;
     if (p.path === 'helix') {
@@ -550,6 +613,11 @@ export class Exact {
         const bad = 'These sides cannot be drafted by this angle. Try a smaller angle, or add draft before the fillets'; let r; try { r = K.draft(this.solids(body)[0], F.map(g => all[g.i]), a * RAD, ZD, { origin: v3(0, 0, z), normal: ZD }); } catch (e) { if (/memory/i.test(e.message)) throw e; throw new Error(bad); } if (this.solids(body).length > 1) throw new Error('Draft works on a single body'); return ok(r, bad);
       }
       case 'flange': { const { list, A } = this.pickEdges(body, { ...p, rule: 'pick' }, env), r = ev(p.r, 'Bend radius'), h = ev(p.h, 'Length'), ang = ev(p.ang, 'Angle'), z = v => (v == null || String(v).trim() === '' ? 0 : ev(v, 'End left free')); if (!(h > 0)) throw new Error('The length has to be above 0'); if (!(r >= 0)) throw new Error('The bend radius cannot be below 0'); if (!(ang >= 1 && ang <= 180)) throw new Error('The angle has to be between 1 and 180'); return ok(flange(this, body, list, A, { h, ang, r: Math.max(r, 1e-4), s0: z(p.s0), s1: z(p.s1), flip: !!p.flip, meas: p.meas || 'outer' }, polyLoop), 'The flange does not fit there. Try a smaller radius or length, or leave the ends free'); }
+      case 'thicken': {
+        const G = this.pickFaces(body, { ...p, open: 'pick' }, env), all = K.getSubShapes(body, 'face'), t = ev(p.t, 'Thickness'); if (!(t > 0)) throw new Error('Thickness must be above 0');
+        const L = this.sheetSolid(G.map(g => all[g.i]), p.side === 'in' ? -t : t, 'This face is too curved for that thickness. Try a thinner one'); const sheet = L.length > 1 ? this.one(L.reduce((a, q) => [K.fuse(a[0], q)], [L[0]])) : L[0];
+        return ok(p.keep === 'only' ? sheet : p.side === 'in' ? K.cut(body, sheet) : K.fuse(body, sheet), 'This face cannot be thickened like that. Try a thinner one');
+      }
       case 'moveface': case 'delface': {
         const del = f.type === 'delface', G = this.pickFaces(body, { ...p, open: 'pick' }, env), d = del ? 0 : ev(p.d, 'Distance'), all = K.getSubShapes(body, 'face'), want = new Set(G.map(g => g.i)), one = this.solids(body).length === 1, soft = i => this.analyse(body, env.q).edges.some(e => e.smooth && (e.f[0] === i) !== (e.f[1] === i)), how = p.how === 'auto' || !p.how ? (!del && G.every(g => g.n) && G.some(g => soft(g.i)) ? 'stretch' : 'offset') : p.how; if (!del && Math.abs(d) < 1e-9) return body; if (!del && how === 'stretch' && G.some(g => !g.n)) throw new Error('Stretching needs a flat face');
         const bad = del ? 'The faces around this cannot close the gap. Tap every face of the hole, boss or round you want to take away' : `These faces cannot move by ${+d.toFixed(3)}. ${how === 'stretch' ? 'Try Neighbours stay in line' : 'Try a smaller distance, or Stretches'}`; let out;
@@ -597,7 +665,7 @@ export class Exact {
   build(doc, opts = {}) {
     const K = this.K, u = unitK(doc.units), q = { draft: [0.12, 0.45], normal: [0.04, 0.2], fine: [0.01, 0.09] }[doc.quality || 'normal'] || [0.04, 0.2]; this.tick++; K.nextTurn(); this.trail = [];
     const { scope, values, errors: varErrors } = resolveVars(doc.vars, opts.fits, doc.units), env = { holeComp: Number(doc.holeComp) || 0, u, fits: opts.fits || {}, q: [q[0] / u, q[1]], planes: {} };
-    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}; let body = null, ghost = null, mine = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
+    const errors = {}, timing = {}, tools = {}, refs = {}, holes = {}, warns = {}, cuts = {}; let body = null, ghost = null, mine = null, hl = null, frame = null, ents = null, before = null, key = 'v1|' + u + '|' + env.holeComp;
     const stop = opts.rollback ?? doc.features.length, ev = (x, l) => { try { return evalExpr(x, scope); } catch (e) { throw new Error((l ? l + ': ' : '') + e.message); } };
     for (let i = 0; i < doc.features.length && i < stop; i++) {
       const f = doc.features[i]; if (f.off) continue; const t0 = performance.now(), js = JSON.stringify([f.id, f.type, f.op, f.p, f.sk]);
@@ -630,23 +698,23 @@ export class Exact {
             const loose = K.getSubShapes(S[0], 'vertex').map(q => K.vertexPosition(q)).some(q => ixf(M, [q.x, q.y, q.z])[2] < -1.99 * R); if (loose) throw new Error('Part of the rib has nothing under it to stop at'); if (p.walls && K.getSubShapes(S[0], 'vertex').map(q => K.vertexPosition(q)).some(q => { const g = ixf(M, [q.x, q.y, q.z]); return Math.abs((g[0] - A[0]) * d[0] + (g[1] - A[1]) * d[1]) > R * 0.99; })) throw new Error('The rib reaches past the part without meeting a wall. Turn off Extend to walls');
             c.tool = { L: [S[0]], op: 'add' }; apply('add', [S[0]]);
           }
-          else if (['fillet', 'chamfer', 'flange', 'draft', 'shell', 'round', 'planecut', 'scale', 'moveface', 'delface'].includes(f.type)) { if (body == null) throw new Error('No solid yet'); c.body = this.bodyOp(f, body, ev, env); }
+          else if (['fillet', 'chamfer', 'flange', 'draft', 'shell', 'round', 'planecut', 'scale', 'thicken', 'moveface', 'delface'].includes(f.type)) { if (body == null) throw new Error('No solid yet'); c.body = this.bodyOp(f, body, ev, env); }
           else if (['lpattern', 'cpattern', 'fpattern', 'mirror'].includes(f.type)) {
             const ref = p.ref === 'body' ? (body == null ? null : { L: this.solids(body), op: 'add' }) : tools[p.ref]; if (!ref) throw new Error(p.ref === 'body' ? 'No solid yet' : 'Pick a feature above this one to repeat');
             env.prev = body; const L = this.copies(f, ref.L, ev, env); c.tool = { L: [...ref.L, ...L], op: ref.op }; if (L.length) apply(ref.op, L);
           } else {
             const M = this.pose(p, ev, body, env); c.frame = M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; 
-            env.M = c.frame; env.prev = body; env.bodyL = null; env.more = null; env.pts = null; env.R = body == null ? null : this.reach(body, c.frame);
-            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame)) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!this.bulk(s)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; apply(f.op, L); if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
+            env.M = c.frame; env.prev = body; env.bodyL = null; env.more = null; env.pts = null; env.cut = null; env.R = body == null ? null : this.reach(body, c.frame);
+            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame)) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!this.bulk(s)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; apply(f.op, L); if (env.cut) c.cut = { ...env.cut, w: env.cut.w * u, h: env.cut.h * u, t: env.cut.t * u, L: env.cut.L.map(q => ({ ...q, len: q.len * u })) }; if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
         } catch (e) { if (/out of memory|memory access|unreachable/i.test(e.message)) throw e; c.err = nice(e); c.body = body; }
         if (env.on || env.more) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, x: env.more }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (env.skip && h >= env.skip[0] && h < env.skip[1]) continue; if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }
         this.cache.set(key, c);
       }
       if (opts.sketches && c.frame && !c.err && (f.sk || f.type === 'rib')) opts.sketches.push({ id: f.id, name: f.name, M: c.frame, ents: c.ents, L: c.tool?.L || [] });
-      c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; else if (c.warn) warns[f.id] = c.warn; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
+      c.used = this.tick; this.trail.push({ id: f.id, before: prev }); body = c.body; if (c.tool) tools[f.id] = c.tool; if (f.type === 'plane' && c.frame) env.planes[f.id] = c.frame; if (c.err) errors[f.id] = c.err; else if (c.warn) warns[f.id] = c.warn; if (c.cut && !c.err) cuts[f.id] = c.cut; if (c.holes && !c.err) holes[f.id] = c.holes; if (c.refs) refs[f.id] = c.refs; timing[f.id] = Math.round(performance.now() - t0);
       if (opts.ghost === f.id) { if (c.tool) ghost = c.tool.L; else if (prev != null && c.body !== prev && !c.err) mine = [prev, c.body]; hl = c.hl; frame = c.frame; ents = c.ents; before = prev; }
     }
-    this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
+    this.last = body; this.evict(); const sm = m => m && m.map((v, i) => i % 4 === 3 ? v * u : v), out = { engine: 'exact', frame: sm(frame), ents, planes: Object.entries(env.planes).map(([id, m]) => ({ id, m: sm(m) })), errors, varErrors, values, timing, refs, holes, warns, cuts, mesh: null, ghost: null, stats: null, hl: hl ? new Float32Array(hl.map(v => v * u)) : null }, mark = K.checkpoint();
     if (body != null) {
       const A0 = this.analyse(body, env.q), A = { ...A0, pos: A0.pos.slice(), tri: A0.tri.slice(), lines: A0.lines.slice() }, S = a => { if (u !== 1) for (let i = 0; i < a.length; i++) a[i] *= u; return a; }, so = this.solids(body), b = this.bb(body);
       out.mesh = { pos: S(A.pos), tri: A.tri }; out.lines = S(A.lines); out.sharp = A.sharp; out.er = A.er.slice(); out.fid = Uint32Array.from(A.tf);

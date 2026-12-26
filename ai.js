@@ -1,7 +1,7 @@
 // Lets an AI helper write a project: the instructions to hand it, and a forgiving reader for what it sends back.
 import { DEFS, SKETCH_FIELDS, feat, partDoc, newPart, uid } from './defs.js';
 
-const SKIP = new Set(['step', 'stl', 'moveface', 'delface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
+const SKIP = new Set(['step', 'stl', 'thicken', 'moveface', 'delface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
 function fieldsOf(t) {
   const d = DEFS[t], out = []; for (const [k, label, kind, opts] of d.fields || []) {
     if (k === '#' || kind === 'p' || (kind === 's' && typeof opts === 'function')) continue; const o = Array.isArray(opts) ? ' [' + opts.map(q => q[0] === '' ? '""' : q[0]).join(' | ') + ']' : kind === 'c' ? ' [true | false]' : kind === 'r' ? ' [id of a step above' + (t === 'mirror' ? ', or "body"]' : ']') : kind === 'P' ? ' [id of another part]' : '';

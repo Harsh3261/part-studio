@@ -1,7 +1,7 @@
 // Millimetres and inches. Switching units rewrites the numbers so the part keeps its real size.
 const LEN = {
   box: 'w d h r', cylinder: 'd h d2', sphere: 'd', tube: 'od id h', extrude: 'h thin h2 toff toff2 fo', plane: 'off', sweep: 'pr br cd pitch ch', loft: 'h w2 h2 d2 r2 ox oy',
-  frame: 'fw fd fh w h t r', smooth: 'bot top wall', surf: 't', thicken: 't',
+  frame: 'fw fd fh w h t r', smooth: 'bot top wall', labels: 'd th h', surf: 't', thicken: 't',
   insert: 'd depth lead', hole: 'tdep d depth cbd cbh csd sl ns hc toff sfd pass', thread: 'd pitch len clr', flange: 'h r s0 s1', rib: 't x1 y1 x2 y2', fillet: 'r r2', chamfer: 'r', shell: 't', moveface: 'd', round: 'r', planecut: 'off',
   lpattern: 'dx dy dz ex ey', fpattern: 'sp edge', cpattern: 'cx cy', mirror: 'off'
 };

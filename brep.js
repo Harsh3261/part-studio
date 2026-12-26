@@ -225,6 +225,7 @@ export class Exact {
       case 'frame': return this.weldFrame(f, ev, env);
       case 'surf': return this.curved(f, ev);
       case 'smooth': return this.smooth(f, ev);
+      case 'labels': return this.drumLabels(f, ev);
       case 'hole': {
         const H = this.holeDepth(p, ev, env), num = (v, l, raw) => ev(v, l) / (raw ? 1 : ku), fit = k => { const c = env.fits?.[k]; if (c == null || String(c).trim() === '' || !isFinite(+c)) throw new Error('No value set for this fit yet. Set it in Variables → Fits for my printer'); return +c; };
         const q = holeSpec(p, num, blank, { depth: H.depth / ku, through: H.through, comp: env.holeComp || 0, fit }), pr = q.prof.map(v => [v[0] * ku, v[1] * ku]); let L = [this.turned(pr)];
@@ -405,6 +406,19 @@ export class Exact {
     });
     const N = []; for (const c of cuts) { const e = [...c.ends].sort((a, q) => String(a).localeCompare(String(q))), k = N.find(q => Math.abs(q.len - c.len) < 1e-3 && q.ends.join() === e.join()); if (k) k.n++; else N.push({ n: 1, len: c.len, ends: e }); }
     env.cut = { prof: p.prof, w: S.w, h: S.h, t: S.t, L: N.sort((a, q) => q.len - a.len) }; return list;
+  }
+  // ---- a list of labels round a drum, one to each flat or evenly round a cylinder, or round a dial
+  drumLabels(f, ev) {
+    const K = this.K, p = f.p, P = (x, l) => { const v = ev(p[x], l); if (!(v > 0)) throw new Error(`${l} must be above 0`); return v; }, T = String(p.list || '').split(',').map(s => s.trim()); if (!T.some(Boolean)) throw new Error('Type the labels first, with commas between them');
+    const kind = p.kind || 'flats', th = P('th', 'Letter height'), h = P('h', 'Depth'), D = P('d', 'Size'), n = String(p.n ?? '').trim() === '' ? T.length : Math.round(ev(p.n, 'Places')), cut = f.op === 'cut', dirn = p.dir === 'cw' ? -1 : 1, a0 = ev(p.a0 || 0, 'First label at') * RAD; if (!(n >= T.length)) throw new Error(`There are ${T.length} labels but only ${n} places`); if (kind === 'flats' && n < 3) throw new Error('A drum with flat sides needs at least 3 of them'); if (n > 200) throw new Error('At most 200 places');
+    const L = T.map(t => t ? textLoops(t, th, 'center') : null), ys = L.filter(Boolean).flatMap(l => l.flatMap(q => q.poly.map(v => v[1]))), ym = (Math.min(...ys) + Math.max(...ys)) / 2, high = Math.max(...ys) - Math.min(...ys), side = p.lay === 'side', apo = D / 2, flat = kind === 'flats' ? 2 * apo * Math.tan(Math.PI / n) : Infinity, over = Math.min(0.3, h / 2), out = [];
+    L.forEach((loops, i) => {
+      if (!loops) return; const a = a0 + (kind === 'flats' ? Math.PI / 2 - Math.PI / n : 0) + dirn * i * TAU / n, c = Math.cos(a), s = Math.sin(a), xs = loops.flatMap(q => q.poly.map(v => v[0])), xm = (Math.min(...xs) + Math.max(...xs)) / 2, wide = Math.max(...xs) - Math.min(...xs); if ((side ? high : wide) > flat) throw new Error(`Label "${T[i]}" is wider than its side of the drum (${flat.toFixed(2)}). Use smaller letters${side ? '' : ' or lay them on their side'}`);
+      if (kind === 'dial') { const X = p.lay === 'level' ? [1, 0, 0] : [s, -c, 0], Y = p.lay === 'level' ? [0, 1, 0] : [c, s, 0], z = cut ? over : -over; const F = this.faces(loops, (x, y) => v3(apo * c + X[0] * (x - xm) + Y[0] * (y - ym), apo * s + X[1] * (x - xm) + Y[1] * (y - ym), z)); out.push(...F.map(q => K.extrude(q, 0, 0, cut ? -h - over : h + over))); return; }
+      const F = this.faces(loops, (x, y) => side ? v3(ym - y, x - xm, 0) : v3(x - xm, y - ym, 0)), M = [-s, 0, c, apo * c, c, 0, s, apo * s, 0, 1, 0, 0]; /* across: round the drum, up: along its axis, out: away from it */
+      if (kind === 'round') out.push(...this.bent(F, null, { r: apo }, h, cut).map(q => K.transform(q, M))); else out.push(...F.map(q => K.transform(K.extrude(K.transform(q, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, cut ? over : -over]), 0, 0, cut ? -h - over : h + over), M)));
+    });
+    return out;
   }
   // ---- smooth surfaces, worked out here: the engine's own smooth loft can swing far outside its sections
   // slopes of a curve through points P at times t: curvature-continuous, held back where it would shoot past a point

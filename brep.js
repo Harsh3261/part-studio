@@ -605,7 +605,7 @@ export class Exact {
     return [this.K.loft([this.wire(A[0], (x, y) => v3(x, y, 0)), this.wire(B[0], (x, y) => v3(c * x - s * y + ox, s * x + c * y + oy, h))], true, false)];
   }
   thread(f, ev, ku) {
-    const K = this.K, p = f.p, size = p.size || 'M6', t = size === 'custom' ? null : threadOf(size); if (size !== 'custom' && !t) throw new Error('Unknown thread size'); if (t && ['npt', 'rc'].includes(t.fam)) throw new Error('Tapered pipe threads are made with the Hole tool');
+    const K = this.K, p = f.p, size = p.size || 'M6', t = size === 'custom' ? null : threadOf(size); if (size !== 'custom' && !t) throw new Error(`There is no thread “${size}” in the tables. Write it like M6, M8x1, Tr14x3, 1/4-20 or G 1/4, or use a custom one`); if (t && ['npt', 'rc'].includes(t.fam)) throw new Error('Tapered pipe threads are made with the Hole tool');
     const D = t ? t.D * ku : ev(p.d, 'Major Ø'), P = !t || !blank(p.pitch) ? ev(p.pitch, 'Pitch') : t.P * ku, L = ev(p.len, 'Length');
     if (!(D > 0 && P > 0 && L > 0)) throw new Error('Size, pitch and length must be above 0'); if (P > D / 3) throw new Error('Pitch is too coarse for this diameter'); if (L / P > 120) throw new Error('This thread has more than 120 turns; shorten it');
     // [depth, half the groove's width at the outside, and at the root], all in pitches. BSP crests and roots are drawn flat, not rounded

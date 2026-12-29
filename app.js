@@ -9,7 +9,7 @@ import { viseProject } from './vise.js';
 import { cylinderProject } from './cylinder.js';
 import { reducerProject } from './reducer.js';
 import { MATLIB } from './standards.js';
-import { holeSpec, threadOf, threadLabel, sizesOf, portNames, famOf } from './holes.js';
+import { holeSpec, threadOf, threadLabel, sizesOf, portNames, famOf, sizeName } from './holes.js';
 import { openSketch } from './sketch.js';
 import { gearPts, polyFlat } from './curves.js';
 import { desk, pullable } from './desk.js';
@@ -363,7 +363,7 @@ const showItems = () => [['Origin', () => { setShow('origin', !SHOW.origin); ren
 function renderPartView() {
   if (!V || mode !== 'part') return;
   const pt = part(); const out = bodySee(activeOut); const items = [];
-  if (out?.mesh?.tri.length) { const geo = geoFromMesh(out.mesh), tint = bodyTint(geo, out, pt.color); items.push({ id: 'part', geo, tint, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, pick: pickOf(out), color: pt.color, metal: metalOf(pt), clear: pt.clear, down: downM(pt) }); }
+  if (out?.mesh && (out.mesh.tri || out.mesh.pos)?.length) { const geo = geoFromMesh(out.mesh), tint = out.mesh.tri && bodyTint(geo, out, pt.color); /* a part made of triangles has no list of its own */ items.push({ id: 'part', geo, tint, edges: out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, pick: pickOf(out), color: pt.color, metal: metalOf(pt), clear: pt.clear, down: downM(pt) }); }
   if (out?.mine?.length && showTool) { const F = new Set(out.mine), T = []; for (let i = 0; i < out.fid.length; i++) if (F.has(out.fid[i])) T.push(out.mesh.tri[3 * i], out.mesh.tri[3 * i + 1], out.mesh.tri[3 * i + 2]); items.push({ id: 'ghost', ghost: true, geo: geoFromMesh({ pos: out.mesh.pos, tri: Uint32Array.from(T) }), edges: linesFrom(out.mineL), color: 0x3b82f6 }); }
   if (out?.hl?.length && (!out.mine?.length || !showTool || picking(fOf(sel)))) items.push({ id: 'hl', hl: linesFrom(out.hl) });
   if (out?.ghost && showTool) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
@@ -746,7 +746,7 @@ const fieldsOf = f => f.type === 'lib' ? fieldsOfPiece(f.p.lib) : DEFS[f.type]?.
 const SHAPERS = ['fillet', 'chamfer', 'round', 'draft', 'shell', 'thicken', 'moveface', 'delface', 'flange', 'coat']; // steps that shape what is there. They can be repeated with the step they belong to
 const srcB = {}; function bodiesOf(pt, cfg) { const key = pt.id + '|' + (cfg || '') + '|' + JSON.stringify(pt.doc.features).length; if (srcB[key]) return srcB[key].L; srcB[key] = { L: null }; outFor(pt, cfg || activeCfg(pt)).then(o => { srcB[key].L = (o.bodies || []).map(b => b.id); if (srcB[key].L.length > 1) renderProps(); }).catch(() => { delete srcB[key]; }); return null; }
 function fieldsHTML(f, fields) {
-  const p = { ...DEFS[f.type].def, ...f.p }; if (f.type === 'thread') p.fam = f.p.size === 'custom' ? 'custom' : f.p.fam || famOf(f.p.size) || 'mc'; if (f.type === 'hole') { if (!f.p.fam) p.fam = famOf(p.tsize) || 'mc'; if (!f.p.tgo) p.tgo = String(f.p.tdep ?? '').trim() ? 'typed' : 'full'; } if (f.p.mid === true && f.type === 'extrude') p.end = 'mid'; let h = '', g = null; const close = () => { if (g) h += '</div></details>'; g = null; };
+  const p = { ...DEFS[f.type].def, ...f.p }; if (f.type === 'thread') { p.size = sizeName(p.size); p.fam = f.p.size === 'custom' ? 'custom' : threadOf(p.size)?.fam || f.p.fam || 'mc'; } if (f.type === 'hole') { p.tsize = sizeName(p.tsize); if (!f.p.fam) p.fam = famOf(p.tsize) || 'mc'; if (!f.p.tgo) p.tgo = String(f.p.tdep ?? '').trim() ? 'typed' : 'full'; } if (f.p.mid === true && f.type === 'extrude') p.end = 'mid'; let h = '', g = null; const close = () => { if (g) h += '</div></details>'; g = null; };
   for (const fd of fields) {
     const [k, label, kind = 'e', opts, show, hint0] = fd, hint = typeof hint0 === 'function' ? hint0(p, f) : hint0;
     if (k === '#') { close(); if (kind && kind !== 'e' && !kind(p, f)) { g = false; continue; } const id = f.type + ':' + label, on = pgOpen[id] ?? !!(opts && opts(p, f)); h += `<details class="pg" data-pg="${esc(id)}" ${on ? 'open' : ''}><summary>${esc(label)}</summary><div>`; g = true; continue; }
@@ -787,7 +787,7 @@ document.addEventListener('click', e => { if (e.target.closest?.('[data-repair]'
 document.addEventListener('click', e => { if (e.target.closest('#cutCopy')) { const c = activeOut?.cuts?.[sel]; if (c) copyText([['Qty', 'Section', `Length (${DU()})`, 'Ends'], ...cutRows(c, cutF)].map(r => r.join('\t')).join('\n'), 'Cut list copied. Paste it into a sheet or a message'); } });
 function sizeNote(f) {
   try {
-    if (f.type === 'thread') { const t = f.p.size !== 'custom' && threadOf(f.p.size); return t ? `Ø${+t.D.toFixed(3)} mm, pitch ${+t.P.toFixed(3)} mm` + (t.fam !== 'mc' && t.fam !== 'mf' && t.fam !== 'tr' ? ` (${+(25.4 / t.P).toFixed(1)} per inch)` : '') : ''; }
+    if (f.type === 'thread') { const t = f.p.size !== 'custom' && threadOf(f.p.size); return t ? `Ø${+t.D.toFixed(3)} mm, pitch ${+t.P.toFixed(3)} mm` + (t.fam !== 'mc' && t.fam !== 'mf' && t.fam !== 'tr' ? ` (${+(25.4 / t.P).toFixed(1)} per inch)` : '') + (t.own ? '. Not in the tables: drawn from its name' : '') : ''; }
     return f.type === 'hole' ? specOf(f, doc(), scope()).note || '' : '';
   } catch (e) { return ''; }
 }
@@ -2253,7 +2253,7 @@ async function aiCheck(say = []) {
   const many = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`; modal(L.length ? 'Opened, with something to fix' : 'Opened', `<p class="note" style="margin-top:0">${many(P.parts.length, 'part')}, ${many(steps, 'step')}. ${L.length ? '' : 'Every step was built.'}</p>${L.length ? `<ul class="ailist">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p class="note">A file can be built without a fault and still not fit where it goes. Before you make it, check which faces have to sit flat, how it goes together, and the sizes against what you measured.</p><div class="acts"><button class="btn pri" id="aiOk">OK</button>${L.length ? '<button class="btn" id="aiBack">Copy this list for the AI</button>' : ''}</div>`, (e, close) => { if (e.target.id === 'aiOk') close(); if (e.target.id === 'aiBack') { copyText(`Part Studio opened the project “${P.name}” but reported this:\n- ${L.join('\n- ')}\nPlease correct it and send the whole file again.`, 'Copied. Paste it to the AI'); close(); } });
 }
 function snapUndo() { const s = last; return s; }
-function afterLoad(m) { applyPats(); $('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; needFit = true; activeOut = null; save(); setMode(m); }
+function afterLoad(m) { applyPats(); nameBox(); $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; needFit = true; activeOut = null; save(); setMode(m); }
 function showCylinder() {
   const F = [['bore', 'Bore', 40], ['rod', 'Rod diameter', 22], ['stroke', 'Stroke', 100], ['wall', 'Tube wall', 5]];
   modal('Hydraulic cylinder', `<p class="note" style="margin-top:0">Makes a tie-rod cylinder: 9 parts, 19 components, mated, with a sliding rod. Change the sizes later under Variables → Shared by all parts. Example proportions only: no strength, pressure or seal checks.</p>${F.map(([k, l, v]) => `<div class="f"><label for="cy_${k}">${l} (mm)</label><input id="cy_${k}" inputmode="decimal" value="${v}"></div>`).join('')}<div class="errbox" id="cyE" style="display:none"></div><button class="btn pri" data-cyl style="height:44px;margin-top:8px">Build it</button><p class="note">Replaces this project. Undo brings the old one back.</p>`, (e, close) => {
@@ -2328,7 +2328,7 @@ async function stepFile(f, fmt) {
         const items = k => k.map((q, i) => { const a = anglesOf([0, 1, 2, 4, 5, 6, 8, 9, 10].map(n => q.M[n])), v = x => +(+x).toFixed(7); return { id: uid(), ...(q.a != null ? { sub: sid[q.a] } : { part: ids[q.p] }), x: v(q.M[3]), y: v(q.M[7]), z: v(q.M[11]), rx: v(a[0]), ry: v(a[1]), rz: v(a[2]), ...(i ? {} : { fixed: true }) }; });
         r.subs.forEach((q, i) => { if (q.kids.length) (P.subs ||= []).push({ id: sid[i], name: q.name || `${base} group ${i + 1}`, asm: { items: items(q.kids), mates: [] } }); }); const n = SB.leaves(items(r.root.kids)).length;
         if (copies) { if (go === 'new' || !P.asm.items.length) P.asm.items.push(...items(r.root.kids)); else { const q = { id: uid(), name: r.root.name || base, asm: { items: items(r.root.kids), mates: [] } }; (P.subs ||= []).push(q); P.asm.items.push({ id: uid(), sub: q.id, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }); } } SB.tidy();
-        if (!P.parts.some(p => p.id === P.active)) P.active = ids[0]; commit(); if (go === 'new') { undoS = [undo]; updUndo(); $('#docName').value = P.name; } renderPartSel(); toast(copies ? `${n} component${n > 1 ? 's' : ''} from ${r.parts.length} different part${r.parts.length > 1 ? 's' : ''}, in place. Undo takes them out again` : `Imported ${base}. Undo takes it out again`); if (copies) { needFit = true; setMode('asm'); } else { setActive(ids[0]); setMode('part'); } return;
+        if (!P.parts.some(p => p.id === P.active)) P.active = ids[0]; commit(); if (go === 'new') { undoS = [undo]; updUndo(); nameBox(); } renderPartSel(); toast(copies ? `${n} component${n > 1 ? 's' : ''} from ${r.parts.length} different part${r.parts.length > 1 ? 's' : ''}, in place. Undo takes them out again` : `Imported ${base}. Undo takes it out again`); if (copies) { needFit = true; setMode('asm'); } else { setActive(ids[0]); setMode('part'); } return;
       }
     } catch (er) { toast(er.message); setStatus(er.message, 'bad'); return; }
   }
@@ -2350,7 +2350,7 @@ function makeEditable() {
 }
 
 // ---------------- global ----------------
-$('#docName').oninput = e => { P.name = e.target.value; const r = $('#compList .root .nm'); if (r && !P.asm.open && !P.open) r.textContent = P.name; }; $('#docName').onchange = commit;
+$('#docName').oninput = e => { P.name = e.target.title = e.target.value; const r = $('#compList .root .nm'); if (r && !P.asm.open && !P.open) r.textContent = P.name; }; $('#docName').onchange = commit;
 $('#stStop').onclick = stopBuild; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 window.addEventListener('keydown', e => {
   if (e.target !== document.activeElement && e.target.matches?.('input,textarea,select')) return; // a box that took this key itself and closed
@@ -2367,7 +2367,8 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#stStop').hidden) { stopBuild(); return; }
   if (e.key === 'Escape') { if (SEC?.stopPick()) return; if (mode === 'asm' && !$('#menu') && !MS.on && !V?.moveMode && !modalEl?.classList.contains('show') && (manyOn || asmMore.size)) { manyOn = false; asmMore.clear(); asmSel = null; tapbar(null); renderAsm(); return; } if ($('#menu') || $('.dimed') || $('#ctx')) { closeMenu(); closeDim(); D?.closeCtx(); return; } if (want) { endWant(); tapbar(null); return; } if (MS.on && !modalEl?.classList.contains('show')) { MS.stop(); return; } if (ST.on && !modalEl?.classList.contains('show')) { ST.stop(); return; } if (CP.on && !modalEl?.classList.contains('show')) { CP.stop(); return; } if (MK.on && !modalEl?.classList.contains('show')) { MK.stop(); return; } if (AC.on && !modalEl?.classList.contains('show')) { AC.stop(); return; } if (RP.on && !modalEl?.classList.contains('show')) { RP.stop(); return; } if (V?.moveMode && mode === 'asm') { $('#tMove').click(); return; } if (modalEl?.classList.contains('show')) { modalEl.classList.remove('show'); return; } if (!pickFor && !MU.on && ses && document.body.classList.contains('propopen') && mode === 'part' && !D?.S.two) { cancelEdit(); return; } tapbar(null); if (pickFor) { endPick(); return; } modalEl?.classList.remove('show');  }
 });
-function renderAll() { $('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; renderPartSel(); setMode(mode); }
+function nameBox() { const e = $('#docName'); e.value = P.name; e.title = P.name; }
+function renderAll() { nameBox(); $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; renderPartSel(); setMode(mode); }
 
 // ---------------- the PC screen ----------------
 const usesF = (f, id) => JSON.stringify([f.p.ref, f.p.refs, f.p.on?.plane, f.p.base, f.p.secs, f.sk?.use, f.p.plane]).includes(id);
@@ -2396,7 +2397,7 @@ function dropStarters() {
 try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else { loadProject(blankProject()); P.settings.starters = 1; last = snapshot(); } } catch (e) { loadProject(blankProject()); }
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
-$('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); K.call({ kind: 'hello' }).catch(() => K.up?.()); offerDraft();
+nameBox(); $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); K.call({ kind: 'hello' }).catch(() => K.up?.()); offerDraft();
 const quiet = async () => { for (let i = 0; i < 600; i++) { await new Promise(r => setTimeout(r, i < 3 ? 0 : 25)); if (!K.pending.size && !drawing) return; } }; let drawing = 0;
 const tieList = () => { const T = [], ax = (s) => { const it = s?.item && SB.leaf(s.item); if (!it || !s.n) return null; return new THREE.Vector3(...s.n).transformDirection(mat4(it)).toArray(); }; for (const m of P.asm.mates || []) { if (m.sup || m.bad || !m.mov?.item || !m.fix?.item) continue; const id = s => s.item + (s.path ? '/' + s.path : ''); T.push([id(m.mov), id(m.fix), m.type === 'screw' ? 'screw' : 'axis', ['axis', 'screw', 'hinge', 'slot'].includes(m.type) || m.type === 'face' || m.type === 'dist' ? ax(m.fix) : null]); } return T; };
 async function sheetFile(kind, pt) { const was = P.dwg; if (pt && !(P.dwg.src === pt.id)) { P.dwg = { ...clone(was), src: pt.id, pages: undefined, dims: [], gdt: [], datums: [], details: [], more: [], notes: was.notes, auto: true, title: '' }; } try { if (kind === 'pdf') return await drawingPDF({}); const o = await sheetOf(P.dwg, null); if (!o?.sheet) throw new Error(o?.msg || 'There is no drawing to save'); return kind === 'svg' ? sheetSVG(o.sheet) : kind === 'dxf' ? sheetDXF(o.sheet) : await sheetPNG(o.sheet, 200); } finally { P.dwg = was; } }

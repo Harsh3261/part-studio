@@ -1,4 +1,5 @@
 // Lets an AI helper write a project: the instructions to hand it, and a forgiving reader for what it sends back.
+import { WORDS, wordy } from './anchor.js';
 import { DEFS, SKETCH_FIELDS, feat, partDoc, newPart, uid } from './defs.js';
 
 const SKIP = new Set(['step', 'stl', 'thicken', 'moveface', 'delface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
@@ -26,7 +27,8 @@ STEP = {"id":"f1","type":"box","name":"Body","op":"add","p":{"w":"width","d":"40
 - Every value in "p" is a string: a number or a formula, such as "width/2 - 3" or "2*sqrt(wall)". Put the sizes I may want to change into "vars" and use their names. Names are letters, digits and _ and are not mm, in, pi or sin.
 - Lengths are in ${units}. Angles are in degrees. X is left to right, Y is front to back, Z is up. Give every step a clear name.
 - An exploded view is optional: "asm":{..., "ex":[{"ids":["i3","i4"],"d":[0,0,40]}, ...]}: each step moves these components by d. Give the items an "id" for that.
-- Leave "mates" empty and place parts with x, y, z and the three turns (about X, then Y, then Z).
+- Place parts with x, y, z and the three turns (about X, then Y, then Z), in millimetres and degrees, near where they belong. "mates" can stay empty.
+- A mate holds two components together by words, so it still holds when a size changes: "mates":[{"type":"concentric","a":"i2: Rod axis","b":"i1: Bore axis"},{"type":"coincident","a":"i2: bottom","b":"i1: top"}]. Before the colon is the id of an item. After it: ${WORDS}. Types: coincident, concentric, distance (with "distance":5), angle (with "angle":30), parallel, perpendicular, tangent, lock, screw (with "pitch"), gear (with "za" and "zb", the teeth of a and b).
 
 WHERE A STEP GOES
 - x, y, z move the step. rx, ry, rz turn it first. A box, cylinder and tube stand on z and grow upwards.
@@ -79,5 +81,8 @@ export function readAI(text) {
     } if (!p.doc.features.length) say.push(`${p.name}: it has no steps`); return p;
   });
   const A = o.asm || {}, items = (Array.isArray(A.items) ? A.items : []).map((i, k) => ({ id: String(i.id || uid()), part: String(i.part), x: +i.x || 0, y: +i.y || 0, z: +i.z || 0, rx: +i.rx || 0, ry: +i.ry || 0, rz: +i.rz || 0, ...(i.fixed || !k ? { fixed: true } : {}) })).filter(i => { const ok = ids.has(i.part); if (!ok) say.push(`Assembly: there is no part with the id “${i.part}”`); return ok; });
-  return { project: { v: 2, name: o.name, parts: o.parts, active: o.parts[0].id, asm: { items, mates: [], ...(Array.isArray(A.ex) ? { ex: A.ex } : {}) } }, say };
+  return { project: { v: 2, name: o.name, parts: o.parts, active: o.parts[0].id, asm: { items, mates: mates(A.mates, items, o.parts, say), ...(Array.isArray(A.ex) ? { ex: A.ex } : {}) } }, say };
 }
+
+// mates written in words; one that cannot be read is named and left out
+function mates(L, items, parts, say) { return (Array.isArray(L) ? L : []).map((m, i) => { try { const q = wordy(m, items, it => [parts.find(p => p.id === it.part)?.name].filter(Boolean)); if (!q.mov?.item && !q.fix?.item || q.mov?.a == null && q.type !== 'lock') throw new Error('it does not say where it holds'); return { ...q, id: q.id || uid(), new: 1 }; } catch (e) { say.push(`Assembly, mate ${i + 1}: ${e.message}`); return null; } }).filter(Boolean); }

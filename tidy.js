@@ -1,3 +1,4 @@
+import { wordy } from './anchor.js';
 // A project written by hand or by a script can use other words than the app does. This puts right what is clear, and says what it could not use.
 const NAMED = { right: 'YZ', left: 'YZ', yz: 'YZ', zy: 'YZ', x: 'YZ', front: 'XZ', back: 'XZ', xz: 'XZ', zx: 'XZ', y: 'XZ', top: 'XY', bottom: 'XY', xy: 'XY', yx: 'XY', z: 'XY' }, TURN = { XY: ['0', '0', '0'], XZ: ['90', '0', '0'], YZ: ['90', '0', '90'] };
 export const planeOf = s => NAMED[String(s ?? '').trim().toLowerCase().replace(/^pl:/, '').replace(/[\s_-]*plane$/, '').trim()] || null;
@@ -16,11 +17,11 @@ export function tidyProject(o, uid, types) {
       for (const k of ['pos', 'position', 'at', 'xyz', 'rot', 'rotation', 'angles', 'T']) delete it[k]; for (const k in it) if (!KNOWN.has(k)) odd.add(k);
       if (it.sub != null) { if (subs.has(it.sub)) return true; lost++; return false; } if (!ids.has(it.part)) { const q = byName.get(String(it.part ?? it.name ?? '').toLowerCase()); if (!q) { lost++; return false; } it.part = q; } return true;
     });
-    const have = new Set(a.items.map(i => i.id)); a.mates = (Array.isArray(a.mates) ? a.mates : []).filter(m => {
+    const have = new Set(a.items.map(i => i.id)); a.mates = (Array.isArray(a.mates) ? a.mates : []).map(m => { if (!m || typeof m !== 'object' || (m.mov && types.has(m.type) && ['mov', 'fix', 'mov2', 'fix2', 'mid'].every(k => !m[k]?.a))) return m; try { const q = wordy(m, a.items, it => [it.name, o.parts.find(p => p.id === it.part)?.name, (o.subs || []).find(s => s.id === it.sub)?.name].filter(Boolean)); if (['mov', 'fix', 'mov2', 'fix2', 'mid'].some(k => q[k]?.a && !q[k].p)) q.new = 1; return q; } catch (e) { say.push('A mate was left out. ' + e.message); return null; } }).filter(m => { if (m === null) return false;
       if (!m || typeof m !== 'object' || !types.has(m.type) || !m.mov?.item || !have.has(m.mov.item) || m.fix?.item && !have.has(m.fix.item)) { dropped++; return false; } m.id ||= uid(); if (['mov', 'fix'].some(k => m[k]?.item && !placedRef(m[k], m.type))) noPick++; return true; });
   }
   if (lost) say.push(`${lost} component${lost > 1 ? 's' : ''} of a part that is not in the file ${lost > 1 ? 'were' : 'was'} left out`); if (dropped) say.push(`${dropped} mate${dropped > 1 ? 's' : ''} could not be read and ${dropped > 1 ? 'were' : 'was'} left out`); if (noPick) say.push(`${noPick} mate${noPick > 1 ? 's have' : ' has'} no face or edge picked yet. Open ${noPick > 1 ? 'them' : 'it'} in the mate list and pick again`); if (odd.size) say.push(`Not understood in the component list, so not used: ${[...odd].slice(0, 5).join(', ')}. A place is written x, y, z, rx, ry, rz`);
   return { say, placed };
 }
 // does a mate know where on the part it holds? A lock holds the whole part
-export const placedRef = (s, type) => type === 'lock' || s.ref != null || s.pick != null || Array.isArray(s.p) && s.p.length === 3 && s.p.every(v => Number.isFinite(+v));
+export const placedRef = (s, type) => type === 'lock' || s.a != null || s.ref != null || s.pick != null || Array.isArray(s.p) && s.p.length === 3 && s.p.every(v => Number.isFinite(+v));

@@ -189,7 +189,7 @@ export async function saveFile(name, data, toast) {
     }
   }
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name;
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); return true;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
 }
 
 // Single-page PDF holding a JPEG of the sheet at its real size.

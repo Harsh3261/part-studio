@@ -24,6 +24,7 @@ import { asmx } from './asmx.js';
 import { itemsOf, anglesOf } from './mates.js';
 import { flexing } from './flex.js';
 import { bring } from './bring.js';
+import { tidyProject, placedRef, planeOf } from './tidy.js';
 import { hands } from './hands.js';
 import { shaper } from './shape.js';
 import { mateui, MATES } from './mateui.js';
@@ -51,7 +52,7 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 // people click with a mouse and tap with a finger
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')) : t;
 { const fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { if (!/[Tt]ap /.test(t.data)) continue; const v = words(t.data); if (v !== t.data) t.data = v; } }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3 && /[Tt]ap /.test(n.data)) { const v = words(n.data); if (v !== n.data) n.data = v; } }); for (const k of ['#props', '#mates', '#instProps', '#dwgSet', '#tapbar', '#tree', '#skPts', '#compList']) { const e = document.querySelector(k); if (e) ob.observe(e, { childList: true, subtree: true }); } }
-const VERSION = '30'; // the same number as in sw.js
+const VERSION = '31'; // the same number as in sw.js
 let toastT; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
 
 // ---------------- state ----------------
@@ -75,11 +76,13 @@ function docFor(pt, cfg) {
 // material, colour and part number: the part's own, or the ones kept with a configuration
 const prOf = p => ({ material: p.material, color: p.color, colSet: p.colSet, partNo: p.partNo }), propOf = (pt, cfg) => !pt.perCfg || !cfg || cfg === activeCfg(pt) ? pt : { ...pt, ...(pt.doc.configs?.find(c => c.name === cfg)?.pr || {}) };
 const cfgLabel = (pt, cfg) => cfgs(pt).length > 1 ? `${pt.name} (${cfg || activeCfg(pt)})` : pt.name;
-const doc = () => part().doc;
+const NODOC = Object.freeze({ vars: Object.freeze([]), features: Object.freeze([]) }), doc = () => part().doc || NODOC; // an imported mesh has no steps of its own
+// asked for a tool that needs steps, on a part that is only a mesh: say so, with the way on
+function meshOnly() { const pt = part(); if (pt.kind !== 'mesh') return false; modal('This part is an imported mesh', `<p>${esc(pt.name)} has no steps or sizes to work on yet. Make it editable and it becomes the first step of the part, so you can cut, add and drill.</p><button class="btn pri" data-mk>Make editable</button> <button class="btn" data-close>Not now</button>`, (e, close) => { if (e.target.closest('[data-mk]')) { close(); if (mode !== 'part') setMode('part'); makeEditable(); } }); return true; }
 const fOf = id => doc().features.find(f => f.id === id);
 
 function snapshot() { return JSON.stringify(P); }
-function commit() { if (P) { for (const p of P.parts) if (p.doc?.configs?.length) { storeCfg(p.doc); if (p.perCfg) p.doc.configs[p.doc.cfg || 0].pr = prOf(p); } asmX.store(); } const s = snapshot(); if (s === last) return; if (last) undoS.push(last); if (undoS.length > 150) undoS.shift(); redoS = []; last = s; save(); updUndo(); if (mode === 'asm') sizeNow(); }
+function commit() { typed = false; if (P) { for (const p of P.parts) if (p.doc?.configs?.length) { storeCfg(p.doc); if (p.perCfg) p.doc.configs[p.doc.cfg || 0].pr = prOf(p); } asmX.store(); } const s = snapshot(); if (s === last) return; if (last) undoS.push(last); if (undoS.length > 150) undoS.shift(); redoS = []; last = s; save(); updUndo(); if (mode === 'asm') sizeNow(); }
 function restore(s) { const was = P?.active, fitWas = needFit; P = JSON.parse(s); last = s; if (!fOf(sel)) sel = null; save(); updUndo(); renderAll(); if (P.active === was) needFit = fitWas; }
 function undo() { if (!undoS.length) return; redoS.push(last); const s = undoS.pop(); if (ses && undoS.length < ses.undo) ses = null; pickFor = null; restore(s); }
 // Editing a feature: every change shows on the model straight away. OK keeps it as one undo step; Cancel puts everything back, and a new feature goes away.
@@ -139,24 +142,33 @@ function loadProject(json) {
   { let n = 0; const good = L => { if (L === undefined) return undefined; const q = (Array.isArray(L) ? L : []).filter(s => s && Array.isArray(s.ids) && Array.isArray(s.d) && s.d.length === 3 && s.d.every(v => isFinite(+v))).map(s => ({ ...s, d: s.d.map(Number) })); if (!Array.isArray(L) || q.length < L.length) n++; return q.length ? q : undefined; }; for (const a of [o.asm, ...o.subs.map(s => s.asm || s), ...(o.asm.configs || [])]) if (a && 'ex' in a) { a.ex = good(a.ex); if (!a.ex) delete a.ex; }
     for (const p of o.parts) for (const f of p.doc?.features || []) for (const k of ['end', 'end2']) if (f.p && ENDWORD[String(f.p[k]).toLowerCase()]) f.p[k] = ENDWORD[String(f.p[k]).toLowerCase()];
     if (n) setTimeout(() => toast('Some steps of the exploded view could not be read, so they were left out. Each step is { ids: [components], d: [x, y, z] }'), 900); }
+  { const T = tidyProject(o, uid, new Set(Object.keys(MATES))); if (T.say.length) { console.warn('Project:', T.say.join('. ')); setTimeout(() => toast(T.say.join('. ') + '.'), 1100); } }
   if (!o.parts.find(p => p.id === o.active)) o.active = o.parts[0].id;
   P = o; asmX.reset(); undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
 }
 
 // ---------------- kernel ----------------
 const engine = lead => ({
-  seq: 0, pending: new Map(),
+  seq: 0, pending: new Map(), now: 0, // pending holds what waits as well as what runs; now is the one the engine is on
+  // One thing at a time. What the open screen asked for goes before what an earlier screen left behind, and the open part goes before everything
+  rank(p) { const k = p.msg.kind; return (p.scr === mode ? 10 : 0) + (p.msg.tag === 'active' ? 5 : k === 'build' ? p.msg.opts?.exact ? 0 : 3 : k === 'project' ? 2 : 4); },
+  pump() {
+    clearTimeout(this.stale); if (this.now && this.pending.has(this.now)) { const p = this.pending.get(this.now); if (lead && p.scr !== mode && [...this.pending.values()].some(q => q !== p && q.scr === mode)) this.stale = setTimeout(() => { if (this.pending.get(this.now) === p && p.scr !== mode) this.skip(); }, Math.max(0, 2500 - (performance.now() - p.t0))); return; }
+    this.now = 0; let id = 0, best = -1; for (const [i, p] of this.pending) { const r = this.rank(p); if (r > best) { best = r; id = i; } } if (!id) return; const p = this.pending.get(id); this.now = id; p.t = p.t0 = performance.now(); this.w.postMessage({ ...p.msg, id });
+  },
+  // what runs belongs to a screen that was left, and something here is waiting for it: give it up
+  skip() { const p = this.pending.get(this.now); if (!p) return; this.w.terminate(); this.pending.delete(this.now); this.now = 0; p.rej(new Error('cancelled')); this.spawn(); this.pump(); },
   spawn() {
     this.w = window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' }))) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    this.w.onmessage = e => { const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); if (e.data.progress?.step) p.step = e.data.progress.step; else this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
+    this.w.onmessage = e => { if (this.up) { this.up(); this.up = null; } const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); if (e.data.progress?.step) p.step = e.data.progress.step; else this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
       e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data);
-      if (e.data.out?.heap > 6e8 && !this.pending.size) this.restart(); };
-    this.w.onerror = e => { e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); if (lead) setStatus(m, 'bad'); };
+      if (e.data.out?.heap > 6e8 && !this.pending.size) this.restart(); this.pump(); };
+    this.w.onerror = e => { this.up?.(); this.up = null; e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); this.now = 0; if (lead) setStatus(m, 'bad'); };
   },
-  call(msg, retried) { if (!retried) { msg = { ...msg }; if (msg.doc) msg.doc = full(msg.doc); if (msg.items) msg.items = msg.items.map(i => i.doc ? { ...i, doc: full(i.doc) } : i); if (msg.picks) msg.picks = msg.picks.map(i => i?.doc ? { ...i, doc: full(i.doc) } : i); } if (msg.opts) msg.opts.fits = P.settings.fits; else msg.fits = P.settings.fits; return new Promise((res, rej) => { const id = ++this.seq; this.pending.set(id, { res, rej, t: performance.now(), msg, retried }); this.w.postMessage({ ...msg, id }); }); },
-  restart() { this.w.terminate(); for (const p of this.pending.values()) p.rej(new Error('cancelled')); this.pending.clear(); this.spawn(); }
+  call(msg, retried) { if (!retried) { msg = { ...msg }; if (msg.doc) msg.doc = full(msg.doc); if (msg.items) msg.items = msg.items.map(i => i.doc ? { ...i, doc: full(i.doc) } : i); if (msg.picks) msg.picks = msg.picks.map(i => i?.doc ? { ...i, doc: full(i.doc) } : i); } if (msg.opts) msg.opts.fits = P.settings.fits; else msg.fits = P.settings.fits; return new Promise((res, rej) => { const id = ++this.seq; if (msg.tag === 'active') for (const [i, p] of this.pending) if (i !== this.now && p.msg.tag === 'active') { this.pending.delete(i); p.rej(new Error('cancelled')); } /* only the newest rebuild of the open part matters */ this.pending.set(id, { res, rej, t: performance.now(), msg, retried, scr: mode }); this.pump(); }); },
+  restart() { this.w.terminate(); for (const p of this.pending.values()) p.rej(new Error('cancelled')); this.pending.clear(); this.now = 0; this.spawn(); }
 }), K = engine(true);
-K.spawn();
+K.spawn(); document.body.classList.add('booting'); { const up = () => document.body.classList.remove('booting'); setTimeout(up, 20000); K.up = up; }
 // Many parts to build at once (an assembly just opened, a STEP file with a hundred parts): on a computer with cores to spare, helpers build them side by side. Phones keep to one, for their memory.
 const crew = { L: [], n: () => window.__crew ?? (matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 4 ? 0 : Math.max(0, Math.min(3, (navigator.hardwareConcurrency || 2) - 2))),
   async build(jobs, step) { // jobs: [[part, configuration, plain]]
@@ -216,7 +228,10 @@ const edFor = g => g.ed || (g.ed = edgeData(g.mesh.pos, g.mesh.tri));
 
 // ---------------- viewer ----------------
 let V;
-try { V = new Viewer($('#view')); } catch (e) { const t = 'The 3D view cannot start: this browser has WebGL turned off, or is short of memory. Close other tabs and reload, or try another browser.'; $('#stBuild').textContent = t; const d = document.createElement('div'); d.className = 'verdict bad nogl'; d.setAttribute('role', 'alert'); d.textContent = t; $('#view').append(d); }
+const plainNote = why => { const n = $('#plain3d'); if (!why) { n?.remove(); return; } if (n) return; const d = document.createElement('div'); d.id = 'plain3d'; d.className = 'plain3d'; d.setAttribute('role', 'status'); d.innerHTML = '<span></span><button aria-label="Close this note">✕</button>'; d.firstChild.textContent = why; d.lastChild.onclick = () => d.remove(); $('#view').append(d); };
+Viewer.plain = /[?&]plain3d\b/.test(location.search);
+try { V = new Viewer($('#view')); if (V.why) plainNote(`Simple 3D view: this browser has no WebGL, so the picture is plainer and slower. Everything else works as usual. (${V.why.replace(/\.$/, '')})`); V.onSimple = on => plainNote(on ? 'The graphics card stopped answering, so the 3D view is drawn simply for now. Your model is safe. Reload the page to get the full view back' : ''); }
+catch (e) { console.error(e); const t = 'The 3D view cannot start: ' + String(e?.message || e) + '. Close other tabs and reload, or try another browser.'; $('#stBuild').textContent = t; plainNote(t); }
 const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 new MutationObserver(() => V?.setTheme(isDark())).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => V?.setTheme(isDark()));
@@ -225,7 +240,8 @@ function setStatus(t, cls = '') { const s = $('#stBuild'); s.textContent = t; s.
 
 // If rebuilding killed the page last time, open with the features rolled back instead of crashing again.
 function crash(on) { try { on ? localStorage.setItem('partstudio.busy', String(1 + (+localStorage.getItem('partstudio.busy') || 0))) : localStorage.removeItem('partstudio.busy'); } catch (e) { } }
-function commitQuiet() { last = snapshot(); save(); }
+let typed = false; // something typed is in the model already, and still has to get its own step to undo
+function commitQuiet() { if (typed) { commit(); return; } last = snapshot(); save(); }
 function setSpace() { V?.setBed(P.printer.name, P.printer.dims, !!P.space.bed); $('#tBed').classList.toggle('on', !!P.space.bed); $('#tPlanes').classList.toggle('on', !!P.space.planes); }
 let hadSolid = false, refit = false, needFit = true, buildSeq = 0, buildT = 0, busyT = 0;
 // A free-form body's exact volume can take a second or more. The rebuild shows a close one at once, and this puts the exact one in its place when nothing else is going on
@@ -240,11 +256,20 @@ function stopBuild() {
 }
 function scheduleBuild(d = 150) { clearTimeout(buildT); buildT = setTimeout(buildActive, d); }
 let activeOut = null;
-async function buildActive() {
+let atFault = null; // the step the status bar is talking about: a tap goes there
+function saidBuild(out) {
+  const er = Object.keys(out.errors), vr = Object.keys(out.varErrors || {}), nErr = er.length + vr.length, wr = Object.keys(out.warns || {}).filter(k => fOf(k) && !fOf(k).off), nW = wr.length, short = t => t.length > 62 ? t.slice(0, 60).replace(/[\s,.;:]+\S*$/, '') + '…' : t, one = (id, t) => `${fOf(id)?.name || 'A step'}: ${short(String(t))}`;
+  atFault = nErr ? er.length ? er.find(k => fOf(k)) || null : 'vars' : wr[0] || null;
+  setStatus(nErr === 1 && er.length ? one(er[0], out.errors[er[0]]) : nErr ? `${nErr} problem${nErr > 1 ? 's' : ''} · ${out.ms} ms` : nW === 1 ? one(wr[0], out.warns[wr[0]]) : nW ? `${nW} steps to look at · ${out.ms} ms` : `Rebuilt in ${out.ms} ms${out.engine === 'mesh' ? ' · mesh engine' : ''}`, (nErr ? 'bad' : nW ? 'wrn' : '') + (atFault ? ' go' : ''));
+  $('#stBuild').title = atFault && atFault !== 'vars' ? `${out.errors[atFault] || out.warns?.[atFault] || ''}  (press to go to the step)` : atFault ? 'Press to open Variables' : '';
+}
+$('#stBuild').addEventListener('click', () => { if (mode !== 'part' || !atFault || !$('#stBuild').classList.contains('go')) return; if (atFault === 'vars') { showTab('vars'); return; } if (fOf(atFault)) { if (sel !== atFault) select(atFault); showTab('edit'); } });
+async function buildActive(kept) {
   if (mode !== 'part') return;
   const pt = part(); const my = ++buildSeq;
   if (pt.kind === 'mesh') { activeOut = await outFor(pt); renderPartView(); renderTree(); renderCheck(); return; }
-  for (const p of K.pending.values()) if (p.msg.tag === 'active' && performance.now() - p.t > 15000) { K.restart(); break; }
+  { const p = K.pending.get(K.now); if (p?.msg.tag === 'active' && performance.now() - p.t > 15000) K.restart(); }
+  const hit = kept === true && !sel && rollback == null && pickBase() == null && cache[ck(pt)]; if (hit && hit.out.whole && hit.key === keyOf(pt)) { activeOut = { ...hit.out, errors: { ...hit.out.errors } }; clearTimeout(busyT); saidBuild(activeOut); renderPartView(); renderTree(); renderCheck(); renderPropsHints(); MS.refresh(); return; } // nothing changed since it was last built
   clearTimeout(busyT); busyT = setTimeout(() => setStatus(/Loading kernel/.test($('#stBuild').textContent) ? 'Loading kernel…' : 'Rebuilding…', 'busy'), 180); longBuild(my); crash(1);
   try {
     const before = pickBase(), rollback0 = rollback, r = await K.call({ kind: 'build', tag: 'active', doc: pt.doc, opts: { ghost: sel, outline: true, rollback: before ?? rollback, meshes: meshesFor(pt.doc) } });
@@ -252,11 +277,9 @@ async function buildActive() {
     activeOut = r.out; let again = false; if (adopt(pt, r.out)) commitQuiet();
     for (const id in r.out.refs || {}) { const f = fOf(id), q = r.out.refs[id]; if (!f || (f.p.picks || []).length !== q.picks.length) continue; if (q.picks.some((v, i) => !Array.isArray(v) && Array.isArray(f.p.picks[i])) || q.drop.length || (q.on && Array.isArray(f.p.on?.face))) { if (f.p.picks) f.p.picks = q.picks.filter((v, i) => !q.drop.includes(i)); if (q.on && f.p.on?.face) f.p.on.face = q.on; for (const k in q.x || {}) if (f.p[k]) f.p[k] = q.x[k]; again = again || q.drop.length > 0; commitQuiet(); } }
     if (again) { renderProps(); return buildActive(); }
-    if (rollback0 == null && before == null) { cache[ck(pt)] = { key: keyOf(pt), out: { ...r.out, ghost: null } }; delete geoCache[ck(pt)]; }
+    if (rollback0 == null && before == null) { cache[ck(pt)] = { key: keyOf(pt), out: { ...r.out, ghost: null, whole: true } }; delete geoCache[ck(pt)]; }
     if (waiting(fOf(sel))) delete r.out.errors[sel];
-    const nErr = Object.keys(r.out.errors).length + Object.keys(r.out.varErrors).length;
-    const nW = Object.keys(r.out.warns || {}).filter(k => fOf(k) && !fOf(k).off).length;
-    setStatus(!nErr && nW ? `${nW} step${nW > 1 ? 's' : ''} to look at · ${r.out.ms} ms` : nErr ? `${nErr} problem${nErr > 1 ? 's' : ''} · ${r.out.ms} ms` : `Rebuilt in ${r.out.ms} ms${r.out.engine === 'mesh' ? ' · mesh engine' : ''}`, nErr ? 'bad' : nW ? 'wrn' : '');
+    saidBuild(r.out); $('#stStop').hidden = true;
     renderPartView(); renderTree(); renderCheck(); renderPropsHints(); MS.refresh(); if (r.out.stats?.rough) surer(pt, r.out);
   } catch (e) { crash(0); if (my === buildSeq) clearTimeout(busyT); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
 }
@@ -338,7 +361,7 @@ const nextName = (w, f) => { const n = doc().features.filter(x => x !== f && x.n
 // a ribbon tool that needs a plane or face: use the one already tapped, or ask for one
 let want = null;
 function askPlane(k, label) {
-  if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; }
+  if (meshOnly()) return;
   if (tapAt?.flat) { tapDo(k, { hit: tapAt }); return; } { const pl = planeAt || (fOf(sel)?.type === 'plane' ? { plane: 'pl:' + sel, name: fOf(sel).name } : null); if (pl && k !== 'outline' && k !== 'dxf') { tapDo(k, pl); return; } } if (ses) { commit(); closeSes(); sel = null; renderTree(); renderProps(); scheduleBuild(0); } want = k; needPlane = k !== 'outline' && k !== 'dxf'; if (D?.S.on && needPlane) showTab('tree'); renderPartView(); const b = $('#tapbar'); b.innerHTML = `<b>${esc(label)}: tap ${k === 'outline' || k === 'dxf' ? 'a flat face' : 'a plane or a flat face'}</b><button class="btn" data-tap="stop">Cancel</button>`; b.classList.add('show', 'ask'); b.style.left = b.style.top = ''; b.onclick = e => { if (e.target.closest('[data-tap]')) { endWant(); tapbar(null); } };
 }
 function endWant() { if (!want) return null; const k = want; want = null; needPlane = false; renderPartView(); return k; }
@@ -442,15 +465,15 @@ function measOld(hit) {
 const MODES = { part: 'part', asm: 'asm', assembly: 'asm', dwg: 'dwg', drawing: 'dwg', bom: 'bom' };
 function setMode(m) {
   if (!MODES[m]) { console.warn(`There is no screen called “${m}”. Use part, asm, dwg or bom`); return; } const was = mode; m = MODES[m];
-  mode = m; document.body.className = 'm-' + m + ' ' + sheet;
+  mode = m; document.body.className = 'm-' + m + ' ' + sheet + (K.up ? ' booting' : '');
   for (const b of $('#modes').children) b.classList.toggle('on', b.dataset.m === m);
   $('#partSel').style.display = $('#bNewPart').style.display = m === 'part' ? '' : 'none';
   tabs(); if (MS.on) MS.stop(); if (ST.on) ST.stop(); measReset(); closeDim(); want = null; needPlane = false; tapbar(null); ribbon(); if (m !== 'part') { V?.setPlanes(false); drawDims(); }
   if (m === 'dwg' && was === 'part') sheetFor(part());
-  if (m === 'part') { needFit = true; renderTree(); renderProps(); renderVars(); buildActive(); }
+  if (m === 'part') { needFit = true; renderTree(); renderProps(); renderVars(); buildActive(true); }
   if (m === 'asm') { needFit = true; renderAsm(); if (P.asm.mates?.length) solveMates(); } else if (V) { V.moveMode = false; $('#tMove').classList.remove('on'); }
   if (m === 'dwg') { if (isAsmSrc(P.dwg.src) ? !SB.asmOf(null).items.length : !P.parts.some(p => p.id === String(P.dwg.src).split('|')[0])) drawOf(P.active); renderDwg(); }
-  if (m === 'bom') renderBom();
+  if (m === 'bom') renderBom(); K.pump();
 }
 let activeTab = {};
 function tabs() {
@@ -591,11 +614,12 @@ function modal(title, html, onClick) {
   modalEl.onclick = e => { if (e.target === modalEl || e.target.closest('[data-close]')) { modalEl.classList.remove('show'); return; } onClick && onClick(e, () => modalEl.classList.remove('show')); };
 }
 $('#bAdd').onclick = () => {
-  if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; }
+  if (meshOnly()) return;
   const html = GROUPS.map(g => `<div class="grp">${g}</div><div class="addgrid">${Object.entries(DEFS).filter(([, d]) => d.g === g && !d.noAdd).map(([t, d]) => `<button data-add="${t}">${icon(t, '')}${d.label}</button>`).join('')}</div>`).join('') + '<p class="note">New features go at the end of the tree. To insert one earlier, use Roll back to here first. Import STL or DXF from the File menu.</p>';
   modal('Add feature', html, (e, close) => { const b = e.target.closest('[data-add]'); if (b) { close(); addFeature(b.dataset.add); } });
 };
 function addFeature(type, init, quiet) {
+  if (meshOnly()) return;
   const fs = doc().features; const n = fs.filter(f => f.type === type).length + 1;
   const uu = unitK(doc().units), f = feat(type, DEFS[type].label + ' ' + n, null); if (uu > 1) convertDoc({ units: 'mm', features: [f] }, doc().units, true); Object.assign(f.p, init?.p); if (init?.sk) f.sk = { ...f.sk, ...JSON.parse(JSON.stringify(init.sk)) }; if (init?.op) f.op = init.op;
   if (type === 'mirror' && sel && DEFS[fOf(sel)?.type]?.solid) f.p.ref = sel;
@@ -691,7 +715,9 @@ async function pickHit(hit, q) {
 }
 const planeOpts = f => { const fs = doc().features, me = fs.indexOf(f); return fs.slice(0, me < 0 ? fs.length : me).filter(x => x.type === 'plane').map(x => ['pl:' + x.id, x.name]); };
 const byFace = t => ['shell', 'draft', 'thicken', 'moveface', 'delface', 'fpattern'].includes(t), picking = f => f && (['flange', 'fpattern'].includes(f.type) || (['fillet', 'chamfer'].includes(f.type) && (f.p.rule || 'pick') === 'pick') || (['shell', 'draft'].includes(f.type) && f.p.open === 'pick') || ['thicken', 'moveface', 'delface'].includes(f.type));
+let propsOf = null; // whose settings the panel shows: another step starts at the top
 function renderProps() {
+  if (propsOf !== sel) { propsOf = sel; for (let e = $('#props'); e && e !== document.body; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0; }
   const box = $('#props'); const pt = part();
   if (pt.kind === 'mesh') { box.innerHTML = '<h2>Imported body</h2><p class="note">Reference mesh from a STEP, IGES or STL file. Press Make editable in the feature tree to use it as the base of a feature-built part.</p>'; return; }
   syncSes(); const f = fOf(sel); if (!f && D?.S.on && !D.S.two && activeTab.part === 'edit') showTab('tree');
@@ -753,7 +779,7 @@ props.addEventListener('input', e => {
   if (t.id === 'pName') { f.name = t.value; renderTree(); return; }
   if (t.type === 'checkbox' || t.tagName === 'SELECT') return;
   const key = t.dataset.k || t.dataset.sk, box = t.dataset.k ? f.p : f.sk; if (!key) return;
-  if (t._was === undefined || t._of !== f.id + key) { t._was = box[key]; t._of = f.id + key; } const no = sizeNo(f, key, t.value, !t.dataset.k); t._no = no; if (no) { const h = t.closest('.f')?.querySelector('.hint'); if (h) { h.textContent = no; h.className = 'hint bad'; } return; } box[key] = t.value;
+  if (t._was === undefined || t._of !== f.id + key) { t._was = box[key]; t._of = f.id + key; } const no = sizeNo(f, key, t.value, !t.dataset.k); t._no = no; if (no) { const h = t.closest('.f')?.querySelector('.hint'); if (h) { h.textContent = no; h.className = 'hint bad'; } return; } box[key] = t.value; typed = true; save();
   if (!t.dataset.text) dressBox(t);
   scheduleBuild(260);
 });
@@ -858,32 +884,50 @@ function sizeTable() {
 $('#cfgBox')?.addEventListener('change', e => { if (e.target.id === 'cfgSel') setCfg(+e.target.value); });
 function setCfg(i) { const d = doc(); if (!d.configs?.[i]) return; storeCfg(d); const pt = part(); if (pt.perCfg) d.configs[d.cfg || 0].pr = prOf(pt); const prev = activeCfg(pt); d.cfg = i; loadCfg(d); if (pt.perCfg && d.configs[i].pr) Object.assign(pt, d.configs[i].pr); for (const it of SB.every()) if (it.part === part().id && !it.cfg) it.cfg = prev; commit(); renderVars(); renderTree(); renderProps(); renderPartSel(); buildActive(); }
 function loadCfg(d) { const c = d.configs[d.cfg || 0]; if (!c) return; if (c.vars) d.vars.forEach(v => { if (v.name in c.vars) v.expr = c.vars[v.name]; }); if (c.off) { const off = new Set(c.off); d.features.forEach(f => { f.off = off.has(f.id); }); } }
+const same = (x, v) => /^\s*[-+]?[\d.]+\s*$/.test(x) && Math.abs(+x - v) < 1e-9 ? 'same' : ''; // a plain number needs no answer beside it
 function renderVars() {
   renderCfg(); if (D?.S.on) D.cfgTree();
   const d = doc(); const box = $('#vars');
   if (!d) { box.innerHTML = ''; return; }
   const r = resolveVars(d.vars, P.settings.fits, d.units);
   box.innerHTML = (d.vars.length ? '' : '<p class="empty">No variables. Add one, e.g. wall = 2.</p>') + d.vars.map((v, i) => {
-    const err = r.errors[v.name]; return `<div class="row" data-i="${i}"><input class="ex" data-v="name" value="${esc(v.name)}" aria-label="Name" spellcheck="false"><input class="ex" data-v="expr" value="${esc(v.expr)}" aria-label="Value" spellcheck="false"><span class="val ${err ? 'bad' : ''}" title="${esc(err || '')}">${err ? 'error' : esc(String(+(+r.values[v.name]).toFixed(3)))}</span><button class="ib" data-del="${i}" aria-label="Delete variable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+    const err = r.errors[v.name]; return `<div class="row" data-i="${i}"><input class="ex" data-v="name" value="${esc(v.name)}" aria-label="Name" spellcheck="false"><input class="ex" data-v="expr" value="${esc(v.expr)}" aria-label="Value" spellcheck="false"><span class="val ${err ? 'bad' : same(v.expr, r.values[v.name])}" title="${esc(err || '')}">${err ? 'error' : esc(String(+(+r.values[v.name]).toFixed(3)))}</span><button class="ib" data-del="${i}" aria-label="Delete variable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
   }).join('');
-  { const S = P.settings.fits.shared, q = resolveVars([], P.settings.fits); $('#shared').innerHTML = (S.length ? '' : '<p class="note" style="margin:0">Sizes several parts use, such as a bore. Change it here and every part follows.</p>') + S.map((v, i) => { const er = q.errors[v.name]; return `<div class="row" data-i="${i}"><input class="ex" data-v="name" value="${esc(v.name)}" aria-label="Shared name" spellcheck="false"><input class="ex" data-v="expr" value="${esc(v.expr)}" aria-label="Shared value" spellcheck="false"><span class="val ${er ? 'bad' : ''}" title="${esc(er || '')}">${er ? 'error' : esc(fx(q.values[v.name], 3).replace(/\.?0+$/, ''))}</span><button class="ib" data-del="${i}" aria-label="Delete shared variable">✕</button></div>`; }).join(''); }
+  varNotes(); { const S = P.settings.fits.shared, q = resolveVars([], P.settings.fits); $('#shared').innerHTML = (S.length ? '' : '<p class="note" style="margin:0">Sizes several parts use, such as a bore. Change it here and every part follows.</p>') + S.map((v, i) => { const er = q.errors[v.name]; return `<div class="row" data-i="${i}"><input class="ex" data-v="name" value="${esc(v.name)}" aria-label="Shared name" spellcheck="false"><input class="ex" data-v="expr" value="${esc(v.expr)}" aria-label="Shared value" spellcheck="false"><span class="val ${er ? 'bad' : same(v.expr, q.values[v.name])}" title="${esc(er || '')}">${er ? 'error' : esc(fx(q.values[v.name], 3).replace(/\.?0+$/, ''))}</span><button class="ib" data-del="${i}" aria-label="Delete shared variable">✕</button></div>`; }).join(''); }
   $('#sPrinter').value = PRINTERS[P.printer.name] ? P.printer.name : 'custom'; $('#sBed').value = P.printer.dims.join(' × '); $('#sBed').disabled = !!PRINTERS[P.printer.name];
   $$('#fits input').forEach(i => { i.value = P.settings.fits[i.dataset.fit] ?? ''; });
   $('#sComp').value = d.holeComp ?? '0'; $('#sQual').value = d.quality || 'normal'; $('#sUnits').value = P.units; $('#sPU').value = d.units || 'mm'; { const q = prec(); $('#sDecL').value = q[UL()]; $('#sDecA').value = q.a; $('#sDecZ').checked = q.z; }
 }
-$('#vars').addEventListener('input', e => { const row = e.target.closest('.row'); if (!row) return; doc().vars[+row.dataset.i][e.target.dataset.v] = e.target.value; scheduleBuild(300); });
+$('#vars').addEventListener('input', e => { const row = e.target.closest('.row'); if (!row) return; doc().vars[+row.dataset.i][e.target.dataset.v] = e.target.value; typed = true; save(); scheduleBuild(300); });
 $('#vars').addEventListener('focusin', e => { if (e.target.dataset.v === 'name') e.target.dataset.was = e.target.value; });
 $('#vars').addEventListener('change', e => { const t = e.target, was = t.dataset.was, now = t.value.trim(); if (t.dataset.v === 'name' && was && now !== was && /^[A-Za-z_]\w*$/.test(now)) { renameVar(doc(), was, now); t.dataset.was = now; scheduleBuild(0); } commit(); updVarVals(); renderPropsHints(); });
 // a renamed variable keeps every size that uses it
-function renameVar(d, was, now) {
-  const re = new RegExp('\\b' + was + '\\b', 'g'), fix = (o, k) => { if (typeof o?.[k] === 'string') o[k] = o[k].replace(re, now); }; for (const v of d.vars) if (v.name !== now) fix(v, 'expr'); fix(d, 'holeComp');
-  for (const f of d.features) { for (const fd of DEFS[f.type]?.fields || []) if ((fd[2] || 'e') === 'e') fix(f.p, fd[0]); for (const k of ['x', 'y', 'z', 'rx', 'ry', 'rz', 'onA', 'more']) fix(f.p, k); if (f.sk) { for (const k in f.sk) if (!['shape', 'text', 'talign', 'font', 'fh'].includes(k)) fix(f.sk, k); for (const c of f.sk.cons || []) fix(c, 'v'); } }
-  for (const c of d.configs || []) { if (c.vars && was in c.vars) { c.vars[now] = c.vars[was]; delete c.vars[was]; } for (const k in c.vars || {}) fix(c.vars, k); }
+function eachExpr(d, fn) { // every place in a part that can hold a formula
+  for (const v of d.vars) fn(v, 'expr', 'variable ' + v.name); fn(d, 'holeComp', 'hole compensation');
+  for (const f of d.features) { for (const fd of DEFS[f.type]?.fields || []) if ((fd[2] || 'e') === 'e') fn(f.p, fd[0], f.name); for (const k of ['x', 'y', 'z', 'rx', 'ry', 'rz', 'onA', 'more']) fn(f.p, k, f.name); if (f.sk) { for (const k in f.sk) if (!['shape', 'text', 'talign', 'font', 'fh'].includes(k)) fn(f.sk, k, f.name); for (const c of f.sk.cons || []) fn(c, 'v', f.name); } }
+  for (const c of d.configs || []) for (const k in c.vars || {}) fn(c.vars, k, 'configuration ' + c.name);
 }
-function updVarVals() { const d = doc(); const r = resolveVars(d.vars, P.settings.fits, d.units); $$('#vars .row').forEach(row => { const v = d.vars[+row.dataset.i]; if (!v) return; const err = r.errors[v.name]; const s = row.querySelector('.val'); s.className = 'val' + (err ? ' bad' : ''); s.title = err || ''; s.textContent = err ? 'error' : fx(r.values[v.name], 3).replace(/\.?0+$/, ''); }); }
-$('#vars').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; doc().vars.splice(+b.dataset.del, 1); commit(); renderVars(); buildActive(); });
+const wordOf = n => new RegExp('\\b' + n + '\\b'); // names are plain words
+function usesOf(d, name) { const L = new Set(); if (/^[A-Za-z_]\w*$/.test(name)) { const re = wordOf(name); eachExpr(d, (o, k, w) => { if (typeof o?.[k] === 'string' && re.test(o[k]) && !(k === 'expr' && o.name === name)) L.add(w); }); } return [...L]; }
+function sharedUses(name) { const L = P.parts.filter(p => p.doc && usesOf(p.doc, name).length && !p.doc.vars.some(v => v.name === name)).map(p => p.name); const re = wordOf(name); for (const v of P.settings.fits.shared) if (v.name !== name && re.test(v.expr)) L.push('shared ' + v.name); const walk = o => { for (const k in o) if (typeof o[k] === 'string' ? k !== 'name' && k !== 'id' && re.test(o[k]) : o[k] && typeof o[k] === 'object' && walk(o[k])) return true; return false; }; if (walk({ m: P.asm.mates, s: (P.subs || []).map(q => q.mates) })) L.push('the mates'); return L; }
+function renameVar(d, was, now) {
+  const re = new RegExp('\\b' + was + '\\b', 'g'); eachExpr(d, (o, k) => { if (typeof o?.[k] === 'string' && !(k === 'expr' && o.name === now)) o[k] = o[k].replace(re, now); });
+  for (const c of d.configs || []) if (c.vars && was in c.vars) { if (/^[A-Za-z_]\w*$/.test(now)) c.vars[now] = c.vars[was]; delete c.vars[was]; }
+}
+// a variable that sizes hang on is not thrown away without asking
+function dropVar(name, uses, value, put, drop) {
+  if (!uses.length) { drop(); return; } const n = uses.length > 4 ? uses.slice(0, 3).join(', ') + ` and ${uses.length - 3} more` : uses.join(', ');
+  modal(`Delete ${name}?`, `<p>It is used by ${esc(n)}. Without it ${uses.length > 1 ? 'these' : 'this'} cannot be worked out.</p>${value == null ? '' : `<button class="btn pri" data-vk="put">Put its value, ${esc(String(value))}, in its place</button> `}<button class="btn" data-vk="drop">Delete anyway</button> <button class="btn" data-close>Keep it</button>`, (e, close) => { const k = e.target.closest('[data-vk]')?.dataset.vk; if (!k) return; close(); if (k === 'put') put(String(value)); drop(); });
+}
+// under the list: names used twice, and names nothing uses
+function varNotes() {
+  const d = doc(), N = d.vars.map(v => v.name.trim()), twice = [...new Set(N.filter((n, i) => n && N.indexOf(n) !== i))], idle = [...new Set(N)].filter(n => n && !usesOf(d, n).length), box = $('#varNote') || (() => { const p = document.createElement('div'); p.id = 'varNote'; $('#vars').after(p); return p; })();
+  box.innerHTML = (twice.length ? `<p class="note" style="color:var(--cut)">${twice.map(esc).join(', ')}: this name is there twice, and only the last one counts. Rename one.</p>` : '') + (idle.length ? `<p class="note">Not used by any size yet: ${idle.map(esc).join(', ')}.</p>` : ''); return twice;
+}
+function updVarVals() { const d = doc(); const r = resolveVars(d.vars, P.settings.fits, d.units); $$('#vars .row').forEach(row => { const v = d.vars[+row.dataset.i]; if (!v) return; const err = r.errors[v.name]; const s = row.querySelector('.val'); s.className = 'val ' + (err ? 'bad' : same(v.expr, r.values[v.name])); s.title = err || ''; s.textContent = err ? 'error' : fx(r.values[v.name], 3).replace(/\.?0+$/, ''); }); varNotes(); }
+$('#vars').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; const d = doc(), i = +b.dataset.del, v = d.vars[i], r = resolveVars(d.vars, P.settings.fits, d.units), two = d.vars.filter(q => q.name === v.name).length > 1, val = r.errors[v.name] ? null : +(+r.values[v.name]).toFixed(6); dropVar(v.name, two ? [] : usesOf(d, v.name), val, n => renameVar(d, v.name, n), () => { d.vars.splice(d.vars.indexOf(v), 1); commit(); renderVars(); renderProps(); buildActive(); }); });
 $('#shared').addEventListener('change', e => { const row = e.target.closest('.row'); if (!row) return; P.settings.fits.shared[+row.dataset.i][e.target.dataset.v] = e.target.value.trim(); commit(); setTimeout(() => { const n = document.activeElement?.closest?.('#shared .row') ? [+document.activeElement.closest('.row').dataset.i, document.activeElement.dataset.v] : null; renderVars(); if (n?.[1]) { const i = $(`#shared .row[data-i="${n[0]}"] [data-v=${n[1]}]`); i?.focus(); i?.select(); } buildActive(); }, 0); });
-$('#shared').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; P.settings.fits.shared.splice(+b.dataset.del, 1); commit(); renderVars(); buildActive(); });
+$('#shared').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; const S = P.settings.fits.shared, v = S[+b.dataset.del]; dropVar(v.name, sharedUses(v.name), null, null, () => { S.splice(S.indexOf(v), 1); commit(); renderVars(); buildActive(); }); });
 $('#bShared').onclick = () => { const S = P.settings.fits.shared; let n = 1; while (S.some(v => v.name === 's' + n)) n++; S.push({ name: 's' + n, expr: '10' }); commit(); renderVars(); newRow('#shared'); };
 $('#bVar').onclick = () => { const d = doc(); let n = 1; while (d.vars.some(v => v.name === 'v' + n)) n++; d.vars.push({ name: 'v' + n, expr: '10' }); commit(); renderVars(); newRow('#vars'); };
 function newRow(box) { const i = [...$$(box + ' .row [data-v=name]')].pop(); if (i) { i.focus(); i.select(); } }
@@ -1011,7 +1055,7 @@ function newRevolve(cut) { const pl = planeAt; tapbar(null); const f = addFeatur
 function runCmd(key, l) {
   const [k, v] = key.split(':'); if (MS.on && (['a', 'f', 'e', 'm'].includes(k) || ['c:bIns', 'c:tMove', 'x:stress', 'x:sub'].includes(key))) MS.stop(); if (mode === 'asm' && ['iChk'].includes(v)) showTab('inst');
   if (key === 'x:smart') { smartDim(); return; } if (key === 'x:split') { SPL.open(); return; } if (key === 'x:flat') { FLT.open(); return; } if (key === 'x:film') { FM.open(); return; } if (key === 'x:cut' || key === 'x:det') { D.sheetTool(v); return; } if (key === 'x:stress') { ST.start(); return; } if (k === 'c') { const t = $('#' + v); if (t) t.click(); else toast('Open the panel below first'); return; } if (k === 's') { const t = $(`[data-as="${v}"]`); if (t) t.click(); else toast('Tap a component first'); return; } if (key === 'x:sub') { newSub(); return; } if (k === 'm') { MU.start(v === 'new' ? null : v); return; }
-  if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; } if (k === 'a') { askPlane(v, l); return; }
+  if (meshOnly()) return; if (k === 'a') { askPlane(v, l); return; }
   if (k === 'e' && ['thicken', 'moveface', 'delface'].includes(v)) { if (tapAt?.q) { tapDo(v, { hit: tapAt }); return; } if (!doc().features.length) { toast('Make a solid first'); return; } addFeature(v); return; } if (k === 'e' && tapAt?.edge) { tapDo(v, { hit: tapAt }); return; } if (k === 'e' || ['shell', 'draft', 'rib', 'thicken', 'moveface', 'delface', 'lpattern', 'cpattern', 'fpattern', 'mirror'].includes(v)) { if (!doc().features.length) { toast('Make a solid first'); return; } }
   if (v === 'revolve') { newRevolve(); return; } if (v === 'thread' && activeOut?.stats) { const t = tapAt?.round ? tapAt : null; const f = addFeature(v, null, !!t); if (t) { sitThread(f, t, t.q); tapbar(null); commit(); renderProps(); buildActive(); } else startPick('tf'); return; } addFeature(v);
 }
@@ -1043,7 +1087,7 @@ const ST = stress({ box: $('#feaCard'), get V() { return V; }, esc, toast, part,
   solve: async (q, told) => { K.told = told; try { return (await K.call({ kind: 'fea', doc: part().doc, meshes: meshesFor(part().doc), q })).r; } finally { K.told = null; } }, stop: () => { cache = {}; geoCache = {}; K.restart(); },
   begin: () => { if (MS.on) MS.stop(); if (ses) okEdit(); sel = null; tapbar(null); closeDim(); renderTree(); renderPartView(); if (narrow()) { ST.sheet = sheet; setSheet('shut'); } $('#tStress')?.classList.add('on'); }, done: () => { renderPartView(); if (narrow() && ST.sheet) setSheet(ST.sheet); },
   plain: () => renderPartView(), show: (pos, col, tri) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(tri, 1)); g.computeVertexNormals(); V.setItems([{ id: 'fea', geo: g, edges: new THREE.BufferGeometry(), color: 0xffffff, vcol: true }]); } });
-function smartDim() { if (mode === 'dwg') { $('#dAddDim')?.click(); return; } MS.on && MS.smart ? MS.stop() : MS.start(true); measReset(); }
+function smartDim() { if (mode === 'dwg') { $('#dAddDim')?.click(); return; } if (mode === 'part' && meshOnly()) return; MS.on && MS.smart ? MS.stop() : MS.start(true); measReset(); }
 function measReset() { measPts = []; V?.clearMeasure(); $('#measBox').classList.remove('show'); }
 // double-click: straight to the settings of the feature under the pointer, with its sizes on the model. In an assembly it opens that part there
 let lastTap = null;
@@ -1132,8 +1176,8 @@ $('#bIns').onclick = () => { if (MU?.on) MU.stop(); const pick = $('#insSel').va
 // a new component stands clear of the others. With a mouse it then follows the pointer until it is clicked down
 async function putBeside(it) {
   const box = new THREE.Box3(); for (const c of V.content.children) box.expandByObject(c); await asmGeos(leaves([it])); const b = new THREE.Box3(); for (const q of leaves([it])) { const g = geoSeen(P.parts.find(p => p.id === q.part), q.cfg); if (g?.geo) { if (!g.geo.boundingBox) g.geo.computeBoundingBox(); b.union(g.geo.boundingBox.clone().applyMatrix4(mat4(q))); } }
-  if (!box.isEmpty() && !b.isEmpty()) { it.x = Math.ceil(box.max.x - b.min.x + 0.15 * (b.max.x - b.min.x) + 2); it.y = Math.round((box.min.y + box.max.y) / 2 - (b.min.y + b.max.y) / 2); it.z = Math.round(Math.max(0, box.min.z) - b.min.z); }
-  const hold = !matchMedia('(pointer:coarse)').matches && HN; if (!hold) needFit = true; commit(); await renderAsm(); if (hold && asmSel === it.id) { HN.carry(it.id); toast('Click where it should go. Enter puts it at the origin, Esc leaves it out'); }
+  if (!box.isEmpty() && !b.isEmpty()) { it.x = Math.ceil(box.max.x - b.min.x + 15); it.y = Math.round((box.min.y + box.max.y) / 2 - (b.min.y + b.max.y) / 2); it.z = Math.round(Math.max(0, box.min.z) - b.min.z); }
+  const hold = !matchMedia('(pointer:coarse)').matches && HN; if (!hold) needFit = true; commit(); await renderAsm(); if (hold && asmSel === it.id) { HN.carry(it.id); toast('Click where it should go. Enter puts it here beside the others, O at the origin, Esc leaves it out'); }
 }
 // ---------- screws, nuts and washers ----------
 let std = { k: 'hex', s: 'M6', L: 20 }, seating = null;
@@ -1252,8 +1296,8 @@ let mateSeq = 0;
 // find the faces, edges and corners that an assembly's mates hold on to again, if their part has changed. Says whether anything had; null: overtaken
 async function mateFaces(a, my) {
   const ms = a.mates || []; let fresh = false;
-  for (const m of ms) { m.bad = ''; for (const s of [m.mov, m.mov2, m.fix, m.fix2, m.mid]) { if (!s?.item || !(s.ref || s.pick)) continue; const id = s.item + (s.path ? '/' + s.path : ''), it = SB.leaf(id, a), pt = it && P.parts.find(p => p.id === it.part), B = s.path ? SB.rel(id, a) : null; if (s.path && !it && a.items.some(i => i.id === s.item && !i.sup)) { m.bad = 'The part it used is no longer in the subassembly. Open it and pick again'; continue; } if (!pt || pt.kind === 'mesh' || it.sup) continue; const k = hash32(keyOf(pt, it.cfg) + (B ? JSON.stringify(B) : '')); if (s.key === k) continue;
-    try { const r = s.ref ? await K.call({ kind: 'mateRefs', doc: docS(pt, it.cfg), meshes: meshesFor(pt.doc), ref: s.ref }) : await K.call({ kind: 'faceRef', doc: docS(pt, it.cfg), meshes: meshesFor(pt.doc), pick: s.pick }), f = s.ref ? r.refs && (r.refs.face || r.refs.edge || r.refs.point) : r.face?.n && r.face; if (my !== mateSeq) return null; fresh = true; if (f) { if (B) { f.p = moved(B, f.p); if (f.n) f.n = turned3(B, f.n); } const back = s.ref && f.n && s.n && f.k !== 'plane' && f.n.reduce((t, v, i) => t + v * s.n[i], 0) < 0; s.p = f.p; if (f.n) s.n = back ? f.n.map(v => -v) : f.n; if (f.r) s.r = f.r; s.key = k; if (Array.isArray(s.pick)) s.pick = f.ref; } else if (!r.unavailable) m.bad = `${{ point: 'A corner', line: 'An edge' }[s.k] || 'A face'} it used is gone. Open it and pick again`; } catch (e) { return null; } } }
+  for (const m of ms) { m.bad = ['mov', 'fix'].some(k => m[k]?.item && !placedRef(m[k], m.type)) ? 'No face or edge is picked for it. Open it and pick again' : ''; if (m.bad) continue; for (const s of [m.mov, m.mov2, m.fix, m.fix2, m.mid]) { if (!s?.item || !(s.ref || s.pick)) continue; const id = s.item + (s.path ? '/' + s.path : ''), it = SB.leaf(id, a), pt = it && P.parts.find(p => p.id === it.part), B = s.path ? SB.rel(id, a) : null; if (s.path && !it && a.items.some(i => i.id === s.item && !i.sup)) { m.bad = 'The part it used is no longer in the subassembly. Open it and pick again'; continue; } if (!pt || pt.kind === 'mesh' || it.sup) continue; const k = hash32(keyOf(pt, it.cfg) + (B ? JSON.stringify(B) : '')); if (s.key === k) continue;
+    try { const r = s.ref ? await K.call({ kind: 'mateRefs', doc: docS(pt, it.cfg), meshes: meshesFor(pt.doc), ref: s.ref }) : await K.call({ kind: 'faceRef', doc: docS(pt, it.cfg), meshes: meshesFor(pt.doc), pick: s.pick }), f = s.ref ? r.refs && (r.refs.face || r.refs.edge || r.refs.point) : r.face?.n && r.face; if (my !== mateSeq) return null; fresh = true; if (f) { if (B) { f.p = moved(B, f.p); if (f.n) f.n = turned3(B, f.n); } const back = s.ref && f.n && s.n && f.k !== 'plane' && f.n.reduce((t, v, i) => t + v * s.n[i], 0) < 0; s.p = f.p; if (f.n) s.n = back ? f.n.map(v => -v) : f.n; if (f.r) s.r = f.r; s.key = k; if (Array.isArray(s.pick)) s.pick = f.ref; } else if (!r.unavailable) m.bad = `${{ point: 'A corner', line: 'An edge' }[s.k] || 'A face'} it used is gone. Open it and pick again`; } catch (e) { if (e.message === 'cancelled' || my !== mateSeq) return null; console.warn('Mate:', e); m.bad = 'What it holds on to could not be read. Open it and pick again'; } } }
   for (const m of ms) if (m.lim && m.limX) { const u = UF(), sc = resolveVars([], P.settings.fits).scope; try { m.lim = m.limX.map(x => evalExpr(x, sc)); } catch (e) { } }
   for (const m of ms) if (m.pitchX || m.relX) try { const v = evalExpr(m.pitchX || m.relX, resolveVars([], P.settings.fits).scope); if (m.pitchX) m.pitch = v; else if (m.rel) m.rel[14] = v; } catch (e) { }
   for (const m of ms) if (m.type === 'lock' && !m.rel && !m.bad) begin(m, a.items.filter(i => !i.sup)); // made before a subassembly was: it holds the parts as they stand now
@@ -1432,12 +1476,12 @@ $('#interf').addEventListener('click', async e => {
   if (e.target.id !== 'iChk') return; const r = $('#iRes'); r.innerHTML = '<p class="note">Checking…</p>'; setStatus('Checking for overlaps…', 'busy');
   const items = leaves().map(it => { const pt = P.parts.find(p => p.id === it.part); if (!pt) return null; const d = pt.kind === 'mesh' ? partDoc([], [{ id: pt.id, type: 'stl', op: 'add', p: { s: '100' } }]) : docFor(pt, it.cfg); const meshes = pt.kind === 'mesh' ? { [pt.id]: { pos: blobs[pt.id] } } : meshesFor(pt.doc); return { id: it.id, key: ck(pt, it.cfg), doc: d, meshes, T: [+it.x, +it.y, +it.z, +it.rx, +it.ry, +it.rz], label: cfgLabel(pt, it.cfg) }; }).filter(Boolean);
   try {
-    const res = await K.call({ kind: 'interfere', items }); const pairs = res.pairs.filter(p => !p.thr), thr = res.pairs.filter(p => p.thr);
+    const res = await K.call({ kind: 'interfere', items }); const lidOf = r => r.item + (r.path ? '/' + r.path : ''), screwed = new Set((P.asm.mates || []).filter(m => m.type === 'screw' && !m.sup && !m.bad && m.mov && m.fix).flatMap(m => [lidOf(m.mov) + ' ' + lidOf(m.fix), lidOf(m.fix) + ' ' + lidOf(m.mov)])); for (const p of res.pairs) if (screwed.has(p.a + ' ' + p.b)) p.thr = p.sc = 1; /* one is screwed into the other by a mate */ const pairs = res.pairs.filter(p => !p.thr), thr = res.pairs.filter(p => p.thr);
     r.innerHTML = pairs.length ? `<p class="note" style="color:var(--cut)">${pairs.length} interference${pairs.length > 1 ? 's' : ''} found.</p><ul class="pairs">${pairs.map(p => `<li>${esc(p.la)} ↔ ${esc(p.lb)} — ${fx(p.v, 2)} mm³</li>`).join('')}</ul>` : '<p class="note" style="color:var(--ok)">No interference between components.</p>'; { const held = new Set((P.asm.mates || []).filter(m => !m.sup).flatMap(m => itemsOf(m))), loose = P.asm.items.filter(i => !i.sup && !i.fixed && !i.pat && !held.has(i.id)); if (loose.length && P.asm.items.length > 1) r.insertAdjacentHTML('beforeend', `<p class="note">No mate and not fixed, so nothing here holds ${loose.length > 1 ? 'these' : 'this one'} in place: ${loose.map(i => esc(itemName(i))).join(', ')}.</p>`); }
-    if (thr.length) r.insertAdjacentHTML('beforeend', `<details class="mdet"><summary>${thr.length} matching thread${thr.length > 1 ? 's' : ''}, not counted</summary><ul class="pairs">${thr.map(p => `<li>${esc(p.la)} ↔ ${esc(p.lb)} — ${fx(p.v, 2)} mm³</li>`).join('')}</ul><p class="note">Same thread on the same line. The overlap is the threads not being turned to suit each other, but look here if a volume seems too large: a head pressed into a face would hide in it.</p></details>`);
+    if (thr.length) r.insertAdjacentHTML('beforeend', `<details class="mdet"><summary>${thr.length} matching thread${thr.length > 1 ? 's' : ''}, not counted</summary><ul class="pairs">${thr.map(p => `<li>${esc(p.la)} ↔ ${esc(p.lb)} — ${fx(p.v, 2)} mm³${p.sc ? ' (Screw mate)' : ''}</li>`).join('')}</ul><p class="note">Same thread on the same line, or joined by a Screw mate. The overlap is the threads not being turned to suit each other, but look here if a volume seems too large: a head pressed into a face would hide in it.</p></details>`);
     if (res.far?.length) r.insertAdjacentHTML('beforeend', `<p class="note" style="color:var(--cut)">Nothing within 0.35 mm of ${res.far.length > 1 ? 'these' : 'this one'}, so ${res.far.length > 1 ? 'they may be' : 'it may be'} hanging in the air:</p><ul class="pairs">${res.far.map(p => `<li>${esc(p.la)} — ${fx(p.gap, 2)} mm away</li>`).join('')}</ul>`); if (res.farCut) r.insertAdjacentHTML('beforeend', '<p class="note">Too many components to look for hanging ones in all of them.</p>');
     if (res.fine) r.insertAdjacentHTML('beforeend', '<p class="note">Threaded parts were checked on a fine mesh, good to about 0.02 mm. Everything else is exact.</p>'); setStatus(pairs.length ? `${pairs.length} interference${pairs.length > 1 ? 's' : ''}` : 'Ready', pairs.length ? 'bad' : ''); toast(pairs.length ? `${pairs.length} overlap${pairs.length > 1 ? 's' : ''} found: ${pairs[0].la} and ${pairs[0].lb}${pairs.length > 1 ? ', and more in the list' : ''}` : 'No interference between components'); r.scrollIntoView({ block: 'nearest' });
-  } catch (err) { r.innerHTML = `<div class="errbox">${esc(err.message)}</div>`; }
+  } catch (err) { r.innerHTML = `<div class="errbox">${esc(err.message === 'cancelled' ? 'The check was stopped by a change to the model. Press it again' : err.message)}</div>`; setStatus('Check stopped', 'bad'); }
 });
 
 // ---------------- drawing ----------------
@@ -1621,9 +1665,10 @@ $('#dwgSet').addEventListener('change', e => {
 const countOf = q => (q.dims || []).filter(d => d.t !== 'bc' && !['ref', 'basic'].includes(d.style)).length + (q.gdt || []).length, countBefore = i => pages().slice(0, i).reduce((n, q) => n + countOf(q), 0);
 const IN = inspectui({ $, esc, modal, toast, commit, store: () => P.dwg.meas ||= { n: 1, v: {} }, save: t => saveFile((P.name || 'drawing').replace(/[^\w\- ]+/g, '').trim() + ' inspection.csv', new Blob([t], { type: 'text/csv' }), toast), rows: async () => { const D = P.dwg, was = D.insp, L = D.pages?.length ? pages() : [D], out = [], names = Object.fromEntries(GDT); D.insp = true; try { for (let i = 0; i < L.length; i++) { const q = i === (D.page || 0) ? D : { ...PG0(), ...L[i] }, o = await sheetOf(q, null, undefined, undefined, out.length); if (o?.sheet) out.push(...o.sheet.insp.map(k => ({ ...lineOf(q, k, o.sheet.labels[k.dim], UF(), names), sheet: i + 1 }))); } } finally { D.insp = was; } return out; } });
 // every sheet of the project, one page each
-async function drawingPDF(dpi = 220) {
+let pdfOn = null; // the PDF being made: { stop }
+async function drawingPDF(dpi = 220, job = {}) {
   const D = P.dwg, L = D.pages?.length ? pages() : [pgOf(D)], out = []; let cnt = 0;
-  for (let i = 0; i < L.length; i++) { if (L.length > 1) setStatus(`Drawing sheet ${i + 1} of ${L.length}…`, 'busy'); const o = await sheetOf({ ...Object.fromEntries(Object.entries(D).filter(([k]) => !PGK.includes(k))), ...PG0(), ...L[i] }, L.length > 1 ? [i + 1, L.length] : null, undefined, undefined, cnt); if (!o?.sheet) continue; cnt += o.sheet.insp.length; const c = await sheetCanvas(o.sheet, dpi); out.push({ jpg: b64.dec(c.toDataURL('image/jpeg', 0.93).split(',')[1]), w: o.sheet.W, h: o.sheet.H, pw: c.width, ph: c.height }); }
+  for (let i = 0; i < L.length; i++) { if (job.stop) throw new Error('stopped'); if (L.length > 1) setStatus(`Drawing sheet ${i + 1} of ${L.length}…`, 'busy'); job.at?.(i + 1, L.length); await new Promise(r => setTimeout(r, 0)); const o = await sheetOf({ ...Object.fromEntries(Object.entries(D).filter(([k]) => !PGK.includes(k))), ...PG0(), ...L[i] }, L.length > 1 ? [i + 1, L.length] : null, undefined, undefined, cnt); if (!o?.sheet) continue; cnt += o.sheet.insp.length; const c = await sheetCanvas(o.sheet, dpi); out.push({ jpg: b64.dec(c.toDataURL('image/jpeg', 0.93).split(',')[1]), w: o.sheet.W, h: o.sheet.H, pw: c.width, ph: c.height }); }
   setStatus('Ready'); return pdfFromJpegs(out);
 }
 $('#sheetWrap').addEventListener('click', e => { const k = e.target.closest('[data-pg]')?.dataset.pg; if (k == null) return; e.stopImmediatePropagation(); k === 'new' ? pageNew() : k === 'all' ? pageAll() : k === 'part' ? (pageOf(part()), pageShow(P.dwg.pages.length - 1)) : pageGo(+k); }, true);
@@ -1631,7 +1676,11 @@ $('#dwgSet').addEventListener('click', async e => {
   if (e.target.id === 'dPgDel') { pageDrop(); return; } { const b = e.target.closest('button'); if (b && SH.clicked(b)) return; } if (e.target.closest('[data-dsel]')) { pickSize(+e.target.closest('[data-dsel]').dataset.dsel); return; } if (!lastSheet) return; const nm = (P.dwg.title || P.name || 'drawing').replace(/[^\w\- ]+/g, '').trim() || 'drawing';
   if (e.target.id === 'dPng') { const b = await sheetPNG(lastSheet, 200); saveFile(nm + '.png', b, toast); }
   if (e.target.id === 'dEarlier' || e.target.id === 'dLater') { const L = pages(), D = P.dwg, i = D.page, j = i + (e.target.id === 'dLater' ? 1 : -1); if (j < 0 || j >= L.length) { toast(j < 0 ? 'This is already the first sheet' : 'This is already the last sheet'); return; } [L[i], L[j]] = [L[j], L[i]]; D.page = j; commit(); renderDwg(); return; }
-  if (e.target.id === 'dPdf') { saveFile((P.dwg.pages?.length > 1 ? (P.name || nm).replace(/[^\w\- ]+/g, '').trim() || nm : nm) + '.pdf', await drawingPDF(), toast); return; }
+  if (e.target.id === 'dPdf') {
+    if (pdfOn) { pdfOn.stop = true; e.target.textContent = 'Stopping…'; return; } const b = e.target, was = b.textContent, many = P.dwg.pages?.length > 1; pdfOn = { at: (i, n) => { const q = $('#dPdf'); if (q) q.textContent = n > 1 ? `Sheet ${i} of ${n}… Stop` : 'Making the PDF… Stop'; } };
+    try { const pdf = await drawingPDF(220, pdfOn); if (pdfOn.stop) throw new Error('stopped'); await saveFile((many ? (P.name || nm).replace(/[^\w\- ]+/g, '').trim() || nm : nm) + '.pdf', pdf, toast); setStatus('PDF saved'); }
+    catch (er) { const halt = er.message === 'stopped'; if (!halt) console.error('PDF:', er); setStatus(halt ? 'Ready' : 'The PDF was not made', halt ? '' : 'bad'); toast(halt ? 'Stopped. No PDF was saved' : `The PDF was not made: ${er.message === 'cancelled' ? 'the model changed meanwhile. Press Save PDF again' : er.message}`); }
+    finally { pdfOn = null; const q = $('#dPdf'); if (q) q.textContent = was; } return; }
   if (e.target.id === 'dAuto') { autoDimension(); return; } if (e.target.id === 'dPos0') { delete P.dwg.pos; commit(); renderDwg(); return; }
   if (e.target.id === 'dAddNote' || e.target.id === 'dAddSurf' || e.target.id === 'dAddWeld' || e.target.closest('[data-lead]')) { if (!projCache?.r) { toast('This needs the exact engine'); return; } const l = e.target.closest('[data-lead]')?.dataset.lead; if (l) SH.start('lead', { on: l.slice(0, 3), i: +l.slice(3) }); else SH.start('note', { surf: e.target.id === 'dAddSurf', weld: e.target.id === 'dAddWeld' }); return; }
   const D = P.dwg, tall = (SHEETS[D.sheet] || SHEETS['ANSI-B'])[1];
@@ -1675,7 +1724,7 @@ async function renderBom() {
   <button class="btn pri" id="bCsv" style="margin-top:8px">Save CSV</button>
   <p class="note">Quantities come from the assembly. For printed parts, mass, filament and cost are estimates from volume and surface; slice for exact numbers. For other materials the mass is volume × density.</p>`;
   const wrap = $('#bomWrap'); wrap.innerHTML = '<p class="note" style="padding:30px;text-align:center">Building parts…</p>';
-  for (const pt of P.parts) for (const c of new Set([activeCfg(pt), ...leaves().filter(i => i.part === pt.id).map(i => i.cfg || activeCfg(pt))])) { try { await exactly(pt, await outFor(pt, c), c); } catch (e) { } }
+  for (const pt of P.parts) for (const c of new Set([activeCfg(pt), ...leaves().filter(i => i.part === pt.id).map(i => i.cfg || activeCfg(pt))])) { if (mode !== 'bom') return; try { await exactly(pt, await outFor(pt, c), c); } catch (e) { } }
   if (mode !== 'bom') return;
   const rows = bomRows(); let tq = 0, tg = 0, tm = 0, tc = 0;
   const body = rows.map((r, i) => {
@@ -1832,10 +1881,10 @@ for (const [id, w] of [['fOpen', 'open'], ['fBring', 'bring'], ['fStl', 'stl'], 
 if (V) { const h = V.host.parentElement; h.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); }); h.addEventListener('drop', e => { const f = e.dataTransfer?.files?.[0]; if (f) { e.preventDefault(); takeFile(f); } }); }
 async function openFile(f) { try { const prev = last; loadProject(await f.text()); undoS = [prev]; updUndo(); afterLoad(P.asm.items.length ? 'asm' : 'part'); toast('Opened ' + f.name); } catch (er) { toast(er.message); } }
 async function stlFile(f) {
-  if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; }
+  if (meshOnly()) return;
   try { const soup = readSTL(await f.arrayBuffer()); const nf = addFeature('stl'); nf.name = f.name.replace(/\.stl$/i, ''); blobs[nf.id] = soup; commit(); renderTree(); buildActive(); toast(`Imported ${(soup.length / 9).toLocaleString()} triangles`); } catch (er) { toast(er.message); }}
 async function dxfFile(f) {
-  if (part().kind === 'mesh') { toast('Make the imported body editable first'); return; }
+  if (meshOnly()) return;
   try {
     const r = readDXF(await f.text()); if (!r.loops.length) { toast('No closed outlines found in this DXF'); return; }
     const ents = r.loops.map(l => ({ t: 'poly', pts: l.map(p => [+p[0].toFixed(4), +p[1].toFixed(4), 0]) }));
@@ -1944,7 +1993,7 @@ function dropStarters() {
 try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else { loadProject(blankProject()); P.settings.starters = 1; last = snapshot(); } } catch (e) { loadProject(blankProject()); }
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
-$('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); offerDraft();
+$('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); K.call({ kind: 'hello' }).catch(() => K.up?.()); offerDraft();
 window.__ps = { get SP() { return SP; }, outFor, commit, select, SH, ST, HN, MU, stdParts, insertStd, moveBy, turnBy, MS, bringIn, FX, smartDim, SB, openSub, newSub, swapPart, leaves, bomRows, asmX, driveGear, renderAsm, updSection,  get D() { return D; }, get ses() { return ses; }, get sel() { return sel; }, get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
   runTo, motion, usable, mate: async (t, ...L) => { MU.start(t); for (const [id, p] of L) { const it = SB.leaf(id), v = new THREE.Vector3(...p).applyMatrix4(mat4(it)); await MU.tapped({ object: { userData: { id } }, point: v, face: { normal: new THREE.Vector3(0, 0, 1) }, faceIndex: 0 }); } const m = MU.st?.m, err = MU.st?.err; if (m && !err) MU.ok(); MU.stop(); return err || (m ? '' : 'nothing made'); } };
 }

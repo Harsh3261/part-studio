@@ -2,6 +2,7 @@
 import { tolParts, tolLine } from './tol.js';
 import { cutRows } from './defs.js';
 import * as THREE from 'three';
+import { SoftRenderer } from './soft.js';
 
 export const SHEETS = { 'ANSI-A': [279.4, 215.9, 'ANSI A (11 × 8.5 in)'], 'ANSI-B': [431.8, 279.4, 'ANSI B (17 × 11 in)'], 'ANSI-C': [558.8, 431.8, 'ANSI C (22 × 17 in)'], A4: [297, 210, 'A4'], A3: [420, 297, 'A3'], A2: [594, 420, 'A2'] };
 const SCALES = [10, 5, 4, 3, 2, 1, 0.5, 1 / 3, 0.25, 0.2, 1 / 6, 0.125, 0.1, 0.05];
@@ -92,7 +93,7 @@ function solve3(M, b) { const m = M.map((r, i) => [...r, b[i]]); for (let c = 0;
 
 let R = null;
 function renderer() {
-  if (!R) { R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); R.setPixelRatio(1); R.outputColorSpace = THREE.SRGBColorSpace; }
+  if (R?.getContext()?.isContextLost()) { R.dispose(); R = null; } if (!R) { try { R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); R.setPixelRatio(1); R.outputColorSpace = THREE.SRGBColorSpace; } catch (e) { console.error('Drawing views are made without WebGL:', e); R = new SoftRenderer(); } }
   return R;
 }
 export const VIEWS = {
@@ -374,7 +375,7 @@ export function sheetDXF(sh) {
     else if (p.t === 'rect') chain([[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h], [p.x, p.y]], lay(p.w2)); else if (p.t === 'poly') chain([...p.pts, p.pts[0]], lay(p.w)); else if (p.t === 'fill') { for (let i = 1; i < p.pts.length - 1; i++) solid([p.pts[0], p.pts[i], p.pts[i + 1]]); }
     else if (p.t === 'circle') E.push(`0\nCIRCLE\n8\n${lay(p.w)}\n${pt(p.x, p.y)}\n40\n${n(p.r)}`); else if (p.t === 'tri') solid([[p.x - 1.8, p.y + 3], [p.x + 1.8, p.y + 3], [p.x, p.y]]);
     else if (p.t === 'arrow') { const h = p.h && headOf(p); if (h?.r) E.push(`0\nCIRCLE\n8\nTHIN\n${pt(p.x, p.y)}\n40\n${n(h.r)}`); else if (h) chain(h, 'THIN'); else { const ax = p.x + p.dx * 3, ay = p.y + p.dy * 3; solid([[p.x, p.y], [ax - p.dy * 0.9, ay + p.dx * 0.9], [ax + p.dy * 0.9, ay - p.dx * 0.9]]); } }
-    else if (p.t === 'text') T(p.x, p.y, p.s, p.clip ? clip(p.txt, p.s, p.clip) : p.txt, p.a === 'middle' ? 'middle' : 'start', p.rot);
+    else if (p.t === 'text') T(p.x, p.y, p.s, p.clip ? clip(p.txt, p.s, p.clip, p.bold) : p.txt, p.a === 'middle' ? 'middle' : 'start', p.rot);
     else if (p.t === 'dimtxt') { const c = Math.cos((p.rot || 0) * Math.PI / 180), s = Math.sin((p.rot || 0) * Math.PI / 180), at = (u, v) => [p.x + u * c - v * s, p.y + u * s + v * c], w1 = tw(p.main, p.s), w2 = p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0, x0 = p.an === 'middle' ? -(w1 + w2) / 2 : p.an === 'end' ? -w1 - w2 : 0; T(...at(x0, 0), p.s, p.main, 'start', p.rot); if (p.up) { T(...at(x0 + w1 + 0.8, -1.9), p.s * 0.8, p.up, 'start', p.rot); T(...at(x0 + w1 + 0.8, 1), p.s * 0.8, p.lo, 'start', p.rot); } if (p.box) chain([[x0 - 1, -3.5], [x0 + w1 + w2 + 1, -3.5], [x0 + w1 + w2 + 1, 1.3], [x0 - 1, 1.3], [x0 - 1, -3.5]].map(q => at(...q)), 'THIN'); }
     else if (p.t === 'hatch') { const a = p.a * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), Q = p.L.map(l => l.map(q => [q[0] * c + q[1] * s, -q[0] * s + q[1] * c])), X = Q.flat().map(q => q[0]), hi = X.reduce((m, v) => Math.max(m, v), -Infinity); let k = Math.ceil(X.reduce((m, v) => Math.min(m, v), Infinity) / p.gap); for (; k * p.gap < hi; k++) { const x = k * p.gap + 1e-7, Y = []; for (const l of Q) l.forEach((q, i) => { const r = l[(i + 1) % l.length]; if ((q[0] < x) !== (r[0] < x)) Y.push(q[1] + (x - q[0]) / (r[0] - q[0]) * (r[1] - q[1])); }); Y.sort((u, v) => u - v); for (let i = 0; i + 1 < Y.length; i += 2) L([x * c - Y[i] * s, x * s + Y[i] * c], [x * c - Y[i + 1] * s, x * s + Y[i + 1] * c], 'HATCH'); } }
   }
@@ -399,12 +400,12 @@ export function sheetSVG(sh) {
     if (p.t === 'arrow' && p.h) { const H = headOf(p); return H.r ? `<circle cx="${p.x}" cy="${p.y}" r="${H.r}" fill="#111"/>` : `<path d="M${H.map(q => q.map(v => v.toFixed(3)).join(' ')).join('L')}" fill="none" stroke="#111" stroke-width="0.3"/>`; }
     if (p.t === 'arrow') { const L = 3, W = 0.9; const ax = p.x + p.dx * L, ay = p.y + p.dy * L; return `<polygon points="${p.x},${p.y} ${ax - p.dy * W},${ay + p.dx * W} ${ax + p.dy * W},${ay - p.dx * W}" fill="#111"/>`; }
     if (p.t === 'img') return `<image href="${p.src}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="none"/>`;
-    if (p.t === 'text') { const tr = p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ''; let t = xe(p.txt); if (p.clip) t = xe(clip(p.txt, p.s, p.clip)); return `<text x="${p.x}" y="${p.y}" font-size="${p.s}" font-family="${p.sym ? 'DejaVu Sans,Segoe UI Symbol,Arial Unicode MS,' : ''}IBM Plex Sans,Arial,sans-serif" ${p.bold ? 'font-weight="600"' : ''} fill="${p.fill || '#111'}" text-anchor="${p.a === 'middle' ? 'middle' : 'start'}"${tr}${p.bg ? ' paint-order="stroke" stroke="#fff" stroke-width="1.6"' : ''}>${t}</text>`; }
+    if (p.t === 'text') { const tr = p.rot ? ` transform="rotate(${p.rot} ${p.x} ${p.y})"` : ''; let t = xe(p.txt); if (p.clip) t = xe(clip(p.txt, p.s, p.clip, p.bold)); return `<text x="${p.x}" y="${p.y}" font-size="${p.s}" font-family="${p.sym ? 'DejaVu Sans,Segoe UI Symbol,Arial Unicode MS,' : ''}IBM Plex Sans,Arial,sans-serif" ${p.bold ? 'font-weight="600"' : ''} fill="${p.fill || '#111'}" text-anchor="${p.a === 'middle' ? 'middle' : 'start'}"${tr}${p.bg ? ' paint-order="stroke" stroke="#fff" stroke-width="1.6"' : ''}>${t}</text>`; }
     return '';
   }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sh.W} ${sh.H}" width="${sh.W}mm" height="${sh.H}mm"><rect width="${sh.W}" height="${sh.H}" fill="#fff"/>${o}</svg>`;
 }
-function clip(s, size, w) { s = String(s); const max = Math.floor(w / (size * 0.55)); return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s; }
+function clip(s, size, w, bold) { s = String(s); if (typeof document === 'undefined') { const max = Math.floor(w / (size * 0.55)); return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s; } const k = bold ? 1.06 : 1; if (tw(s, size) * k <= w) return s; let a = 1, b = s.length; while (a < b) { const m = (a + b + 1) >> 1; if (tw(s.slice(0, m) + '…', size) * k <= w) a = m; else b = m - 1; } return s.slice(0, a).trimEnd() + '…'; }
 
 export async function sheetCanvas(sh, dpi = 200) {
   const k = dpi / 25.4; const c = document.createElement('canvas'); c.width = Math.round(sh.W * k); c.height = Math.round(sh.H * k);
@@ -428,7 +429,7 @@ export async function sheetCanvas(sh, dpi = 200) {
     else if (p.t === 'text') {
       x.save(); x.translate(p.x, p.y); if (p.rot) x.rotate(p.rot * Math.PI / 180);
       x.font = `${p.bold ? 600 : 400} ${p.s}px ${p.sym ? '"DejaVu Sans","Segoe UI Symbol",' : ''}"IBM Plex Sans",Arial,sans-serif`; x.textAlign = p.a === 'middle' ? 'center' : 'left';
-      const t = p.clip ? clip(p.txt, p.s, p.clip) : p.txt;
+      const t = p.clip ? clip(p.txt, p.s, p.clip, p.bold) : p.txt;
       if (p.bg) { x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.strokeText(t, 0, 0); }
       x.fillStyle = p.fill || '#111'; x.fillText(t, 0, 0); x.restore();
     }
@@ -569,7 +570,7 @@ function tbCell(ops, x, y, w, h, c, m, o) {
   const F = TBF[c.f] || ['', ''], hd = c.l ?? (c.f === 'partno' && m.rev && !m.tb?.rows.some(r => r.c.some(q => q.f === 'rev')) ? F[1] + '  ·  REV ' + m.rev : c.f === 'proj' && m.first ? 'FIRST ANGLE' : F[1]); ops.push({ t: 'gstart', id: o.id, still: 1 }, { t: 'rect', x, y, w, h, w2: 0.25, fill: '#fff' }); if (hd) ops.push({ t: 'text', x: x + 1.5, y: y + 3.4, s: 2.1, txt: hd, fill: '#5f6670', clip: w - 2 });
   if (c.f === 'proj') { const k = Math.min(1, (w - (hd ? 24 : 6)) / 31, (h - 1) / 9), sx = x + w - 27 * k - 2, sy = y + h / 2; if (k > 0.35) ops.push({ t: 'poly', pts: (([a, b]) => [[sx, sy - a * k], [sx + 10 * k, sy - b * k], [sx + 10 * k, sy + b * k], [sx, sy + a * k]])(m.first ? [2.25, 4.5] : [4.5, 2.25]), w: 0.3 }, { t: 'circle', x: sx + 20 * k, y: sy, r: 4.5 * k, w: 0.3 }, { t: 'circle', x: sx + 20 * k, y: sy, r: 2.25 * k, w: 0.3 }); } /* a cone seen from the side and from its end: in third angle its small end faces the circles, in first angle its large end does */
   else if (c.f === 'logo') { const L = m.tbv?.logo; if (L?.src) { const k = Math.min((w - 3) / L.w, (h - 3) / L.h), a = L.w * k, b = L.h * k; ops.push({ t: 'img', x: x + (w - a) / 2, y: y + (h - b) / 2, w: a, h: b, src: L.src }); } else ops.push({ t: 'text', x: x + 1.5, y: y + h - 2.2, s: 2.4, txt: '', fill: '#5f6670' }); }
-  else { const L = String(tbVal(c, m, o.S)).split('\n'), top = hd ? 4.2 : 1.2, big = c.big ? 5 : 3.1; if (L.length < 2) { const sz = Math.min(big, h - top - 1.4); ops.push({ t: 'text', x: x + 1.5, y: y + h - (h - top > 12 ? (h - top) / 2 - 1.2 : 2.2), s: sz, txt: L[0], bold: !!c.big, clip: w - 3 }); } else { const st = Math.min(3.6, (h - top - 0.8) / L.length), sz = Math.min(c.big ? 4 : 2.8, st * 0.84); L.forEach((t, i) => ops.push({ t: 'text', x: x + 1.5, y: y + top + st * (i + 0.8), s: sz, txt: t, bold: !!c.big && !i, clip: w - 3 })); } }
+  else { const L = String(tbVal(c, m, o.S)).split('\n'), top = hd ? 4.2 : 1.2, big = c.big ? 5 : 3.1; if (L.length < 2) { let sz = Math.min(big, h - top - 1.4); const fit = (t, s) => tw(t, s) * (c.big ? 1.06 : 1) <= w - 3.2, W = L[0].split(/\s+/); /* words that do not fit go on two lines, and only then smaller */ if (!fit(L[0], sz)) { let best = null; const s2 = Math.min(sz, (h - top - 0.6) / 2 * 0.86); if (W.length > 1 && s2 >= 1.9) for (let i = 1; i < W.length; i++) { const q = [W.slice(0, i).join(' '), W.slice(i).join(' ')], m = Math.max(tw(q[0], 1), tw(q[1], 1)); if (!best || m < best.m) best = { q, m }; } const one = Math.max(1.9, (w - 3.2) / tw(L[0], 1) / (c.big ? 1.06 : 1)), two = best ? Math.max(1.9, Math.min(s2, (w - 3.2) / best.m / (c.big ? 1.06 : 1))) : 0; if (two > one) { const st = (h - top - 0.6) / 2; best.q.forEach((t, i) => ops.push({ t: 'text', x: x + 1.5, y: y + top + st * i + st / 2 + two * 0.36, s: two, txt: t, bold: !!c.big, clip: w - 3 })); sz = 0; } else sz = one; } if (sz) ops.push({ t: 'text', x: x + 1.5, y: y + h - (h - top > 12 ? (h - top) / 2 - 1.2 : 2.2), s: sz, txt: L[0], bold: !!c.big, clip: w - 3 }); } else { const st = Math.min(3.6, (h - top - 0.8) / L.length), sz = Math.min(c.big ? 4 : 2.8, st * 0.84); L.forEach((t, i) => ops.push({ t: 'text', x: x + 1.5, y: y + top + st * (i + 0.8), s: sz, txt: t, bold: !!c.big && !i, clip: w - 3 })); } }
   ops.push({ t: 'gend' });
 }
 

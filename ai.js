@@ -6,7 +6,7 @@ import { DEFS, SKETCH_FIELDS, feat, partDoc, newPart, uid } from './defs.js';
 const SKIP = new Set(['step', 'stl', 'thicken', 'moveface', 'delface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
 function fieldsOf(t) {
   const d = DEFS[t], out = []; for (const [k, label, kind, opts] of d.fields || []) {
-    if (k === '#' || kind === 'p' || (kind === 's' && typeof opts === 'function')) continue; const o = Array.isArray(opts) ? ' [' + opts.map(q => q[0] === '' ? '""' : q[0]).join(' | ') + ']' : kind === 'c' ? ' [true | false]' : kind === 'r' ? ' [id of a step above' + (t === 'mirror' ? ', or "body"]' : ']') : kind === 'P' ? ' [id of another part]' : '';
+    const more = { k: opts === 'dots' ? ' {"ents":[{"t":"dot","pts":[[x,y,0]]}, ...]}' : ' {"ents":[{"t":"path","pts":[[x,y,r], ...]}]}', B: ' [list of bodies]', B1: ' [a body]', BP: ' [list of bodies of that part]', S: ' [list of ids of "layout" steps above]' }[kind]; if (more) { out.push(`${k}: ${txt(label)}${more}`); continue; } if (k === '#' || kind === 'p' || kind === 'L' || (kind === 's' && typeof opts === 'function')) continue; const o = Array.isArray(opts) ? ' [' + opts.map(q => q[0] === '' ? '""' : q[0]).join(' | ') + ']' : kind === 'c' ? ' [true | false]' : kind === 'r' ? ' [id of a step above' + (t === 'mirror' ? ', or "body"]' : ']') : kind === 'P' ? ' [id of another part]' : '';
     if (!out.some(q => q.startsWith(k + ':'))) out.push(`${k}: ${txt(label)}${o}`);
   } return out.join('; ');
 }
@@ -42,10 +42,23 @@ A size can carry one, next to the sizes of its step: "p":{"d":"25",...,"tol":{"d
 
 SKETCHES
 "sk" is {"shape":"sketch","ents":[...]} with outlines {"t":"poly","pts":[[x,y,r], ...]} (r rounds that corner, 0 for sharp) and {"t":"circle","c":[x,y],"d":10}. Numbers here are plain numbers, not strings. Do not repeat the first point at the end. An outline must not cross itself. An outline inside another one is a hole.
+More kinds of line: {"t":"path","pts":[[x,y,r], ...]} is a line left open; {"t":"spline","pts":[[x,y,0], ...]} a closed smooth curve, with "open":true an open one; {"t":"dot","pts":[[x,y,0]]} a point; {"t":"cl","pts":[[x,y,0],[x,y,0]]} a centre line. An open line needs "thin" (a wall thickness) in "p" to make a solid. Repeat lines with "pats":[{"k":"cir","src":[1],"n":"6"}] (a ring round 0, 0) or [{"k":"lin","src":[1],"n":"4","d":"12","a":"0"}]; "src" counts the lines of "ents" from 0. "areas":[[x,y], ...] uses only the areas that hold these points.
+One sketch for several steps: a "layout" step holds it, and each step after it has "sk":{"shape":"use","use":"id of the layout step","areas":[[x,y]]}.
 Ready shapes, with string values that can hold formulas: ${Object.entries(sk).map(([s, L]) => `"${s}": ${L.join(', ')}`).join('. ')}.
 
 ROUNDS AND CHAMFERS
 Choose edges with "rule", or use "rule":"pick" with "picks":[[x,y,z], ...]: a point on or very near each edge, in part coordinates. Put them last and keep them small. Shell comes before holes and small details.
+
+An edge can have its own size: in "picks" write {"mid":[x,y,z],...} only as the app gave it; for your own picks make one step per size.
+
+SEPARATE BODIES
+A step that adds, with "sep":true in "p", stays a body of its own, such as a lid on a box. Its name is the id of its step. Later steps work on the bodies they touch, or only on those in "only":["id", ...]. "combine" joins them, cuts one out of another ("how":"cut","main":"id","who":["id"],"keep":true,"gap":"0.2" for room to move), "movebody" moves or copies them, "bodies" takes some away. Another part can take one: a "part" step with "src":"id of the part","onlyB":["id"].
+
+LOFTS, PATHS AND RIBS
+- "loft" with "how":"many" goes through "layout" steps in "secs", each one closed outline at its own height.
+- "sweep" with "path":"sketch" follows an open line in "psk"; the profile in "sk" stands square on its start. "thin" makes it a pipe.
+- "rib" with "how":"sk" grows webs from the open lines in "psk" down to the part.
+- "tpattern" puts copies where "pts" says ("x, y; x, y"), counted from the original, or from the part axes with "rel":"part".
 
 SHEET METAL, VENTS AND TEXT
 - "flange" bends a wall up along straight top edges of a flat sheet: "picks":[[x,y,z], ...], one point in the middle of each edge. The sheet is a box or an extrusion first. Holes in the flat come before it or after it.

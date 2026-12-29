@@ -98,6 +98,11 @@ export class Viewer {
   keep() { const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
   prev() { const s = this.hist.pop(); if (!s) return false; if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
   // go close to a spot, keeping the direction; prev() brings the earlier view back
+  // a box now covers px of the window from the left: move the model aside, and back a little if it does not fit beside it
+  roomFor(px) {
+    if (this.bounds().isEmpty()) return; const W = this.host.clientWidth, span = () => { this.camera.updateMatrixWorld(); let a = Infinity, b = -Infinity; for (const p of this.outline()) { const x = this.toScreen(p.toArray())[0]; if (x < a) a = x; if (x > b) b = x; } return [a, b]; }; let [a, b] = span(); const free = W - px; if (a >= px || free < 160 || b < 0 || a > W) return; if (a < -0.25 * W && b > 1.25 * W) return; // looked at from close by: leave it
+    if (b - a > free - 24) { this.closer(this.controls.target.clone(), Math.min(2.5, (b - a) / (free - 24))); [a, b] = span(); } const dx = px + (free - (b - a)) / 2 - a, c = this.camera, t = this.controls.target, r = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), k = -dx * this.mmPerPx(t); c.position.addScaledVector(r, k); t.addScaledVector(r, k); this.controls.update(); this.render();
+  }
   closer(p, f) { this.keep(); const c = this.camera, t = this.controls.target, d = p.clone().sub(t); c.position.add(d); t.copy(p); if (this.persp) c.position.sub(t).multiplyScalar(f).add(t); else { c.zoom /= f; c.updateProjectionMatrix(); } this.controls.update(); this.render(); }
   zoomBy(k) { this.keep(); if (this.persp) { const t = this.controls.target; this.camera.position.sub(t).multiplyScalar(1 / k).add(t); } else { this.camera.zoom *= k; this.camera.updateProjectionMatrix(); } this.controls.update(); this.render(); }
   mouse(style) { this.mstyle = style; }
@@ -286,7 +291,8 @@ export class Viewer {
     this.key.position.set(c.x + r * 0.6, c.y - r * 0.9, c.z + r * 1.6); this.key.target.position.copy(c);
     const s = this.key.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = r * 5; s.updateProjectionMatrix();
   }
-  view(name) {
+  view(name) { this.square(name); if (this.inset) this.roomFor(this.inset); }
+  square(name) {
     const b = this.bounds(); const empty = b.isEmpty();
     const c = empty ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3());
     const rad = empty ? 40 : Math.max(8, b.getSize(new THREE.Vector3()).length() / 2);

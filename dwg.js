@@ -363,7 +363,7 @@ export function composeSheet(objs, meta) {
 }
 
 const xe = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
-let hid = 0, twx = null; const tw = (t, s) => { if (!t) return 0; twx ||= document.createElement('canvas').getContext('2d'); twx.font = '100px "IBM Plex Sans",Arial,sans-serif'; return twx.measureText(t).width * s / 100; };
+let hid = 0, twx = null; export const tw = (t, s) => { if (!t) return 0; twx ||= document.createElement('canvas').getContext('2d'); twx.font = '100px "IBM Plex Sans",Arial,sans-serif'; return twx.measureText(t).width * s / 100; };
 // the sheet as a DXF drawing (R12, millimetres of paper): lines, circles and text stay lines, circles and text
 export function sheetDXF(sh) {
   const H = sh.H, E = [], n = v => (+v).toFixed(4), pt = (x, y, k = 0) => `${10 + k}\n${n(x)}\n${20 + k}\n${n(H - y)}\n${30 + k}\n0`, lay = (w, dash) => dash ? String(dash).trim().split(/[ ,]+/).length > 2 ? 'CENTER' : 'HIDDEN' : w >= 0.35 ? 'OUTLINE' : 'THIN';
@@ -405,7 +405,7 @@ export function sheetSVG(sh) {
   }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sh.W} ${sh.H}" width="${sh.W}mm" height="${sh.H}mm"><rect width="${sh.W}" height="${sh.H}" fill="#fff"/>${o}</svg>`;
 }
-function clip(s, size, w, bold) { s = String(s); if (typeof document === 'undefined') { const max = Math.floor(w / (size * 0.55)); return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s; } const k = bold ? 1.06 : 1; if (tw(s, size) * k <= w) return s; let a = 1, b = s.length; while (a < b) { const m = (a + b + 1) >> 1; if (tw(s.slice(0, m) + '…', size) * k <= w) a = m; else b = m - 1; } return s.slice(0, a).trimEnd() + '…'; }
+export function clip(s, size, w, bold) { s = String(s); if (typeof document === 'undefined') { const max = Math.floor(w / (size * 0.55)); return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s; } const k = bold ? 1.06 : 1; if (tw(s, size) * k <= w) return s; let a = 1, b = s.length; while (a < b) { const m = (a + b + 1) >> 1; if (tw(s.slice(0, m) + '…', size) * k <= w) a = m; else b = m - 1; } return s.slice(0, a).trimEnd() + '…'; }
 
 export async function sheetCanvas(sh, dpi = 200) {
   const k = dpi / 25.4; const c = document.createElement('canvas'); c.width = Math.round(sh.W * k); c.height = Math.round(sh.H * k);
@@ -552,7 +552,7 @@ export function drawDim(D, m, V, k) {
   }
 }
 // other ends for a size line: open arrow, slash, dot
-const headOf = p => { const n = [-p.dy, p.dx], at = (l, w) => [p.x + p.dx * l + n[0] * w, p.y + p.dy * l + n[1] * w]; return p.h === 'dot' ? { r: 0.7 } : p.h === 'slash' ? [at(-1.2, -1.2), at(1.2, 1.2)] : [at(2.8, 0.75), [p.x, p.y], at(2.8, -0.75)]; };
+export const headOf = p => { const n = [-p.dy, p.dx], at = (l, w) => [p.x + p.dx * l + n[0] * w, p.y + p.dy * l + n[1] * w]; return p.h === 'dot' ? { r: 0.7 } : p.h === 'slash' ? [at(-1.2, -1.2), at(1.2, 1.2)] : [at(2.8, 0.75), [p.x, p.y], at(2.8, -0.75)]; };
 // the look of a few lines and words as SVG, for a preview over the sheet
 export const opsSVG = ops => sheetSVG({ W: 1, H: 1, ops }).replace(/^<svg[^>]*><rect[^>]*\/>/, '').replace(/<\/svg>$/, '');
 

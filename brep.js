@@ -1241,6 +1241,8 @@ export class Exact {
     res.far = []; const t0 = performance.now(), gapOf = (A, B) => Math.hypot(...[0, 1, 2].map(k => Math.max(0, A.bb.min[k] - B.bb.max[k], B.bb.min[k] - A.bb.max[k]))), NEAR = 0.35; if (S.length > 1) for (const A of S) { if (touch.has(A.it.id)) continue; if (performance.now() - t0 > 6000) { res.farCut = true; break; } let g = Infinity; for (const [B, q] of S.filter(s => s !== A).map(s => [s, gapOf(A, s)]).sort((p, q) => p[1] - q[1])) { if (q >= g) break; if (q > NEAR) { g = q; break; } if (faces(A.it) + faces(B.it) > 160) { g = 0; break; } const d = K.distanceBetween(A.m, B.m); g = Math.min(g, typeof d === 'number' ? d : d.value ?? d.distance ?? 0); if (g <= NEAR) { touch.add(B.it.id); break; } } if (g > NEAR) res.far.push({ id: A.it.id, la: A.it.label, gap: g }); }
     this.free(mark); return res;
   }
+  // a solid from elsewhere turned into steps that can be changed
+  toSteps(doc, meshes, fits, R, say) { return this.holding(() => { const K = this.K, mark = K.checkpoint(), o = this.build(doc, { meshes, fits, returnBody: true }); if (o.body == null) throw new Error('There is no solid here'); const b = K.copy(o.body); try { return R.stepsFrom(this, b, doc.units || 'mm', {}, say); } finally { this.free(mark); } }); }
   // items: [{doc, meshes, name, color:[r,g,b], places: [[x,y,z,rx,ry,rz]…]}]; one item without places is a single part
   exportStep(items, name, fits) { return this.holding(() => this._exportStep(items, name, fits)); }
   _exportStep(items, name, fits) {

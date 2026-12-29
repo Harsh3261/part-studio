@@ -1,0 +1,26 @@
+// A project written by hand or by a script can use other words than the app does. This puts right what is clear, and says what it could not use.
+const NAMED = { right: 'YZ', left: 'YZ', yz: 'YZ', zy: 'YZ', x: 'YZ', front: 'XZ', back: 'XZ', xz: 'XZ', zx: 'XZ', y: 'XZ', top: 'XY', bottom: 'XY', xy: 'XY', yx: 'XY', z: 'XY' }, TURN = { XY: ['0', '0', '0'], XZ: ['90', '0', '0'], YZ: ['90', '0', '90'] };
+export const planeOf = s => NAMED[String(s ?? '').trim().toLowerCase().replace(/^pl:/, '').replace(/[\s_-]*plane$/, '').trim()] || null;
+const KNOWN = new Set(['id', 'part', 'sub', 'x', 'y', 'z', 'rx', 'ry', 'rz', 'cfg', 'fixed', 'hide', 'sup', 'glass', 'look', 'flex', 'pat', 'n', 'name', 'color', 'clear', 'k', 'i', 'src', 'back', 'inner', 'pose', 'env']);
+const three = v => Array.isArray(v) ? v.slice(0, 3) : v && typeof v === 'object' ? ['x', 'y', 'z'].map(k => v[k]) : null, num = v => { const q = typeof v === 'string' ? parseFloat(v) : v; return Number.isFinite(q) ? q : null; };
+export function tidyProject(o, uid, types) {
+  const say = [], odd = new Set(), byName = new Map(o.parts.map(p => [String(p.name || '').toLowerCase(), p.id])), ids = new Set(o.parts.map(p => p.id)), subs = new Set((o.subs || []).map(s => s.id)); let placed = 0, lost = 0, noPick = 0, dropped = 0;
+  for (const p of o.parts) for (const f of p.doc?.features || []) { // a sketch or feature put on a plane by its everyday name
+    const on = f.p?.on, w = typeof on === 'string' ? on : on?.plane; if (!w || (p.doc.features.some(q => q.id === w))) continue; const k = planeOf(w); if (!k) continue; delete f.p.on; [f.p.rx, f.p.ry, f.p.rz] = TURN[k]; }
+  for (const a of [o.asm, ...(o.subs || []).map(s => s.asm || s)]) {
+    if (!a || !Array.isArray(a.items)) { if (a) a.items = []; continue; }
+    a.items = a.items.filter(it => {
+      if (!it || typeof it !== 'object') { lost++; return false; } it.id ||= uid();
+      const p = three(it.pos ?? it.position ?? it.at ?? it.xyz), r = three(it.rot ?? it.rotation ?? it.angles), t = Array.isArray(it.T) && it.T.length >= 6 ? it.T : null; if (p || r || t) placed++;
+      ['x', 'y', 'z'].forEach((k, i) => { const v = num(it[k]) ?? num(p?.[i]) ?? num(t?.[i]) ?? 0; if (it[k] !== v) it[k] = v; }); ['rx', 'ry', 'rz'].forEach((k, i) => { const v = num(it[k]) ?? num(r?.[i]) ?? num(t?.[3 + i]) ?? 0; if (it[k] !== v) it[k] = v; });
+      for (const k of ['pos', 'position', 'at', 'xyz', 'rot', 'rotation', 'angles', 'T']) delete it[k]; for (const k in it) if (!KNOWN.has(k)) odd.add(k);
+      if (it.sub != null) { if (subs.has(it.sub)) return true; lost++; return false; } if (!ids.has(it.part)) { const q = byName.get(String(it.part ?? it.name ?? '').toLowerCase()); if (!q) { lost++; return false; } it.part = q; } return true;
+    });
+    const have = new Set(a.items.map(i => i.id)); a.mates = (Array.isArray(a.mates) ? a.mates : []).filter(m => {
+      if (!m || typeof m !== 'object' || !types.has(m.type) || !m.mov?.item || !have.has(m.mov.item) || m.fix?.item && !have.has(m.fix.item)) { dropped++; return false; } m.id ||= uid(); if (['mov', 'fix'].some(k => m[k]?.item && !placedRef(m[k], m.type))) noPick++; return true; });
+  }
+  if (lost) say.push(`${lost} component${lost > 1 ? 's' : ''} of a part that is not in the file ${lost > 1 ? 'were' : 'was'} left out`); if (dropped) say.push(`${dropped} mate${dropped > 1 ? 's' : ''} could not be read and ${dropped > 1 ? 'were' : 'was'} left out`); if (noPick) say.push(`${noPick} mate${noPick > 1 ? 's have' : ' has'} no face or edge picked yet. Open ${noPick > 1 ? 'them' : 'it'} in the mate list and pick again`); if (odd.size) say.push(`Not understood in the component list, so not used: ${[...odd].slice(0, 5).join(', ')}. A place is written x, y, z, rx, ry, rz`);
+  return { say, placed };
+}
+// does a mate know where on the part it holds? A lock holds the whole part
+export const placedRef = (s, type) => type === 'lock' || s.ref != null || s.pick != null || Array.isArray(s.p) && s.p.length === 3 && s.p.every(v => Number.isFinite(+v));

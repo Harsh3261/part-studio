@@ -1,5 +1,6 @@
 // 3D viewport: physically based shading, studio environment, A1 mini plate, section, overhang map, measure, picking.
 import * as THREE from 'three';
+import { SoftRenderer } from './soft.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -35,13 +36,15 @@ function plateTexture(dark) {
 export class Viewer {
   constructor(host) {
     this.host = host;
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
+    let r; try { if (Viewer.plain) throw new Error('Simple 3D was asked for'); r = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true }); } catch (e) { console.error('The 3D view falls back to simple drawing:', e); this.why = String(e?.message || e); r = new SoftRenderer(); } this.renderer = r; this.gl = r.soft ? null : r;
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true;
     host.prepend(r.domElement);
     this.scene = new THREE.Scene();
-    const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    if (!r.soft) { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; }
+    /* the graphics card can be taken away (a sleeping tab, too little memory). The view carries on drawn simply, and goes back by itself when the card returns */
+    r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); console.error('The 3D view lost its WebGL context'); clearTimeout(this._lost); this._lost = setTimeout(() => this.simple(true), 600); }); r.domElement.addEventListener('webglcontextrestored', () => { clearTimeout(this._lost); this.simple(false); });
     this.camera = this.pcam = new THREE.PerspectiveCamera(35, 1, 0.5, 20000); this.ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); this.ohh = 100; this.style = 'edges'; this.hist = [];
     this.controls = new OrbitControls(this.camera, r.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.12; this.controls.screenSpacePanning = true;
@@ -81,6 +84,8 @@ export class Viewer {
       const hit = this.raycast(e); this.onPick && this.onPick(hit, e);
     });
   }
+  simple(on) { /* a second picture over the dead one; the pointer still goes to the one underneath */
+    if (!this.gl || on === !!this.renderer.soft) return; if (on) { const s = new SoftRenderer(), c = this.gl.domElement, d = s.domElement; d.className = 'softgl'; d.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; c.after(d); s.localClippingEnabled = true; this.renderer = s; } else { this.renderer.domElement.remove(); this.renderer = this.gl; } this.onSimple && this.onSimple(on); this.resize(); this.render(); }
   // ---- camera: perspective or parallel, earlier views, zoom to an area, small turns ----
   get persp() { return this.camera === this.pcam; }
   setPersp(on) {

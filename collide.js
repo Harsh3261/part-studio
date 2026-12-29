@@ -16,6 +16,16 @@ export function meets(A, B, R, t, tol) {
     if (p[2] && q[2]) { for (let y = q[0]; y < q[1]; y++) { const s = 9 * B.ord[y]; for (let c = 0; c < 9; c += 3) { const X = B.V[s + c], Y = B.V[s + c + 1], Z = B.V[s + c + 2]; tb[c] = R[0] * X + R[1] * Y + R[2] * Z + t[0]; tb[c + 1] = R[3] * X + R[4] * Y + R[5] * Z + t[1]; tb[c + 2] = R[6] * X + R[7] * Y + R[8] * Z + t[2]; } for (let x = p[0]; x < p[1]; x++) { const r = 9 * A.ord[x]; for (let c = 0; c < 9; c++) bv[c] = A.V[r + c]; if (cross(bv, tb, tol)) return true; } } continue; }
     if (q[2] || (!p[2] && size(A.box[i]) > size(B.box[j]))) st.push(p[0], j, p[1], j); else st.push(i, q[0], i, q[1]); } return false;
 }
+// is a point inside the closed shape? A line from it crosses the skin an odd number of times; the boxes leave out nearly every triangle
+export function within(T, p) {
+  if (!T.n) return false; const d = [0.5773, 0.6211, 0.5301], st = [0]; let n = 0;
+  while (st.length) {
+    const i = st.pop(), b = T.box[i]; let lo = 0, hi = Infinity; for (let k = 0; k < 3; k++) { lo = Math.max(lo, (b[k] - 1e-6 - p[k]) / d[k]); hi = Math.min(hi, (b[3 + k] + 1e-6 - p[k]) / d[k]); } if (lo > hi) continue;
+    const q = T.kid[i]; if (!q[2]) { st.push(q[0], q[1]); continue; }
+    for (let x = q[0]; x < q[1]; x++) { const o = 9 * T.ord[x], V = T.V, ax = V[o], ay = V[o + 1], az = V[o + 2], e = [V[o + 3] - ax, V[o + 4] - ay, V[o + 5] - az], f = [V[o + 6] - ax, V[o + 7] - ay, V[o + 8] - az], h = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], a = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(a) < 1e-14) continue;
+      const s = [p[0] - ax, p[1] - ay, p[2] - az], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / a; if (u < 0 || u > 1) continue; const w = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (d[0] * w[0] + d[1] * w[1] + d[2] * w[2]) / a; if (v < 0 || u + v > 1) continue; if ((f[0] * w[0] + f[1] * w[1] + f[2] * w[2]) / a > 0) n++; }
+  } return n % 2 === 1;
+}
 const size = b => (b[3] - b[0]) + (b[4] - b[1]) + (b[5] - b[2]);
 const N = new Float64Array(3), Q = new Float64Array(3), da = new Float64Array(3), db = new Float64Array(3);
 function plane(T, n) { const ax = T[3] - T[0], ay = T[4] - T[1], az = T[5] - T[2], bx = T[6] - T[0], by = T[7] - T[1], bz = T[8] - T[2]; n[0] = ay * bz - az * by; n[1] = az * bx - ax * bz; n[2] = ax * by - ay * bx; const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-12) return false; n[0] /= l; n[1] /= l; n[2] /= l; return true; }

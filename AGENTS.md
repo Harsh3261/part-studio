@@ -28,6 +28,15 @@ const stl = await A.exportFile('stl', { part: 'pin' });   // { name, type, bytes
 const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 ```
 
+## Shapes in a sketch, and steps that go together
+
+- `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot`, `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
+- `sk.pats` repeats them: `{ k: 'cir', src: [1], n: '6' }` or `{ k: 'lin', src: [1], n: '4', d: '12', a: '0' }`. `sk.areas: [[x, y]]` uses only the areas that hold these points.
+- `{ type: 'layout', sk }` is a sketch by itself. Other steps take it with `sk: { shape: 'use', use: 'its id', areas }`, and a loft goes through several: `{ type: 'loft', p: { how: 'many', secs: ['s1', 's2', 's3'] } }`.
+- `p.sep: true` keeps what a step adds as a separate body. Its name is the id of the step. `p.only: ['id']` limits a later step to some bodies. Steps `combine`, `movebody` and `bodies` work on bodies. A `part` step takes one body of another part with `onlyB`.
+- A sweep follows `p.psk` with `path: 'sketch'`; `p.thin` makes it a pipe. A rib with `how: 'sk'` grows from the lines in `p.psk`. A hole sits on the points in `p.psk`. `tpattern` puts copies where a list says.
+- A pattern or mirror also repeats rounds, chamfers and drafts: `p.refs: ['id of the fillet']`.
+
 ## Places a mate can hold
 
 `"component: place"`, where the component is its id or name, and the place is one of:

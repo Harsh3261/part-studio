@@ -91,7 +91,7 @@ function profile2D(W, sk, ev, isRevolve) {
     let ents = sk.ents;
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim) ev(c.v, 'Sketch dimension');
-      const r = solveSketch(sk.ents, sk.cons, x => ev(x, 'Sketch dimension'), { dof: false });
+      const r = solveSketch(sk.ents, sk.cons.filter(c => !c.off), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them');
       ents = r.ents;
     }
@@ -405,7 +405,7 @@ export function edgeSelect(edges, p, bb) {
   return [...sel].map(i => edges[i]);
 }
 
-const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern', 'fpattern', 'flange']);
+const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern', 'fpattern', 'tpattern', 'flange']);
 
 export function build(W, doc, opts = {}) {
   const { Manifold } = W;
@@ -434,6 +434,7 @@ export function build(W, doc, opts = {}) {
     };
     try {
       const p = f.p || {};
+      if (['combine', 'bodies', 'movebody', 'tpattern'].includes(f.type) || p.sep || p.only?.length || p.psk || p.secs?.length || p.thick?.length || p.dir === 'pick' || p.path === 'edges' || p.gap || (p.about && p.about !== 'y') || (f.type === 'planecut' && p.keep === 'both') || f.sk?.shape === 'use') throw new Error('This needs the exact engine. It cannot be used in a part that contains an imported mesh, or on a browser that is too old for it');
       if (p.on || (p.end && !['blind', 'mid'].includes(p.end)) || p.thin || p.flip || p.d2 || p.draft || (p.from && p.from !== 'plane')) throw new Error('Working on faces, end options and thin walls need the exact engine. They cannot be used in a part that contains an imported mesh');
       if (f.type === 'stl') {
         const mesh = (opts.meshes || {})[f.id];

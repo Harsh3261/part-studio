@@ -173,8 +173,18 @@ export class Viewer {
     const ax = (c, v) => { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0.05), new THREE.Vector3(...v)]); return new THREE.Line(g, new THREE.LineBasicMaterial({ color: c })); };
     this.bed.add(ax(0xe0524a, [25, 0, 0.05]), ax(0x4cbf6e, [0, 25, 0.05]), ax(0x4a8fe0, [0, 0, 25]));
   }
+  // a panel that opens or closes on a phone changes the height a lot. The part keeps its size on the screen, and is made smaller only if it would no longer fit. Going back gives the old view again
+  stay(w, h) {
+    const [w0, h0] = this.was || [0, 0]; this.was = [w, h]; if (!(w0 > 40 && h0 > 40 && w > 40 && h > 40) || (w === w0 && h === h0)) return; const t = this.controls.target, tv = Math.tan(this.pcam.fov * Math.PI / 360), P = this.persp, size = () => P ? this.pcam.position.distanceTo(t) : this.ohh / this.ocam.zoom, was = size(), M = this.seen ||= new Map(), key = w + 'x' + h, same = this.stood && Math.abs(this.stood - was) < 1e-6 * was; if (!same) M.clear(); M.set(w0 + 'x' + h0, was);
+    let to = M.get(key); if (!to) {
+      to = was * h / h0 * (w === w0 ? 1 : Math.min(w0, h0) / Math.min(w, h)); let Q = []; try { Q = this.outline(); } catch (e) { } if (Q.length) { const e = this.camera.matrixWorld.elements, X = new THREE.Vector3(e[0], e[1], e[2]), Y = new THREE.Vector3(e[4], e[5], e[6]), Z = new THREE.Vector3(e[8], e[9], e[10]), L = Q.map(q => { const v = q.clone().sub(t); return [v.dot(X), v.dot(Y), v.dot(Z)]; }), over = (d, W, H) => { let m = 0; for (const [x, y, z] of L) { const s = P ? Math.max(1e-6, d - z) * tv : d; m = Math.max(m, Math.abs(x) / (s * W / H), Math.abs(y) / s); } return m; };
+        if (over(was, w0, h0) < 1.03) for (let i = 0; i < 6; i++) { const m = over(to, w, h); if (m <= 0.96) break; to *= m / 0.95; } }
+    }
+    if (P) this.pcam.position.sub(t).multiplyScalar(to / was).add(t); else this.ocam.zoom = this.ohh / to; this.stood = size();
+  }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
+    this.stay(w, h);
     this.renderer.setSize(w, h, false); this.pcam.aspect = w / h; this.pcam.updateProjectionMatrix(); const o = this.ocam; o.top = this.ohh; o.bottom = -this.ohh; o.right = this.ohh * w / h; o.left = -o.right; o.updateProjectionMatrix(); this.render();
   }
   render() {
@@ -232,7 +242,7 @@ export class Viewer {
       let geo = it.geo;
       const see = it.glass || this.xray || it.clear, cb = this.cutBy(it), cutIt = cb.clippingPlanes.length > 0; const mat = this.material(it.color, { ...cb, ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
       if (see) { mat.transparent = true; mat.opacity = this.solidity(it); mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
-      if (this.zebra && !it.vcol) this.stripes(mat); if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
+      if (it.tint) { mat.vertexColors = true; mat.color.set(0xffffff); } if (this.zebra && !it.vcol) this.stripes(mat); if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
       const line = !it.vcol && !see && !this.overhang && !this.zebra && ['hidden', 'dashed', 'wire'].includes(it.look || this.style); const style = it.look || this.style; if (this.overhang) { geo = this.overhangGeo(geo, it.down || it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
       const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, ...cb, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: style !== 'wire', depthWrite: style !== 'wire' }) : mat); mesh.castShadow = mesh.receiveShadow = !see && !line && !this.noShadow; mesh.userData.id = it.id; mesh.userData.it = it; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
       g.add(mesh); this.pickables.push(mesh);

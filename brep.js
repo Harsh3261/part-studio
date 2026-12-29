@@ -11,7 +11,8 @@ import { recognise, remember } from './recog.js';
 import { flange, unfold } from './sheetmetal.js';
 import { fillSpots } from './area.js';
 import { pieceDocs } from './flib.js';
-import { gearPts, splineBez, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
+import { chainsOf, wallChain, copiesOf, ellipse } from './skx.js';
+import { gearPts, splineBez, bezPt, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
 const O = { x: 0, y: 0, z: 0 }, ZD = { x: 0, y: 0, z: 1 };
@@ -44,6 +45,10 @@ function polyLoop(pts) { // pts: [[x, y, filletR, bulge]]; bulge = tan(sweep/4) 
   });
   return { segs, poly };
 }
+// a smooth curve in one piece: its cubics joined into a single edge, so the solid gets one face along it
+const curveSeg = s => ({ a: s.a, b: s.b, cu: s.z }), curveEdge = (K, z, at) => { if (z.length === 1) return K.makeBezierEdge(z[0].map(p => at(...p))); const P = [z[0][0], ...z.flatMap(q => [q[1], q[2]]), z[z.length - 1][3]].flatMap(p => { const q = at(...p); return [q.x, q.y, q.z]; }), T = [0]; z.forEach((q, i) => { const m = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), b = z[i - 1], l = b ? Math.hypot(b[3][0] - b[2][0], b[3][1] - b[2][1]) : m; T.push(T[i] + (i ? (T[i] - T[i - 1]) * (l > 1e-12 ? m / l : 1) : 1)); }); return K.makeBSplineEdge(P, Array.from({ length: P.length / 3 }, () => 1), T, T.map((_, i) => i && i < T.length - 1 ? 2 : 4), 3); };
+const chainLoop = segs => { const S = [], poly = []; for (const s of segs) { if (Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) < 1e-7 && !s.z) continue; if (s.z) { S.push(curveSeg(s)); for (const z of s.z) for (let i = 0; i < 12; i++) poly.push(bezPt(z, i / 12)); } else if (s.k) { const g = bulgeArc(s.a, s.b, s.k); S.push({ a: s.a, b: s.b, m: g.m }); poly.push(...g.pts.slice(0, -1)); } else { S.push({ a: s.a, b: s.b }); poly.push(s.a); } } return { segs: S, poly }; };
+const ellLoop = e => { let { c, a, b, w } = e.ell; if (a < b) { [a, b] = [b, a]; w += 90; } return Math.abs(a - b) < 1e-7 ? circleLoop(c[0], c[1], a) : { ell: [c[0], c[1], a, b, w * RAD], segs: null, poly: e.pts.map(p => [p[0], p[1]]) }; };
 const splineLoop = pts => ({ segs: splineBez(pts).map(z => ({ a: z[0], b: z[3], z })), poly: splineSample(pts, 12) });
 function textLoops(txt, size, align) {
   const L = []; let x = 0; for (const ch of String(txt)) { const g = GLYPHS[ch]; if (!g) throw new Error(`The letter "${ch}" is not in the font`); for (const c of g[1]) L.push({ x, c }); x += g[0]; }
@@ -64,7 +69,7 @@ const meets = (m, n) => {
 };
 const selfX = p => { for (let i = 0; i < p.length; i++) for (let j = i + 2; j < p.length; j++) if (!(i === 0 && j === p.length - 1) && segX(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) return true; return false; };
 
-export function profileLoops(sk, ev, isRevolve) {
+export function profileLoops(sk, ev, isRevolve, wall) {
   const kind = sk.shape || 'rect'; let loops = [];
   const r = sk.fillet ? ev(sk.fillet, 'Corner radius') : 0;
   if (kind === 'rect') {
@@ -90,8 +95,13 @@ export function profileLoops(sk, ev, isRevolve) {
       const s = solveSketch(sk.ents, holdLinks(sk.ents, sk.cons), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!s.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = s.ents;
     }
-    ev.ents = ents;
-    for (const e of ents) { if (e.con || e.t === 'cl') continue; if (e.pts && e.t === 'poly' && (e.pts.length >= 3 || e.pts.some(p => p[3]))) loops.push(polyLoop(e.pts)); else if (e.t === 'spline' && e.pts?.length >= 3) loops.push(splineLoop(e.pts)); else if (e.t === 'circle' && e.d > 0) loops.push(circleLoop(e.c[0], e.c[1], e.d / 2)); }
+    if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; ev.ents = ents;
+    { // lines that end: closed outlines where they meet, a wall where a thickness is given
+      const C = chainsOf(ents); for (const c of C) { if (c.closed) { loops.push(chainLoop(c.segs)); continue; }
+        if (wall) { const W = wallChain(c.segs, wall.t, wall.side); if (!W) throw new Error('The wall is too thick for how tightly this line bends'); loops.push({ ...chainLoop(W), wall: true }); continue; }
+        const s = c.segs[0].a, z = c.segs[c.segs.length - 1].b; if (isRevolve && Math.abs(s[0]) < 1e-6 && Math.abs(z[0]) < 1e-6) { loops.push(chainLoop([...c.segs, { a: z, b: s, k: 0 }])); continue; }
+        throw new Error(isRevolve ? 'The outline is open. Close it, end it on the axis at both ends, or give it a wall thickness' : 'The outline is open. Close it in the sketch, or give it a wall thickness under Thin feature'); } }
+    for (const e of ents) { if (e.con || e.t === 'cl' || e.open) continue; if (e.ell) { loops.push(ellLoop(e)); continue; } if (e.pts && e.t === 'poly' && (e.pts.length >= 3 || e.pts.some(p => p[3]))) loops.push(polyLoop(e.pts)); else if (e.t === 'spline' && e.pts?.length >= 3) loops.push(splineLoop(e.pts)); else if (e.t === 'circle' && e.d > 0) loops.push(circleLoop(e.c[0], e.c[1], e.d / 2)); }
     loops = loops.filter(Boolean); if (!loops.length) throw new Error('Sketch has no closed outline yet');
   } else if (kind === 'text') {
     const h = ev(sk.th, 'Letter height'); if (!(h > 0)) throw new Error('Letter height must be above 0'); if (!String(sk.text || '').trim()) throw new Error('Type the text first'); loops = textLoops(sk.text, h, sk.talign); if (!loops.length) throw new Error('Type the text first');
@@ -109,12 +119,17 @@ export function profileLoops(sk, ev, isRevolve) {
   return loops;
 }
 
+const flat2 = (M, v) => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2], M[1] * v[0] + M[5] * v[1] + M[9] * v[2]];
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + s.length.toString(36); };
 
 const box = P => [[0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), Infinity)), [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -Infinity))];
+// the areas of a sketch that were picked: each spot stands for the piece that lies inside the same outlines as it does
+function areasOf(E, loops, picks, at) {
+  const K = E.K, out = [], seen = new Set(), F = loops.map(l => l.wall && l.face ? l.face : K.makeFace(E.wire(l, at))); for (const p of picks) { const on = loops.map(l => l.circle ? Math.hypot(p[0] - l.circle[0], p[1] - l.circle[1]) < l.circle[2] : inside(p, l.poly)), key = on.map(v => v ? 1 : 0).join(''); if (!on.some(Boolean)) throw new Error('An area picked in the sketch is no longer inside an outline. Open the sketch and pick the areas again'); if (seen.has(key)) continue; seen.add(key); let f = null; F.forEach((q, i) => { if (on[i]) f = f == null ? q : K.common(f, q); }); const rest = F.filter((q, i) => !on[i]); if (rest.length) f = K.cutAll(f, rest); out.push(...(K.getSubShapes(f, 'face'))); } if (!out.length) throw new Error('The areas picked in the sketch are gone'); return out.length > 1 ? K.getSubShapes(K.unifySameDomain(K.fuseAll(out)), 'face') : out;
+}
 // an outline as points: arcs followed, straight corners rounded as they are in the solid
 function traced(e) {
-  const P = e.pts, n = P.length, open = e.t === 'cl' || e.open, out = [], arc = (a, b, k) => { const q = (1 - k * k) / (4 * k), c = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * q, (a[1] + b[1]) / 2 + (b[0] - a[0]) * q], r = Math.hypot(a[0] - c[0], a[1] - c[1]), t0 = Math.atan2(a[1] - c[1], a[0] - c[0]), sw = 4 * Math.atan(k), m = Math.max(2, Math.ceil(Math.abs(sw) / 0.13)); for (let i = 1; i <= m; i++) out.push([c[0] + r * Math.cos(t0 + sw * i / m), c[1] + r * Math.sin(t0 + sw * i / m)]); };
+  const P = e.pts, n = P.length, open = e.t === 'cl' || e.t === 'path' || e.open, out = [], arc = (a, b, k) => { const q = (1 - k * k) / (4 * k), c = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * q, (a[1] + b[1]) / 2 + (b[0] - a[0]) * q], r = Math.hypot(a[0] - c[0], a[1] - c[1]), t0 = Math.atan2(a[1] - c[1], a[0] - c[0]), sw = 4 * Math.atan(k), m = Math.max(2, Math.ceil(Math.abs(sw) / 0.13)); for (let i = 1; i <= m; i++) out.push([c[0] + r * Math.cos(t0 + sw * i / m), c[1] + r * Math.sin(t0 + sw * i / m)]); };
   const cut = i => { const p = P[i], r = p[2], a = P[(i - 1 + n) % n], b = P[(i + 1) % n]; if (!(r > 0) || p[3] || a[3] || (open && (!i || i === n - 1))) return null; const u = [a[0] - p[0], a[1] - p[1]], w = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lw = Math.hypot(...w), cs = (u[0] * w[0] + u[1] * w[1]) / (lu * lw), th = Math.acos(Math.max(-1, Math.min(1, cs))), d = r / Math.tan(th / 2); if (!(d < Math.min(lu, lw) + 1e-6)) return null; const A = [p[0] + u[0] / lu * d, p[1] + u[1] / lu * d], B = [p[0] + w[0] / lw * d, p[1] + w[1] / lw * d]; return { A, B, k: Math.sign(-(u[0] * w[1] - u[1] * w[0])) * Math.tan((Math.PI - th) / 4) }; };
   for (let i = 0; i < n; i++) { const c = cut(i); if (c) { out.push(c.A); arc(c.A, c.B, c.k); } else out.push([P[i][0], P[i][1]]); if (P[i][3] && !(open && i === n - 1)) { arc(P[i], P[(i + 1) % n], P[i][3]); out.pop(); } } if (!open) out.push(out[0]); return out;
 }
@@ -127,8 +142,9 @@ export class Exact {
   // ----- helpers -----
   wire(loop, at) {
     const K = this.K;
+    if (loop.ell) { const [x, y, a, b, w] = loop.ell, c = at(x, y), p = at(x + 1, y), q = at(x, y + 1), e = at(x + Math.cos(w), y + Math.sin(w)), n = cross([p.x - c.x, p.y - c.y, p.z - c.z], [q.x - c.x, q.y - c.y, q.z - c.z]), k = len([e.x - c.x, e.y - c.y, e.z - c.z]); return K.makeWire([K.makeEllipseArc(c, v3(...norm(n)), a * k, b * k, 0, TAU, v3((e.x - c.x) / k, (e.y - c.y) / k, (e.z - c.z) / k))]); }
     if (loop.circle) { const [x, y, r] = loop.circle; const c = at(x, y), a = at(x + 1, y), b = at(x, y + 1); const n = cross([a.x - c.x, a.y - c.y, a.z - c.z], [b.x - c.x, b.y - c.y, b.z - c.z]); return K.makeWire([K.makeCircleEdge(c, v3(...norm(n)), r * len([a.x - c.x, a.y - c.y, a.z - c.z]))]); }
-    return K.makeWire(loop.segs.map(s => s.z ? K.makeBezierEdge(s.z.map(p => at(...p))) : s.m ? K.makeArcEdge(at(...s.a), at(...s.m), at(...s.b)) : K.makeLineEdge(at(...s.a), at(...s.b))));
+    return K.makeWire(loop.segs.map(s => s.cu ? curveEdge(K, s.cu, at) : s.z ? K.makeBezierEdge(s.z.map(p => at(...p))) : s.m ? K.makeArcEdge(at(...s.a), at(...s.m), at(...s.b)) : K.makeLineEdge(at(...s.a), at(...s.b))));
   }
   // even-odd nesting: [{outer, holes: []}], or null when outlines cross each other
   nest(loops) {
@@ -218,7 +234,7 @@ export class Exact {
       case 'extrude': return this.extrusion(f, ev, env);
       case 'revolve': {
         const a = blank(p.angle) ? 360 : ev(p.angle, 'Angle'), b = blank(p.angle2) || p.mid ? 0 : ev(p.angle2, 'Angle 2'); if (!(a > 0 && a <= 360 && b >= 0 && a + b <= 360 + 1e-9)) throw new Error('Angles must be above 0 and add up to 360 at most');
-        const back = p.mid ? a / 2 : b, sp = Math.min(360, a + b), S = this.faces(profileLoops(f.sk || {}, ev, true), (x, y) => v3(x, 0, y)).map(s => K.revolve(s, { point: O, direction: ZD }, sp * RAD)); if (!back && !p.flip) return S;
+        const back = p.mid ? a / 2 : b, sp = Math.min(360, a + b), tk = blank(p.thin) ? 0 : ev(p.thin, 'Thin wall'), PL = profileLoops(f.sk || {}, ev, true, tk > 0 ? { t: tk, side: p.thinSide || 'in' } : null), on = (x, y) => v3(x, 0, y), S = (tk > 0 ? this.walls(PL, tk, p.thinSide || 'in', on) : f.sk?.areas?.length ? areasOf(this, PL, f.sk.areas, on) : this.faces(PL, on)).map(s => K.revolve(s, { point: O, direction: ZD }, sp * RAD)); if (!back && !p.flip) return S;
         const t = (p.flip && !p.mid ? back - sp : -back) * RAD, c = Math.cos(t), q = Math.sin(t); return S.map(s => K.transform(s, [c, -q, 0, 0, q, c, 0, 0, 0, 0, 1, 0]));
       }
       case 'sweep': return this.sweep(f, ev);
@@ -275,12 +291,12 @@ export class Exact {
     const depth = (k, l) => { const v = ev(p[k], l); if (!(v > 0)) throw new Error('Depth must be above 0'); return v; }, angle = k => { if (blank(p[k])) return 0; const a = ev(p[k], 'Draft'); if (!(Math.abs(a) < 80)) throw new Error('Draft must be under 80°'); return a; };
     const tp = blank(p.taper) || end !== 'blind' ? 1 : ev(p.taper) / 100, tw = end !== 'blind' ? 0 : ev(p.twist || 0), thin = blank(p.thin) ? 0 : ev(p.thin, 'Thin wall'); if (!(tp >= 0)) throw new Error('Top size must be 0 or more');
     if (thin > 0 && (tp !== 1 || tw)) throw new Error('Thin wall cannot be combined with taper or twist');
-    const loops = face ? [] : profileLoops(f.sk || {}, ev, false), sg = p.flip && !mid && !both ? -1 : 1, z0 = this.startAt(p, ev, env); this.merge = f.sk?.join === 'join';
+    const loops = face ? [] : profileLoops(f.sk || {}, ev, false, thin > 0 ? { t: thin, side: p.thinSide || 'in' } : null), sg = p.flip && !mid && !both ? -1 : 1, z0 = this.startAt(p, ev, env); this.merge = f.sk?.join === 'join';
     try {
       if (f.sk?.shape === 'text' && p.on?.round && env.round && end === 'blind' && !p.flat) return this.bent(this.faces(loops, (x, y) => v3(x, y, 0)), this.matrix(p, ev), env.round, depth('h', 'Depth'), f.op === 'cut');
       const prof = end === 'blind' && !mid && !face ? this.profile(p, tp, ev) : null; if (prof && thin > 0) throw new Error('Thin wall cannot be combined with sizes on the way up. Use Hollow wall there');
       if ((tp !== 1 || tw || prof) && !face) { const h = depth('h', 'Depth'), L = this.stack(loops, l => this.tapered(l, h, z0 * sg + (mid ? -h / 2 : 0), tp, tw, prof)); this.hollowed(L, loops, p, ev, h, z0 * sg + (mid ? -h / 2 : 0), tp, tw, prof); if (two || angle('draft')) throw new Error('Direction 2 and draft cannot be combined with Top size or Twist'); return sg < 0 ? L.map(q => K.mirror(q, O, ZD)) : L; }
-      let F = face ? this.fromFace(f, ev, env, tp, tw, thin) : thin > 0 ? loops.map(l => this.ring(l, thin, p.thinSide || 'in', 0)) : this.faces(loops, (x, y) => v3(x, y, 0)); if (z0) F = F.map(q => K.translate(q, 0, 0, z0));
+      let F = face ? this.fromFace(f, ev, env, tp, tw, thin) : thin > 0 ? this.walls(loops, thin, p.thinSide || 'in', (x, y) => v3(x, y, 0)) : f.sk?.areas?.length ? areasOf(this, loops, f.sk.areas, (x, y) => v3(x, y, 0)) : this.faces(loops, (x, y) => v3(x, y, 0)); if (z0) F = F.map(q => K.translate(q, 0, 0, z0));
       const go = (dir, h, a) => F.flatMap(q => this.push(q, dir * h, a)), out = p.dout ? 1 : -1;
       if (mid) { const h = depth('h', 'Depth') / 2, a = angle('draft') * out; if (a) return this.join([...go(1, h, a), ...go(-1, h, a)]); return F.map(q => K.extrude(K.translate(q, 0, 0, -h), 0, 0, 2 * h)); }
       if (both) { if (f.op !== 'cut' && env.prev != null) { const b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), B = this.bb(b), lo = Math.min(B.min[2], z0), hi = Math.max(B.max[2], z0); if (!(hi - lo > 1e-6)) throw new Error('There is nothing to reach in either direction'); return F.map(q => K.extrude(K.translate(q, 0, 0, lo - z0), 0, 0, hi - lo)); } const R = this.far(env) + Math.abs(z0); return F.map(q => K.extrude(K.translate(q, 0, 0, -R), 0, 0, 2 * R)); }
@@ -353,8 +369,10 @@ export class Exact {
     else { F = K.makeFace(o); if (f.sk.fh !== 'fill' && holes.length) F = K.addHolesInFace(F, holes.map(w => grow(w, -d))); }
     return [F];
   }
-  ring(loop, t, side, z) { // outline with a wall of thickness t
-    const K = this.K, w = this.wire(loop, (x, y) => v3(x, y, z)), area = q => Math.abs(K.getSurfaceArea(K.makeFace(q))), A = area(w);
+  // walls: round closed outlines, and along open lines. Those that cross become one
+  walls(loops, t, side, at) { const K = this.K, F = loops.map(l => l.wall ? K.makeFace(this.wire(l, at)) : this.ring(l, t, side, 0, at)); if (F.length < 2 || !loops.some(l => l.wall)) return F; return K.getSubShapes(K.unifySameDomain(K.fuseAll(F)), 'face'); }
+  ring(loop, t, side, z, at) { // outline with a wall of thickness t
+    const K = this.K, w = this.wire(loop, at || ((x, y) => v3(x, y, z))), area = q => Math.abs(K.getSurfaceArea(K.makeFace(q))), A = area(w);
     const off = (d, big) => { for (const s of [d, -d]) { let o; try { o = K.offsetWire2D(w, s); } catch (e) { continue; } const q = K.isWire(o) ? o : K.getSubShapes(o, 'wire')[0]; if (q == null) continue; const B = area(q); if (big ? B > A : B < A && B > 1e-9) return q; } throw new Error('Wall is too thick for this outline'); };
     const o = side === 'in' ? w : off(side === 'mid' ? t / 2 : t, true), i = side === 'out' ? w : off(side === 'mid' ? t / 2 : t, false); return K.addHolesInFace(K.makeFace(o), [i]);
   }
@@ -840,7 +858,7 @@ export class Exact {
           } else {
             const M = this.pose(p, ev, body, env); c.frame = M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; 
             env.M = c.frame; env.prev = body; env.bodyL = null; env.more = null; env.pts = null; env.cut = null; env.R = body == null ? null : this.reach(body, c.frame);
-            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame)) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!this.bulk(s)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; if (f.type === 'thread') c.thr = this.thr; apply(f.op, L); if (env.cut) c.cut = { ...env.cut, w: env.cut.w * u, h: env.cut.h * u, t: env.cut.t * u, L: env.cut.L.map(q => ({ ...q, len: q.len * u })) }; if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
+            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame), body != null && f.sk.ents.some(e => e.link?.pr) ? this.edgesOn(body, c.frame) : []) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!this.bulk(s)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; if (f.type === 'thread') c.thr = this.thr; apply(f.op, L); if (env.cut) c.cut = { ...env.cut, w: env.cut.w * u, h: env.cut.h * u, t: env.cut.t * u, L: env.cut.L.map(q => ({ ...q, len: q.len * u })) }; if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
         } catch (e) { if (/out of memory|memory access|unreachable/i.test(e.message)) throw e; c.err = nice(e); c.body = body; }
         if (env.on || env.more) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, x: env.more }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || []), ...(c.tool?.also || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (env.skip && h >= env.skip[0] && h < env.skip[1]) continue; if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }
         this.cache.set(key, c);
@@ -859,7 +877,7 @@ export class Exact {
       if (ghost) { let src = doc.features.find(q => q.id === opts.ghost); for (let k = 0; k < 5 && src && ['lpattern', 'cpattern', 'fpattern', 'mirror'].includes(src.type) && src.p.ref !== 'body'; k++) { const r = src.p.ref; src = doc.features.find(q => q.id === r); } const cutting = src?.op === 'cut' || ['hole', 'thread'].includes(src?.type); if (cutting && before != null) try { const e = 0.02 * len(sub(b.max, b.min)) + 0.2, B = this.bb(before), box = K.makeBoxFromCorners(v3(...B.min.map(q => q - e)), v3(...B.max.map(q => q + e))); ghost = ghost.flatMap(s => this.solids(K.common(s, box))); } catch (er) { } const g = ghost.map(s => this.analyse(s, env.q)), pos = [], tri = [], ln = []; let base = 0; const reach = len(sub(b.max, b.min)); for (const a of g) { for (let i = 0; i < a.pos.length; i++) pos.push(i % 3 === 2 && Math.abs(a.pos[i]) > 500 / u && Math.abs(a.pos[i]) > 4 * reach ? Math.sign(a.pos[i]) * reach : a.pos[i]); for (const t of a.tri) tri.push(t + base); base += a.pos.length / 3; ln.push(...a.lines); } out.ghost = { pos: S(new Float32Array(pos)), tri: new Uint32Array(tri) }; }
       if (opts.returnBody) out.body = u === 1 ? body : K.scale(body, O, u);
     }
-    if (opts.outline && frame && before != null) { try { out.outline = this.outlineOn(before, frame, env); out.loops = this.loopsOn(before, frame); } catch (e) { } }
+    if (opts.edges2d && frame && before != null) { try { out.edges2d = this.edgesOn(before, frame); } catch (e) { out.edges2d = []; } } if (opts.outline && frame && before != null) { try { out.outline = this.outlineOn(before, frame, env); out.loops = this.loopsOn(before, frame); } catch (e) { } }
     if (!opts.returnBody) K.releaseSince(mark); return out;
   }
   // what a drawing on the model can show besides the solid: the centre lines of its round faces, and the sketches its steps were made from. All in mm
@@ -872,7 +890,7 @@ export class Exact {
     }
     for (const a of axes.values()) { const e = 0.08 * (a.hi - a.lo) + 1.5; out.push(...add(a.foot, mul(a.d, a.lo - e)), ...add(a.foot, mul(a.d, a.hi + e))); }
     const sk = sketches.map(s => { const L = [], put = (p, q) => L.push(...xf(s.M, [p[0], p[1], 0]).map(v => v * u), ...xf(s.M, [q[0], q[1], 0]).map(v => v * u)), run = P => P.slice(1).forEach((q, i) => put(P[i], q));
-      if (s.ents) for (const e of s.ents) { if (e.t === 'circle') run(Array.from({ length: 49 }, (_, i) => [e.c[0] + e.d / 2 * Math.cos(i * Math.PI / 24), e.c[1] + e.d / 2 * Math.sin(i * Math.PI / 24)])); else if (e.pts) run(traced(e)); }
+      if (s.ents) for (const e of s.ents) { if (e.t === 'circle') run(Array.from({ length: 49 }, (_, i) => [e.c[0] + e.d / 2 * Math.cos(i * Math.PI / 24), e.c[1] + e.d / 2 * Math.sin(i * Math.PI / 24)])); else if (e.t === 'dot') { const [x, y] = e.pts[0], h = 1.2 / u; put([x - h, y], [x + h, y]); put([x, y - h], [x, y + h]); } else if (e.t === 'spline') { const P = splinePts(e); run(e.open ? P : [...P, P[0]]); } else if (e.pts) run(traced(e)); }
       if (!L.length) for (const t of s.L) for (const e of this.analyse(t, { q: [0.05 / u, 0.2] }).edges) { const P = e.pts.map(p => ixf(s.M, p)); if (P.every(p => Math.abs(p[2]) < 1e-5)) P.slice(1).forEach((q, i) => put(P[i], q)); } return { id: s.id, name: s.name, line: new Float32Array(L) }; }).filter(s => s.line.length);
     this.free(mark); return { axes: new Float32Array(out), sketches: sk };
   }); }
@@ -886,6 +904,17 @@ export class Exact {
   // edges of the solid that lie in a working plane, in that plane's own X and Y: drawn behind a sketch
   outlineOn(body, M, env) { const A = this.analyse(body, env.q), out = []; for (const e of A.edges) { const L = e.pts.map(p => ixf(M, p)); if (L.every(p => Math.abs(p[2]) < 1e-3)) out.push(L.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)])); } return out; }
   // outlines of the faces lying in a working plane as exact lines, arcs and circles, ready to copy into a sketch
+  // every edge of the part as it lands on a sketch plane, looked at square on: lines, arcs, circles and curves. The same trace from two edges counts once
+  edgesOn(body, M) {
+    const K = this.K, n = [M[2], M[6], M[10]], r = v => +v.toFixed(6), out = [], seen = new Set(), flat = p => ixf(M, p).slice(0, 2).map(r), put = e => { const k = e.t === 'circle' ? 'o' + [...e.c, e.d].map(v => v.toFixed(3)) : (a => (a[0] > a[a.length - 1] ? a.reverse() : a).join('|') + (e.pts[0][3] ? Math.abs(e.pts[0][3]).toFixed(3) : ''))(e.pts.map(p => p.slice(0, 2).map(v => (+v.toFixed(3) || 0).toFixed(3)).join())); if (!seen.has(k)) { seen.add(k); out.push(e); } };
+    for (const h of K.getSubShapes(body, 'edge').slice(0, 6000)) { let c; try { c = K.curveData(h); } catch (e) { continue; } const at = t => flat(V3a(K.curvePointAtParam(h, t))), a = at(c.first), b = at(c.last), m = at((c.first + c.last) / 2), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (c.kind === 'line') { if (d > 1e-5) put({ t: 'path', pts: [[...a, 0], [...b, 0]] }); continue; }
+      const ax = c.kind === 'circle' && (c.axis || c.normal) ? norm(V3a(c.axis || c.normal)) : null, C = ax ? flat(V3a(c.center)) : null, up = ax ? Math.abs(dot(ax, n)) : 0; if (ax && up > 1 - 1e-7) { if (d < 1e-6) put({ t: 'circle', c: C, d: r(2 * c.radius) }); else { const k = bulgeThrough(a, m, b); put({ t: 'path', pts: [[...a, 0, ...(k ? [+k.toFixed(9)] : [])], [...b, 0]] }); } continue; }
+      if (ax && up < 1e-7) { const Q = Array.from({ length: 33 }, (_, i) => at(c.first + (c.last - c.first) * i / 32)), u = Q.reduce((s, p) => Math.hypot(p[0] - Q[0][0], p[1] - Q[0][1]) > Math.hypot(s[0] - Q[0][0], s[1] - Q[0][1]) ? p : s, Q[0]), l = Math.hypot(u[0] - Q[0][0], u[1] - Q[0][1]); if (l > 1e-5) { const T = Q.map(p => ((p[0] - Q[0][0]) * (u[0] - Q[0][0]) + (p[1] - Q[0][1]) * (u[1] - Q[0][1])) / l), lo = Q[T.indexOf(Math.min(...T))], hi = Q[T.indexOf(Math.max(...T))]; put({ t: 'path', pts: [[...lo, 0], [...hi, 0]] }); } continue; }
+      if (ax && d < 1e-6) { put({ ...ellipse(C, c.radius, c.radius * up, Math.atan2(...flat2(M, cross(n, ax)).reverse()) * 180 / Math.PI) }); continue; } const N = 13, P = Array.from({ length: N }, (_, i) => at(c.first + (c.last - c.first) * i / (N - 1))).filter((p, i, A) => !i || Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) > 1e-5); if (P.length > 2) put(Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-5 ? { t: 'spline', pts: P.slice(0, -1).map(p => [...p, 0]) } : { t: 'spline', open: true, pts: P.map(p => [...p, 0]) }); }
+    return out;
+  }
+  // the same for a feature that is being sketched: what the part looks like just before it
+  edgesSeen(doc, meshes, id, fits) { return this.holding(() => { const o = this.build(doc, { meshes, fits, ghost: id, outline: true, returnBody: true, edges2d: true }); return o.edges2d || []; }); }
   loopsOn(body, M, only) {
     const K = this.K, n = [M[2], M[6], M[10]], o = [M[3], M[7], M[11]], out = [], r = p => p.map(v => +v.toFixed(6));
     for (const F of only ? [only] : K.getSubShapes(body, 'face')) {

@@ -44,6 +44,7 @@ self.onmessage = async e => {
     if (kind === 'looks') { if (!x || need(doc)) { self.postMessage({ id, axes: new Float32Array(0), sketches: [] }); return; } self.postMessage({ id, ...x.X.looks(doc, e.data.meshes, fits) }); return; }
     if (kind === 'stepIn') { self.postMessage({ id, q: x && !need(doc) ? x.X.stepIn(doc, e.data.meshes, e.data.ring, e.data.lo, e.data.hi, fits) : null }); return; }
     if (kind === 'edgesRound') { if (!x || need(doc)) { self.postMessage({ id, edges: [] }); return; } self.postMessage({ id, edges: x.X.edgesRound(doc, e.data.meshes, e.data.q, e.data.loop, fits) }); return; }
+    if (kind === 'edges2d') { if (!x || need(doc)) { self.postMessage({ id, edges: [] }); return; } self.postMessage({ id, edges: x.X.edgesSeen(doc, e.data.meshes, e.data.feat, fits) }); return; }
     if (kind === 'faceFlat') { if (!x || need(doc)) throw new Error('A flat outline needs the exact engine'); self.postMessage({ id, flat: x.X.faceFlat(doc, e.data.meshes, e.data.q, fits) }); return; }
     if (kind === 'project') { if (!x || items.some(i => need(i.doc))) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.project(items, e.data.views, fits) }); return; }
     if (kind === 'exportStep') { if (!x) throw new Error('STEP needs the exact engine, which this browser cannot run'); self.postMessage({ id, text: x.X.exportStep(items, e.data.name, fits) }); return; }

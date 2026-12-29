@@ -95,6 +95,7 @@ function profile2D(W, sk, ev, isRevolve) {
       if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them');
       ents = r.ents;
     }
+    if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; if (sk.areas?.length) throw new Error('Picking areas of a sketch needs the exact engine'); if (chainsOf(ents).some(c => !c.closed)) throw new Error('The outline is open. Walls along an open line need the exact engine');
     const loops = sketchLoops({ ents }).filter(l => l.length >= 3);
     if (!loops.length) throw new Error('Sketch has no closed outline yet');
     cs = new CrossSection(loops, 'EvenOdd');
@@ -140,7 +141,8 @@ function profile2D(W, sk, ev, isRevolve) {
 }
 
 import { solveSketch, CONS } from './solver.js';
-import { bulgeArc, splineSample } from './curves.js';
+import { bulgeArc, splineSample, splinePts, bezPt } from './curves.js';
+import { chainsOf, copiesOf } from './skx.js';
 // Sketch entities -> closed polygons. Entities: {t:'poly', pts:[[x,y,filletR]...]}, {t:'circle', c:[x,y], d}
 export function filletPoly(pts) {
   const n = pts.length, arc = i => Math.abs(pts[(i + n) % n][3] || 0) > 1e-6; if (n < 3 && !arc(0) && !arc(1)) return pts.map(p => [p[0], p[1]]);
@@ -169,13 +171,16 @@ export function sketchLoops(sk) {
   for (const e of sk.ents || []) {
     if ((e.con || e.t === 'cl') && !sk.all) continue; // construction geometry only guides the rest
     if (e.t === 'poly' && e.pts && (e.pts.length >= 3 || (e.pts.length === 2 && e.pts.some(p => p[3])))) loops.push(filletPoly(e.pts));
-    else if (e.t === 'spline' && e.pts?.length >= 3) loops.push(splineSample(e.pts));
+    else if (sk.all && (e.t === 'path' || e.t === 'cl') && e.pts) loops.push(e.pts.flatMap((p, i) => Math.abs(p[3] || 0) > 1e-6 && i < e.pts.length - 1 ? bulgeArc(p, e.pts[i + 1], p[3]).pts.slice(0, -1) : [[p[0], p[1]]]));
+    else if (sk.all && (e.t === 'dot' || (e.t === 'spline' && e.open))) loops.push(e.t === 'dot' ? [e.pts[0].slice(0, 2)] : splinePts(e));
+    else if (e.t === 'spline' && !e.open && e.pts?.length >= 3) loops.push(splineSample(e.pts));
     else if (e.t === 'circle' && e.d > 0) {
       const N = Math.max(24, Math.min(160, Math.round(e.d * 3))); const L = [];
       for (let i = 0; i < N; i++) { const a = i / N * 2 * Math.PI; L.push([e.c[0] + e.d / 2 * Math.cos(a), e.c[1] + e.d / 2 * Math.sin(a)]); }
       loops.push(L);
     }
   }
+  if (!sk.all) { let C = []; try { C = chainsOf(sk.ents || []); } catch (e) { } for (const c of C) if (c.closed) loops.push(c.segs.flatMap(s => s.z ? s.z.flatMap(z => Array.from({ length: 12 }, (_, i) => bezPt(z, i / 12))) : s.k ? bulgeArc(s.a, s.b, s.k).pts.slice(0, -1) : [s.a])); }
   return loops;
 }
 

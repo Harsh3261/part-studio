@@ -20,7 +20,10 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Gear reducer example (File menu): 45 components, 65 mates, 10 drawing sheets. Made-up sizes, no strength or life check
 - Text; a face's outline as the profile, with offset (convert and offset entities)
 - Sketcher with lines, arcs, splines, slots, polygons, relations, driving dimensions, convert edges, offset, mirror and circular copies
-- Reference planes, draft, ribs, end-to-end varying fillets, patterns about X, Y or Z
+- Reference planes (moved, tilted, half way between two faces, or through an axis), draft from any flat face, ribs, end-to-end varying fillets, patterns about X, Y or Z that can repeat several steps together
+- Twisted and shaped extrusions with sizes on the way up, solid or hollow: vases, lamp shades, knobs
+- Fillet or chamfer an edge, one outline or all edges of a face with one tap; a hole tapped at a round edge goes to its middle
+- Drawings as real PDFs: lines and text, sharp at any size, searchable
 - Library: 24 ready-made pieces (screw posts, keyhole hangers, vents, cable clips, snap arms, hinges and more) with sizes to change, and your own: save any steps as a piece and put it on any face of any part
 - Full check: size, open edges, loose pieces, thin walls, overhang, overlaps and mates in one report, on the screen or as JSON
 - Can it be put together? Takes an assembly apart in straight moves and gives the order, or says what is trapped and by what. The order can become the exploded view
@@ -38,7 +41,7 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Sheet metal: walls bent up along edges, a flat pattern with bend lines and K-factor, saved as DXF
 - Fill a face with holes in a honeycomb, grid or rings; split a part in two with pins and holes to join it; letters that follow a round face
 - Standard parts for assemblies: screws, nuts, washers, ball bearings, retaining rings, O-rings. Sizes that two sources did not confirm are left out
-- Stress check for one part (linear, small movements), moments of inertia
+- Stress check for one part (linear, small movements), with the same question asked of a coarser and a finer mesh to see whether the number has settled; moments of inertia
 - Record a video of the 3D window: on a turntable, while a mate moves, while the exploded view comes apart, or while you work
 - Keys and mouse of the CAD program you are used to; display styles, and a list of what to show: planes, axes, origins, sketches, sizes, relations
 - Drag a part and it moves the way its mates allow

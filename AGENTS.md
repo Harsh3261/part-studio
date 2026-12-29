@@ -50,6 +50,12 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 
 They are kept as words in the file, so a mate holds after a size changes and after the project is opened again. The same words work in a file: `"mates": [{ "type": "concentric", "a": "i2: z axis", "b": "i1: Bore axis" }]`.
 
+## Components: patterns, mirror, settings
+
+In a file, `asm.pats` repeats components: `{ "id": "p1", "kind": "lin", "src": "i2", "srcs": ["i2", "i3"], "n": 4, "d1": "X", "sp": 15, "n2": 2, "d2": "Y", "sp2": 20, "skip": "3" }` (`d1`, `d2` and a circular `axis` are `X`, `Y`, `Z` or `{ "item": "i1", "v": [direction], "p": [point] }` in the axes of that component; `f1`, `f2` turn them round), `{ "kind": "cir", "src": "i2", "n": 6, "axis": "Z", "cx": 0, "cy": 0, "angle": 360 }`, and `{ "kind": "mir", "src": "i2", "n": 2, "pl": "YZ", "off": 0, "how": {} }`. The copies are made when the project opens.
+
+A component can carry `name` (its own name), `nobom: true` (not in the parts list) and `ref: true` (for reference only: no mass, no list, no overlap check). A part can carry `wt`, a known weight in grams.
+
 ## Checking a file first
 
 `PartStudio.validate(json)` changes nothing and gives `[{ level, path, problem, fix }]`. `load(json)` refuses a file with mistakes unless you pass `{ force: true }`. Opening a file by hand is more forgiving: it repairs what is clear and says what it could not use.

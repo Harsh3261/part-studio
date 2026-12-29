@@ -6,7 +6,9 @@ const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['al', 'flip', 'ax', '
 const toPose = M => { const a = S.anglesOf(M.R); return { x: r9(M.t[0]), y: r9(M.t[1]), z: r9(M.t[2]), rx: r9(a[0]), ry: r9(a[1]), rz: r9(a[2]) }; }, unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 export function flexing(SB, keyOf) {
   // what can move inside a flexible component
-  const moving = it => { const a = it?.sub && it.flex && SB.asmOf(it.sub); if (!a) return null; const held = new Set((a.mates || []).filter(m => !m.sup && !m.bad).flatMap(S.itemsOf)); return new Map(a.items.filter(c => !c.fixed && !c.pat && !c.sup && held.has(c.id)).map(c => [c.id, c])); };
+  // with several copies of one subassembly, each keeps the positions of its own inner parts (it.fp). With one, they are written into the subassembly itself
+  const own = (it, c) => { if (!it.fp && !SB.twice(it)) return c; const o = Object.create(c); for (const k of P6) Object.defineProperty(o, k, { get: () => it.fp?.[c.id]?.[k] ?? c[k], set: v => { ((it.fp ||= {})[c.id] ||= Object.fromEntries(P6.map(q => [q, +c[q] || 0])))[k] = v; } }); return o; };
+  const moving = it => { const a = it?.sub && it.flex && SB.asmOf(it.sub); if (!a) return null; const held = new Set((a.mates || []).filter(m => !m.sup && !m.bad).flatMap(S.itemsOf)); return new Map(a.items.filter(c => !c.fixed && !c.pat && !c.sup && held.has(c.id)).map(c => [c.id, own(it, c)])); };
   function flat(items, mates, only) {
     const F = items.filter(i => i.sub && i.flex && !i.sup); if (!F.length) return null; const out = [...items], inner = [], kids = [], live = new Map(), outer = [], pair = new Map();
     for (const it of F) {

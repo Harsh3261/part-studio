@@ -7,7 +7,7 @@ const LEN = {
 };
 const SKL = ['w', 'h', 'd', 'fillet', 'th', 'fo', 'gm', 'gb'], DIMS = ['len', 'dia', 'rad', 'alen', 'dist', 'dx', 'dy', 'pl', 'cr', 'ea', 'eb'], PLAIN = /^[-+]?(\d+\.?\d*|\.\d+)$/;
 // a remembered face or edge holds plain positions in the part's own units
-export const scaleRef = (r, k) => !r || typeof r !== 'object' ? r : Array.isArray(r) ? r.map(v => v * k) : { ...r, ...(r.mid ? { mid: r.mid.map(v => v * k) } : {}), ...(r.len != null ? { len: r.len * k } : {}), ...(r.rad != null ? { rad: r.rad * k } : {}), ...(r.eb ? { eb: r.eb.map(q => q.map(v => v * k)) } : {}), ...(r.bb ? { bb: r.bb.map(q => q.map(v => v * k)) } : {}) };
+export const scaleRef = (r, k) => !r || typeof r !== 'object' ? r : Array.isArray(r) ? r.map(v => v * k) : { ...r, ...(r.at ? { at: r.at.map(v => v * k) } : {}), ...(r.mid ? { mid: r.mid.map(v => v * k) } : {}), ...(r.len != null ? { len: r.len * k } : {}), ...(r.rad != null ? { rad: r.rad * k } : {}), ...(r.eb ? { eb: r.eb.map(q => q.map(v => v * k)) } : {}), ...(r.bb ? { bb: r.bb.map(q => q.map(v => v * k)) } : {}) };
 export const lengthKeys = t => (LEN[t] || '').split(' ').filter(Boolean).concat('x', 'y', 'z');
 export function convertDoc(doc, to, nice) {
   const from = MM[doc.units] ? doc.units : 'mm'; if (from === to) return doc; const k = MM[from] / MM[to], dp = { mm: 8, cm: 9, m: 11, in: 10, ft: 11 }[to] || 10;

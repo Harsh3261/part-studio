@@ -1,7 +1,7 @@
 // One list of everything that lost its hold: edges and faces picked for a step, mates, sizes on the drawing. Each can be picked again, given the nearest like it, or left out.
 import { cardHead } from './folds.js';
 import { icon } from './defs.js';
-const NAME = { line: 'edge', curve: 'round edge', flat: 'flat face', round: 'round face', vtx: 'corner' }, WHERE = { on: 'the face it sits on', to: 'the face it goes to', to2: 'the second face it goes to', vtx: 'the corner it goes to', np: 'the face where the size stays the same', axp: 'its round face', tf: 'the shaft or hole', dp: 'its direction', dp2: 'its second direction', dir: 'its direction', c1: 'its first corner', c2: 'its second corner', c3: 'its third corner', fa: 'its first face', fb: 'its second face', ed: 'its edge', plane: 'its mirror face', upto: 'what it goes up to' };
+const NAME = { line: 'edge', curve: 'round edge', flat: 'flat face', round: 'round face', vtx: 'corner' }, WHERE = { on: 'the face it sits on', to: 'the face it goes to', to2: 'the second face it goes to', vtx: 'the corner it goes to', np: 'the face where the size stays the same', mp: 'the face to mirror about', axp: 'its round face', tf: 'the shaft or hole', dp: 'its direction', dp2: 'its second direction', dir: 'its direction', c1: 'its first corner', c2: 'its second corner', c3: 'its third corner', fa: 'its first face', fb: 'its second face', ed: 'its edge', plane: 'its mirror face', upto: 'what it goes up to' };
 export function repair(A) {
   const { esc } = A, box = A.box; let st = null, seq = 0;
   // ---- the list ----

@@ -14,6 +14,17 @@ export function splineBez(pts) {
     for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / A[c][c]; if (f) for (let j = c; j <= n; j++) A[r][j] -= f * A[c][j]; } } return A.map((r, i) => r[n] / r[i]); });
   return P.map((a, i) => { const j = (i + 1) % n, b = P[j], H = h[i], d0 = [0, 1].map(k => (b[k] - a[k]) / H - H * (2 * M[k][i] + M[k][j]) / 6), d1 = [0, 1].map(k => (b[k] - a[k]) / H + H * (M[k][i] + 2 * M[k][j]) / 6); return [a, [a[0] + d0[0] * H / 3, a[1] + d0[1] * H / 3], [b[0] - d1[0] * H / 3, b[1] - d1[1] * H / 3], b]; });
 }
+// The same for a curve that ends: straight run-out at both ends (natural spline), or leaving along a given direction: t0 at the start, t1 at the end
+export function splineOpen(pts, t0, t1) {
+  const P = pts.map(p => [p[0], p[1]]), n = P.length; if (n < 2) return []; const h = P.slice(1).map((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) || 1e-9), u = t => { const l = Math.hypot(t[0], t[1]) || 1; return [t[0] / l, t[1] / l]; }, T0 = t0 && u(t0), T1 = t1 && u(t1);
+  const M = [0, 1].map(k => { const a = new Float64Array(n), b = new Float64Array(n), c = new Float64Array(n), d = new Float64Array(n); b[0] = b[n - 1] = 1; if (T0) { b[0] = 2 * h[0]; c[0] = h[0]; d[0] = 6 * ((P[1][k] - P[0][k]) / h[0] - T0[k]); } if (T1) { a[n - 1] = h[n - 2]; b[n - 1] = 2 * h[n - 2]; d[n - 1] = 6 * (T1[k] - (P[n - 1][k] - P[n - 2][k]) / h[n - 2]); } for (let i = 1; i < n - 1; i++) { a[i] = h[i - 1]; b[i] = 2 * (h[i - 1] + h[i]); c[i] = h[i]; d[i] = 6 * ((P[i + 1][k] - P[i][k]) / h[i] - (P[i][k] - P[i - 1][k]) / h[i - 1]); } for (let i = 1; i < n; i++) { const w = a[i] / b[i - 1]; b[i] -= w * c[i - 1]; d[i] -= w * d[i - 1]; } const m = new Array(n); m[n - 1] = d[n - 1] / b[n - 1]; for (let i = n - 2; i >= 0; i--) m[i] = (d[i] - c[i] * m[i + 1]) / b[i]; return m; });
+  return P.slice(0, -1).map((a, i) => { const b = P[i + 1], H = h[i], d0 = [0, 1].map(k => (b[k] - a[k]) / H - H * (2 * M[k][i] + M[k][i + 1]) / 6), d1 = [0, 1].map(k => (b[k] - a[k]) / H + H * (M[k][i] + 2 * M[k][i + 1]) / 6); return [a, [a[0] + d0[0] * H / 3, a[1] + d0[1] * H / 3], [b[0] - d1[0] * H / 3, b[1] - d1[1] * H / 3], b]; });
+}
+const bezAt = ([a, b, c, d], t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); };
+export const bezDir = ([a, b, c, d], t) => { const u = 1 - t; return [0, 1].map(k => 3 * u * u * (b[k] - a[k]) + 6 * u * t * (c[k] - b[k]) + 3 * t * t * (d[k] - c[k])); };
+export const bezPt = bezAt;
+// points along a spline entity, closed or open
+export const splinePts = (e, per = 12) => e.open ? (B => [...B.flatMap(z => Array.from({ length: per }, (_, s) => bezAt(z, s / per))), ...(B.length ? [B[B.length - 1][3]] : [])])(splineOpen(e.pts, e.t0, e.t1)) : splineSample(e.pts, per);
 export function splineSample(pts, per = 12) { if (pts.length < 3) return pts.map(p => [p[0], p[1]]); return splineBez(pts).flatMap(([a, b, c, d]) => Array.from({ length: per }, (_, s) => { const t = s / per, u = 1 - t; return [0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); })); }
 // corner radii between two straight sides become real arcs, so outlines that also hold arcs keep their fillets
 export function expandFillets(pts) {
@@ -35,6 +46,8 @@ function meet(s, u) { // where two pieces cross
   else { const [l, c] = g ? [u, g] : [s, h], dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, m = (c.c[0] - l.a[0]) * ux + (c.c[1] - l.a[1]) * uy, q = Math.abs((c.c[0] - l.a[0]) * uy - (c.c[1] - l.a[1]) * ux); if (q > c.r + 1e-9) return []; const z = Math.sqrt(Math.max(0, c.r * c.r - q * q)); for (const t of z > 1e-9 ? [m - z, m + z] : [m]) out.push([l.a[0] + ux * t, l.a[1] + uy * t]); }
   return out.filter(p => { const a = tOn(s, g, p), b = tOn(u, h, p); return a > -1e-9 && a < 1 + 1e-9 && b > -1e-9 && b < 1 + 1e-9; });
 }
+// the same for an open line: its ends stay as they are
+export const expandOpen = pts => { if (!pts.some(p => p[2] > 0)) return pts; const q = pts.map((p, i) => i && i < pts.length - 1 ? p : [p[0], p[1], 0, ...(i ? [] : p.slice(3, 4))]), L = expandFillets([...q, [q[0][0], q[0][1] + 1e6, 0]]); const out = L.slice(0, -1).map(p => [...p]); out[out.length - 1].length = 3; if (L.bad) out.bad = true; return out; };
 const segsOf = e => { if (e.t === 'circle') { const [x, y] = e.c, r = e.d / 2; return [{ a: [x + r, y], b: [x - r, y], k: 1 }, { a: [x - r, y], b: [x + r, y], k: 1 }]; } const p = expandFillets(e.pts); return p.map((a, i) => ({ a: [a[0], a[1]], b: p[(i + 1) % p.length].slice(0, 2), k: a[3] || 0 })).filter(s => P2(s.a, s.b) > 1e-7); };
 // {pieces, used}: used are the indexes of the outlines that cross another one
 export function trimPieces(ents) {

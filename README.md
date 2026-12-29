@@ -24,6 +24,10 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Twisted and shaped extrusions with sizes on the way up, solid or hollow: vases, lamp shades, knobs
 - Fillet or chamfer an edge, one outline or all edges of a face with one tap; a hole tapped at a round edge goes to its middle
 - Drawings as real PDFs: lines and text, sharp at any size, searchable
+- Compare two parts, or a part with a STEP or STL file: a colour map of the difference, with a best fit for scans
+- Turn an imported solid into steps with named sizes, and see how much of it came back
+- Screw and nut, and gear trains, made in one go with their mates
+- Configurations that follow each other: as cast and as machined in one file
 - Library: 24 ready-made pieces (screw posts, keyhole hangers, vents, cable clips, snap arms, hinges and more) with sizes to change, and your own: save any steps as a piece and put it on any face of any part
 - Full check: size, open edges, loose pieces, thin walls, overhang, overlaps and mates in one report, on the screen or as JSON
 - Can it be put together? Takes an assembly apart in straight moves and gives the order, or says what is trapped and by what. The order can become the exploded view

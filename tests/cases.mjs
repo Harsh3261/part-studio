@@ -1,0 +1,35 @@
+// What must stay true, version after version. Each case gets the commands of the page (window.PartStudio) and throws when something is off.
+// Every volume here is worked out by hand from a formula, not copied from an earlier run.
+const near = (got, want, what, tol = 1e-4) => { if (!(Math.abs(got - want) <= tol * Math.max(1, Math.abs(want)))) throw new Error(`${what}: ${got}, expected ${want}`); }, is = (ok, what) => { if (!ok) throw new Error(what); }, cyl = (d, h) => Math.PI * d * d / 4 * h, cone = (a, b, h) => Math.PI * h / 12 * (a * a + a * b + b * b);
+const part = async (A, features, vars) => { await A.newProject('Test'); return A.createPart({ id: 'p', name: 'Part', features, ...(vars ? { vars } : {}) }); }, clean = r => { is(!r.errors.length, 'errors: ' + JSON.stringify(r.errors)); return r; }, box = (w, d, h, p = {}) => ({ type: 'box', id: 'b', name: 'Block', p: { w, d, h, ...p } });
+export const cases = {
+  // ---------- parts ----------
+  'block': async A => near(clean(await part(A, [box(40, 30, 20)])).volume, 24000, 'volume'),
+  'block with a formula': async A => { await part(A, [box('L', 'L/2', '10')], { L: 40 }); near((await A.setVar('p', 'L', 60)).volume, 18000, 'volume'); },
+  'through hole': async A => near(clean(await part(A, [box(40, 30, 20), { type: 'hole', op: 'cut', p: { std: 'custom', d: 10, z: 20, end: 'all' } }])).volume, 24000 - cyl(10, 20), 'volume'),
+  'counterbore': async A => near(clean(await part(A, [box(40, 30, 20), { type: 'hole', op: 'cut', p: { std: 'custom', kind: 'cbore', d: 8, cbd: 14, cbh: 6, hc: 0, z: 20, end: 'all' } }])).volume, 24000 - cyl(14, 6) - cyl(8, 14), 'volume'),
+  'stepped hole': async A => near(clean(await part(A, [box(40, 30, 20), { type: 'hole', op: 'cut', p: { std: 'custom', kind: 'stack', z: 20, end: 'all', steps: [{ d: '16', h: '4' }, { d: '12', d2: '8', h: '3' }, { d: '8' }] } }])).volume, 24000 - cyl(16, 4) - cone(12, 8, 3) - cyl(8, 13), 'volume'),
+  'countersink on the far side': async A => near(clean(await part(A, [box(40, 30, 20), { type: 'hole', op: 'cut', p: { std: 'custom', d: 8, z: 20, end: 'all', fsd: '14' } }])).volume, 24000 - cyl(8, 17) - cone(8, 14, 3), 'volume'),
+  'round on four upright edges': async A => near(clean(await part(A, [box(40, 30, 20), { type: 'fillet', p: { r: 5, rule: 'vertical' } }])).volume, 24000 - (4 - Math.PI) * 25 * 20, 'volume'),
+  'chamfer on the top edges': async A => near(clean(await part(A, [box(40, 30, 20), { type: 'chamfer', p: { r: 2, rule: 'top' } }])).volume, 24000 - (2 * 2 / 2 * 140 - 4 * 8 / 3), 'volume', 1e-3),
+  'shell, open on top': async A => near(clean(await part(A, [box(40, 30, 20), { type: 'shell', p: { t: 2, open: 'top' } }])).volume, 24000 - 36 * 26 * 18, 'volume'),
+  'revolve': async A => near(clean(await part(A, [{ type: 'revolve', op: 'add', p: { angle: 360 }, sk: { shape: 'sketch', ents: [{ t: 'poly', pts: [[5, 0, 0], [15, 0, 0], [15, 10, 0], [5, 10, 0]] }] } }])).volume, cyl(30, 10) - cyl(10, 10), 'volume'),
+  'six holes in a ring': async A => near(clean(await part(A, [{ type: 'cylinder', id: 'b', p: { d: 80, h: 10 } }, { type: 'hole', id: 'h', op: 'cut', p: { std: 'custom', d: 6, x: 30, z: 10, end: 'all' } }, { type: 'cpattern', p: { ref: 'h', n: 6, angle: 360, axis: 'Z' } }])).volume, cyl(80, 10) - 6 * cyl(6, 10), 'volume'),
+  'mirror': async A => near(clean(await part(A, [box(20, 20, 10, { x: 20 }), { type: 'mirror', p: { ref: 'body', plane: 'YZ' } }])).volume, 8000, 'volume'),
+  'real thread builds': async A => { const r = clean(await part(A, [{ type: 'thread', op: 'add', p: { size: 'M12', len: 20 } }])); is(r.volume > cyl(10.1, 20) * 0.9 && r.volume < cyl(12, 20), 'volume of an M12 rod: ' + r.volume); },
+  'inch part': async A => { await A.newProject('Test', { units: 'in' }); const r = clean(await A.createPart({ id: 'p', name: 'Part', units: 'in', features: [box(2, 1, 0.5)] })); near(r.volume, 25.4 ** 3, 'volume in mm³'); },
+  // ---------- configurations ----------
+  'a mistake is named, and nothing changes': async A => { await part(A, [box(10, 10, 10)]); let m = ''; try { await A.addFeature('p', { type: 'box', p: { widht: 5 } }); } catch (e) { m = e.message; } is(/widht/.test(m), 'message: ' + m); is((await A.state()).parts[0].steps.length === 1, 'a step was added'); },
+  // ---------- assemblies ----------
+  'pin in a plate': async A => {
+    await A.newProject('Test'); await A.createPart({ id: 'pl', name: 'Plate', features: [{ type: 'box', name: 'Slab', p: { w: 80, d: 50, h: 10 } }, { type: 'hole', name: 'Bore', op: 'cut', p: { std: 'custom', d: 10.2, x: 20, y: 5, z: 10, end: 'all' } }] }); await A.createPart({ id: 'pn', name: 'Pin', features: [{ type: 'cylinder', name: 'Rod', p: { d: 10, h: 30 } }, { type: 'cylinder', name: 'Head', p: { d: 16, h: 4, z: 30 } }] });
+    await A.place('pl', { id: 'i1' }); await A.place('pn', { id: 'i2', x: 60 }); await A.addMate('concentric', 'i2: z axis', 'i1: Bore axis'); await A.addMate('coincident', 'i2: Head bottom', 'i1: top'); const s = await A.state(), at = s.items.find(i => i.id === 'i2').at; near(at[0], 20, 'x', 1e-3); near(at[1], 5, 'y', 1e-3); is((await A.interference()).pairs.length === 0, 'they overlap');
+  },
+  'an overlap is found, with its size': async A => { await A.newProject('Test'); await A.createPart({ id: 'a', name: 'A', features: [box(20, 20, 20)] }); await A.place('a', { id: 'i1' }); await A.place('a', { id: 'i2', x: 15 }); const r = await A.interference(); is(r.pairs.length === 1, 'pairs: ' + r.pairs.length); near(r.pairs[0].volume, 5 * 20 * 20, 'overlap', 1e-3); },
+  'screw and nut run free': async A => { await A.newProject('Test'); await A.makePair({ d: 16, p: 4, len: 24, nutH: 12 }); const r = await A.interference(); is(!r.pairs.length && !r.threads.length, JSON.stringify([r.pairs, r.threads])); },
+  'gears mesh without touching': async A => { await A.newProject('Test'); await A.makeTrain({ teeth: '18, 36', m: 1.5 }); const r = await A.interference(); is(!r.pairs.length, JSON.stringify(r.pairs)); },
+  // ---------- in and out ----------
+  'the project file comes back the same': async A => { const r = await part(A, [box('L', 20, 10), { type: 'fillet', p: { r: 3, rule: 'vertical' } }], { L: 40 }), j = A.project(); is(!A.validate(j).some(q => q.level === 'error'), 'the file has mistakes'); await A.newProject('Other'); await A.load(j); near((await A.state()).parts[0].volume, r.volume, 'volume'); },
+  'STL, 3MF and STEP are written': async A => { await part(A, [box(20, 20, 20)]); for (const k of ['stl', '3mf', 'step']) { const f = await A.exportFile(k, { part: 'p' }); is(f.bytes.length > 400, `${k}: ${f.bytes.length} bytes`); } const s = await A.exportFile('stl', { part: 'p' }); is(new DataView(s.bytes.buffer, s.bytes.byteOffset).getUint32(80, true) === 12, 'a block is 12 triangles'); },
+  'compare: 0.4 mm lower is found': async A => { await A.newProject('Test'); await A.createPart({ id: 'a', name: 'A', features: [box(20, 20, 10)] }); await A.createPart({ id: 'b2', name: 'B', features: [box(20, 20, 10.4)] }); near((await A.compare('a', 'b2')).max, 0.4, 'largest distance', 0.01); }
+};

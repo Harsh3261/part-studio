@@ -1,0 +1,13 @@
+#!/usr/bin/env node
+// Runs tests/cases.mjs in a real browser without a screen, and ends with 1 when anything is off.
+//   npm i playwright && npx playwright install chromium
+//   node tests/run.mjs            every case
+//   node tests/run.mjs hole gear  the cases with one of these words in their name
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { cases } from './cases.mjs';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), T = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.gz': 'application/gzip' };
+const server = http.createServer((q, r) => { const p = path.normalize(path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname))); if (!p.startsWith(root + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': T[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); });
+await new Promise(r => server.listen(0, '127.0.0.1', r)); let pw; try { pw = await import('playwright'); } catch (e) { console.error('Playwright is not installed. Run: npm i playwright && npx playwright install chromium'); process.exit(2); }
+const browser = await pw.chromium.launch({ headless: true, ...(process.env.PS_CHROME ? { executablePath: process.env.PS_CHROME } : {}), args: ['--no-sandbox', '--disable-gpu'] }), page = await browser.newPage(), bad = [], slips = []; page.on('pageerror', e => slips.push(e.message));
+await page.goto(`http://127.0.0.1:${server.address().port}/index.html?plain3d`); await page.waitForFunction(() => window.PartStudio && !document.body.classList.contains('booting'), null, { timeout: 120000 }); const want = process.argv.slice(2), L = Object.keys(cases).filter(n => !want.length || want.some(w => n.toLowerCase().includes(w.toLowerCase())));
+for (const n of L) { const t = Date.now(), e = await page.evaluate(async n => { const { cases } = await import('./tests/cases.mjs'); try { await cases[n](window.PartStudio); return ''; } catch (e) { return e.message || String(e); } }, n); console.log(e ? 'FAIL' : 'ok  ', n, `${Date.now() - t} ms`, e ? '\n     ' + e : ''); if (e) bad.push(n); }
+if (slips.length) { console.log('Script errors in the page:', slips.slice(0, 5)); bad.push('script errors'); } console.log(bad.length ? `${bad.length} of ${L.length} failed` : `all ${L.length} fine`); await browser.close(); server.close(); process.exit(bad.length ? 1 : 0);

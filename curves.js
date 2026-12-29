@@ -96,19 +96,19 @@ const box2 = e => { const P = e.pts ? flatPts(e.pts) : [[e.c[0] - e.d / 2, e.c[1
 const all2 = L => { const B = L.map(box2); return [[0, 1].map(i => Math.min(...B.map(b => b[0][i]))), [0, 1].map(i => Math.max(...B.map(b => b[1][i])))]; };
 const inside = (b, B) => b[0][0] > B[0][0] - 1e-6 && b[0][1] > B[0][1] - 1e-6 && b[1][0] < B[1][0] + 1e-6 && b[1][1] < B[1][1] + 1e-6;
 const depth = (l, L) => { const b = box2(l); return L.filter(q => q !== l && inside(b, box2(q))).length; };
-const geo = e => JSON.parse(JSON.stringify(e.pts ? { t: e.t, pts: e.pts } : { t: e.t, c: e.c, d: e.d }));
-export const linkTo = (loop, L, off = 0) => { const e = off ? offsetEnt(geo(loop), off) : geo(loop); return e && { ...e, link: { eb: box2(loop), bb: all2(L), dep: depth(loop, L), off, g: geo(e) } }; };
+const geo = e => JSON.parse(JSON.stringify(e.pts ? { t: e.t, pts: e.pts, ...(e.open ? { open: true } : {}), ...(e.ell ? { ell: e.ell } : {}) } : { t: e.t, c: e.c, d: e.d }));
+export const linkTo = (loop, L, off = 0) => { const e = off ? offsetEnt(geo(loop), off) : geo(loop); return e && { ...e, link: { eb: box2(loop), bb: all2(L), dep: L.length > 400 ? 0 : depth(loop, L), off, g: geo(e) } }; };
 // still exactly as it was copied? Once edited by hand it stands on its own
 export const isLinked = e => { const g = e.link?.g; if (!g || g.t !== e.t) return false; const eq = (a, b) => Math.abs((a || 0) - (b || 0)) < 2e-5; return e.pts ? g.pts?.length === e.pts.length && e.pts.every((p, i) => [0, 1, 2, 3].every(k => eq(p[k], g.pts[i][k]))) : eq(e.c[0], g.c[0]) && eq(e.c[1], g.c[1]) && eq(e.d, g.d); };
-export function relink(ents, L) {
+export function relink(ents, L0, E = []) {
   return ents.map(e => {
     if (!e.link) return e; if (!isLinked(e)) { const { link, ...r } = e; return r; }
-    if (!L.length) throw new Error('The outline this sketch copies is gone. Open the sketch and convert it again');
-    const k = e.link, B = all2(L), sz = [0, 1].map(i => B[1][i] - B[0][i]), s0 = [0, 1].map(i => k.bb[1][i] - k.bb[0][i] || 1);
+    const L = e.link.pr ? E.filter(q => q.t === e.t) : L0; if (!L.length) throw new Error('The outline this sketch copies is gone. Open the sketch and convert it again');
+    const k = e.link, B = all2(e.link.pr ? E : L), sz = [0, 1].map(i => B[1][i] - B[0][i]), s0 = [0, 1].map(i => k.bb[1][i] - k.bb[0][i] || 1);
     const off = (i, x, o) => Math.min(Math.abs(x - o), Math.abs(x - B[0][i] - (o - k.bb[0][i])), Math.abs(B[1][i] - x - (k.bb[1][i] - o)), Math.abs(x - (B[0][i] + (o - k.bb[0][i]) / s0[i] * sz[i])));
-    const C = L.filter(l => depth(l, L) === k.dep).map(l => { const b = box2(l); return { l, s: [0, 1].reduce((s, i) => s + off(i, b[0][i], k.eb[0][i]) + off(i, b[1][i], k.eb[1][i]), 0) }; }).sort((a, b) => a.s - b.s);
+    const C = (k.pr ? L : L.filter(l => depth(l, L) === k.dep)).map(l => { const b = box2(l); return { l, s: [0, 1].reduce((s, i) => s + off(i, b[0][i], k.eb[0][i]) + off(i, b[1][i], k.eb[1][i]), 0) }; }).sort((a, b) => a.s - b.s);
     if (!C.length || (C.length > 1 && (C[0].s > 0.05 * Math.hypot(...sz) || C[1].s - C[0].s < 1e-7))) throw new Error('The outline this sketch copies has changed too much to follow. Open the sketch and convert it again');
-    const r = linkTo(C[0].l, L, k.off); if (!r) throw new Error('The copied outline cannot be offset by that much any more'); return r;
+    const r = linkTo(C[0].l, k.pr ? [...E] : L, k.off); if (r && k.pr) { r.link.pr = 1; r.link.dep = 0; for (const q of ['con', 'open', 'id']) if (e[q]) r[q] = e[q]; } if (!r) throw new Error('The copied outline cannot be offset by that much any more'); return r;
   });
 }
 // while solving, linked outlines are held still

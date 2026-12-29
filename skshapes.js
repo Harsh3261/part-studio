@@ -51,7 +51,7 @@ export function shapeFor(kind, P, o = {}) {
   if (kind === 'ellipse') { const l = H(b[0] - a[0], b[1] - a[1]), w = c ? Math.abs(across(P, c).w) : l * 0.5; return w > 1e-6 ? { ents: [ellipse(a, l, w, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI)], half: !c, cons: () => [], mid: [a, e => ({ t: 'coin', a: { k: 'ctr', e } })] } : null; }
   return null;
 }
-const arcCons = e => [{ t: 'tan', a: seg(e, 0), b: seg(e, 1) }, { t: 'tan', a: seg(e, 1), b: seg(e, 2) }, { t: 'tan', a: seg(e, 2), b: seg(e, 3) }, { t: 'tan', a: seg(e, 3), b: seg(e, 0) }, { t: 'conc', a: actr(e, 0), b: actr(e, 2) }];
+const arcCons = e => [{ t: 'conc', a: actr(e, 0), b: actr(e, 2) }];
 // numbers that were typed stay as sizes. V: what was typed, by step: [{l, g}, {w}]
 export function typedSizes(kind, V, e, ent) {
   const [p = {}, q = {}, r = {}] = V, out = [], put = (v, c) => { if (v !== undefined && v !== '') out.push({ ...c, v: String(v) }); }, ang = v => { if (v !== undefined && v !== '' && !(isFinite(+v) && +v % 90 === 0)) out.push({ t: 'ang', a: seg(e, 0), v: String(v) }); }, half = v => /^-?[\d.]+$/.test(String(v)) ? String(+v / 2) : `(${v})/2`;

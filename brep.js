@@ -11,7 +11,7 @@ import { recognise, remember } from './recog.js';
 import { flange, unfold } from './sheetmetal.js';
 import { fillSpots } from './area.js';
 import { pieceDocs } from './flib.js';
-import { chainsOf, wallChain, copiesOf } from './skx.js';
+import { chainsOf, wallChain, copiesOf, ellipse } from './skx.js';
 import { gearPts, splineBez, bezPt, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
@@ -119,6 +119,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   return loops;
 }
 
+const flat2 = (M, v) => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2], M[1] * v[0] + M[5] * v[1] + M[9] * v[2]];
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + s.length.toString(36); };
 
 const box = P => [[0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), Infinity)), [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -Infinity))];
@@ -857,7 +858,7 @@ export class Exact {
           } else {
             const M = this.pose(p, ev, body, env); c.frame = M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; 
             env.M = c.frame; env.prev = body; env.bodyL = null; env.more = null; env.pts = null; env.cut = null; env.R = body == null ? null : this.reach(body, c.frame);
-            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame)) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!this.bulk(s)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; if (f.type === 'thread') c.thr = this.thr; apply(f.op, L); if (env.cut) c.cut = { ...env.cut, w: env.cut.w * u, h: env.cut.h * u, t: env.cut.t * u, L: env.cut.L.map(q => ({ ...q, len: q.len * u })) }; if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
+            const linked = f.sk?.shape === 'sketch' && f.sk.ents?.some(e => e.link), T = this.tool(linked ? { ...f, sk: { ...f.sk, ents: relink(f.sk.ents, body == null ? [] : this.loopsOn(body, c.frame), body != null && f.sk.ents.some(e => e.link?.pr) ? this.edgesOn(body, c.frame) : []) } } : f, ev, env); if (!T || !T.length) throw new Error('Unknown feature'); let L = this.move(T, M); c.ents = ev.ents; if (f.type !== 'thread') for (const s of L) if (!this.bulk(s)) throw new Error('Feature has no volume'); c.tool = { L, op: f.op }; if (f.type === 'thread') c.thr = this.thr; apply(f.op, L); if (env.cut) c.cut = { ...env.cut, w: env.cut.w * u, h: env.cut.h * u, t: env.cut.t * u, L: env.cut.L.map(q => ({ ...q, len: q.len * u })) }; if (env.pts) { const F = c.frame; c.holes = env.pts.map(([a, b]) => [0, 1, 2].map(i => (F[4 * i] * a + F[4 * i + 1] * b + F[4 * i + 3]) * u).concat([F[2], F[6], F[10]])); } }
         } catch (e) { if (/out of memory|memory access|unreachable/i.test(e.message)) throw e; c.err = nice(e); c.body = body; }
         if (env.on || env.more) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, x: env.more }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || []), ...(c.tool?.also || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (env.skip && h >= env.skip[0] && h < env.skip[1]) continue; if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }
         this.cache.set(key, c);
@@ -876,7 +877,7 @@ export class Exact {
       if (ghost) { let src = doc.features.find(q => q.id === opts.ghost); for (let k = 0; k < 5 && src && ['lpattern', 'cpattern', 'fpattern', 'mirror'].includes(src.type) && src.p.ref !== 'body'; k++) { const r = src.p.ref; src = doc.features.find(q => q.id === r); } const cutting = src?.op === 'cut' || ['hole', 'thread'].includes(src?.type); if (cutting && before != null) try { const e = 0.02 * len(sub(b.max, b.min)) + 0.2, B = this.bb(before), box = K.makeBoxFromCorners(v3(...B.min.map(q => q - e)), v3(...B.max.map(q => q + e))); ghost = ghost.flatMap(s => this.solids(K.common(s, box))); } catch (er) { } const g = ghost.map(s => this.analyse(s, env.q)), pos = [], tri = [], ln = []; let base = 0; const reach = len(sub(b.max, b.min)); for (const a of g) { for (let i = 0; i < a.pos.length; i++) pos.push(i % 3 === 2 && Math.abs(a.pos[i]) > 500 / u && Math.abs(a.pos[i]) > 4 * reach ? Math.sign(a.pos[i]) * reach : a.pos[i]); for (const t of a.tri) tri.push(t + base); base += a.pos.length / 3; ln.push(...a.lines); } out.ghost = { pos: S(new Float32Array(pos)), tri: new Uint32Array(tri) }; }
       if (opts.returnBody) out.body = u === 1 ? body : K.scale(body, O, u);
     }
-    if (opts.outline && frame && before != null) { try { out.outline = this.outlineOn(before, frame, env); out.loops = this.loopsOn(before, frame); } catch (e) { } }
+    if (opts.edges2d && frame && before != null) { try { out.edges2d = this.edgesOn(before, frame); } catch (e) { out.edges2d = []; } } if (opts.outline && frame && before != null) { try { out.outline = this.outlineOn(before, frame, env); out.loops = this.loopsOn(before, frame); } catch (e) { } }
     if (!opts.returnBody) K.releaseSince(mark); return out;
   }
   // what a drawing on the model can show besides the solid: the centre lines of its round faces, and the sketches its steps were made from. All in mm
@@ -903,6 +904,17 @@ export class Exact {
   // edges of the solid that lie in a working plane, in that plane's own X and Y: drawn behind a sketch
   outlineOn(body, M, env) { const A = this.analyse(body, env.q), out = []; for (const e of A.edges) { const L = e.pts.map(p => ixf(M, p)); if (L.every(p => Math.abs(p[2]) < 1e-3)) out.push(L.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)])); } return out; }
   // outlines of the faces lying in a working plane as exact lines, arcs and circles, ready to copy into a sketch
+  // every edge of the part as it lands on a sketch plane, looked at square on: lines, arcs, circles and curves. The same trace from two edges counts once
+  edgesOn(body, M) {
+    const K = this.K, n = [M[2], M[6], M[10]], r = v => +v.toFixed(6), out = [], seen = new Set(), flat = p => ixf(M, p).slice(0, 2).map(r), put = e => { const k = e.t === 'circle' ? 'o' + [...e.c, e.d].map(v => v.toFixed(3)) : (a => (a[0] > a[a.length - 1] ? a.reverse() : a).join('|') + (e.pts[0][3] ? Math.abs(e.pts[0][3]).toFixed(3) : ''))(e.pts.map(p => p.slice(0, 2).map(v => (+v.toFixed(3) || 0).toFixed(3)).join())); if (!seen.has(k)) { seen.add(k); out.push(e); } };
+    for (const h of K.getSubShapes(body, 'edge').slice(0, 6000)) { let c; try { c = K.curveData(h); } catch (e) { continue; } const at = t => flat(V3a(K.curvePointAtParam(h, t))), a = at(c.first), b = at(c.last), m = at((c.first + c.last) / 2), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (c.kind === 'line') { if (d > 1e-5) put({ t: 'path', pts: [[...a, 0], [...b, 0]] }); continue; }
+      const ax = c.kind === 'circle' && (c.axis || c.normal) ? norm(V3a(c.axis || c.normal)) : null, C = ax ? flat(V3a(c.center)) : null, up = ax ? Math.abs(dot(ax, n)) : 0; if (ax && up > 1 - 1e-7) { if (d < 1e-6) put({ t: 'circle', c: C, d: r(2 * c.radius) }); else { const k = bulgeThrough(a, m, b); put({ t: 'path', pts: [[...a, 0, ...(k ? [+k.toFixed(9)] : [])], [...b, 0]] }); } continue; }
+      if (ax && up < 1e-7) { const Q = Array.from({ length: 33 }, (_, i) => at(c.first + (c.last - c.first) * i / 32)), u = Q.reduce((s, p) => Math.hypot(p[0] - Q[0][0], p[1] - Q[0][1]) > Math.hypot(s[0] - Q[0][0], s[1] - Q[0][1]) ? p : s, Q[0]), l = Math.hypot(u[0] - Q[0][0], u[1] - Q[0][1]); if (l > 1e-5) { const T = Q.map(p => ((p[0] - Q[0][0]) * (u[0] - Q[0][0]) + (p[1] - Q[0][1]) * (u[1] - Q[0][1])) / l), lo = Q[T.indexOf(Math.min(...T))], hi = Q[T.indexOf(Math.max(...T))]; put({ t: 'path', pts: [[...lo, 0], [...hi, 0]] }); } continue; }
+      if (ax && d < 1e-6) { put({ ...ellipse(C, c.radius, c.radius * up, Math.atan2(...flat2(M, cross(n, ax)).reverse()) * 180 / Math.PI) }); continue; } const N = 13, P = Array.from({ length: N }, (_, i) => at(c.first + (c.last - c.first) * i / (N - 1))).filter((p, i, A) => !i || Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) > 1e-5); if (P.length > 2) put(Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-5 ? { t: 'spline', pts: P.slice(0, -1).map(p => [...p, 0]) } : { t: 'spline', open: true, pts: P.map(p => [...p, 0]) }); }
+    return out;
+  }
+  // the same for a feature that is being sketched: what the part looks like just before it
+  edgesSeen(doc, meshes, id, fits) { return this.holding(() => { const o = this.build(doc, { meshes, fits, ghost: id, outline: true, returnBody: true, edges2d: true }); return o.edges2d || []; }); }
   loopsOn(body, M, only) {
     const K = this.K, n = [M[2], M[6], M[10]], o = [M[3], M[7], M[11]], out = [], r = p => p.map(v => +v.toFixed(6));
     for (const F of only ? [only] : K.getSubShapes(body, 'face')) {

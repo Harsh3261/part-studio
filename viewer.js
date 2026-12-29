@@ -62,7 +62,7 @@ export class Viewer {
     this.bedOn = false; this.bed = new THREE.Group(); this.scene.add(this.bed); this.planes = new THREE.Group(); this.scene.add(this.planes); this.makeBed();
     this.content = new THREE.Group(); this.scene.add(this.content);
     this.overlay = new THREE.Group(); this.scene.add(this.overlay);
-    this.clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e5); this.clipOn = false;
+    this.clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e5); this.clipOn = false; this.cuts = [this.clip]; this.sec = { corner: false, cap: true, hatch: true, col: null, whole: null }; this.caps = [];
     this.showEdges = true; this.overhang = false;
     this.items = []; this.pickables = [];
     this.camera.position.set(220, -260, 200); this.controls.target.set(0, 0, 20);
@@ -179,7 +179,7 @@ export class Viewer {
   clear() {
     this.content.traverse(o => { if (o.userData.cap) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); } });
     for (const c of [...this.content.children]) this.content.remove(c);
-    this.items = []; this.pickables = []; this.clearMeasure();
+    this.items = []; this.pickables = []; this.caps = []; this.clearMeasure();
   }
   // how much of it can be seen: a component made transparent, see-through for all, or a part that is clear itself (percent)
   solidity(it) { return typeof it.glass === 'number' ? 1 - it.glass / 100 : it.glass || this.xray ? 0.22 : it.clear ? 1 - it.clear / 100 : 1; }
@@ -187,17 +187,30 @@ export class Viewer {
   fade(ok, q) { let hit = false; for (const m of this.pickables) if (ok(m.userData.id) && m.material.transparent) { m.material.opacity = this.solidity(q); hit = true; } if (hit) this.render(); return hit; }
   material(color, opts = {}) {
     return new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.02, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.FrontSide, clipShadows: true,
-      clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });
   }
-  // Cut faces: count back and front faces in the stencil buffer, then fill what is inside the solid with its own colour and hatching
+  // the cutting planes that count for an item: a part left whole has none
+  cutBy(it) { return this.clipOn && !(this.sec.whole && this.sec.whole(it)) ? { clippingPlanes: this.cuts, clipIntersection: this.sec.corner && this.cuts.length > 1 } : { clippingPlanes: [], clipIntersection: false }; }
+  // is this spot still there, or was it cut away?
+  kept(p, it) { if (!this.clipOn || it && this.sec.whole && this.sec.whole(it)) return true; const f = q => q.distanceToPoint(p) >= -1e-6; return this.sec.corner && this.cuts.length > 1 ? this.cuts.some(f) : this.cuts.every(f); }
+  // Cut faces: count back and front faces in the stencil buffer, then fill what is inside the solid with its own colour and hatching. One fill for each cutting plane
   cap(it, g, bb) {
-    const k = 10 + 3 * this.items.length, pass = (side, op) => { const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: [this.clip], stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); m.renderOrder = k; g.add(m); };
-    pass(THREE.BackSide, THREE.IncrementWrapStencilOp); pass(THREE.FrontSide, THREE.DecrementWrapStencilOp);
-    const c = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length() * 1.1 || 1, ix = this.items.length, flip = (ix ^ (ix >> 1)) & 1, gap = [26, 34, 21][(ix >> 1) % 3], col = new THREE.Color(it.color).lerp(new THREE.Color(0xffffff), 0.12), ln = col.clone().multiplyScalar(0.55);
-    const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.fillStyle = '#' + col.getHexString(); x.fillRect(0, 0, 32, 32); x.strokeStyle = '#' + ln.getHexString(); x.lineWidth = 2; x.beginPath(); for (const o of [-32, 0, 32]) { x.moveTo(o - 2, flip ? -2 : 34); x.lineTo(o + 34, flip ? 34 : -2); } x.stroke();
-    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(gap, gap); tx.anisotropy = 4;
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
-    this.clip.projectPoint(c, q.position); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.clip.normal); q.renderOrder = k + 1; q.userData.cap = true; if (g.matrixAutoUpdate) g.add(q); else { q.applyMatrix4(g.matrix.clone().invert()); g.add(q); }
+    const c = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length() * 1.1 || 1, ix = this.items.length, flip = (ix ^ (ix >> 1)) & 1, gap = [26, 34, 21][(ix >> 1) % 3], col = this.sec.col ? new THREE.Color(this.sec.col) : new THREE.Color(it.color).lerp(new THREE.Color(0xffffff), 0.12), ln = col.clone().multiplyScalar(0.55); let tx = null;
+    if (this.sec.hatch) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.fillStyle = '#' + col.getHexString(); x.fillRect(0, 0, 32, 32); x.strokeStyle = '#' + ln.getHexString(); x.lineWidth = 2; x.beginPath(); for (const o of [-32, 0, 32]) { x.moveTo(o - 2, flip ? -2 : 34); x.lineTo(o + 34, flip ? 34 : -2); } x.stroke();
+      tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(gap, gap); tx.anisotropy = 4; }
+    this.cuts.forEach((pl, i) => {
+      const k = 10 + 3 * this.caps.length, pass = (side, op) => { const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: [pl], stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); m.renderOrder = k; g.add(m); };
+      pass(THREE.BackSide, THREE.IncrementWrapStencilOp); pass(THREE.FrontSide, THREE.DecrementWrapStencilOp);
+      const others = this.cuts.filter(q => q !== pl).map(q => this.sec.corner ? this.anti(q) : q), q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ ...(tx ? { map: tx } : { color: col }), side: THREE.DoubleSide, clippingPlanes: others, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
+      q.renderOrder = k + 1; q.userData.cap = true; g.add(q); const e = { q, pl, g, c }; this.caps.push(e); this.seat(e); });
+  }
+  // the other side of a plane, kept in step with it
+  anti(p) { p.anti ||= new THREE.Plane(); p.anti.normal.copy(p.normal).negate(); p.anti.constant = -p.constant; return p.anti; }
+  seat({ q, pl, g, c }) { q.position.set(0, 0, 0); q.quaternion.identity(); q.scale.set(1, 1, 1); pl.projectPoint(c, q.position); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), pl.normal); if (!g.matrixAutoUpdate) q.applyMatrix4(g.matrix.clone().invert()); }
+  // planes: [{ n, p }] with n pointing to the side that stays. While dragging only the planes move, nothing is made again
+  setCuts(on, planes = [], opt = {}) {
+    this.clipOn = !!on && planes.length > 0; Object.assign(this.sec, opt); while (this.cuts.length < planes.length) this.cuts.push(new THREE.Plane()); if (planes.length) this.cuts.length = planes.length;
+    planes.forEach((q, i) => { const pl = this.cuts[i]; pl.normal.set(...q.n).normalize(); pl.constant = -pl.normal.dot(new THREE.Vector3(...q.p)); this.anti(pl); }); this.clip = this.cuts[0]; for (const e of this.caps) this.seat(e); this.render();
   }
   // items: [{id, geo, edges, color, matrix (THREE.Matrix4), sel, ghost}]
   setItems(items) {
@@ -212,26 +225,26 @@ export class Viewer {
         g.add(m, e); this.content.add(g); continue;
       }
       let geo = it.geo;
-      const see = it.glass || this.xray || it.clear; const mat = this.material(it.color, { ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
+      const see = it.glass || this.xray || it.clear, cb = this.cutBy(it), cutIt = cb.clippingPlanes.length > 0; const mat = this.material(it.color, { ...cb, ...(it.metal ? { metalness: 0.75, roughness: 0.34, clearcoat: 0 } : {}), ...(it.sel ? { emissive: new THREE.Color(0x2a6fd6), emissiveIntensity: 0.35 } : {}) });
       if (see) { mat.transparent = true; mat.opacity = this.solidity(it); mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
       if (this.zebra && !it.vcol) this.stripes(mat); if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
       const line = !it.vcol && !see && !this.overhang && !this.zebra && ['hidden', 'dashed', 'wire'].includes(it.look || this.style); const style = it.look || this.style; if (this.overhang) { geo = this.overhangGeo(geo, it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
-      const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, clippingPlanes: this.clipOn ? [this.clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: style !== 'wire', depthWrite: style !== 'wire' }) : mat); mesh.castShadow = mesh.receiveShadow = !see && !line && !this.noShadow; mesh.userData.id = it.id; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
+      const mesh = new THREE.Mesh(geo, line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, ...cb, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: style !== 'wire', depthWrite: style !== 'wire' }) : mat); mesh.castShadow = mesh.receiveShadow = !see && !line && !this.noShadow; mesh.userData.id = it.id; mesh.userData.it = it; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
       g.add(mesh); this.pickables.push(mesh);
-      if (this.clipOn && !see) this.cap(it, g, bbAll);
+      if (cutIt && !see && this.sec.cap) this.cap(it, g, bbAll); if (cutIt && !this.sec.cap && !see) mesh.material.side = THREE.DoubleSide;
       if (line) {
-        const ink = it.sel ? 0x2a6fd6 : this.dark ? 0xe6e8eb : 0x15181c, cp = this.clipOn ? [this.clip] : [];
-        if (it.edges) { for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: ink, clippingPlanes: cp }))) g.add(w); if (style === 'dashed') for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, clippingPlanes: cp }))) { h.renderOrder = 2; g.add(h); } }
-        if (style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cp)); g.add(m); }
-      } else if (style !== 'shaded' && this.showEdges && it.edges) for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, clippingPlanes: this.clipOn ? [this.clip] : [] }))) g.add(w);
+        const ink = it.sel ? 0x2a6fd6 : this.dark ? 0xe6e8eb : 0x15181c;
+        if (it.edges) { for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: ink, ...cb }))) g.add(w); if (style === 'dashed') for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, ...cb }))) { h.renderOrder = 2; g.add(h); } }
+        if (style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cb)); g.add(m); }
+      } else if (style !== 'shaded' && this.showEdges && it.edges) for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, ...cb }))) g.add(w);
       this.content.add(g); this.items.push(it);
     }
     const bb = this.bounds(); this.span = bb.isEmpty() ? 60 : Math.max(10, ...['x', 'y', 'z'].flatMap(k => [Math.abs(bb.min[k]), Math.abs(bb.max[k])]).map(q => q * 2)); if (!this.bedOn && [1, 2, 5, 10, 20, 50, 100, 200, 500].find(q => this.span / q <= 14) !== this.gridKey) this.makeBed();
     this.updateLight(); this.render();
   }
   // outline of round shapes, which have no edge of their own there: the back faces drawn a hair larger
-  rim(col, planes) {
-    const m = new THREE.MeshBasicMaterial({ color: col, side: THREE.BackSide, clippingPlanes: planes });
+  rim(col, cb) {
+    const m = new THREE.MeshBasicMaterial({ color: col, side: THREE.BackSide, ...cb });
     m.onBeforeCompile = s => { s.uniforms.px = { get value() { return m.userData.px; } }; s.vertexShader = 'uniform vec2 px;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vec3 nn = normalize(normalMatrix * normal); vec2 o = length(nn.xy) > 1e-4 ? normalize(nn.xy) : vec2(0.0); gl_Position.xy += o * px * gl_Position.w;'); };
     m.userData.px = new THREE.Vector2(2.4 / (this.host.clientWidth || 1), 2.4 / (this.host.clientHeight || 1)); return m;
   }
@@ -296,30 +309,35 @@ export class Viewer {
     const d = new THREE.Vector3(...n).normalize(), dist = this.camera.position.distanceTo(this.controls.target); if (Math.abs(d.z) > 0.9999) d.y -= 1e-4;
     this.controls.target.set(...p); this.camera.position.set(...p).addScaledVector(d, dist); this.controls.update(); this.render();
   }
-  setSection(on, axis, pos, flip) {
-    this.clipOn = on;
-    const n = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] }[axis];
-    const s = !!flip !== (axis === 'Y') ? 1 : -1; // the half that stays is the one facing the Right, Front or Top view
-    this.clip.normal.set(n[0] * s, n[1] * s, n[2] * s); this.clip.constant = -s * pos;
-  }
   raycast(e) {
     const rect = this.renderer.domElement.getBoundingClientRect();
-    const rc = new THREE.Raycaster(), cast = (dx, dy) => { rc.setFromCamera(new THREE.Vector2((e.clientX + dx - rect.left) / rect.width * 2 - 1, -(e.clientY + dy - rect.top) / rect.height * 2 + 1), this.camera); return rc.intersectObjects(this.pickables, false).filter(h => !this.clipOn || this.clip.distanceToPoint(h.point) >= 0); };
+    const rc = new THREE.Raycaster(), cast = (dx, dy) => { rc.setFromCamera(new THREE.Vector2((e.clientX + dx - rect.left) / rect.width * 2 - 1, -(e.clientY + dy - rect.top) / rect.height * 2 + 1), this.camera); return rc.intersectObjects(this.pickables, false).filter(h => this.kept(h.point, h.object.userData.it)); };
     let hits = cast(0, 0); // edges and corners on the outline: look a little way around the pointer too
     for (const r of e.pointerType === 'touch' ? [4, 8, 12] : [2.5, 5]) for (let k = 0; k < 8 && !hits.length; k++) hits = cast(r * Math.cos(k * Math.PI / 4), r * Math.sin(k * Math.PI / 4)); if (!hits.length) cast(0, 0);
     if (!hits.length && this.planes.children.length) { const h = rc.intersectObjects(this.planes.children.flatMap(g => g.children.filter(c => c.isMesh)), false)[0]; if (h) return { plane: h.object.userData.plane, name: h.object.userData.name, point: h.point }; }
+    const cap = this.clipOn && this.sec.cap ? this.onCut(e, rc) : null; if (cap && !(hits[0] && hits[0].distance < cap.distance)) return cap;
     // a tap goes through a transparent component to the solid one behind it
     return hits.find(h => !h.object.userData.glass) || hits[0] || null;
   }
+  // the cut face under the pointer, if there is material there: { object, point, distance, cap }
+  onCut(e, rc) {
+    const b = this.renderer.domElement.getBoundingClientRect(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera); const R = rc.ray, d = R.direction, out = [];
+    this.cuts.forEach((pl, i) => { const s = pl.normal.dot(d); if (s < 1e-6) return; const t = -pl.distanceToPoint(R.origin) / s; if (t <= 0) return; const p = R.at(t, new THREE.Vector3()); if (this.cuts.every((q, j) => j === i || (this.sec.corner ? q.distanceToPoint(p) < 0 : q.distanceToPoint(p) >= -1e-6))) out.push({ p, t, i, n: pl.normal }); }); out.sort((a, c) => a.t - c.t);
+    for (const { p, t, i, n } of out) for (const m of this.pickables) { if (m.userData.glass || !this.cutBy(m.userData.it).clippingPlanes.length) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); if (m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld).expandByScalar(1e-6).containsPoint(p) && this.inside(m, p, d)) return { object: m, point: p, distance: t, cap: i, n: n.toArray(), face: null, faceIndex: -1 }; } return null;
+  }
+  // a tap just beside the line where the cut meets a wall means that line
+  cutNear(e, hit) { if (!this.clipOn || !this.sec.cap) return null; const rc = new THREE.Raycaster(); for (const r of e.pointerType === 'touch' ? [4, 8, 12] : [2.5, 5]) for (let k = 0; k < 8; k++) { const c = this.onCut({ clientX: e.clientX + r * Math.cos(k * Math.PI / 4), clientY: e.clientY + r * Math.sin(k * Math.PI / 4) }, rc); if (c && (!hit?.object || c.distance <= hit.distance + 14 * this.mmPerPx(c.point))) return c; } return null; }
+  // is a spot inside a closed mesh? Count the skins a line from it goes through
+  inside(m, p, d) { const rc = new THREE.Raycaster(p, d.clone().add(new THREE.Vector3(1.37e-4, 2.11e-4, -1.73e-4)).normalize()), s = m.material.side; m.material.side = THREE.DoubleSide; let L; try { L = rc.intersectObject(m, false); } finally { m.material.side = s; } let k = 0, last = -1; for (const h of L) { if (h.distance - last > 1e-6) k++; last = h.distance; } return k % 2 === 1; }
   // every face under a spot on the screen, the nearest first, so a tap can go on to the ones that are covered
   through(e) {
     const b = this.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera);
-    const L = []; for (const h of rc.intersectObjects(this.pickables, false)) { if (this.clipOn && this.clip.distanceToPoint(h.point) < 0 || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(rc.ray.direction) > -1e-3 && !(h.object.matrixWorld.determinant() < 0)) continue; const l = L[L.length - 1]; if (l && l.object === h.object && h.distance - l.distance < 1e-3) continue; L.push(h); } return L;
+    const L = []; for (const h of rc.intersectObjects(this.pickables, false)) { if (!this.kept(h.point, h.object.userData.it) || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(rc.ray.direction) > -1e-3 && !(h.object.matrixWorld.determinant() < 0)) continue; const l = L[L.length - 1]; if (l && l.object === h.object && h.distance - l.distance < 1e-3) continue; L.push(h); } return L;
   }
   // a tap just outside an outline lands on what is behind it: is there something clearly in front, a few pixels away?
   nearer(e, hit) {
     if (!hit?.object || !e) return null; const rect = this.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(), touch = e.pointerType === 'touch', jump = 14 * this.mmPerPx(hit.point); let best = null;
-    for (const r of touch ? [4, 8] : [2.5, 5]) { for (let k = 0; k < 8; k++) { rc.setFromCamera(new THREE.Vector2((e.clientX + r * Math.cos(k * Math.PI / 4) - rect.left) / rect.width * 2 - 1, -(e.clientY + r * Math.sin(k * Math.PI / 4) - rect.top) / rect.height * 2 + 1), this.camera); const h = rc.intersectObjects(this.pickables, false).find(q => !q.object.userData.glass && (!this.clipOn || this.clip.distanceToPoint(q.point) >= 0)); if (h && h.distance < hit.distance - jump && (!best || h.distance < best.distance)) best = h; } if (best) return best; } return null;
+    for (const r of touch ? [4, 8] : [2.5, 5]) { for (let k = 0; k < 8; k++) { rc.setFromCamera(new THREE.Vector2((e.clientX + r * Math.cos(k * Math.PI / 4) - rect.left) / rect.width * 2 - 1, -(e.clientY + r * Math.sin(k * Math.PI / 4) - rect.top) / rect.height * 2 + 1), this.camera); const h = rc.intersectObjects(this.pickables, false).find(q => !q.object.userData.glass && this.kept(q.point, q.object.userData.it)); if (h && h.distance < hit.distance - jump && (!best || h.distance < best.distance)) best = h; } if (best) return best; } return null;
   }
   clearMeasure() { for (const c of [...this.overlay.children]) this.overlay.remove(c); this.render(); }
   marker(p, r) {

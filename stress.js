@@ -1,3 +1,5 @@
+import { cardHead } from './folds.js';
+import { icon } from './defs.js';
 // Stress check of the open part: pick what holds it, pick what is pushed, and see how hard the material is worked and how it bends.
 const CH = ['#2f7fd1', '#b0307f', '#c74f00', '#0f7f77', '#6a4bb0'], DIRS = [['in', 'Into the face'], ['out', 'Out of the face'], ['+X', '+X'], ['-X', '−X'], ['+Y', '+Y'], ['-Y', '−Y'], ['+Z', '+Z'], ['-Z', '−Z']];
 // stiffness, Poisson's ratio of the family, used when the grade has none confirmed
@@ -23,7 +25,7 @@ export function stress(A) {
   const faces = (n, w) => n ? `${n} face${n > 1 ? 's' : ''}` : w;
   function draw() {
     if (!st) return; box.classList.add('show'); document.body.classList.add('mating'); const s = set(), m = E(), pt = A.part(), r = st.r;
-    let h = `<div class="mhd"><b>Stress check</b><span class="sp"></span>${r ? '<button class="btn" data-fe="back">Change</button>' : ''}<button class="btn" data-fe="done">Done</button></div>`;
+    let h = cardHead(icon('stressV'), 'Stress check', [r && ['data-fe="back"', 'Change'], ['data-fe="done"', 'Done', 'ok']]);
     if (r) {
       const sf = m.yield && r.top > 0 ? m.yield / r.top : null, show = st.show || 'vm';
       h += `<div class="verdict ${sf == null ? 'mid' : sf >= 1.5 ? 'good' : sf >= 1 ? 'mid' : 'bad'}">${sf == null ? `Highest stress ${num(r.top)} MPa. No yield strength is confirmed for ${esc(pt.material)}, so compare it with your own figure.` : sf >= 1 ? `Holds: the highest stress is ${num(100 / sf, 0)} % of yield.` : 'Too much: the highest stress is above yield, so it would bend for good.'}</div>

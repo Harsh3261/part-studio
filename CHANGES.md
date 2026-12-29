@@ -2,6 +2,16 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 41
+- Repair: a list of the edges, faces, mates and drawing sizes that lost their place after a change, with the nearest match, picking again, or leaving it out. Steps after a step that is switched off wait instead of failing
+- Holes and cuts through several components of an assembly: clearance holes with counterbore or countersink in the first part and a thread in the last, or the shape of a component cut out of the others with a gap. They follow the parts, or stay in them, and can become real steps of the parts
+- Full round, axis, coordinate system (with export and centre of mass measured from it), coating thickness, moving or copying a hole or boss, holes and honeycomb over a whole face
+- Draft from half way up or from a height, both ways; where a flange stands; butt joints and the line along a side or corner of a frame section; mirror about a face that is tapped
+- Own properties for parts, as columns of the parts list and boxes in the title block, with sizes and mass filled in
+- Saved looks, and colours by material or by mass
+- Commands for all of the assembly cuts. Thread names are read the way people write them (Tr14×2, M8 × 1); a pitch the tables lack is built from its name
+- Fixed: a part made only of triangles crashed the Part tab; unknown words in a component were not reported; older mates written as words under mov and fix were dropped; a long project name was cut without a sign; on a phone the model no longer hides behind the row of view buttons
+
 ## 40
 - Compare: lay a part over another part, a STEP or STL file, or an earlier project. Colour map with the distance at every point, average, RMS, 95 % and largest. As they are, middle on middle, or best fit (28)
 - Turn into steps: an imported solid becomes outlines, pockets, holes, turned shapes, rounds and chamfers with named sizes. It says how much came back (27)

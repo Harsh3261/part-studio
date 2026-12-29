@@ -15,7 +15,7 @@ export function convertDoc(doc, to, nice) {
   // a formula keeps its own numbers and says what unit they are in
   const ex = s0 => { const s = String(s0 ?? '').trim(); if (!s) return s0; if (PLAIN.test(s)) return num(+s); if (!/\w/.test(s.replace(/\d+\s+(?=\d+\/)|\d+\/(?=\d)/g, '').replace(UNIT, ''))) return s; const m = s.match(/^\((.*)\)(mm|cm|m|in|ft)$/); if (m && m[2] === to && whole(m[1])) return m[1]; if (m && whole(m[1])) return s; return `(${s.replace(UNIT, (a, b, c) => `${b}*${factor(c, from)}`)})${from}`; };
   const pt3 = p => p && p.map(n), ref = r => scaleRef(r, k);
-  const list = s => String(s || '').split(';').map(t => t.trim() ? t.split(',').map(q => ex(q.trim())).join(', ') : t).join('; ');
+  const list = s => String(s || '').split(';').map(t => t.trim() ? t.split(',').map(q => q.trim() === 's' ? 's' : ex(q.trim())).join(', ') : t).join('; ');
   const ent = e => { const q = { ...e }; if (e.pts) q.pts = e.pts.map(p => [n(p[0]), n(p[1]), n(p[2] || 0), ...p.slice(3)]); if (e.c) { q.c = pt3(e.c); q.d = n(e.d); } if (e.link) q.link = { ...e.link, off: (e.link.off || 0) * k, eb: e.link.eb.map(p => p.map(v => v * k)), bb: e.link.bb.map(p => p.map(v => v * k)), g: ent(e.link.g) }; return q; };
   const tols = o => { for (const [key, t] of Object.entries(o?.tol || {})) if (t && !/^r[xyz]$|angle|^a$|taper|twist|draft/.test(key)) for (const q of ['up', 'lo']) if (t[q] != null && PLAIN.test(String(t[q]))) { const v = +(t[q] * k).toFixed(to === 'mm' ? 4 : 7); t[q] = String(v); } };
   for (const f of doc.features) {

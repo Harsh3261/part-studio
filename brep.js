@@ -439,8 +439,11 @@ export class Exact {
     const T = S[S.length - 1], out = []; for (let i = 0, k = 0; i < N; i++) { const w = T * i / (closed ? N : N - 1); while (k < S.length - 2 && S[k + 1] < w) k++; const f = Math.min(1, (w - S[k]) / (S[k + 1] - S[k] || 1)); out.push(add(Q[k], mul(sub(Q[k + 1], Q[k]), f))); } return out;
   }
   // faces through a net of points G[row][along]; a closed net comes as two halves so that it has no seam
-  net(G, closed, hold) {
+  net(G, closed, hold, br) {
     const K = this.K, N = G[0].length, t = [0]; for (let j = 1; j < G.length; j++) { let l = 0; for (let i = 0; i < N; i++) l += len(sub(G[j][i], G[j - 1][i])); if (l / N < 1e-7) throw new Error('Two sections are on top of each other'); t.push(t[j - 1] + l / N); }
+    if (br) { /* creases: each stretch between two of them is a face of its own */
+      const C = Array.from({ length: N }, (_, i) => this.poles(G.map(r => r[i]), t, false, hold)), n = N / br, out = []; for (let k = 0; k < br; k++) { const R = C[0].map((_, r) => this.poles(Array.from({ length: n + 1 }, (_, i) => C[(k * n + i) % N][r]), Array.from({ length: n + 1 }, (_, i) => i), false, false)), H = br === 1 ? n / 2 : n, f = (a, z, Q) => K.nurbsSurface({ degreeU: 3, degreeV: 3, poles: Q.map(r => r.map(q => v3(...q))), knotsU: t, multiplicitiesU: t.map((_, i) => i && i < t.length - 1 ? 2 : 4), knotsV: Array.from({ length: z - a + 1 }, (_, i) => a + i), multiplicitiesV: Array.from({ length: z - a + 1 }, (_, i) => i && i < z - a ? 2 : 4) }); if (H === n) out.push(f(0, n, R)); else { const k2 = 2 * H; out.push(f(0, H, R.map(r => [...r.slice(0, k2 + 1), mul(add(r[k2], r[k2 + 1]), 0.5)])), f(H, n, R.map(r => [mul(add(r[k2], r[k2 + 1]), 0.5), ...r.slice(k2 + 1)]))); } } return out;
+    }
     const cols = Array.from({ length: N }, (_, i) => this.poles(G.map(r => r[i]), t, false, hold)), u = Array.from({ length: N + 1 }, (_, i) => i), rows = cols[0].map((_, r) => this.poles(cols.map(c => c[r]), u, closed, false));
     const face = (a, b, R) => K.nurbsSurface({ degreeU: 3, degreeV: 3, poles: R.map(r => r.map(q => v3(...q))), knotsU: t, multiplicitiesU: t.map((_, i) => i && i < t.length - 1 ? 2 : 4), knotsV: u.slice(a, b + 1), multiplicitiesV: u.slice(a, b + 1).map((_, i) => i && i < b - a ? 2 : 4) });
     if (!closed) return [face(0, N - 1, rows)]; const H = N / 2, k = 2 * H; /* where the halves meet the net has a point, midway between its two control points */
@@ -448,7 +451,7 @@ export class Exact {
   }
   // a solid that flows through cross-sections: grips, bottles, a computer mouse, a car body
   smooth(f, ev) {
-    const K = this.K, p = f.p, e = { oval: 2, soft: 2.8, square: 5 }[p.round] || 2, bot = ev(p.bot || 0, 'Rounded start'), top = ev(p.top || 0, 'Rounded end'), wall = ev(p.wall || 0, 'Wall'), N = p.round === 'square' || p.kind && p.kind !== 'sizes' ? 48 : 32; let G;
+    const K = this.K, p = f.p, e = { oval: 2, soft: 2.8, square: 5 }[p.round] || 2, bot = ev(p.bot || 0, 'Rounded start'), top = ev(p.top || 0, 'Rounded end'), wall = ev(p.wall || 0, 'Wall'); let br = 0, N = p.round === 'square' || p.kind && p.kind !== 'sizes' ? 48 : 32, G;
     if (wall < 0) throw new Error('Wall cannot be below 0');
     if (bot < 0 || top < 0) throw new Error('A rounded end cannot be below 0');
     if ((p.kind || 'sizes') === 'sizes') {
@@ -456,13 +459,15 @@ export class Exact {
       if (S.length < 2) throw new Error('A smooth body needs at least 2 sections'); if (S.length > 40) throw new Error('At most 40 sections'); if (S.some((q, i) => i && !(q[0] > S[i - 1][0] + 1e-6))) throw new Error('Each section must be higher than the one before');
       const pw = v => Math.sign(v) * Math.pow(Math.abs(v), 2 / e); G = S.map(([z, w, d, x, y]) => Array.from({ length: N }, (_, i) => { const a = i * 2 * Math.PI / N; return [x + w / 2 * pw(Math.cos(a)), y + d / 2 * pw(Math.sin(a)), z]; }));
     } else {
-      const R = String(p.outs || '').split('|').map(s => s.trim()).filter(Boolean).map(r => r.split(';').map(s => s.trim()).filter(Boolean).map(s => { const q = s.split(',').map(x => ev(x.trim(), 'Outline')); if (q.length !== 3) throw new Error('Points are written x, y, z; separated by ;  Outlines are separated by |'); return q; }));
+      const R = String(p.outs || '').split('|').map(s => s.trim()).filter(Boolean).map(r => r.split(';').map(s => s.trim()).filter(Boolean).map(s => { const w = s.split(',').map(x => x.trim()), sharp = w.length === 4 && w[3] === 's', q = (sharp ? w.slice(0, 3) : w).map(x => ev(x, 'Outline')); if (q.length !== 3) throw new Error('Points are written x, y, z; separated by ;  Outlines are separated by |  An s after the z makes a point sharp'); if (sharp) q.sharp = true; return q; }));
       if (R.length < 2) throw new Error('A smooth body needs at least 2 outlines'); if (R.length > 40) throw new Error('At most 40 outlines');
-      G = R.map(r => { let q = r; if (p.kind === 'half') { if (r.some(v => v[1] < -1e-6)) throw new Error('Half outlines stay on one side: every y must be 0 or more'); q = [...r, ...r.filter(v => v[1] > 1e-6).reverse().map(v => [v[0], -v[1], v[2]])]; } if (q.length < 4) throw new Error('Each outline needs at least 4 points, or 3 for a half'); return this.evenly(q, N, true); });
+      G = R.map(r => { let q = r; if (p.kind === 'half') { if (r.some(v => v[1] < -1e-6)) throw new Error('Half outlines stay on one side: every y must be 0 or more'); q = [...r, ...r.filter(v => v[1] > 1e-6).reverse().map(v => { const m = [v[0], -v[1], v[2]]; if (v.sharp) m.sharp = true; return m; })]; } if (q.length < 4) throw new Error('Each outline needs at least 4 points, or 3 for a half'); return q; });
+      const cr = G.map(q => q.filter(v => v.sharp).length); if (cr.some(c => c !== cr[0])) throw new Error('Every outline needs the same number of sharp points'); br = cr[0]; if (br && wall) throw new Error('A body with sharp lines cannot be made hollow here yet. Set the wall to 0'); if (br > 24) throw new Error('At most 24 sharp lines');
+      if (!br) G = G.map(q => this.evenly(q, N, true)); else { const n = Math.max(6, 2 * Math.round(24 / br)); N = n * br; G = G.map(q => { const s = q.findIndex(v => v.sharp), Q = [...q.slice(s), ...q.slice(0, s)], I = Q.map((v, i) => v.sharp ? i : -1).filter(i => i >= 0); return I.flatMap((a, j) => { const S = j < I.length - 1 ? Q.slice(a, I[j + 1] + 1) : [...Q.slice(a), Q[0]]; return this.evenly(S.map(v => [...v]), n + 1, false).slice(0, n); }); }); }
     }
     const dome = (R, Q, h) => { const c = mul(R.reduce(add), 1 / N), o = mul(Q.reduce(add), 1 / N); let n = [0, 0, 0]; R.forEach((q, i) => { n = add(n, cross(sub(q, c), sub(R[(i + 1) % N], c))); }); n = norm(n); if (dot(n, sub(c, o)) < 0) n = mul(n, -1); const E = 84 * RAD; return [14, 28, 42, 55, 67, 77, 84].map(g => R.map(q => add(add(c, mul(sub(q, c), Math.cos(g * RAD))), mul(n, h * Math.sin(g * RAD) / Math.sin(E))))); };
     const L = [...(bot ? dome(G[0], G[1], bot).reverse() : []), ...G, ...(top ? dome(G[G.length - 1], G[G.length - 2], top) : [])];
-    const bad = 'No smooth body goes through these sections. Make the change from one to the next smaller, or add one in between', body = this.closeNet(L, bad); if (!wall) return this.solids(body);
+    const bad = 'No smooth body goes through these sections. Make the change from one to the next smaller, or add one in between', body = this.closeNet(L, bad, br); if (!wall) return this.solids(body);
     // hollow: the same body again, moved in along the surface by the wall, and taken out
     const thin = 'The wall is too thick for this shape. Try a thinner one', t = [0]; for (let j = 1; j < L.length; j++) t.push(t[j - 1] + L[j].reduce((s, q, i) => s + len(sub(q, L[j - 1][i])), 0) / N);
     const col = Array.from({ length: N }, (_, i) => { const P = L.map(r => r[i]); return { P, d: this.slopes(P, t, false, true) }; }), a0 = bot ? 7 : 0, a1 = a0 + G.length - 1, R = [], D = [];
@@ -477,10 +482,10 @@ export class Exact {
     const V = K.getVolume(body), W = K.getVolume(inner), out = K.cut(body, inner); if (!(W > 0 && W < V && K.isValid(out) && Math.abs(K.getVolume(out) - (V - W)) < 0.25 * V && K.getVolume(out) > 0.2 * wall * (K.getSurfaceArea(body) / 2))) throw new Error(thin); return this.solids(out);
   }
   // rows of points closed into a solid, with a flat face on the first and the last
-  closeNet(L, bad) {
+  closeNet(L, bad, br) {
     const K = this.K, N = L[0].length; let s = null;
     try {
-      const F = this.net(L, true, true), E = F.flatMap(q => K.getSubShapes(q, 'edge')), cap = R => K.makeFace(K.makeWire(E.filter(g => { const w = K.curveParameters(g), [a, b] = Array.isArray(w) ? w : [w.first, w.last]; return [0, 0.37, 0.71, 1].every(x => { const q = K.curvePointAtParam(g, a + (b - a) * x), v = [q.x, q.y, q.z]; return R.some((r, i) => { const d = sub(R[(i + 1) % N], r), l = dot(d, d), t = Math.max(0, Math.min(1, dot(sub(v, r), d) / l)); return len(sub(v, add(r, mul(d, t)))) < 0.2 * Math.sqrt(l); }); }); })));
+      const F = this.net(L, true, true, br), E = F.flatMap(q => K.getSubShapes(q, 'edge')), cap = R => K.makeFace(K.makeWire(E.filter(g => { const w = K.curveParameters(g), [a, b] = Array.isArray(w) ? w : [w.first, w.last]; return [0, 0.37, 0.71, 1].every(x => { const q = K.curvePointAtParam(g, a + (b - a) * x), v = [q.x, q.y, q.z]; return R.some((r, i) => { const d = sub(R[(i + 1) % N], r), l = dot(d, d), t = Math.max(0, Math.min(1, dot(sub(v, r), d) / l)); return len(sub(v, add(r, mul(d, t)))) < 0.2 * Math.sqrt(l); }); }); })));
       s = K.sewAndSolidify([...F, cap(L[0]), cap(L[L.length - 1])], 1e-4); if (K.getVolume(s) < 0) s = K.reverseShape(s);
     } catch (x) { if (/memory/i.test(x.message)) throw x; s = null; }
     if (s == null || !K.isValid(s) || !this.solids(s).length) throw new Error(bad); return s;

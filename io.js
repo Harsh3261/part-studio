@@ -54,12 +54,14 @@ export function stl(objects) {
 
 export function threeMF(objects) {
   const xe = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
-  let res = '', build = '';
+  // each colour and material once, as the base materials of the 3MF core standard
+  const mats = [], mk = ob => { if (!/^#[0-9a-f]{6}$/i.test(ob.color || '')) return -1; const n = ob.mat || 'Plastic', c = ob.color.toUpperCase(); let i = mats.findIndex(m => m[0] === n && m[1] === c); if (i < 0) i = mats.push([n, c]) - 1; return i; }, mi = objects.map(mk), MID = objects.length + 1;
+  let res = mats.length ? `<basematerials id="${MID}">${mats.map(([n, c]) => `<base name="${xe(n)}" displaycolor="${c}FF"/>`).join('')}</basematerials>` : '', build = '';
   objects.forEach((ob, k) => {
     const P = ob.pos, T = ob.tri; const id = k + 1; const nv = P.length / 3;
     const vs = new Array(nv); for (let i = 0; i < nv; i++) { const p = tx(ob.matrix, P[3 * i], P[3 * i + 1], P[3 * i + 2]); vs[i] = `<vertex x="${+p[0].toFixed(5)}" y="${+p[1].toFixed(5)}" z="${+p[2].toFixed(5)}"/>`; }
     const ts = []; const nt = T ? T.length / 3 : nv / 3; for (let i = 0; i < nt; i++) ts.push(T ? `<triangle v1="${T[3 * i]}" v2="${T[3 * i + 1]}" v3="${T[3 * i + 2]}"/>` : `<triangle v1="${3 * i}" v2="${3 * i + 1}" v3="${3 * i + 2}"/>`);
-    res += `<object id="${id}" type="model" name="${xe(ob.name)}"><mesh><vertices>${vs.join('')}</vertices><triangles>${ts.join('')}</triangles></mesh></object>`;
+    res += `<object id="${id}" type="model" name="${xe(ob.name)}"${mi[k] >= 0 ? ` pid="${MID}" pindex="${mi[k]}"` : ''}><mesh><vertices>${vs.join('')}</vertices><triangles>${ts.join('')}</triangles></mesh></object>`;
     build += `<item objectid="${id}"/>`;
   });
   const model = `<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">Part Studio</metadata><resources>${res}</resources><build>${build}</build></model>`;

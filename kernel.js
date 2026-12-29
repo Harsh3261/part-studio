@@ -91,7 +91,7 @@ function profile2D(W, sk, ev, isRevolve) {
     let ents = sk.ents;
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim) ev(c.v, 'Sketch dimension');
-      const r = solveSketch(sk.ents, sk.cons, x => ev(x, 'Sketch dimension'), { dof: false });
+      const r = solveSketch(sk.ents, sk.cons.filter(c => !c.off), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them');
       ents = r.ents;
     }
@@ -405,7 +405,7 @@ export function edgeSelect(edges, p, bb) {
   return [...sel].map(i => edges[i]);
 }
 
-const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern', 'fpattern', 'flange']);
+const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern', 'fpattern', 'tpattern', 'flange']);
 
 export function build(W, doc, opts = {}) {
   const { Manifold } = W;

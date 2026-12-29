@@ -15,7 +15,7 @@ const $ = s => document.querySelector(s);
 const clone = o => JSON.parse(JSON.stringify(o));
 let fdig = 3; const fmt = v => String(+(+v).toFixed(fdig));
 
-export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA = fmt, behind = null, onDone, onCancel, onDraft, ev, refs, loops: faceLoops, project = null, vars = null, onVar = null, wall = null, solid = false }) {
+export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA = fmt, behind = null, onDone, onCancel, onDraft, ev, refs, loops: faceLoops, project = null, vars = null, onVar = null, wall = null, solid = false, first: start = null }) {
   faceLoops = faceLoops || [];
   refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, gearV = { m: unit === 'in' ? 0.1 : 2 / unitK(unit), z: 20, a: 20, b: 0 }, loupeC = null;
   const flat = (pts, open) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; if (open && i === pts.length - 1) return [[p[0], p[1]]]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
@@ -743,5 +743,5 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   // keep the size boxes above the phone's keyboard
   const vv = window.visualViewport, kb = () => { if (!phone()) return; const up = window.innerHeight - vv.height > 120; modal.classList.toggle('kb', up); modal.style.height = up ? vv.height + 'px' : ''; modal.style.top = up ? vv.offsetTop + 'px' : ''; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb); document.documentElement.classList.add('sketching');
   window.__sk = { toS, solve, refresh, get hits() { return hits; }, get ents() { return ents; }, get cons() { return cons; }, get stat() { return stat; }, get placing() { return !!place; }, get kind() { return kind; }, get pats() { return pats; }, get copies() { return cop; }, get picks() { return picks; }, get sel() { return sel; }, get selC() { return selC; }, get draft() { return draft; }, get opt() { return opt; }, get areas() { return areas; }, tools: TL, setTool, S };
-  modal.classList.add('show'); setTool(draft ? draft.sp ? 'spline' : 'line' : ents.length ? 'select' : 'rect'); remake(); requestAnimationFrame(fit);
+  modal.classList.add('show'); setTool(draft ? draft.sp ? 'spline' : 'line' : start && (start === 'areas' || !ents.length) ? start : ents.length ? 'select' : 'rect'); remake(); requestAnimationFrame(fit);
 }

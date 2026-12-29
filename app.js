@@ -1352,8 +1352,8 @@ async function renderAsm() {
   $('#cThr').checked = !!P.settings.realThreads;
   renderComp(); renderInst(); renderMates(); if (MU?.on) MU.marks();
   if (!V || mode !== 'asm') return; const my = ++asmSeq;
-  const slow = setTimeout(() => setStatus('Building parts…', 'busy'), 180);
-  const full = await asmGeos(leaves()); clearTimeout(slow); if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide), CH = new Set(chosen().map(i => i.id));
+  const slow = setTimeout(() => { if (my === asmSeq && mode === 'asm') setStatus('Building parts…', 'busy'); }, 180);
+  let full; try { full = await asmGeos(leaves()); } finally { clearTimeout(slow); } if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide), CH = new Set(chosen().map(i => i.id));
   const boxes = list.map(({ it, g }) => g.geo.boundingBox.clone().applyMatrix4(mat4(it)));
   const off = asmX.drawn(list, boxes); asmX.panel();
   SEC?.apply(); V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, sharp: g.sharp, pick: g.pick, look: it.look || P.asm.items.find(i => i.id === SB.topId(it.id))?.look, color: q.color, metal: metalOf(q), matrix: m, sel: CH.has(it.top || it.id), glass: it.glass, clear: pt.clear }; })); addLooks(); V.planesDead = true; V.setPlanes(new Set(['XY', 'XZ', 'YZ'].filter(seePl)));

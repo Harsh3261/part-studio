@@ -21,7 +21,11 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Text; a face's outline as the profile, with offset (convert and offset entities)
 - Sketcher with lines, arcs, splines, slots, polygons, relations, driving dimensions, convert edges, offset, mirror and circular copies
 - Reference planes, draft, ribs, end-to-end varying fillets, patterns about X, Y or Z
-- Measure: one thing for its own size, two for how they relate (between faces, hole to face, nearest and farthest side, centres, angle), more to add them up. Keep a measurement on the model and it follows every change
+- Library: 24 ready-made pieces (screw posts, keyhole hangers, vents, cable clips, snap arms, hinges and more) with sizes to change, and your own: save any steps as a piece and put it on any face of any part
+- Full check: size, open edges, loose pieces, thin walls, overhang, overlaps and mates in one report, on the screen or as JSON
+- Can it be put together? Takes an assembly apart in straight moves and gives the order, or says what is trapped and by what. The order can become the exploded view
+- For AI helpers and scripts: every step as a command, strict file checking with exact places, mates written in words, and a runner without a screen. See AGENTS.md
+- Measure: one thing for its own size, two for how they relate (between faces, hole to face, angle; round things from their centre, near side or far side), with X, Y and Z and a list of what you measured before, more to add them up. Keep a measurement on the model and it follows every change
 - Smart dimension on the model: type the size you want and the app finds the feature size or variable behind it, or moves the face itself
 - Subassemblies, and other projects brought in as one. Let the parts inside move and a gearbox turns the machine around it. Swap a part and its mates move over; parts can stop where they touch while dragged
 - Move or delete a face, also on imported parts; save a flat face as DXF with true arcs

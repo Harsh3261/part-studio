@@ -133,6 +133,7 @@ export const DEFS = {
     fields: [['ref', 'Mirror', 'r', 'body'], ['plane', 'Mirror plane', 's', [['YZ', 'Right Plane (left to right)'], ['XZ', 'Front Plane (front to back)'], ['XY', 'Top Plane (top to bottom)']], null, null, 'planes'], ['off', 'Plane offset']] },
   scale: { label: 'Scale', g: 'Other', def: { sx: '100', sy: '', sz: '' }, fields: [['sx', 'Scale X %'], ['sy', 'Scale Y %', 'e', null, null, 'Blank = same as X'], ['sz', 'Scale Z %', 'e', null, null, 'Blank = same as X']],
     note: 'Scales the whole solid — use it for shrink compensation.' },
+  lib: { label: 'Library piece', g: 'Features', solid: true, noAdd: true, fixedOp: true, def: {}, fields: [], note: 'A piece from the library, with its own sizes. It adds and cuts what it was saved with. Leave a size empty to use the one it came with.' },
   part: { label: 'Part', g: 'Features', solid: true, def: { src: '', mir: '' }, fields: [['src', 'Part', 'P'], ['mir', 'Mirrored', 's', [['', 'As it is'], ['YZ', 'Left to right (opposite hand)'], ['XZ', 'Front to back'], ['XY', 'Top to bottom']]]], note: 'The solid of another part, as a step in this one. It follows when that part changes. Use it for opposite-hand parts, or to cut several parts out of one shape.' },
   step: { label: 'Imported solid', g: 'Other', solid: true, noAdd: true, def: {}, fields: [], note: 'Exact solid from a STEP file. You can cut, round and add to it, but its original sketches are not in the file.' },
   stl: { label: 'Imported mesh', g: 'Other', solid: true, noAdd: true, def: { s: '100' }, fields: [['s', 'Scale %']] }
@@ -172,6 +173,7 @@ export const ICONS = {
   mirror: 'M12 3v18 M9 6L4 12l5 6z M15 6l5 6-5 6z',
   scale: 'M4 20h7v-7H4z M4 4h16v16 M14 10l6-6 M15 4h5v5',
   stl: 'M4 18l8-14 8 14z M8 11h8',
+  lib: 'M4 5h5v14H4z M9 5h5v14H9z M15 6.5l4.5-1 2 13-4.5 1z',
   part: 'M4 8l8-4 8 4v8l-8 4-8-4z',
   boss: 'M3 17l7 4 11-5-7-4z M10 21v-9 M21 16V7l-7-4-11 5v9 M3 8l7 4 11-5 M12 8.6V5.4 M10.6 6.6L12 5.2l1.4 1.4',
   cutx: 'M3 9l8-5 10 4v8l-9 5-9-4z M3 9l9 4 9-5 M12 13v8 M9.5 7.2l5 2 M9.5 9.2l5-2',

@@ -27,6 +27,7 @@ import { bring } from './bring.js';
 import { tidyProject, placedRef, planeOf } from './tidy.js';
 import { hands } from './hands.js';
 import { shaper } from './shape.js';
+import { section } from './section.js';
 import { mateui, MATES } from './mateui.js';
 import { subs, at as moved, along as turned3, poseM, after, inv } from './subs.js';
 import { tree, meets } from './collide.js';
@@ -52,11 +53,11 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 // people click with a mouse and tap with a finger
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')) : t;
 { const fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { if (!/[Tt]ap /.test(t.data)) continue; const v = words(t.data); if (v !== t.data) t.data = v; } }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3 && /[Tt]ap /.test(n.data)) { const v = words(n.data); if (v !== n.data) n.data = v; } }); for (const k of ['#props', '#mates', '#instProps', '#dwgSet', '#tapbar', '#tree', '#skPts', '#compList']) { const e = document.querySelector(k); if (e) ob.observe(e, { childList: true, subtree: true }); } }
-const VERSION = '31'; // the same number as in sw.js
+const VERSION = '32'; // the same number as in sw.js
 let toastT; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
 
 // ---------------- state ----------------
-let P = null; let blobs = {}; let mode = 'part'; let sel = null; let asmSel = null, asmPart = null; let rollback = null; let showTool = true;
+let SEC = null; let P = null; let blobs = {}; let mode = 'part'; let sel = null; let asmSel = null, asmPart = null; let rollback = null; let showTool = true;
 const tabFor = { part: 'tree', asm: 'comp', dwg: 'dset', bom: 'bset' };
 let undoS = [], redoS = [], last = ''; let D = null, dimsOn = true; // D: the PC screen
 const part = () => P.parts.find(p => p.id === P.active) || P.parts[0];
@@ -83,7 +84,7 @@ const fOf = id => doc().features.find(f => f.id === id);
 
 function snapshot() { return JSON.stringify(P); }
 function commit() { typed = false; if (P) { for (const p of P.parts) if (p.doc?.configs?.length) { storeCfg(p.doc); if (p.perCfg) p.doc.configs[p.doc.cfg || 0].pr = prOf(p); } asmX.store(); } const s = snapshot(); if (s === last) return; if (last) undoS.push(last); if (undoS.length > 150) undoS.shift(); redoS = []; last = s; save(); updUndo(); if (mode === 'asm') sizeNow(); }
-function restore(s) { const was = P?.active, fitWas = needFit; P = JSON.parse(s); last = s; if (!fOf(sel)) sel = null; save(); updUndo(); renderAll(); if (P.active === was) needFit = fitWas; }
+function restore(s) { const was = P?.active, fitWas = needFit, look = P && [P.asm, ...P.parts].map(o => [o === P.asm ? '' : o.id, o.sec, o.cuts]); P = JSON.parse(s); for (const [id, sec, cuts] of look || []) { const o = id ? P.parts.find(p => p.id === id) : P.asm; if (!o) continue; if (sec) o.sec = sec; else delete o.sec; if (cuts) o.cuts = cuts; else delete o.cuts; } SEC?.forget(); /* how it is cut open is a way of looking, not a step to undo */ last = look ? snapshot() : s; if (!fOf(sel)) sel = null; save(); updUndo(); renderAll(); if (P.active === was) needFit = fitWas; }
 function undo() { if (!undoS.length) return; redoS.push(last); const s = undoS.pop(); if (ses && undoS.length < ses.undo) ses = null; pickFor = null; restore(s); }
 // Editing a feature: every change shows on the model straight away. OK keeps it as one undo step; Cancel puts everything back, and a new feature goes away.
 let ses = null;
@@ -144,7 +145,7 @@ function loadProject(json) {
     if (n) setTimeout(() => toast('Some steps of the exploded view could not be read, so they were left out. Each step is { ids: [components], d: [x, y, z] }'), 900); }
   { const T = tidyProject(o, uid, new Set(Object.keys(MATES))); if (T.say.length) { console.warn('Project:', T.say.join('. ')); setTimeout(() => toast(T.say.join('. ') + '.'), 1100); } }
   if (!o.parts.find(p => p.id === o.active)) o.active = o.parts[0].id;
-  P = o; asmX.reset(); undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
+  P = o; asmX.reset(); SEC?.forget(); undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
 }
 
 // ---------------- kernel ----------------
@@ -319,7 +320,7 @@ function renderPartView() {
   if (out?.mine?.length && showTool) { const F = new Set(out.mine), T = []; for (let i = 0; i < out.fid.length; i++) if (F.has(out.fid[i])) T.push(out.mesh.tri[3 * i], out.mesh.tri[3 * i + 1], out.mesh.tri[3 * i + 2]); items.push({ id: 'ghost', ghost: true, geo: geoFromMesh({ pos: out.mesh.pos, tri: Uint32Array.from(T) }), edges: linesFrom(out.mineL), color: 0x3b82f6 }); }
   if (out?.hl?.length && (!out.mine?.length || !showTool || picking(fOf(sel)))) items.push({ id: 'hl', hl: linesFrom(out.hl) });
   if (out?.ghost && showTool) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
-  V.setItems(items); addLooks(); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.setPlanes(P.space.planes || nf || needPlane, (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => P.space.planes || q.sel || needPlane)); drawDims();
+  SEC?.apply(); V.setItems(items); addLooks(); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.setPlanes(P.space.planes || nf || needPlane, (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => P.space.planes || q.sel || needPlane)); drawDims();
   const st = out?.stats; sizeNow = () => { $('#stDims').textContent = st ? `${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid'; }; sizeNow();
   if (st && !hadSolid) needFit = true; hadSolid = !!st;
   if (needFit && (st || !pt.doc?.features?.length)) { needFit = refit = false; V.view('iso'); } else if (refit && st) { refit = false; V.view('fit'); }
@@ -396,7 +397,7 @@ function placeDims() {
     const W = V.host.clientWidth, H = V.host.clientHeight, bar = $('#tapbar').classList.contains('show'), lo = narrow() ? 82 : 16, hi = Math.max(lo + 30, H - (bar ? 116 : narrow() ? 60 : 16)), fitY = v => Math.max(lo, Math.min(hi, v)); // clear of the buttons
     let x = Math.max(30, Math.min(W - 30, (p[0] + q[0]) / 2)), y = fitY((p[1] + q[1]) / 2); const dn = y + 60 > hi ? -1 : 1; for (let k = 0; k < 6; k++) { const c = used.find(r => Math.abs(r[0] - x) < 48 && Math.abs(r[1] - y) < 28); if (!c) break; y = fitY(c[1] + 30 * dn); if (Math.abs(y - c[1]) < 28) x = c[0] + (c[0] > W / 2 ? -52 : 52); } used.push([x, y]); d.el.style.left = x + 'px'; d.el.style.top = y + 'px'; d.at = [x, y]; d.dir = [q[0] - p[0], q[1] - p[1]]; }
 }
-if (V) V.onDraw = () => { placeDims(); MS.place(); HN?.draw(); D?.triad(); SP?.draw(); };
+if (V) V.onDraw = () => { placeDims(); MS.place(); HN?.draw(); D?.triad(); SP?.draw(); SEC?.draw(); };
 // dots to pull on a smooth body or a curved sheet
 const SP = V && shaper({ V, svg: $('#shpSvg'), bar: $('#shpBar'), toast: m => toast(m), ev: t => evalExpr(t, scope()), step: () => { const k = V.mmPerPx(V.controls.target) / unitK(doc().units); return doc().units === 'in' ? (k > 0.02 ? 0.05 : 0.01) : k > 0.4 ? 1 : k > 0.12 ? 0.5 : 0.1; },
   feature: () => { const f = mode === 'part' && fOf(sel), M = activeOut?.frame; return f && M && dimsOn && !want && !MS.on && !pickFor && !f.off ? { f, M, u: unitK(doc().units) } : null; },
@@ -439,12 +440,13 @@ function goBehind() {
   under.n = (under.n + 1) % under.L.length; if (!under.n) toast('Back at the front one'); if (!onlyK) only('face'); const h = under.L[under.n];
   if (under.pose && MU.on) { toPoses(under.pose); applyPats(); place(); } if (MU.on) MU.again(h); else if (MS.on) MS.again(h);
 } $('#stOnly').onclick = () => only(null);
-const MS = measure({ onlyBar, only, na, soon: (p, ms = 7000) => new Promise((res, rej) => { const t = setTimeout(() => { K.restart(); rej(new Error('slow')); }, ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); }), $, esc, icon, V, K, L: (v, d) => L(v, d), UL, UF, inch: () => P.units === 'in', lenOf: x => lenOf(x), numOf: x => { try { return +evalExpr(x, resolveVars([], P.settings.fits).scope); } catch (e) { return NaN; } }, toast: m => toast(m), mode: () => mode,
+const MSwhere = id => { if (id == null) { const d = doc(); return exactPart(part()) && activeOut?.engine === 'exact' ? { doc: rollback == null ? d : { ...d, features: d.features.slice(0, rollback) }, meshes: meshesFor(d), T: null } : null; } const it = SB.leaf(id), pt = it && P.parts.find(p => p.id === it.part); return exactPart(pt) ? { doc: plainOn() ? docS(pt, it.cfg) : docFor(pt, it.cfg), meshes: meshesFor(pt.doc), T: ['x', 'y', 'z', 'rx', 'ry', 'rz'].map(k => +it[k] || 0) } : null; };
+const MSw = id => MSwhere(id), MS = measure({ cutOf: hit => hit.cap != null ? SEC.spec(hit.object.userData.id === 'part' ? null : MSw(hit.object.userData.id)?.T) : undefined, withCut: (d, c) => withCut(d, c), onlyBar, only, na, soon: (p, ms = 7000) => new Promise((res, rej) => { const t = setTimeout(() => { K.restart(); rej(new Error('slow')); }, ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); }), $, esc, icon, V, K, L: (v, d) => L(v, d), UL, UF, inch: () => P.units === 'in', lenOf: x => lenOf(x), numOf: x => { try { return +evalExpr(x, resolveVars([], P.settings.fits).scope); } catch (e) { return NaN; } }, toast: m => toast(m), mode: () => mode,
   idOf: h => mode === 'asm' ? h.object.userData.id : null, nameOf: id => { const it = id && SB.leaf(id); return it ? itemName(it) : ''; },
-  where: id => { if (id == null) { const d = doc(); return exactPart(part()) && activeOut?.engine === 'exact' ? { doc: rollback == null ? d : { ...d, features: d.features.slice(0, rollback) }, meshes: meshesFor(d), T: null } : null; } const it = SB.leaf(id), pt = it && P.parts.find(p => p.id === it.part); return exactPart(pt) ? { doc: plainOn() ? docS(pt, it.cfg) : docFor(pt, it.cfg), meshes: meshesFor(pt.doc), T: ['x', 'y', 'z', 'rx', 'ry', 'rz'].map(k => +it[k] || 0) } : null; },
+  where: id => MSwhere(id),
   canEdit: () => mode === 'part' && rollback == null && exactPart(part()), doc: () => doc(), shared: () => P.settings.fits.shared || [], withShared: (sh, fn) => { if (!sh) return fn(); const was = P.settings.fits; P.settings.fits = { ...was, shared: sh }; const r = fn(); P.settings.fits = was; return r; },
   owner: async q => (await K.call({ kind: 'probe', doc: part().doc, q, tol: 0.5, opts: { meshes: meshesFor(part().doc) } })).hit?.owner, setDoc: d => { const pt = part(); for (const [i, f] of d.features.entries()) if (f.type === 'moveface' && !pt.doc.features[i]) f.name = `Move face ${pt.doc.features.filter(x => x.type === 'moveface').length + 1}`; pt.doc = d; if (P.asm) commit(); renderTree(); renderProps(); renderVars(); }, setShared: (i, x) => { P.settings.fits.shared[i].expr = x; commit(); renderVars(); }, rebuilt: () => buildActive(),
-  store: make => { const o = mode === 'asm' ? P.asm : part(); return make ? o.meas ||= [] : o.meas; }, commit: () => commit(), changed: () => { $('#tMeas').classList.toggle('on', MS.on); if (MS.on) { tapbar(null); if (narrow()) { MS.sheet = MS.sheet ?? sheet; setSheet('shut'); } } else if (MS.sheet != null) { const q = MS.sheet; MS.sheet = null; setSheet(q); } drawDims(); D?.hud?.(); },
+  store: make => { const o = mode === 'asm' ? P.asm : part(); return make ? o.meas ||= [] : o.meas; }, commit: () => commit(), changed: () => { $('#tMeas').classList.toggle('on', MS.on); SEC?.slim(); if (MS.on) { tapbar(null); if (narrow()) { MS.sheet = MS.sheet ?? sheet; setSheet('shut'); } } else if (MS.sheet != null) { const q = MS.sheet; MS.sheet = null; setSheet(q); } drawDims(); D?.hud?.(); },
   mate: async (t, h) => { MU.start(t); for (const q of h) await MU.tapped(q); } });
 // an edge seen against something further back counts as tapped even from a pixel or two outside it
 async function edgeOf(hit, e) {
@@ -473,7 +475,7 @@ function setMode(m) {
   if (m === 'part') { needFit = true; renderTree(); renderProps(); renderVars(); buildActive(true); }
   if (m === 'asm') { needFit = true; renderAsm(); if (P.asm.mates?.length) solveMates(); } else if (V) { V.moveMode = false; $('#tMove').classList.remove('on'); }
   if (m === 'dwg') { if (isAsmSrc(P.dwg.src) ? !SB.asmOf(null).items.length : !P.parts.some(p => p.id === String(P.dwg.src).split('|')[0])) drawOf(P.active); renderDwg(); }
-  if (m === 'bom') renderBom(); K.pump();
+  if (m === 'bom') renderBom(); K.pump(); SEC?.show();
 }
 let activeTab = {};
 function tabs() {
@@ -1064,17 +1066,15 @@ for (const [k, i] of [['tSec', 'sectionV'], ['tMeas', 'measureV'], ['tOver', 'ov
 
 // ---------------- viewport tools ----------------
 $('.tools').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && V) V.view(b.dataset.v); });
-let secOn = false, secAxis = 'Z';
-$('#tSec').onclick = () => { secOn = !secOn; $('#tSec').classList.toggle('on', secOn); $('#secbar').classList.toggle('show', secOn); updSection(true); };
-$('#secAx').onclick = e => { const b = e.target.closest('button'); if (!b) return; secAxis = b.dataset.a; for (const c of $('#secAx').children) c.classList.toggle('on', c === b); updSection(true); };
-$('#secPos').oninput = () => updSection(true); $('#secFlip').onchange = () => updSection(true);
-function updSection(redraw) {
-  if (!V) return; const b = V.bounds(); const i = { X: 0, Y: 1, Z: 2 }[secAxis];
-  const lo = b.isEmpty() ? 0 : b.min.getComponent(i), hi = b.isEmpty() ? 1 : b.max.getComponent(i);
-  const pos = lo + (hi - lo) * $('#secPos').value / 1000; $('#secVal').textContent = `${secAxis} = ${L(pos, 2)} ${UL()}`;
-  const was = V.clipOn; V.setSection(secOn, secAxis, pos, $('#secFlip').checked);
-  if (redraw || was !== secOn) { mode === 'asm' ? renderAsm() : renderPartView(); }
-}
+$('#tSec').onclick = () => SEC.toggle();
+const withCut = (d, cut) => cut ? { ...d, features: [...d.features, { id: '~cut', name: 'Cut', type: 'viewcut', op: '', p: { cut } }] } : d; // the engine makes the same cut, so its faces are real
+SEC = section({ V, bar: $('#secbar'), svg: $('#secSvg'), esc, toast, L: v => L(v, 2), UL, UF, narrow, shown: () => P && (mode === 'part' || mode === 'asm') && !ST?.st?.r, busy: () => HN?.busy || !!V.areaOn, measuring: () => MS.on || MU?.on, store: () => mode === 'asm' ? P.asm : part(), quiet: () => commitQuiet(), redraw: () => { mode === 'asm' ? renderAsm() : mode === 'part' && renderPartView(); $('#tSec').classList.toggle('on', SEC.on); },
+  num: t => { try { return evalExpr(String(t), scopeNow()) * UF(); } catch (e) { return NaN; } }, deg: t => { try { return +evalExpr(String(t), scopeNow()); } catch (e) { return NaN; } }, parts: () => mode !== 'asm' ? null : [...new Set(leaves().map(i => i.part))].map(id => P.parts.find(p => p.id === id)).filter(Boolean).map(p => ({ id: p.id, name: p.name })), partOf: id => SB.leaf(id)?.part,
+  refs: async hit => { const id = mode === 'asm' ? hit.object.userData.id : null, w = MSw(id); if (!w) return null; const q = w.T ? new THREE.Vector3(...hit.point.toArray()).applyMatrix4(poseM4(w.T).invert()).toArray() : hit.point.toArray(), r = await K.call({ kind: 'mateRefs', doc: w.doc, meshes: w.meshes, q, tol: 0.4 }), f = r.refs?.face; if (!f) return null; if (w.T) { const M = poseM4(w.T); f.p = new THREE.Vector3(...f.p).applyMatrix4(M).toArray(); if (f.n) f.n = new THREE.Vector3(...f.n).transformDirection(M).toArray(); } f.at = hit.point.toArray(); return { face: f }; },
+  slice: async cut => { const w = MSw(null); if (!w) throw new Error('This part has no exact faces to work with'); const { r, unavailable } = await K.call({ kind: 'slice', doc: w.doc, meshes: w.meshes, cut }); if (unavailable) throw new Error('This needs the exact engine'); const u = UF(), i4 = v => { const x = v / u ** 4; return `${x >= 1e4 || x < 0.01 ? x.toExponential(4).replace('e+', ' × 10^').replace('e-', ' × 10^-') : +x.toPrecision(5)} ${UL()}⁴`; }; return [['Area', areaIn(r.area, UL())], ['Length round it', `${L(r.per, 2)} ${UL()}`], ['Centre', r.c.map(v => L(v, 2)).join(', ')], ['Second moment, stiffest way', i4(r.max)], ['Second moment, weakest way', i4(r.min)], ['Polar, both together', i4(r.polar)]]; },
+  draws: (q, f) => { if (q.k === 'pick' || q.a || q.b) { toast('The drawing takes a straight X, Y or Z cut from here. For any other line use Section View on the Drawing tab'); return; } const src = mode === 'asm' ? 'asm' : part().id; if (mode === 'part') sheetFor(part()); if (String(P.dwg.src).split('|')[0] !== src && P.dwg.src !== src) drawOf(src); const D = P.dwg; D.views.section = true; D.secAxis = q.k; D.secPos = +(f.off / UF()).toFixed(5); if (SEC.S.whole?.length) D.whole = [...SEC.S.whole]; commit(); setMode('dwg'); } });
+const poseM4 = T => mat4({ x: T[0], y: T[1], z: T[2], rx: T[3], ry: T[4], rz: T[5] }), scopeNow = () => mode === 'part' ? scope() : resolveVars([], P.settings.fits).scope;
+function updSection() { if (!SEC) return; SEC.after(); $('#tSec').classList.toggle('on', SEC.on); }
 if (V) { const c = V.renderer?.domElement || V.host.querySelector('canvas'); let ev = null, raf = 0; const go = () => { raf = 0; hov.t = 0; if (ev) hoverAt(ev); }; c.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; if (e.buttons) { hoverOff(); return; } ev = { clientX: e.clientX, clientY: e.clientY }; if (hov.cost > 25) { clearTimeout(hov.t); hov.t = setTimeout(go, 90); } else if (!raf) raf = requestAnimationFrame(go); }); for (const t of ['pointerdown', 'pointerleave', 'wheel']) c.addEventListener(t, () => { ev = null; hoverOff(); }, { passive: true }); }
 $('#tLook').onclick = e => menu(e.currentTarget, styleItems(), 'left'); $('#tShow').onclick = e => menu(e.currentTarget, showItems(), 'left'); V.tangent = SHOW.tangent; V.zebra = !!SHOW.zebra; V.noShadow = !!SHOW.noShadow; V.gridOff = !!SHOW.noGrid; if (V.gridOff) V.makeBed();
 $('#tEdge').onclick = () => { V.showEdges = !V.showEdges; $('#tEdge').classList.toggle('on', V.showEdges); mode === 'asm' ? renderAsm() : renderPartView(); };
@@ -1097,6 +1097,9 @@ function openHit(hit) {
   (async () => { let id = null; if (pt.kind !== 'mesh') try { id = (await K.call({ kind: 'probe', doc: plainOn() ? docS(pt, cfg) : docFor(pt, cfg), q: l.toArray(), tol: 1, opts: { meshes: meshesFor(pt.doc) } })).hit?.owner; } catch (e) { } if (mode !== 'asm') return; setActive(pt.id); if (cfg && cfg !== activeCfg(pt)) setCfg(cfgs(pt).indexOf(cfg)); setMode('part'); toast(`Opened ${pt.name}. Assembly takes you back`); if (id && fOf(id)) { sel = id; renderTree(); renderProps(); buildActive(); showTab('edit'); } })(); return true;
 }
 if (V) V.onPick = (hit, ev) => {
+  if (SEC?.picking) { SEC.pick(hit); return; }
+  if (MS.on && ev && hit?.cap == null && SEC?.on && only() !== 'face') hit = V.cutNear(ev, hit) || hit;
+  if (hit?.cap != null) { if (MS.on) { under = null; MS.tap(hit); } else if (MU.on || want || pickFor || picking(fOf(sel))) toast('That is the cut face of the section, not a face of the part. Tap the part itself'); return; }
   if (MU.on) seating = null; if (mode === 'asm' && seating && ev && !HN?.busy) { const id = seating; seatAt(id, [ev.clientX, ev.clientY]).then(ok => { if (ok) seating = null; else toast('No round hole there. Tap closer to the rim'); }).catch(e => toast(e.message)); return; }
   if (mode === 'asm' && hit?.object && asmX.tapped(SB.topId(hit.object.userData.id))) return;
   if (ev) { const b = V.host.getBoundingClientRect(), t = performance.now(), l = lastTap; tapPt = [ev.clientX - b.left, ev.clientY - b.top]; lastTap = { t, p: tapPt, hit: hit && !hit.plane ? hit : null }; if (l && t - l.t < 420 && Math.hypot(l.p[0] - tapPt[0], l.p[1] - tapPt[1]) < (ev.pointerType === 'touch' ? 26 : 8) && hit && !hit.plane && !MS.on && !want && !pickFor && !MU.on) { lastTap = null; if (openHit(hit)) return; } }
@@ -1145,12 +1148,12 @@ async function renderAsm() {
   const full = await asmGeos(leaves()); clearTimeout(slow); if (my !== asmSeq || mode !== 'asm') return; const list = full.filter(q => !q.it.hide);
   const boxes = list.map(({ it, g }) => g.geo.boundingBox.clone().applyMatrix4(mat4(it)));
   const off = asmX.drawn(list, boxes); asmX.panel();
-  V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, sharp: g.sharp, pick: g.pick, look: it.look || P.asm.items.find(i => i.id === SB.topId(it.id))?.look, color: q.color, metal: metalOf(q), matrix: m, sel: (it.top || it.id) === asmSel, glass: it.glass, clear: pt.clear }; })); addLooks();
+  SEC?.apply(); V.setItems(list.map(({ it, pt, g }, i) => { const m = mat4(it).premultiply(new THREE.Matrix4().makeTranslation(...off[i])), q = propOf(pt, it.cfg); return { id: it.id, geo: g.geo, edges: g.edges, sharp: g.sharp, pick: g.pick, look: it.look || P.asm.items.find(i => i.id === SB.topId(it.id))?.look, color: q.color, metal: metalOf(q), matrix: m, sel: (it.top || it.id) === asmSel, glass: it.glass, clear: pt.clear }; })); addLooks();
   asmSize(list);
   const bad = P.parts.filter(p => leaves().some(i => i.part === p.id && partErr(p, i.cfg))); renderComp();
   setStatus(bad.length ? `Problem in ${bad.map(p => p.name).join(', ')}` : `${P.asm.items.length} component${P.asm.items.length === 1 ? '' : 's'} · ${new Set(leaves().map(i => i.part)).size} unique parts`, bad.length ? 'bad' : '');
   { const h = P.asm.items.filter(i => i.hide && !i.sup).length; $('#stHid').textContent = h ? `${h} hidden · ${P.asm.before ? 'Exit isolate' : 'Show all'}` : ''; $('#stHid').style.display = h ? '' : 'none'; }
-  if (needFit) { needFit = false; V.view('iso'); } MS.refresh();
+  if (needFit) { needFit = false; V.view('iso'); } updSection(); MS.refresh();
 }
 // a hole with sizes of its own always has a head big enough to draw
 function fillHole(f) { if (f.type === 'hole' && f.p.std === 'custom') { try { const dd = evalExpr(f.p.d, scope()); if (!(evalExpr(f.p.cbd, scope()) > dd)) f.p.cbd = String(+(dd * 1.8).toFixed(2)); if (!(evalExpr(f.p.csd, scope()) > dd)) f.p.csd = String(+(dd * 2).toFixed(2)); if (!(evalExpr(String(f.p.cbh || '').trim() || '0', scope()) > 0)) f.p.cbh = String(+(dd * 0.9).toFixed(2)); } catch (e) { } } }
@@ -1962,7 +1965,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Enter' && ses && !e.ctrlKey && e.target.closest?.('#props [data-ik], #props .ig')) { e.preventDefault(); okEdit(); return; }
   if (MU.on && !e.target.matches?.('input,select')) { if (e.key === 'Escape') { if (!MU.stepBack()) MU.stop(); return; } if (e.key === 'Enter') { if (MU.ok()) e.preventDefault(); return; } }
   if (e.key === 'Escape' && !$('#stStop').hidden) { stopBuild(); return; }
-  if (e.key === 'Escape') { if ($('#menu') || $('.dimed') || $('#ctx')) { closeMenu(); closeDim(); D?.closeCtx(); return; } if (want) { endWant(); tapbar(null); return; } if (MS.on && !modalEl?.classList.contains('show')) { MS.stop(); return; } if (ST.on && !modalEl?.classList.contains('show')) { ST.stop(); return; } if (V?.moveMode && mode === 'asm') { $('#tMove').click(); return; } if (modalEl?.classList.contains('show')) { modalEl.classList.remove('show'); return; } if (!pickFor && !MU.on && ses && document.body.classList.contains('propopen') && mode === 'part' && !D?.S.two) { cancelEdit(); return; } tapbar(null); if (pickFor) { endPick(); return; } modalEl?.classList.remove('show');  }
+  if (e.key === 'Escape') { if (SEC?.stopPick()) return; if ($('#menu') || $('.dimed') || $('#ctx')) { closeMenu(); closeDim(); D?.closeCtx(); return; } if (want) { endWant(); tapbar(null); return; } if (MS.on && !modalEl?.classList.contains('show')) { MS.stop(); return; } if (ST.on && !modalEl?.classList.contains('show')) { ST.stop(); return; } if (V?.moveMode && mode === 'asm') { $('#tMove').click(); return; } if (modalEl?.classList.contains('show')) { modalEl.classList.remove('show'); return; } if (!pickFor && !MU.on && ses && document.body.classList.contains('propopen') && mode === 'part' && !D?.S.two) { cancelEdit(); return; } tapbar(null); if (pickFor) { endPick(); return; } modalEl?.classList.remove('show');  }
 });
 function renderAll() { $('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; renderPartSel(); setMode(mode); }
 
@@ -1994,6 +1997,6 @@ try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else 
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
 $('#docName').value = P.name; $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); K.call({ kind: 'hello' }).catch(() => K.up?.()); offerDraft();
-window.__ps = { get SP() { return SP; }, outFor, commit, select, SH, ST, HN, MU, stdParts, insertStd, moveBy, turnBy, MS, bringIn, FX, smartDim, SB, openSub, newSub, swapPart, leaves, bomRows, asmX, driveGear, renderAsm, updSection,  get D() { return D; }, get ses() { return ses; }, get sel() { return sel; }, get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
+window.__ps = { get SEC() { return SEC; }, get SP() { return SP; }, outFor, commit, select, SH, ST, HN, MU, stdParts, insertStd, moveBy, turnBy, MS, bringIn, FX, smartDim, SB, openSub, newSub, swapPart, leaves, bomRows, asmX, driveGear, renderAsm, updSection,  get D() { return D; }, get ses() { return ses; }, get sel() { return sel; }, get P() { return P; }, K, V, setMode, setActive, addFeature, buildActive, get activeOut() { return activeOut; }, cache, get sheet() { return lastSheet; }, load: o => { loadProject(o); afterLoad('part'); },
   runTo, motion, usable, mate: async (t, ...L) => { MU.start(t); for (const [id, p] of L) { const it = SB.leaf(id), v = new THREE.Vector3(...p).applyMatrix4(mat4(it)); await MU.tapped({ object: { userData: { id } }, point: v, face: { normal: new THREE.Vector3(0, 0, 1) }, faceIndex: 0 }); } const m = MU.st?.m, err = MU.st?.err; if (m && !err) MU.ok(); MU.stop(); return err || (m ? '' : 'nothing made'); } };
 }

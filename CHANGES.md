@@ -10,7 +10,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Own properties for parts, as columns of the parts list and boxes in the title block, with sizes and mass filled in
 - Saved looks, and colours by material or by mass
 - Commands for all of the assembly cuts. Thread names are read the way people write them (Tr14×2, M8 × 1); a pitch the tables lack is built from its name
-- Fixed: a part made only of triangles crashed the Part tab; unknown words in a component were not reported; older mates written as words under mov and fix were dropped; a long project name was cut without a sign; on a phone the model no longer hides behind the row of view buttons
+- Fixed: a part made only of triangles crashed the Part tab; unknown words in a component were not reported; older mates written as words under mov and fix were dropped; a long project name was cut without a sign; on a phone the model no longer hides behind the row of view buttons, and moves up when a card comes over it
+- From Gemini's test of version 40: the stress check refuses a part it cannot fill to 97 %; gear trains refuse a minus sign; a hole with its own diameter keeps it; Tr16×4 and other pairs without a table say so in place of an error; best fit ends with least squares, so a block 0.3 mm too tall reads 0.15 and 0.15; configurations are a tab on the phone; the `turn` command turns a nut, a gear or a hinge and everything mated to it
 
 ## 40
 - Compare: lay a part over another part, a STEP or STL file, or an earlier project. Colour map with the distance at every point, average, RMS, 95 % and largest. As they are, middle on middle, or best fit (28)

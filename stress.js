@@ -34,7 +34,7 @@ export function stress(A) {
       <div class="febar" aria-hidden="true"></div><div class="felab"><span>0</span><span>${show === 'vm' ? num(r.scale) + ' MPa' : A.len(r.umax) + ' ' + UL()}</span></div>
       <div class="f"><label for="feK">Bending shown</label><input type="range" id="feK" min="0" max="2" step="0.05" value="${st.k}"></div><p class="note">${st.k > 0 ? `Drawn ${num(r.mag * st.k, 1)} times larger than it is. ` : 'Drawn as it is made. '}Tap the part to read a spot.</p>
       ${r.peak > 1.15 * r.top ? `<p class="note">Right at the held faces the numbers reach ${num(r.peak)} MPa. A rigid hold with a sharp edge makes them climb without end, so they are left out above.</p>` : ''}
-      ${r.share < 0.97 || r.share > 1.03 ? `<div class="errbox warn">Only ${Math.round(100 * r.share)} % of the part could be filled, because some walls are thinner than the pieces. The real part is stiffer than this says. Choose Fine and look again.</div>` : ''}${sureHTML()}
+      ${sureHTML()}
       <p class="note">${r.cells.toLocaleString('en')} elements, ${(r.ms / 1000).toFixed(1)} s. ${m.print ? 'A print is weaker between its layers and with less than full infill. This takes it as solid. ' : ''}Small, steady loads and springy material only: no heat, wear, bolts, buckling or fatigue. Sharp inside corners read higher the finer the detail. Good for comparing shapes. Have a real design checked.</p>`;
     } else {
       const slot = (w, label, n, extra = '') => `<div class="feslot ${st.at === w ? 'on' : ''}" style="--c:${colOf(w)}"><button data-fe="at:${w}"><i></i><b>${label}</b><span>${n}</span></button>${extra}</div>`;

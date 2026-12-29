@@ -1,4 +1,5 @@
 import { wordy } from './anchor.js';
+import { ownDia } from './holes.js';
 // A project written by hand or by a script can use other words than the app does. This puts right what is clear, and says what it could not use.
 const NAMED = { right: 'YZ', left: 'YZ', yz: 'YZ', zy: 'YZ', x: 'YZ', front: 'XZ', back: 'XZ', xz: 'XZ', zx: 'XZ', y: 'XZ', top: 'XY', bottom: 'XY', xy: 'XY', yx: 'XY', z: 'XY' }, TURN = { XY: ['0', '0', '0'], XZ: ['90', '0', '0'], YZ: ['90', '0', '90'] };
 export const planeOf = s => NAMED[String(s ?? '').trim().toLowerCase().replace(/^pl:/, '').replace(/[\s_-]*plane$/, '').trim()] || null;
@@ -7,7 +8,7 @@ const three = v => Array.isArray(v) ? v.slice(0, 3) : v && typeof v === 'object'
 export function tidyProject(o, uid, types) {
   const say = [], odd = new Set(), byName = new Map(o.parts.map(p => [String(p.name || '').toLowerCase(), p.id])), ids = new Set(o.parts.map(p => p.id)), subs = new Set((o.subs || []).map(s => s.id)); let placed = 0, lost = 0, noPick = 0, dropped = 0;
   for (const p of o.parts) for (const f of p.doc?.features || []) { // a sketch or feature put on a plane by its everyday name
-    const on = f.p?.on, w = typeof on === 'string' ? on : on?.plane; if (!w || (p.doc.features.some(q => q.id === w))) continue; const k = planeOf(w); if (!k) continue; delete f.p.on; [f.p.rx, f.p.ry, f.p.rz] = TURN[k]; }
+    if (f.type === 'hole' && f.p) ownDia(f.p); const on = f.p?.on, w = typeof on === 'string' ? on : on?.plane; if (!w || (p.doc.features.some(q => q.id === w))) continue; const k = planeOf(w); if (!k) continue; delete f.p.on; [f.p.rx, f.p.ry, f.p.rz] = TURN[k]; }
   for (const a of [o.asm, ...(o.subs || []).map(s => s.asm || s)]) {
     if (!a || !Array.isArray(a.items)) { if (a) a.items = []; continue; }
     a.items = a.items.filter(it => {

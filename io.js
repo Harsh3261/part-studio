@@ -1,5 +1,5 @@
 // File formats: STL (read/write), 3MF, ZIP (store), DXF (read), downloads, base64.
-import { bulgeArc } from './curves.js';
+import { bulgeArc, bulgeThrough } from './curves.js';
 
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
@@ -96,7 +96,7 @@ export function dxf(layers, unit = 'mm') {
   put(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LTYPE', 70, 1, 0, 'LTYPE', 2, 'CONTINUOUS', 70, 0, 3, 'Solid line', 72, 65, 73, 0, 40, '0.0', 0, 'ENDTAB', 0, 'TABLE', 2, 'LAYER', 70, layers.length); for (const l of layers) put(0, 'LAYER', 2, l.name, 70, 0, 62, l.colour || 7, 6, 'CONTINUOUS'); put(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES'); for (const e of E) put(...e); put(0, 'ENDSEC', 0, 'EOF'); return o.join('\r\n') + '\r\n';
 }
 
-// DXF -> closed loops (mm). Supports LINE, ARC, CIRCLE, LWPOLYLINE (with bulges), POLYLINE/VERTEX, ELLIPSE (full), SPLINE (control polygon).
+// DXF -> closed outlines and circles in mm. Lines, arcs, circles, polylines with bulges, whole and part ellipses, and splines as they really run
 export function readDXF(text) {
   const L = text.split(/\r?\n/); const pairs = [];
   for (let i = 0; i + 1 < L.length; i += 2) pairs.push([parseInt(L[i].trim(), 10), L[i + 1].trim()]);
@@ -109,64 +109,39 @@ export function readDXF(text) {
     if (c === 0) { if (v === 'ENDSEC') break; cur = { type: v, d: [] }; ents.push(cur); continue; }
     if (cur) cur.d.push([c, v]);
   }
-  const segs = [], loops = []; const arcPts = (cx, cy, r, a1, a2) => { let da = a2 - a1; while (da <= 0) da += 360; const n = Math.max(4, Math.ceil(da / 5)); const p = []; for (let j = 0; j <= n; j++) { const a = (a1 + da * j / n) * Math.PI / 180; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return p; };
-  const bulgePts = (p, q, b) => {
-    if (!b) return [p, q];
-    const th = 4 * Math.atan(b), dx = q[0] - p[0], dy = q[1] - p[1], ch = Math.hypot(dx, dy); const r = ch / (2 * Math.sin(th / 2));
-    const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, h = r * Math.cos(th / 2); const nx = -dy / ch, ny = dx / ch;
-    const cx = mx + nx * h, cy = my + ny * h; const a1 = Math.atan2(p[1] - cy, p[0] - cx); const n = Math.max(3, Math.ceil(Math.abs(th) / (Math.PI / 36))); const out = [];
-    for (let j = 0; j <= n; j++) { const a = a1 + th * j / n; out.push([cx + Math.abs(r) * Math.cos(a), cy + Math.abs(r) * Math.sin(a)]); }
-    return out;
-  };
-  const g = (e, c) => { const f = e.d.find(p => p[0] === c); return f ? parseFloat(f[1]) : 0; };
-  for (let j = 0; j < ents.length; j++) {
-    const e = ents[j];
-    if (e.type === 'LINE') segs.push([[g(e, 10), g(e, 20)], [g(e, 11), g(e, 21)]]);
-    else if (e.type === 'CIRCLE') { const p = arcPts(g(e, 10), g(e, 20), g(e, 40), 0, 360); p.pop(); loops.push(p); }
-    else if (e.type === 'ARC') segs.push(arcPts(g(e, 10), g(e, 20), g(e, 40), g(e, 50), g(e, 51)));
-    else if (e.type === 'ELLIPSE') {
-      const cx = g(e, 10), cy = g(e, 20), mx = g(e, 11), my = g(e, 21), ra = g(e, 40) || 1; const p = [];
-      for (let t = 0; t < 72; t++) { const a = t / 72 * 2 * Math.PI; p.push([cx + mx * Math.cos(a) - my * ra * Math.sin(a), cy + my * Math.cos(a) + mx * ra * Math.sin(a)]); }
-      loops.push(p);
-    } else if (e.type === 'LWPOLYLINE') {
-      const vs = []; let flags = 0;
-      for (const [c, v] of e.d) { if (c === 70) flags = parseInt(v, 10); if (c === 10) vs.push([parseFloat(v), 0, 0]); if (c === 20 && vs.length) vs[vs.length - 1][1] = parseFloat(v); if (c === 42 && vs.length) vs[vs.length - 1][2] = parseFloat(v); }
-      const closed = flags & 1; const pts = [];
-      for (let a = 0; a < vs.length - (closed ? 0 : 1); a++) { const p = vs[a], q = vs[(a + 1) % vs.length]; const s = bulgePts([p[0], p[1]], [q[0], q[1]], p[2]); if (pts.length) s.shift(); pts.push(...s); }
-      if (closed) { pts.pop(); loops.push(pts); } else segs.push(pts);
-    } else if (e.type === 'POLYLINE') {
-      const flags = g(e, 70); const vs = [];
-      while (j + 1 < ents.length && ents[j + 1].type === 'VERTEX') { j++; vs.push([g(ents[j], 10), g(ents[j], 20), g(ents[j], 42)]); }
-      const pts = []; const closed = flags & 1;
-      for (let a = 0; a < vs.length - (closed ? 0 : 1); a++) { const p = vs[a], q = vs[(a + 1) % vs.length]; const s = bulgePts([p[0], p[1]], [q[0], q[1]], p[2]); if (pts.length) s.shift(); pts.push(...s); }
-      if (closed) { pts.pop(); loops.push(pts); } else segs.push(pts);
-    } else if (e.type === 'SPLINE') {
-      const pts = []; for (const [c, v] of e.d) { if (c === 10) pts.push([parseFloat(v), 0]); if (c === 20 && pts.length) pts[pts.length - 1][1] = parseFloat(v); }
-      if (pts.length > 1) segs.push(pts);
-    }
+  // an outline is a list of [x, y, b]: b bends the piece to the next point into an arc (tan of a quarter of its angle, as DXF writes it), so arcs stay arcs
+  const segs = [], rings = [], rounds = [], RD = Math.PI / 180;
+  const arc = (cx, cy, r, a1, a2) => { let da = a2 - a1; while (da <= 1e-9) da += 360; while (da > 360 + 1e-9) da -= 360; const n = da > 180 ? 2 : 1, b = Math.tan(da / n * RD / 4), at = q => { const a = (a1 + da * q / n) * RD; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }; return Array.from({ length: n + 1 }, (_, q) => [...at(q), q < n ? b : 0]); };
+  // any curve as a chain of arcs that never strays more than a couple of microns from it
+  const arcs = (f, t0, t1, n0) => { const out = []; 
+    const off = (a, b, k, p) => { const x = b[0] - a[0], y = b[1] - a[1], c = Math.hypot(x, y); if (Math.abs(k) < 1e-9) return Math.abs((p[0] - a[0]) * y - (p[1] - a[1]) * x) / (c || 1); const th = 4 * Math.atan(k), r = c / (2 * Math.sin(th / 2)), h = r * Math.cos(th / 2), cx = (a[0] + b[0]) / 2 - y / c * h, cy = (a[1] + b[1]) / 2 + x / c * h; return Math.abs(Math.hypot(p[0] - cx, p[1] - cy) - Math.abs(r)); };
+    const cut = (u, v, a, b, d) => { const m = f((u + v) / 2), k = Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9 ? 0 : bulgeThrough(a, m, b), e = Math.max(off(a, b, k, f(u + (v - u) / 4)), off(a, b, k, f(u + (v - u) * 3 / 4))); if (d < 9 && e * Math.abs(unit) > 0.002) { cut(u, (u + v) / 2, a, m, d + 1); cut((u + v) / 2, v, m, b, d + 1); } else out.push([a[0], a[1], k]); };
+    for (let q = 0; q < n0; q++) { const u = t0 + (t1 - t0) * q / n0, v = t0 + (t1 - t0) * (q + 1) / n0; cut(u, v, f(u), f(v), 0); } out.push([...f(t1), 0]); return out; };
+  const unit = k, g = (e, c) => { const f = e.d.find(p => p[0] === c); return f ? parseFloat(f[1]) : 0; }, all = (e, c) => e.d.filter(p => p[0] === c).map(p => parseFloat(p[1]));
+  const put = (vs, closed) => { const P = vs.filter((p, a) => !a || Math.hypot(p[0] - vs[a - 1][0], p[1] - vs[a - 1][1]) > 1e-9); if (closed) { if (P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-9) P.pop(); rings.push(P); } else if (P.length > 1) segs.push(P); };
+  let skipped = 0; for (let j = 0; j < ents.length; j++) {
+    const e = ents[j], mir = g(e, 230) < 0 ? -1 : 1; // drawn seen from behind
+    if (e.type === 'LINE') segs.push([[g(e, 10), g(e, 20), 0], [g(e, 11), g(e, 21), 0]]);
+    else if (e.type === 'CIRCLE') rounds.push({ c: [mir * g(e, 10), g(e, 20)], d: 2 * g(e, 40) });
+    else if (e.type === 'ARC') { const a = arc(mir * g(e, 10), g(e, 20), g(e, 40), mir < 0 ? 180 - g(e, 51) : g(e, 50), mir < 0 ? 180 - g(e, 50) : g(e, 51)); segs.push(a); }
+    else if (e.type === 'ELLIPSE') { const cx = g(e, 10), cy = g(e, 20), mx = g(e, 11), my = g(e, 21), ra = g(e, 40) || 1, a = g(e, 41); let b = e.d.some(p => p[0] === 42) ? g(e, 42) : 2 * Math.PI; if (b <= a) b += 2 * Math.PI; const full = b - a > 2 * Math.PI - 1e-6, P = arcs(t => [cx + mx * Math.cos(t) - my * ra * mir * Math.sin(t), cy + my * Math.cos(t) + mx * ra * mir * Math.sin(t)], a, b, full ? 8 : Math.max(1, Math.ceil((b - a) / (Math.PI / 4)))); put(P, full); }
+    else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
+      const vs = []; let flags = g(e, 70); if (e.type === 'POLYLINE') { while (j + 1 < ents.length && ents[j + 1].type === 'VERTEX') { j++; if (g(ents[j], 70) & 16) continue; vs.push([mir * g(ents[j], 10), g(ents[j], 20), mir * g(ents[j], 42)]); } } else for (const [c, v] of e.d) { if (c === 10) vs.push([mir * parseFloat(v), 0, 0]); if (c === 20 && vs.length) vs[vs.length - 1][1] = parseFloat(v); if (c === 42 && vs.length) vs[vs.length - 1][2] = mir * parseFloat(v); }
+      put(vs, flags & 1); }
+    else if (e.type === 'SPLINE') { const P = []; for (const [c, v] of e.d) { if (c === 10) P.push([parseFloat(v), 0]); if (c === 20 && P.length) P[P.length - 1][1] = parseFloat(v); } const p = g(e, 71) || 3, U = all(e, 40), W = all(e, 41); if (P.length <= p || U.length !== P.length + p + 1) { const F = []; for (const [c, v] of e.d) { if (c === 11) F.push([parseFloat(v), 0, 0]); if (c === 21 && F.length) F[F.length - 1][1] = parseFloat(v); } if (F.length > 1) segs.push(F); else skipped++; continue; }
+      const at = t => { let s = p; while (s < P.length - 1 && t >= U[s + 1]) s++; const D = Array.from({ length: p + 1 }, (_, q) => { const w = W.length === P.length ? W[s - p + q] : 1, r = P[s - p + q]; return [r[0] * w, r[1] * w, w]; }); for (let r = 1; r <= p; r++) for (let q = p; q >= r; q--) { const lo = U[s - p + q], hi = U[s + 1 + q - r], a = hi > lo ? (t - lo) / (hi - lo) : 0; D[q] = D[q].map((v, z) => (1 - a) * D[q - 1][z] + a * v); } return [D[p][0] / D[p][2], D[p][1] / D[p][2]]; };
+      const K = [...new Set(U.slice(p, P.length + 1))]; let Q = []; for (let q = 0; q + 1 < K.length; q++) { const s = arcs(at, K[q], K[q + 1] - (q + 2 < K.length ? 1e-12 * (K[q + 1] - K[q]) : 0), 2); if (Q.length) Q.pop(); Q.push(...s); } put(Q, Q.length > 2 && Math.hypot(Q[0][0] - Q[Q.length - 1][0], Q[0][1] - Q[Q.length - 1][1]) < 1e-7); }
+    else if (e.type === 'INSERT') skipped++;
   }
-  // chain open segments into loops
-  const tol = 1e-3 * Math.max(1, ...segs.flat().map(p => Math.abs(p[0]) + Math.abs(p[1])).slice(0, 50));
-  const same = (a, b) => Math.abs(a[0] - b[0]) < tol && Math.abs(a[1] - b[1]) < tol;
+  // chain open pieces into outlines
+  const tol = 1e-3 * Math.max(1, ...segs.flat().map(p => Math.abs(p[0]) + Math.abs(p[1])).slice(0, 50)), same = (a, b) => Math.abs(a[0] - b[0]) < tol && Math.abs(a[1] - b[1]) < tol, back = s => s.map((p, a) => [p[0], p[1], a ? -s[a - 1][2] : 0]).reverse().map((p, a, L) => [p[0], p[1], a + 1 < L.length ? p[2] : 0]), join = (a, b) => [...a.slice(0, -1), ...b.map((p, i) => i ? p : [a[a.length - 1][0], a[a.length - 1][1], p[2]])];
   const pool = segs.map(s => s.slice()); let open = 0;
   while (pool.length) {
-    let chain = pool.shift(); let grew = true;
-    while (grew && !same(chain[0], chain[chain.length - 1])) {
-      grew = false;
-      for (let a = 0; a < pool.length; a++) {
-        const s = pool[a]; const end = chain[chain.length - 1];
-        if (same(end, s[0])) chain = chain.concat(s.slice(1));
-        else if (same(end, s[s.length - 1])) chain = chain.concat(s.slice().reverse().slice(1));
-        else if (same(chain[0], s[s.length - 1])) chain = s.slice(0, -1).concat(chain);
-        else if (same(chain[0], s[0])) chain = s.slice().reverse().slice(0, -1).concat(chain);
-        else continue;
-        pool.splice(a, 1); grew = true; break;
-      }
-    }
-    if (chain.length > 3 && same(chain[0], chain[chain.length - 1])) { chain.pop(); loops.push(chain); } else open++;
+    let chain = pool.shift(), grew = true; const end = () => chain[chain.length - 1];
+    while (grew && !(chain.length > 1 && same(chain[0], end()) && (chain.length > 3 || chain.some(p => p[2])))) { grew = false; for (let a = 0; a < pool.length; a++) { const s = pool[a]; if (same(end(), s[0])) chain = join(chain, s); else if (same(end(), s[s.length - 1])) chain = join(chain, back(s)); else if (same(chain[0], s[s.length - 1])) chain = join(s, chain); else if (same(chain[0], s[0])) chain = join(back(s), chain); else continue; pool.splice(a, 1); grew = true; break; } }
+    if (same(chain[0], end()) && (chain.length > 3 || chain.length > 2 && chain.some(p => p[2]))) { chain.pop(); rings.push(chain); } else open++;
   }
-  const out = loops.map(l => l.map(p => [p[0] * k, p[1] * k]));
-  return { loops: out, open, units: k };
+  const ok = rings.filter(l => l.length > 2 || l.length === 2 && l.some(p => p[2])); return { loops: ok.map(l => l.map(p => [p[0] * k, p[1] * k, p[2]])), rounds: rounds.filter(q => q.d > 0).map(q => ({ c: q.c.map(v => v * k), d: q.d * k })), open, skipped, units: k };
 }
 
 export const b64 = {

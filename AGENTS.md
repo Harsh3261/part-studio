@@ -56,6 +56,24 @@ In a file, `asm.pats` repeats components: `{ "id": "p1", "kind": "lin", "src": "
 
 A component can carry `name` (its own name), `nobom: true` (not in the parts list) and `ref: true` (for reference only: no mass, no list, no overlap check). A part can carry `wt`, a known weight in grams.
 
+## Sets, comparing, and solids from elsewhere
+
+- `makePair({ kind: 'print', d: 20, p: 5, len: 40, nutH: 16, gap: 0.25 })` makes a screw and its nut with a screw mate. `makeTrain({ how: 'stack', teeth: '16, 48, 16, 48', m: 1.5 })` makes gears on a plate with pins, already mated. Both give what they worked out in `say`, and throw when the numbers cannot work.
+- `compare('part', 'other', { how: 'as' | 'mid' | 'best', tol: 0.1 })` measures how far two skins are apart, both ways round.
+- `toSteps('part')` reads an imported solid and gives the steps it would make, with `same` in %. Nothing changes until `{ replace: true }` or `{ replace: 'new' }`.
+
+## Configurations in a file
+
+`doc.configs` is a list of `{ "name": "As cast", "vars": { "L": "40" }, "off": ["ids of steps that are off"] }`, and `doc.cfg` is the one that is open. `"from": "As cast"` makes one follow another; `"own": { "vars": [], "off": [] }` names what is its own. `doc.newOff: true` keeps new steps out of the others. `pr` holds material, colour and part number when the part has `perCfg: true`.
+
+## Holes
+
+`kind` is `simple`, `cbore`, `csink`, `tap`, `ttap`, `slot`, `cbslot`, `csslot`, `port` or `stack`. A stepped hole (`stack`) takes `steps: [{ d, d2, h }]` from the face down; `d2` makes a cone, and the last step needs no `h`. For a tap: `tsize`, `dd` (own drill), `tgo` (`full`, `2d`, `typed` with `tdep`), `tcl` (class, for the drawing). `ns`, `uh` and `fsd` are countersinks at the entry, under the head and on the far side.
+
+## Tests
+
+`node tests/run.mjs` runs the cases in `tests/cases.mjs`, each with a result worked out by hand. Add one there with every new command or step.
+
 ## Checking a file first
 
 `PartStudio.validate(json)` changes nothing and gives `[{ level, path, problem, fix }]`. `load(json)` refuses a file with mistakes unless you pass `{ force: true }`. Opening a file by hand is more forgiving: it repairs what is clear and says what it could not use.

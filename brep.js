@@ -253,8 +253,11 @@ export class Exact {
           const mid = F.map(s => K.translate(K.extrude(s, l, 0, 0), -l / 2, 0, 0)), all = this.join([K.translate(L[0], -l / 2, 0, 0), K.translate(L[0], l / 2, 0, 0), ...mid]), c = Math.cos(a), t = Math.sin(a); L = a ? all.map(s => K.transform(s, [c, -t, 0, 0, t, c, 0, 0, 0, 0, 1, 0])) : all;
         }
         const x0 = ev(p.x || 0), y0 = ev(p.y || 0), drawn = p.psk?.ents?.length ? this.dotsOf(p.psk, ev).map(q => [q[0] - x0, q[1] - y0]) : [], more = [...morePoints(p.more).map(m => [ev(m[0], 'Position X') - x0, ev(m[1], 'Position Y') - y0]), ...drawn]; env.pts = drawn.length ? more : [[0, 0], ...more]; let all = [...(drawn.length ? [] : [L]), ...more.map(m => L.map(s => K.translate(s, m[0], m[1], 0)))]; /* with points drawn, the holes sit on those */
+        if (q.far) { // the countersink where the drill comes out
+          const b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), D = q.far.cd * ku, d = q.far.d * ku, t = Math.tan(q.far.ang * RAD / 2), h = (D - d) / 2 / t, e = 0.05 * h; all = all.map(T => { const parts = T.flatMap(s => this.solids(K.common(s, b))).map(s => this.bb(s)).sort((m, n) => n.max[2] - m.max[2]); if (!parts.length) throw new Error('There is nothing to drill here'); let low = parts[0].min[2]; if (!H.next) low = Math.min(...parts.map(s => s.min[2])); const c = T[0] && this.bb(T[0]), cx = (c.min[0] + c.max[0]) / 2, cy = (c.min[1] + c.max[1]) / 2; return [...T, K.translate(this.turned([[0, low - e], [D / 2 + e * t, low - e], [d / 2, low + h], [0, low + h]]), cx, cy, 0)]; });
+        }
         if (H.next) { // up to next: each one stops where the whole drill has come out of what it met first
-          const b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), far = env.R; all = all.map(T => { const parts = T.flatMap(s => this.solids(K.common(s, b))).map(s => this.bb(s)).sort((m, n) => n.max[2] - m.max[2]); if (!parts.length) throw new Error('There is nothing to drill here'); let low = parts[0].min[2]; for (const q of parts) if (q.max[2] > low - 1e-6 * far) low = Math.min(low, q.min[2]); return T.flatMap(s => this.solids(K.common(s, K.halfSpace(v3(0, 0, low - 1e-3 * far), v3(0, 0, 1))))); }); }
+          const b = env.bodyL ||= K.transform(env.prev, inv34(env.M)), far = env.R; all = all.map(T => { const parts = T.flatMap(s => this.solids(K.common(s, b))).map(s => this.bb(s)).sort((m, n) => n.max[2] - m.max[2]); if (!parts.length) throw new Error('There is nothing to drill here'); let low = parts[0].min[2]; for (const q of parts) if (q.max[2] > low - 1e-6 * far) low = Math.min(low, q.min[2]); if (q.far) low -= 0.06 * q.far.cd * ku; return T.flatMap(s => this.solids(K.common(s, K.halfSpace(v3(0, 0, low - 1e-3 * far), v3(0, 0, 1))))); }); }
         return all.flat();
       }
       case 'insert': {
@@ -1243,7 +1246,7 @@ export class Exact {
     this.free(mark); return res;
   }
   // a solid from elsewhere turned into steps that can be changed
-  toSteps(doc, meshes, fits, R, say) { return this.holding(() => { const K = this.K, mark = K.checkpoint(), o = this.build(doc, { meshes, fits, returnBody: true }); if (o.body == null) throw new Error('There is no solid here'); const b = K.copy(o.body); try { return R.stepsFrom(this, b, doc.units || 'mm', {}, say); } finally { this.free(mark); } }); }
+  toSteps(doc, meshes, fits, R, say) { return this.holding(() => { const K = this.K, mark = K.checkpoint(), o = this.build(doc, { meshes, fits, returnBody: true }); if (o.body == null) throw new Error('There is no solid here'); const b = K.copy(o.body); try { return R.stepsFrom(this, b, 'mm', {}, say); } finally { this.free(mark); } }); }
   // items: [{doc, meshes, name, color:[r,g,b], places: [[x,y,z,rx,ry,rz]…]}]; one item without places is a single part
   exportStep(items, name, fits) { return this.holding(() => this._exportStep(items, name, fits)); }
   _exportStep(items, name, fits) {

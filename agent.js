@@ -33,7 +33,7 @@ export const HELP = {
   'undo()': 'One step back.', 'redo()': 'One step forward.'
 };
 export function agent(A) {
-  const round = (v, d = 4) => v == null || !isFinite(v) ? null : +(+v).toFixed(d), clone = o => JSON.parse(JSON.stringify(o)), same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase(), tell = m => new Error(m);
+  const round = (v, d = 4) => v == null || !isFinite(v) ? null : +(+v).toFixed(d), clone = o => JSON.parse(JSON.stringify(o)), same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase(), tell = (m, more) => new Error(more ? m + '. ' + more : m);
   const P = () => A.P, ofPart = (s, must = true) => { if (s && typeof s === 'object') s = s.id; const p = P().parts.find(q => q.id === s) || P().parts.find(q => same(q.name, s)); if (!p && must) throw tell(`There is no part “${s}”. There are: ${P().parts.map(q => `${q.name} (${q.id})`).join(', ')}`); return p; };
   const docOf = p => { if (!p.doc) throw tell(`${p.name} is an imported mesh, so it has no steps`); return p.doc; }, stepOf = (p, s) => { const F = docOf(p).features, i = F.findIndex(f => f.id === s), j = i < 0 ? F.findIndex(f => same(f.name, s)) : i; if (j < 0) throw tell(`${p.name} has no step “${s}”. It has: ${F.map(f => `${f.name} (${f.id})`).join(', ') || 'none'}`); return j; };
   const nameOf = it => [it.name, it.part && P().parts.find(p => p.id === it.part)?.name, it.sub && A.subName(it)].filter(Boolean), itemOf = s => { const it = P().asm.items.find(i => i.id === s) || P().asm.items.find(i => nameOf(i).some(n => same(n, s))); if (!it) throw tell(`There is no component “${s}”. There are: ${P().asm.items.map(i => `${nameOf(i)[0]} (${i.id})`).join(', ') || 'none'}`); return it; };

@@ -24,7 +24,14 @@ const bezAt = ([a, b, c, d], t) => { const u = 1 - t; return [0, 1].map(k => u *
 export const bezDir = ([a, b, c, d], t) => { const u = 1 - t; return [0, 1].map(k => 3 * u * u * (b[k] - a[k]) + 6 * u * t * (c[k] - b[k]) + 3 * t * t * (d[k] - c[k])); };
 export const bezPt = bezAt;
 // points along a spline entity, closed or open
-export const splinePts = (e, per = 12) => e.open ? (B => [...B.flatMap(z => Array.from({ length: per }, (_, s) => bezAt(z, s / per))), ...(B.length ? [B[B.length - 1][3]] : [])])(splineOpen(e.pts, e.t0, e.t1)) : splineSample(e.pts, per);
+export const splinePts = (e, per = 12) => e.open || e.ctl ? (B => [...B.flatMap(z => Array.from({ length: per }, (_, s) => bezAt(z, s / per))), ...(e.open && B.length ? [B[B.length - 1][3]] : [])])(bezOf(e)) : splineSample(e.pts, per);
+// a curve that is pulled by its points instead of running through them (e.ctl): a cubic B-spline, taken apart into Bezier pieces. An open one starts and ends in its outer points
+export function pulled(pts, open) {
+  const P = pts.map(p => [p[0], p[1]]), n = P.length, mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; if (n < 2) return []; if (!open && n > 2) return P.map((_, i) => { const [a, b, c, d] = [0, 1, 2, 3].map(j => P[(i + j) % n]), s = mix(b, c, 1 / 3), t = mix(b, c, 2 / 3); return [mix(mix(a, b, 2 / 3), s, 0.5), s, t, mix(t, mix(c, d, 1 / 3), 0.5)]; });
+  if (n === 2) return [[P[0], mix(P[0], P[1], 1 / 3), mix(P[0], P[1], 2 / 3), P[1]]]; if (n === 3) return [[P[0], mix(P[0], P[1], 2 / 3), mix(P[2], P[1], 2 / 3), P[2]]];
+  const m = n - 3, K = i => Math.max(0, Math.min(m, i - 3)), at = (i, U) => { let D = [0, 1, 2, 3].map(j => P[i + j]); for (let r = 1; r < 4; r++) D = D.slice(1).map((_, j) => { const a = K(i + j + r), b = K(i + j + 4); return mix(D[j], D[j + 1], (U[r - 1] - a) / (b - a)); }); return D[0]; };
+  return Array.from({ length: m }, (_, i) => [[i, i, i], [i, i, i + 1], [i, i + 1, i + 1], [i + 1, i + 1, i + 1]].map(U => at(i, U)));
+}
 export function splineSample(pts, per = 12) { if (pts.length < 3) return pts.map(p => [p[0], p[1]]); return splineBez(pts).flatMap(([a, b, c, d]) => Array.from({ length: per }, (_, s) => { const t = s / per, u = 1 - t; return [0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); })); }
 // corner radii between two straight sides become real arcs, so outlines that also hold arcs keep their fillets
 export function expandFillets(pts) {
@@ -96,7 +103,7 @@ const box2 = e => { const P = e.pts ? flatPts(e.pts) : [[e.c[0] - e.d / 2, e.c[1
 const all2 = L => { const B = L.map(box2); return [[0, 1].map(i => Math.min(...B.map(b => b[0][i]))), [0, 1].map(i => Math.max(...B.map(b => b[1][i])))]; };
 const inside = (b, B) => b[0][0] > B[0][0] - 1e-6 && b[0][1] > B[0][1] - 1e-6 && b[1][0] < B[1][0] + 1e-6 && b[1][1] < B[1][1] + 1e-6;
 const depth = (l, L) => { const b = box2(l); return L.filter(q => q !== l && inside(b, box2(q))).length; };
-const geo = e => JSON.parse(JSON.stringify(e.pts ? { t: e.t, pts: e.pts, ...(e.open ? { open: true } : {}), ...(e.t0 ? { t0: e.t0 } : {}), ...(e.t1 ? { t1: e.t1 } : {}), ...(e.ell ? { ell: e.ell } : {}) } : { t: e.t, c: e.c, d: e.d }));
+const geo = e => JSON.parse(JSON.stringify(e.pts ? { t: e.t, pts: e.pts, ...(e.open ? { open: true } : {}), ...(e.ctl ? { ctl: e.ctl } : {}), ...(e.t0 ? { t0: e.t0 } : {}), ...(e.t1 ? { t1: e.t1 } : {}), ...(e.ell ? { ell: e.ell } : {}) } : { t: e.t, c: e.c, d: e.d }));
 export const linkTo = (loop, L, off = 0) => { const e = off ? offsetEnt(geo(loop), off) : geo(loop); return e && { ...e, link: { eb: box2(loop), bb: all2(L), dep: L.length > 400 ? 0 : depth(loop, L), off, g: geo(e) } }; };
 // still exactly as it was copied? Once edited by hand it stands on its own
 export const isLinked = e => { const g = e.link?.g; if (!g || g.t !== e.t) return false; const eq = (a, b) => Math.abs((a || 0) - (b || 0)) < 2e-5; return e.pts ? g.pts?.length === e.pts.length && e.pts.every((p, i) => [0, 1, 2, 3].every(k => eq(p[k], g.pts[i][k]))) : eq(e.c[0], g.c[0]) && eq(e.c[1], g.c[1]) && eq(e.d, g.d); };
@@ -122,9 +129,17 @@ function again(e, L) {
 // while solving, linked outlines are held still
 // ---- a curve from a formula ----
 // e.eq: { by: 'x', y: 'x^2/20', a: '-10', b: '10' } or { by: 't', x: '10*cos(t)', y: '6*sin(t)', a: '0', b: '360' }. num works out a sum with variables. The points lie where the formula says, so the curve is not moved by hand
+// The same for three curves that are asked for by their sizes: { by: 'ell', x, y, d, e, w, a, b } a part of an ellipse (middle, long and short diameter, turned by, from and to in degrees round it), { by: 'par', x, y, f, w, a, b } a parabola (its top, from there to its focus, which way it opens, from and to across), { by: 'con', x1, y1, x2, y2, x3, y3, r } a conic between two ends that heads for the corner x3, y3 (r: how full, 0 to 1, 0.5 is a parabola)
+const FORMED = {
+  ell: v => { if (!(v.d > 0 && v.e > 0)) throw new Error('The diameters of an ellipse have to be more than 0'); const c = Math.cos(v.w * Math.PI / 180), s = Math.sin(v.w * Math.PI / 180); return t => { const x = v.d / 2 * Math.cos(t * Math.PI / 180), y = v.e / 2 * Math.sin(t * Math.PI / 180); return [v.x + x * c - y * s, v.y + x * s + y * c]; }; },
+  par: v => { if (!(v.f > 0)) throw new Error('From the top to the focus has to be more than 0'); const c = Math.cos(v.w * Math.PI / 180), s = Math.sin(v.w * Math.PI / 180); return t => { const u = t * t / 4 / v.f; return [v.x + u * c + t * s, v.y + u * s - t * c]; }; },
+  con: v => { if (!(v.r > 0 && v.r < 1)) throw new Error('How full a conic is lies between 0 and 1'); const g = v.r / (1 - v.r); return t => { const u = 1 - t, a = u * u, b = 2 * g * t * u, c = t * t, m = a + b + c; return [(a * v.x1 + b * v.x3 + c * v.x2) / m, (a * v.y1 + b * v.y3 + c * v.y2) / m]; }; }
+};
+export const formed = q => !!FORMED[q?.by];
 export function eqCurve(q, num) {
-  const V = q.by === 't' ? 't' : 'x', re = new RegExp(`\\b${V}\\b`, 'g'), a = num(q.a), b = num(q.b); if (!isFinite(a) || !isFinite(b) || Math.abs(a - b) < 1e-9) throw new Error('A curve from a formula needs a start and an end that differ');
-  const f = (s, v) => { const r = num(String(s ?? '').replace(re, `(${+v.toFixed(9)})`)); if (!isFinite(r) || Math.abs(r) > 1e6) throw new Error(`The formula gives no number at ${V} = ${+v.toFixed(3)}`); return r; }, at = v => V === 'x' ? [v, f(q.y, v)] : [f(q.x, v), f(q.y, v)], n = Math.max(8, Math.min(200, Math.round(+q.n || 48))), P = Array.from({ length: n + 1 }, (_, i) => at(a + (b - a) * i / n)), h = (b - a) / n / 400, dir = (p, r) => { const l = Math.hypot(r[0] - p[0], r[1] - p[1]); return l > 1e-12 ? [(r[0] - p[0]) / l, (r[1] - p[1]) / l] : null; }, r6 = v => +v.toFixed(6);
+  const G = FORMED[q.by], g = G && (() => { const v = {}; for (const k in q) if (k !== 'by' && k !== 'n') { v[k] = num(q[k]); if (!isFinite(v[k])) throw new Error(`“${q[k]}” is not a number`); } return G(v); })(); if (q.by === 'con') q = { ...q, a: 0, b: 1 };
+  const V = q.by === 't' ? 't' : 'x', re = new RegExp(`\\b${V}\\b`, 'g'), a = +num(String(q.a)), b = +num(String(q.b)); if (!isFinite(a) || !isFinite(b) || Math.abs(a - b) < 1e-9) throw new Error('A curve from a formula needs a start and an end that differ');
+  const f = (s, v) => { const r = num(String(s ?? '').replace(re, `(${+v.toFixed(9)})`)); if (!isFinite(r) || Math.abs(r) > 1e6) throw new Error(`The formula gives no number at ${V} = ${+v.toFixed(3)}`); return r; }, at = v => g ? g(v) : V === 'x' ? [v, f(q.y, v)] : [f(q.x, v), f(q.y, v)], n = Math.max(8, Math.min(200, Math.round(+q.n || 48))), P = Array.from({ length: n + 1 }, (_, i) => at(a + (b - a) * i / n)), h = (b - a) / n / 400, dir = (p, r) => { const l = Math.hypot(r[0] - p[0], r[1] - p[1]); return l > 1e-12 ? [(r[0] - p[0]) / l, (r[1] - p[1]) / l] : null; }, r6 = v => +v.toFixed(6);
   if (Math.hypot(P[0][0] - P[n][0], P[0][1] - P[n][1]) < 1e-6 && n > 7) return { t: 'spline', pts: P.slice(0, -1).map(p => [r6(p[0]), r6(p[1]), 0]) };
   let t0 = null, t1 = null; try { t0 = dir(P[0], at(a + h)); t1 = dir(at(b - h), P[n]); } catch (e) { } return { t: 'spline', open: true, pts: P.map(p => [r6(p[0]), r6(p[1]), 0]), ...(t0 ? { t0 } : {}), ...(t1 ? { t1 } : {}) };
 }
@@ -158,7 +173,7 @@ export function gearOf(v) {
   return { loops: [gearPts(m, z, al, b, { x, ra: rp + v.m * (1 + x), rf: rp - v.m * (1.25 - x) })], rp, ra: rp + v.m * (1 + x), twist };
 }
 // ---- measuring curves: the solver and the sketcher ask the same questions ----
-export const bezOf = e => e.open ? splineOpen(e.pts, e.t0, e.t1) : splineBez(e.pts);
+export const bezOf = e => e.ctl ? pulled(e.pts, e.open) : e.open ? splineOpen(e.pts, e.t0, e.t1) : splineBez(e.pts);
 const X2 = (a, b) => a[0] * b[1] - a[1] * b[0], HALF = [[0.1834346424956498, 0.362683783378362], [0.525532409916329, 0.3137066458778873], [0.7966664774136267, 0.2223810344533745], [0.9602898564975363, 0.1012285362903763]];
 // an end of an open curve (i: 0 its start, 1 its end): where it is, the way the curve runs there from start to end, how strongly it holds on to it, and v: which way and how much it bends, 1 / radius towards the middle
 export function endOf(e, i) {
@@ -188,3 +203,19 @@ export function tightest(e) {
 }
 // the directions at the ends go along when a curve is moved, turned or mirrored by f
 export const turnEnds = (e, f) => { const o = {}; for (const k of ['t0', 't1']) if (e[k]) { const p = f([0, 0]), q = f([e[k][0], e[k][1]]), d = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(...d) || 1; o[k] = [d[0] / l, d[1] / l, ...e[k].slice(2)]; } return o; };
+// ---- a smooth curve laid through many spots, with as few points as keep it within tol of them ----
+const strayed = (P, z) => { let worst = 0, at = -1; const B = bezOf(z), Q = B.flatMap(b => Array.from({ length: 24 }, (_, i) => bezPt(b, i / 24))); Q.push(z.open ? B[B.length - 1][3] : Q[0]); let j = 0; P.forEach((p, i) => { let d = Infinity, bj = j; const N = Q.length - 1, look = z.open ? Math.min(N, 90) : N; for (let s = -30; s <= look; s++) { let k = j + s; if (z.open ? k < 0 || k >= N : false) continue; k = (k % N + N) % N; const a = Q[k], b = Q[k + 1], x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))), e = Math.hypot(a[0] + t * x - p[0], a[1] + t * y - p[1]); if (e < d) { d = e; bj = k; } } j = bj; if (d > worst) { worst = d; at = i; } }); return [worst, at]; };
+export function fitCurve(P, tol, { open = true, t0, t1, most = 80 } = {}) {
+  const n = P.length, r6 = v => +v.toFixed(6), make = I => ({ t: 'spline', ...(open ? { open: true, ...(t0 ? { t0 } : {}), ...(t1 ? { t1 } : {}) } : {}), pts: I.map(i => [r6(P[i][0]), r6(P[i][1]), 0]) }); if (n < 3) return null; let I = open ? [0, n - 1] : [0, 1, 2, 3].map(k => Math.round(k * n / 4)), best = null;
+  for (let g = 0; g < most; g++) { const z = make(I), [d, at] = strayed(P, z); if (d <= tol) { best = { e: z, off: d }; break; } /* the point goes where the curve strays most, but never right beside another one */ let k = at; if (I.includes(k)) { const L = [...I, ...(open ? [] : [n])]; let w = 0; for (let j = 1; j < L.length; j++) if (L[j] - L[j - 1] > w) { w = L[j] - L[j - 1]; k = Math.round((L[j] + L[j - 1]) / 2); } if (w < 2) return null; } I = [...I, k].sort((a, b) => a - b); }
+  if (!best) return null; for (let k = I.length - 2; k > 0 && I.length > (open ? 2 : 4); k--) { const J = I.filter((_, j) => j !== k), z = make(J), [d] = strayed(P, z); if (d <= tol) { I = J; best = { e: z, off: d }; } } return best;
+}
+// control points of a curve that is pulled by them, as near as can be to the spots P. Gives as few as keep it within tol
+export function fitPull(P, tol, open = true, most = 40) {
+  const n = P.length, L = [0]; for (let i = 1; i < n + (open ? 0 : 1); i++) L.push(L[i - 1] + Math.hypot(P[i % n][0] - P[i - 1][0], P[i % n][1] - P[i - 1][1])); const all = L[L.length - 1] || 1, bump = (k, m) => Array.from({ length: m }, (_, i) => [i === k ? 1 : 0, 0]); let best = null;
+  for (let m = 4; m <= most; m = m < 10 ? m + 1 : m + 2) { const W = Array.from({ length: m }, (_, k) => pulled(bump(k, m), open)), s = W[0].length, A = Array.from({ length: m }, () => new Float64Array(m + 2)); let U = L.slice(0, n).map(l => l / all * s);
+    let C = null; for (let round = 0; round < 6; round++) { for (const r of A) r.fill(0); const row = U.map(u => { const i = Math.min(s - 1, Math.floor(u)), t = u - i; return W.map(b => bezAt(b[i], t)[0]); }); row.forEach((r, i) => { const w = open && (i === 0 || i === n - 1) ? 1e4 : 1; for (let a = 0; a < m; a++) if (r[a]) { for (let b = 0; b < m; b++) A[a][b] += w * r[a] * r[b]; A[a][m] += w * r[a] * P[i][0]; A[a][m + 1] += w * r[a] * P[i][1]; } }); for (let a = 0; a < m; a++) A[a][a] += 1e-9;
+      for (let c = 0; c < m; c++) { let p = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; for (let r = 0; r < m; r++) if (r !== c) { const f = A[r][c] / A[c][c]; if (f) for (let j = c; j < m + 2; j++) A[r][j] -= f * A[c][j]; } } C = A.map((r, i) => [r[m] / r[i], r[m + 1] / r[i]]); if (C.some(p => !p.every(isFinite))) { C = null; break; }
+      const Z = pulled(C, open); U = U.map((u, i) => { if (open && (i === 0 || i === n - 1)) return u; let t = u; for (let k = 0; k < 4; k++) { const j = Math.max(0, Math.min(s - 1, Math.floor(open ? t : (t % s + s) % s))), v = (open ? t : (t % s + s) % s) - j, p = bezAt(Z[j], v), d = bezDir(Z[j], v), l = d[0] * d[0] + d[1] * d[1] || 1; t += Math.max(-0.3, Math.min(0.3, ((P[i][0] - p[0]) * d[0] + (P[i][1] - p[1]) * d[1]) / l)); if (open) t = Math.max(0, Math.min(s, t)); } return open ? t : (t % s + s) % s; }); }
+    if (!C) continue; if (open) { C[0] = [P[0][0], P[0][1]]; C[m - 1] = [P[n - 1][0], P[n - 1][1]]; } const e = { t: 'spline', ctl: 3, ...(open ? { open: true } : {}), pts: C.map(p => [+p[0].toFixed(6), +p[1].toFixed(6), 0]) }, [d] = strayed(P, e); if (!best || d < best.off) best = { e, off: d }; if (d <= tol) return best; } return best;
+}

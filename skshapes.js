@@ -1,12 +1,12 @@
 // Shapes drawn by a few points: what each kind needs, what can be typed while it is drawn, the outline it gives and the relations and sizes it starts with.
-import { bulgeArc, bulgeThrough } from './curves.js';
+import { bulgeArc, bulgeThrough, eqCurve } from './curves.js';
 import { ellipse, circle3, arcSlot } from './skx.js';
 
 const H = Math.hypot, r6 = v => +(+v).toFixed(6), TAU = 2 * Math.PI, seg = (e, i) => ({ k: 'seg', e, i }), pt = (e, i) => ({ k: 'pt', e, i }), actr = (e, i) => ({ k: 'actr', e, i });
 // kinds of each tool: key, name, picture
 export const KINDS = {
   dim: [['one', 'One size', 'M4 6v12 M20 6v12 M4 12h16'], ['chain', 'Chain', 'M3 5v12 M12 5v12 M21 5v12 M3 11h18 M12 11h.01'], ['base', 'From one edge', 'M4 3v18 M12 5v6 M20 11v6 M4 8h8 M4 14h16'], ['ord', 'From zero', 'M4 9v12 M12 9v12 M20 9v12 M4 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M11 4l1-1v4 M18.500 3.500h3l-3 3.500h3'], ['all', 'All along', 'M3 18c0-7 5-3 6-8s6-6 12-5 M3 21v-5 M21 8V3']],
-  spline: [['p', 'Through points', 'M3 17C7 3 11 21 15 11s5-5 6-6 M3 17h.01 M9 13h.01 M15 11h.01 M21 5h.01'], ['eq', 'From a formula', 'M4 4v16h16 M5 18c3 0 4-11 7-11s3 7 7 7']],
+  spline: [['p', 'Through points', 'M3 17C7 3 11 21 15 11s5-5 6-6 M3 17h.01 M9 13h.01 M15 11h.01 M21 5h.01'], ['c', 'Pulled by points', 'M3 18L8 5l8 1 5 12 M3 18C7 7 15 6 21 18'], ['ep', 'Part of an ellipse', 'M4 16C3 9 9 5 14 6s8 6 6 10 M12 12h.01'], ['pb', 'Parabola', 'M5 4c1 20 13 20 14 0 M12 9h.01'], ['cn', 'Conic', 'M4 19C6 10 10 6 20 5 M4 19L7 5h13'], ['eq', 'From a formula', 'M4 4v16h16 M5 18c3 0 4-11 7-11s3 7 7 7']],
   line: [['free', 'Lines', 'M4 19L10 8l6 6 4-9'], ['mid', 'From the middle', 'M4 19L20 5 M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4']],
   rect: [['c', 'Corner to corner', 'M4 6h16v12H4z'], ['m', 'From the centre', 'M4 6h16v12H4z M12 10v4 M10 12h4'], ['c3', 'By three corners', 'M3 13L13 4l8 8-10 9z'], ['m3', 'Centre, turned', 'M3 13L13 4l8 8-10 9z M12 11v3 M10.500 12.500h3'], ['par', 'Slanted', 'M8 6h13l-5 12H3z']],
   circle: [['c', 'From the centre', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2'], ['p3', 'Through three points', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M5 7.500h.01 M19 7.500h.01 M12 20h.01']],
@@ -21,7 +21,7 @@ export const KINDS = {
 };
 // how many points, and what may be typed at each step. w: across from the line of the first two
 const ASK = { l: ['l', 'Length'], g: ['g', 'Angle °'], w: ['w', 'Width'], d: ['d', 'Diameter'], r: ['r', 'Radius'] };
-export const NEED = { line: 2, 'line:mid': 2, 'rect:c': 2, 'rect:m': 2, 'rect:c3': 3, 'rect:m3': 3, 'rect:par': 3, 'circle:c': 2, 'circle:p3': 3, 'arc:c': 3, 'slot:e': 3, 'slot:m': 3, 'slot:ac': 4, 'slot:a3': 4, 'polygon:in': 2, 'polygon:out': 2, ellipse: 3 };
+export const NEED = { line: 2, 'line:mid': 2, 'rect:c': 2, 'rect:m': 2, 'rect:c3': 3, 'rect:m3': 3, 'rect:par': 3, 'circle:c': 2, 'circle:p3': 3, 'arc:c': 3, 'slot:e': 3, 'slot:m': 3, 'slot:ac': 4, 'slot:a3': 4, 'polygon:in': 2, 'polygon:out': 2, ellipse: 3, 'spline:ep': 5, 'spline:pb': 4, 'spline:cn': 3 };
 export function asks(kind, n) {
   if (!n) return []; if (kind === 'line' || kind === 'line:mid') return [ASK.l, ASK.g]; if (kind === 'rect:c' || kind === 'rect:m') return [ASK.w, ['h', 'Height']]; if (kind === 'circle:c') return [ASK.d]; if (kind === 'polygon:in') return [['d', 'Across corners'], ASK.g]; if (kind === 'polygon:out') return [['d', 'Across flats'], ASK.g];
   if (kind === 'ellipse') return n === 1 ? [['d', 'Long diameter'], ASK.g] : [['w', 'Short diameter']]; if (kind === 'arc:c' || kind === 'slot:ac') return n === 1 ? [ASK.r, ['g', 'Starts at °']] : n === 2 ? [['s', 'Angle of the arc °']] : [ASK.w]; if (kind === 'slot:a3') return n === 1 ? [ASK.l, ASK.g] : n === 2 ? [] : [ASK.w]; if (/^(slot|rect)/.test(kind)) return n === 1 ? [ASK.l, ASK.g] : [ASK.w]; return [];
@@ -51,6 +51,11 @@ export function shapeFor(kind, P, o = {}) {
   if (kind === 'slot:a3') { if (!c) return { ents: [{ t: 'path', pts: R([a, b]) }], half: 1 }; const k = bulgeThrough(a, c, b); if (!k) return null; const g = bulgeArc(a, b, k); if (!d) return { ents: [{ t: 'path', pts: R([[a[0], a[1], 0, k], b]) }], half: 1 }; const w = o.w > 0 ? o.w / 2 : Math.abs(H(d[0] - g.c[0], d[1] - g.c[1]) - g.r), S = arcSlot(g.c, a, b, w, Math.sign(k)); return S && w > 1e-6 ? { ents: [{ t: 'poly', pts: S }], cons: arcCons } : null; }
   if (kind === 'slot:e' || kind === 'slot:m') { const p = kind === 'slot:m' ? [2 * a[0] - b[0], 2 * a[1] - b[1]] : a, u = across([p, b], c || b), w = c ? Math.abs(u.w) : o.thin; if (!(w > 1e-6)) return null; const n = [u.u[1] * w, -u.u[0] * w], f = (q, s, k) => [q[0] + n[0] * s, q[1] + n[1] * s, 0, ...(k ? [1] : [])]; return { ents: [{ t: 'poly', pts: R([f(p, 1), f(b, 1, 1), f(b, -1), f(p, -1, 1)]) }], half: !c, cons: () => [], ...(kind === 'slot:m' ? { mid: [a, e => ({ t: 'cen', a: actr(e, 1), b: actr(e, 3) })] } : {}) }; }
   if (kind === 'polygon:in' || kind === 'polygon:out') { const n = o.n || 6, out = kind === 'polygon:out', r = H(b[0] - a[0], b[1] - a[1]) / (out ? Math.cos(Math.PI / n) : 1), t = Math.atan2(b[1] - a[1], b[0] - a[0]) + (out ? Math.PI / n : 0); return { ents: [{ t: 'poly', pts: R(Array.from({ length: n }, (_, i) => [a[0] + r * Math.cos(t + i * TAU / n), a[1] + r * Math.sin(t + i * TAU / n)])) }], cons: () => [], mid: [a, null] }; }
+  if (kind === 'spline:ep' || kind === 'spline:pb' || kind === 'spline:cn') { const g = v => String(+(+v).toFixed(4)), full = NEED[kind], F = q => { try { return { ents: [{ ...eqCurve(q, Number), eq: q }], half: P.length < full, cons: () => [] }; } catch (e) { return null; } };
+    if (kind === 'spline:cn') { if (!c) return { ents: [{ t: 'path', pts: R([a, b]) }], half: 1 }; return Math.abs(across(P, c).w) < 1e-6 ? null : F({ by: 'con', x1: g(a[0]), y1: g(a[1]), x2: g(b[0]), y2: g(b[1]), x3: g(c[0]), y3: g(c[1]), r: '0.5' }); }
+    const l = H(b[0] - a[0], b[1] - a[1]), w = Math.atan2(b[1] - a[1], b[0] - a[0]), loc = p => { const x = p[0] - a[0], y = p[1] - a[1]; return [x * Math.cos(w) + y * Math.sin(w), y * Math.cos(w) - x * Math.sin(w)]; }, W = g(w * 180 / Math.PI);
+    if (kind === 'spline:pb') { const s = c ? -loc(c)[1] : -3 * l, t = d ? -loc(d)[1] : c ? -s : 3 * l; return Math.abs(t - s) < 1e-6 ? null : F({ by: 'par', x: g(a[0]), y: g(a[1]), f: g(l), w: W, a: g(s), b: g(t) }); }
+    if (!c) return { ents: [{ t: 'path', pts: R([a, b]) }], half: 1 }; const h = Math.abs(across(P, c).w); if (h < 1e-6) return null; const on = p => { const q = loc(p); return Math.atan2(q[1] / h, q[0] / l) * 180 / Math.PI; }, s = d ? on(d) : 0; let e = P[4] ? on(P[4]) : s + 360; if (P[4]) while (e <= s + 1e-6) e += 360; return F({ by: 'ell', x: g(a[0]), y: g(a[1]), d: g(2 * l), e: g(2 * h), w: W, a: g(s), b: g(e) }); }
   if (kind === 'ellipse') { const l = H(b[0] - a[0], b[1] - a[1]), w = c ? Math.abs(across(P, c).w) : l * 0.5; return w > 1e-6 ? { ents: [ellipse(a, l, w, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI)], half: !c, cons: () => [], mid: [a, e => ({ t: 'coin', a: { k: 'ctr', e } })] } : null; }
   return null;
 }

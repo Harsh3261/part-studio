@@ -1,7 +1,7 @@
 // Open and closed shapes of a sketch: joining lines that meet, walls round an open line, cutting pieces away, growing lines, rounding and cutting corners, copies that follow, and finding slips.
 // An open line is {t:'path', pts:[[x, y, corner radius, bend to the next point]...]}; a point is {t:'dot', pts:[[x, y, 0]]}. A closed outline stays {t:'poly'}, a circle {t:'circle'}, a centre line {t:'cl'}.
 import { turnWords } from './letters.js';
-import { bulgeArc, expandOpen, splineOpen, splineBez, splinePts, bezPt, bezDir, turnEnds } from './curves.js';
+import { bulgeArc, expandOpen, splineOpen, bezOf, splinePts, bezPt, bezDir, turnEnds } from './curves.js';
 
 const H = Math.hypot, TAU = 2 * Math.PI, r6 = v => +v.toFixed(6), at2 = (p, q, e = 1e-5) => H(p[0] - q[0], p[1] - q[1]) < e;
 export const nSides = e => !e?.pts ? 0 : e.t === 'cl' ? 1 : e.t === 'path' ? e.pts.length - 1 : e.t === 'poly' ? e.pts.length : 0;
@@ -21,7 +21,7 @@ export function joinOpen(ents) {
 
 // ---------- chains for the engines: pieces {a, b, k} (straight or arc) and {a, b, z: [cubics]} ----------
 const turnPiece = s => s.z ? { a: s.b, b: s.a, z: s.z.slice().reverse().map(q => q.slice().reverse()) } : { a: s.b, b: s.a, k: -s.k };
-const piecesOf = e => { if (e.t === 'spline') { const z = splineOpen(e.pts, e.t0, e.t1); return z.length ? [{ a: z[0][0], b: z[z.length - 1][3], z }] : []; } const P = expandOpen(e.pts); if (P.bad) throw new Error('A corner next to an arc cannot be rounded by a number. Use the Fillet tool of the sketch on it'); return P.slice(0, -1).map((p, i) => ({ a: [p[0], p[1]], b: [P[i + 1][0], P[i + 1][1]], k: bent(p) ? p[3] : 0 })).filter(s => H(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 1e-7); };
+const piecesOf = e => { if (e.t === 'spline') { const z = bezOf(e); return z.length ? [{ a: z[0][0], b: z[z.length - 1][3], z }] : []; } const P = expandOpen(e.pts); if (P.bad) throw new Error('A corner next to an arc cannot be rounded by a number. Use the Fillet tool of the sketch on it'); return P.slice(0, -1).map((p, i) => ({ a: [p[0], p[1]], b: [P[i + 1][0], P[i + 1][1]], k: bent(p) ? p[3] : 0 })).filter(s => H(s.b[0] - s.a[0], s.b[1] - s.a[1]) > 1e-7); };
 export const isOpen = e => (e.t === 'path' || (e.t === 'spline' && e.open)) && !e.con;
 // open lines and curves whose ends meet, one after the other: [{closed, segs}]
 export function chainsOf(ents) {
@@ -155,7 +155,7 @@ export function evenly(e, n, ends) {
 const strip = e => { if (e.txt?.on) throw new Error('Words that stand on a line cannot be repeated. Repeat them before they are put on it'); const { link, gear, id, con, eq, ...r } = e; return r; };
 const turnsLeft = pts => { let A = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], k = p[3] || 0; A += (p[0] * q[1] - q[0] * p[1]) / 2; if (k) { const c = H(q[0] - p[0], q[1] - p[1]), w = 4 * Math.atan(k), r = c / 2 / Math.sin(Math.abs(w) / 2); A += Math.sign(k) * r * r / 2 * (Math.abs(w) - Math.sin(Math.abs(w))); } }); return A > 0; };
 // a smooth curve moved over: through points beside it, on the side the normal shows
-const besideCurve = (e, d) => { const shut = !e.open, z = shut ? splineBez(e.pts) : splineOpen(e.pts, e.t0, e.t1), n = e.ell ? 1 : 4, Q = []; z.forEach((q, i) => { for (let j = 0; j < n + (!shut && i === z.length - 1 ? 1 : 0); j++) { const p = bezPt(q, j / n), v = bezDir(q, j / n), m = H(v[0], v[1]) || 1; Q.push([r6(p[0] - v[1] / m * d), r6(p[1] + v[0] / m * d), 0, v]); } }); for (let i = 1; i < Q.length; i++) if ((Q[i][0] - Q[i - 1][0]) * Q[i][3][0] + (Q[i][1] - Q[i - 1][1]) * Q[i][3][1] <= 0) return null; return { t: 'spline', ...(shut ? {} : { open: true, t0: Q[0][3], t1: Q[Q.length - 1][3] }), pts: Q.map(q => q.slice(0, 3)) }; };
+const besideCurve = (e, d) => { const shut = !e.open, z = bezOf(e), n = e.ell ? 1 : 4, Q = []; z.forEach((q, i) => { for (let j = 0; j < n + (!shut && i === z.length - 1 ? 1 : 0); j++) { const p = bezPt(q, j / n), v = bezDir(q, j / n), m = H(v[0], v[1]) || 1; Q.push([r6(p[0] - v[1] / m * d), r6(p[1] + v[0] / m * d), 0, v]); } }); for (let i = 1; i < Q.length; i++) if ((Q[i][0] - Q[i - 1][0]) * Q[i][3][0] + (Q[i][1] - Q[i - 1][1]) * Q[i][3][1] <= 0) return null; return { t: 'spline', ...(shut ? {} : { open: true, t0: Q[0][3], t1: Q[Q.length - 1][3] }), pts: Q.map(q => q.slice(0, 3)) }; };
 // one shape at a distance: outwards for a closed one, to its left for an open one. Both sides if asked, with the ends of an open one capped or not
 function shifted(e, d, p) {
   const no = () => { throw new Error('This outline cannot be moved over by that much. Use a smaller distance'); }, one = d => { if (e.t === 'circle') return e.d + 2 * d > 1e-6 ? { ...e, d: r6(e.d + 2 * d) } : no(); if (e.t === 'spline') return besideCurve(e, e.open || !turnsLeft(e.pts) ? d : -d) || no(); const shut = e.t === 'poly', q = offsetLine(e.pts, shut && turnsLeft(e.pts) ? -d : d, shut); return q ? { t: e.t, pts: q } : no(); }; if (e.t === 'cl' || e.t === 'dot') return [];

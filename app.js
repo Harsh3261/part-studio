@@ -2690,6 +2690,12 @@ function showTemplates() {
 }
 // Phones grey out files whose type they do not know, STEP and DXF among them, so there every file can be picked. What it is, is read from the file itself
 if (navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches) for (const id of ['fOpen', 'fBring', 'fStl', 'fStep', 'fDxf']) $('#' + id).removeAttribute('accept');
+// The number pad of an iPhone has no minus sign, no brackets and no letters. A field that may be below zero, or that holds a formula, gets the ordinary keys there
+if (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+  const below = '[data-i],[data-mm],[data-cwc],[data-axy],[data-cn],[data-mv],[data-xd],[data-fl],[data-fk],[data-tr],[data-dk2=an],[data-sv=rot],[data-sv=b0],[data-sv=b1],[data-sp=pos],[data-ty=g],[data-ty=s],[data-fit],.hbox input,#shpBar input,#secAt,#secA,#secB,#dSec,#dHatA,#sComp,#mk_turn,#mvLv' + ['ang', 'swp', 'rot', 'off', 'ew', 'slt', 't0', 't1', 'pa', 'px', 'py', 'x', 'y', 'dx', 'dy', 'cx', 'cy', 'mx', 'my', 'acx', 'acy', 'x1', 'y1', 'x2', 'y2'].map(k => `,#skPts [data-k=${k}]`).join('');
+  const keys = () => { for (const i of $$('input[inputmode=decimal]')) if (i.matches(below) || /[^\d.,\s]/.test(i.value)) i.inputMode = 'text'; };
+  for (const t of ['touchstart', 'focusin']) addEventListener(t, keys, { capture: true, passive: true });
+}
 async function kindOfFile(f) {
   const h = new Uint8Array(await f.slice(0, 1024).arrayBuffer()), t = new TextDecoder('latin1').decode(h).replace(/^\u00ef\u00bb\u00bf/, '').trimStart(), n = f.name.toLowerCase(); if (h[0] === 0x50 && h[1] === 0x4b && (/\.3mf$/.test(n) || /3dmodel|\[Content_Types\]/i.test(t))) return '3mf'; if (/^ISO-10303-21/i.test(t)) return 'step'; if (t[0] === '{') return 'json'; if (/\.(igs|iges)$/.test(n) || /^.{72}S\s*1\s*$/m.test(t)) return 'iges'; if (/\.dxf$/.test(n) || /^(999[\s\S]*?)?0\s*[\r\n]+\s*SECTION/.test(t)) return 'dxf'; if (/\.stl$/.test(n) || /^solid\s/.test(t) || (f.size > 84 && f.size === 84 + 50 * new DataView(h.buffer).getUint32(80, true))) return 'stl'; if (/\.(step|stp)$/.test(n)) return 'step'; if (/\.(json|partstudio)$/.test(n)) return 'json'; return null;
 }

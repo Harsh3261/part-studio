@@ -1,9 +1,11 @@
 // Geometric constraint solver for sketches (damped least squares / Levenberg–Marquardt).
 // Entities: {t:'poly', pts:[[x,y,r]...]} and {t:'circle', c:[x,y], d}.
 // Open lines are {t:'path', pts}, points {t:'dot', pts:[[x,y,0]]}, an ellipse is a spline that carries ell: {c, a, b, w}, a gear an outline that carries gear: both move as one thing.
-// References: point {k:'pt', e, i} | circle centre {k:'ctr', e} | origin {k:'org'} | segment {k:'seg', e, i} | circle {k:'circ', e} | arc centre {k:'actr', e, i} | an ellipse {k:'ell', e} | a whole shape {k:'all', e}
-// Constraint: {t, a, b?, v?(expression string), x?, y?, ca?, cb?}. ca and cb say which side of a round thing a distance goes to: 'near' or 'far', nothing its centre
+// An open curve can say how it leaves its ends: t0 and t1 are [x, y, strength]. They are solved for only when a relation holds on to them.
+// References: point {k:'pt', e, i} | circle centre {k:'ctr', e} | origin {k:'org'} | segment {k:'seg', e, i} | circle {k:'circ', e} | arc centre {k:'actr', e, i} | an ellipse {k:'ell', e} | a curve {k:'cur', e} | the way a curve runs at its start or end {k:'end', e, i: 0 or 1} | a whole shape {k:'all', e}
+// Constraint: {t, a, b?, v?(expression string), x?, y?, ca?, cb?}. ca and cb say which side of a round thing a distance goes to: 'near' or 'far', nothing its centre. For cd, the distance to a curve, 'far' is its far side
 import { ellipse } from './skx.js';
+import { endOf, spotOn, runOf } from './curves.js';
 
 export const CONS = {
   h: { label: 'Horizontal', sym: 'H' }, v: { label: 'Vertical', sym: 'V' }, coin: { label: 'Coincident', sym: '•' }, on: { label: 'Coincident', sym: '•' }, mid: { label: 'Midpoint', sym: 'M' }, cen: { label: 'Centred on', sym: '⌖' }, reg: { label: 'Regular polygon', sym: '⬡' },
@@ -13,7 +15,8 @@ export const CONS = {
   len: { label: 'Length', dim: true }, dia: { label: 'Diameter', dim: true }, rad: { label: 'Radius', dim: true }, alen: { label: 'Arc length', dim: true }, ang: { label: 'Angle', dim: true },
   dist: { label: 'Distance', dim: true }, dx: { label: 'Horizontal distance', dim: true }, dy: { label: 'Vertical distance', dim: true },
   ang2: { label: 'Angle between', dim: true }, ang3: { label: 'Angle at a corner', dim: true }, pl: { label: 'Distance to line', dim: true },
-  cr: { label: 'Corner radius', dim: true }, ea: { label: 'Long diameter', dim: true }, eb: { label: 'Short diameter', dim: true }, ew: { label: 'Turned by', dim: true },
+  cr: { label: 'Corner radius', dim: true }, ea: { label: 'Long diameter', dim: true }, eb: { label: 'Short diameter', dim: true }, ew: { label: 'Turned by', dim: true }, cd: { label: 'Distance to a curve', dim: true }, plen: { label: 'Length all along', dim: true }, hs: { label: 'Strength at the end', dim: true },
+  curv: { label: 'Smooth joining', sym: '≈' }, elen: { label: 'Same length all along', sym: '≙' },
   sy: { label: 'Mirrored left and right', sym: '⇹' }, sx: { label: 'Mirrored up and down', sym: '⇳' }
 };
 // the ends of side i, and whether it is an arc. A centre line has two points and one side; an outline closes on itself
@@ -21,37 +24,42 @@ const next = (e, i) => (i + 1) % e.pts.length;
 export const isArc = (ents, r) => r?.k === 'seg' && Math.abs(ents[r.e]?.pts?.[r.i]?.[3] || 0) > 1e-6;
 export const isLine = (ents, r) => r?.k === 'ax' || (r?.k === 'seg' && !isArc(ents, r));
 export const isRound = (ents, r) => r?.k === 'circ' || isArc(ents, r);
+export const isEnd = r => r?.k === 'end'; export const isBent = r => r?.k === 'ell' || r?.k === 'cur'; // what a curve has besides its points
 export const isPoint = r => ['pt', 'ctr', 'actr', 'org'].includes(r?.k);
 export const sides = e => !e.pts ? 0 : e.t === 'cl' ? 1 : e.t === 'poly' ? e.pts.length : e.t === 'path' ? e.pts.length - 1 : 0;
 export const rigid = e => !!(e?.ell || e?.gear); // moves as one thing
 
 const BK = 20; // how far an arc bends is a small number: scaled so it counts like a length
 // every point is two unknowns, every arc adds how far it bends, every circle is a centre and a diameter
-function layout(ents) {
-  const idx = [], arc = [], own = []; let n = 0;
-  ents.forEach((e, k) => { idx[k] = n; if (e.ell) n += 5; else if (e.gear) n += 2; else if (e.pts) { n += e.pts.length * 2; const m = sides(e); arc[k] = e.pts.map((p, i) => i < m && e.t !== 'cl' && Math.abs(p[3] || 0) > 1e-6 ? n++ : -1); } else n += 3; for (let j = idx[k]; j < n; j++) own[j] = k; });
-  return { idx, arc, own, n };
+// ends of curves that a relation holds on to: a the direction, s the strength
+function gripped(ents, cons) { const M = new Map(), put = (r, c) => { const e = ents[r?.e]; if (!isEnd(r) || !e?.pts || e.eq || e.ctl) return; if (!M.has(r.e)) M.set(r.e, new Set()); const S = M.get(r.e); S.add('a' + r.i); if (c.t === 'hs') S.add('s' + r.i); if (c.t === 'curv') for (const i of [0, 1]) if (i === r.i || e['t' + i]) S.add('s' + i); }; for (const c of cons) for (const r of [c.a, c.b, c.m]) put(r, c); return M; }
+function layout(ents, grip) {
+  const idx = [], arc = [], own = [], hd = []; let n = 0;
+  ents.forEach((e, k) => { idx[k] = n; if (e.ell) n += 5; else if (e.gear) n += 2; else if (e.pts) { n += e.pts.length * 2; const m = sides(e); arc[k] = e.pts.map((p, i) => i < m && e.t !== 'cl' && Math.abs(p[3] || 0) > 1e-6 ? n++ : -1); const g = grip.get(k); if (g) hd[k] = [0, 1].map(i => ({ a: g.has('a' + i) || g.has('s' + i) ? n++ : -1, s: g.has('s' + i) ? n++ : -1 })); } else n += 3; for (let j = idx[k]; j < n; j++) own[j] = k; });
+  return { idx, arc, own, hd, n };
 }
 const mid = e => [e.pts.reduce((s, p) => s + p[0], 0) / e.pts.length, e.pts.reduce((s, p) => s + p[1], 0) / e.pts.length];
 function pack(ents, L) {
   const x = new Float64Array(L.n);
-  ents.forEach((e, k) => { const o = L.idx[k]; if (e.ell) { const q = e.ell; x.set([q.c[0], q.c[1], q.a, q.b, q.w / 180 * Math.PI * BK], o); } else if (e.gear) x.set(mid(e), o); else if (e.pts) e.pts.forEach((p, i) => { x[o + 2 * i] = p[0]; x[o + 2 * i + 1] = p[1]; if (L.arc[k][i] >= 0) x[L.arc[k][i]] = p[3] * BK; }); else { x[o] = e.c[0]; x[o + 1] = e.c[1]; x[o + 2] = e.d; } });
+  ents.forEach((e, k) => { const o = L.idx[k]; if (e.ell) { const q = e.ell; x.set([q.c[0], q.c[1], q.a, q.b, q.w / 180 * Math.PI * BK], o); } else if (e.gear) x.set(mid(e), o); else if (e.pts) e.pts.forEach((p, i) => { x[o + 2 * i] = p[0]; x[o + 2 * i + 1] = p[1]; if (L.arc[k][i] >= 0) x[L.arc[k][i]] = p[3] * BK; if (!i) L.hd[k]?.forEach((h, j) => { if (h.a < 0) return; const t = e['t' + j] || endOf(e, j).u; x[h.a] = Math.atan2(t[1], t[0]) * BK; if (h.s >= 0) x[h.s] = Math.log(t[2] > 0 ? t[2] : 1) * 10; }); }); else { x[o] = e.c[0]; x[o + 1] = e.c[1]; x[o + 2] = e.d; } });
   return x;
 }
+const holds = (e, h, x) => { const o = {}; if (h) h.forEach((q, j) => { if (q.a < 0) return; const w = x[q.a] / BK, s = q.s >= 0 ? Math.exp(x[q.s] / 10) : e['t' + j]?.[2]; o['t' + j] = [Math.cos(w), Math.sin(w), ...(s && Math.abs(s - 1) > 1e-9 ? [s] : [])]; }); return o; };
 function unpack(ents, L, x, moved) {
-  return ents.map((e, k) => { if (moved && !moved.has(k)) return e; const o = L.idx[k]; if (e.ell) return { ...e, ...ellipse([x[o], x[o + 1]], Math.abs(x[o + 2]), Math.abs(x[o + 3]), x[o + 4] / BK * 180 / Math.PI, e.pts.length) }; if (e.gear) { const m = mid(e), dx = x[o] - m[0], dy = x[o + 1] - m[1]; return Math.abs(dx) + Math.abs(dy) < 1e-9 ? e : { ...e, pts: e.pts.map(p => [p[0] + dx, p[1] + dy, ...p.slice(2)]) }; } if (e.pts) return { ...e, pts: e.pts.map((p, i) => { const q = [x[o + 2 * i], x[o + 2 * i + 1], ...p.slice(2)]; if (L.arc[k][i] >= 0) q[3] = x[L.arc[k][i]] / BK; return q; }) }; return { ...e, c: [x[o], x[o + 1]], d: x[o + 2] }; });
+  return ents.map((e, k) => { if (moved && !moved.has(k)) return e; const o = L.idx[k]; if (e.ell) return { ...e, ...ellipse([x[o], x[o + 1]], Math.abs(x[o + 2]), Math.abs(x[o + 3]), x[o + 4] / BK * 180 / Math.PI, e.pts.length) }; if (e.gear) { const m = mid(e), dx = x[o] - m[0], dy = x[o + 1] - m[1]; return Math.abs(dx) + Math.abs(dy) < 1e-9 ? e : { ...e, pts: e.pts.map(p => [p[0] + dx, p[1] + dy, ...p.slice(2)]) }; } if (e.pts) return { ...e, pts: e.pts.map((p, i) => { const q = [x[o + 2 * i], x[o + 2 * i + 1], ...p.slice(2)]; if (L.arc[k][i] >= 0) q[3] = x[L.arc[k][i]] / BK; return q; }), ...holds(e, L.hd[k], x) }; return { ...e, c: [x[o], x[o + 1]], d: x[o + 2] }; });
 }
 export function valid(ref, ents) {
   if (!ref) return false; if (ref.k === 'org' || ref.k === 'ax') return true; const e = ents[ref.e]; if (!e) return false; if (ref.k === 'all') return true;
   if (ref.k === 'pt') return !!e.pts && ref.i >= 0 && ref.i < e.pts.length && !e.gear;
   if (ref.k === 'seg') return ref.i >= 0 && ref.i < sides(e) && !e.gear;
   if (ref.k === 'actr') return isArc(ents, { k: 'seg', e: ref.e, i: ref.i }) && !e.gear;
+  if (ref.k === 'end') return e.t === 'spline' && !!e.open && !e.ell && (ref.i === 0 || ref.i === 1); if (ref.k === 'cur') return e.t === 'spline' && !e.ell;
   if (ref.k === 'ell') return !!e.ell; if (ref.k === 'ctr') return e.t === 'circle' || rigid(e);
   return e.t === 'circle';
 }
 
 // a side that was bent or straightened can leave a relation without meaning
-function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q); switch (c.t) { case 'tan': return r(c.a) || r(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': case 'alen': return r(c.a) && (c.t === 'rad' || c.a.k === 'seg'); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !!c.b && !isPoint(c.b) && c.b.k !== 'all' && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m) && (c.a.k !== 'all' || (E[c.a.e].pts?.length || 0) === (E[c.b?.e]?.pts?.length || 0) && !E[c.a.e].ell === !E[c.b.e].ell); case 'cr': return c.a.k === 'pt' && ['poly', 'path'].includes(E[c.a.e].t); case 'ea': case 'eb': case 'ew': return c.a.k === 'ell'; case 'h': case 'v': case 'len': case 'ang': return c.a.k === 'seg'; case 'dia': return c.a.k === 'circ'; case 'cen': case 'ang3': return !!c.m && isPoint(c.a) && isPoint(c.b) && isPoint(c.m); } return true; }
+function fits(c, E) { const r = q => isRound(E, q), l = q => isLine(E, q), w = q => l(q) || isEnd(q); switch (c.t) { case 'tan': return isEnd(c.a) || isEnd(c.b) ? [c.a, c.b].every(q => w(q) || r(q)) : isBent(c.a) || isBent(c.b) ? l(c.a) || l(c.b) : r(c.a) || r(c.b); case 'curv': return isEnd(c.a) && (w(c.b) || r(c.b)); case 'hs': return isEnd(c.a) && !E[c.a.e].eq && !E[c.a.e].ctl; case 'plen': return c.a.k === 'all'; case 'elen': return [c.a, c.b].every(q => q?.k === 'all' || q?.k === 'seg'); case 'cd': return (isPoint(c.a) || l(c.a)) && isBent(c.b); case 'cor': return r(c.a) && r(c.b); case 'rad': case 'alen': return r(c.a) && (c.t === 'rad' || c.a.k === 'seg'); case 'eq': return r(c.a) === r(c.b); case 'par': case 'perp': case 'ang2': return w(c.a) && w(c.b); case 'col': return l(c.a) && l(c.b); case 'on': case 'pl': return isPoint(c.a) && !!c.b && !isPoint(c.b) && c.b.k !== 'all' && !isEnd(c.b) && (c.t === 'on' || l(c.b)); case 'sym': return !!c.m && l(c.m) && (c.a.k !== 'all' || (E[c.a.e].pts?.length || 0) === (E[c.b?.e]?.pts?.length || 0) && !E[c.a.e].ell === !E[c.b.e].ell); case 'cr': return c.a.k === 'pt' && ['poly', 'path'].includes(E[c.a.e].t); case 'ea': case 'eb': case 'ew': return c.a.k === 'ell'; case 'h': case 'v': case 'ang': return c.a.k === 'seg' || isEnd(c.a); case 'len': return c.a.k === 'seg'; case 'dia': return c.a.k === 'circ'; case 'cen': case 'ang3': return !!c.m && isPoint(c.a) && isPoint(c.b) && isPoint(c.m); } return true; }
 
 export function solveSketch(ents, cons, ev, opts = {}) {
   ents = ents || []; cons = (cons || []).filter(c => valid(c.a, ents) && (!c.b || valid(c.b, ents)) && (!c.m || valid(c.m, ents)) && fits(c, ents));
@@ -60,11 +68,13 @@ export function solveSketch(ents, cons, ev, opts = {}) {
   const ice = new Set(), asked = cons; cons = cons.filter(c => { if (c.auto && (c.t === 'fix' || c.t === 'dia')) { ice.add(c.a.e); return false; } return true; }); const drags = opts.drag ? [].concat(opts.drag) : [];
   const up = ents.map((_, i) => i), top = i => up[i] === i ? i : up[i] = top(up[i]), real = r => r && r.k !== 'org' && r.k !== 'ax' && !ice.has(r.e); for (const c of cons) { const R = [c.a, c.b, c.m].filter(real); for (const r of R) up[top(r.e)] = top(R[0].e); }
   { const D = drags.map(d => d.ref).filter(real); for (const r of D) up[top(r.e)] = top(D[0].e); }
-  const L = layout(ents), G = new Map(); let x = pack(ents, L), ok = true, dof = 0, res = 0; const fixed = new Uint8Array(L.n), bad = [], moved = new Set();
+  { const R = cons.filter(c => c.t === 'cr'); if (R.length && cons.some(c => c.t === 'plen' || c.t === 'elen')) { ents = ents.slice(); for (const c of R) { let v = NaN; try { v = ev ? ev(c.v) : parseFloat(c.v); } catch (e) { } const e = ents[c.a.e]; if (v >= 0) ents[c.a.e] = { ...e, pts: e.pts.map((p, i) => i === c.a.i ? [p[0], p[1], v, ...p.slice(3)] : p) }; } } } // a length all along runs round the corners as they will be
+  const L = layout(ents, gripped(ents, cons)), G = new Map(); let x = pack(ents, L), ok = true, dof = 0, res = 0; const fixed = new Uint8Array(L.n), bad = [], moved = new Set();
   for (const c of cons) { const r = [c.a, c.b, c.m].find(real), k = r ? top(r.e) : -1; if (!G.has(k)) G.set(k, []); G.get(k).push(c); } for (const d of drags) if (real(d.ref) && !G.has(top(d.ref.e))) G.set(top(d.ref.e), []);
   const T = L.own.map(k => ice.has(k) ? -2 : top(k)); for (const [k, C] of G) { const vs = []; T.forEach((t, j) => { if (t === k) vs.push(j); }); const D = drags.filter(d => real(d.ref) && top(d.ref.e) === k), r = solveGroup(ents, C, ev, L, x, vs, D, opts); x = r.x; res = Math.max(res, r.res); if (r.res >= 1e-4) { ok = false; bad.push(...C); } if (r.dof != null) { dof += r.dof; r.fix.forEach((f, i) => { fixed[vs[i]] = f ? 1 : 0; }); } for (const j of vs) moved.add(L.own[j]); }
   if (opts.dof === false) dof = null; else { T.forEach((t, j) => { if (t === -2) fixed[j] = 1; else if (!G.has(t)) dof++; }); }
   const out = unpack(ents, L, x, moved); for (const c of cons) if (c.t === 'cr') { let v = NaN; try { v = ev ? ev(c.v) : parseFloat(c.v); } catch (e) { } const q = out[c.a.e], p = q?.pts?.[c.a.i]; if (p && isFinite(v)) { out[c.a.e] = { ...q, pts: q.pts.map((z, i) => i === c.a.i ? [z[0], z[1], Math.max(0, v), ...z.slice(3)] : z) }; } else if (p) { ok = false; bad.push(c); } }
+  for (const c of cons) if (c.t === 'curv') for (const r of [c.a, c.b]) if (isEnd(r) && [0, 1].some(i => { const w = out[r.e]['t' + i]?.[2]; return w > 12 || w < 0.03; })) { ok = false; if (!bad.includes(c)) bad.push(c); } // a curve that hangs on to its end without measure is no answer
   // what can still move: for each shape, its points and its bends or diameter
   const loose = opts.dof === false ? null : ents.map((e, k) => { const o = L.idx[k]; if (!e.pts) return { c: !(fixed[o] && fixed[o + 1]), d: !fixed[o + 2] }; if (rigid(e)) { let f = 0; for (let j = o; j < o + (e.ell ? 5 : 2); j++) f += !fixed[j]; return { c: !(fixed[o] && fixed[o + 1]), d: f > 0, pts: e.pts.map(() => f > 0) }; } return { pts: e.pts.map((_, i) => !(fixed[o + 2 * i] && fixed[o + 2 * i + 1])), arc: e.pts.map((_, i) => L.arc[k][i] >= 0 && !fixed[L.arc[k][i]]) }; });
   return { ents: out, ok, dof, res, cons: asked, bad, loose };
@@ -73,7 +83,10 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
   // an arc from a to b that bends by k: its centre and radius
   const Arc = (r, X) => { const [a, b] = S(r, X), k = X[L.arc[r.e][r.i]] / BK || 1e-9, q = (1 - k * k) / (4 * k); return { c: [(a[0] + b[0]) / 2 - (b[1] - a[1]) * q, (a[1] + b[1]) / 2 + (b[0] - a[0]) * q], r: Math.hypot(b[0] - a[0], b[1] - a[1]) * (1 + k * k) / (4 * Math.abs(k)) }; };
   const P = (r, X) => { if (r.k === 'org') return [0, 0]; if (r.k === 'actr' || r.k === 'seg') return Arc(r, X).c; const o = L.idx[r.e]; if (r.k === 'ctr' || r.k === 'circ' || r.k === 'ell') return [X[o], X[o + 1]]; if (ents[r.e].ell) { const t = 2 * Math.PI * r.i / ents[r.e].pts.length, w = X[o + 4] / BK, u = X[o + 2] * Math.cos(t), v = X[o + 3] * Math.sin(t); return [X[o] + u * Math.cos(w) - v * Math.sin(w), X[o + 1] + u * Math.sin(w) + v * Math.cos(w)]; } return [X[o + 2 * r.i], X[o + 2 * r.i + 1]]; };
-  const S = (r, X) => { if (r.k === 'ax') return [[0, 0], r.i ? [0, 1] : [1, 0]]; const e = ents[r.e], o = L.idx[r.e], j = next(e, r.i); return [[X[o + 2 * r.i], X[o + 2 * r.i + 1]], [X[o + 2 * j], X[o + 2 * j + 1]]]; };
+  // a whole shape as the numbers have it now
+  const En = (k, X) => { const e = ents[k], o = L.idx[k]; if (e.ell) return { t: 'spline', ell: { c: [X[o], X[o + 1]], a: X[o + 2], b: X[o + 3], w: X[o + 4] / BK * 180 / Math.PI } }; if (!e.pts) return { t: 'circle', c: [X[o], X[o + 1]], d: X[o + 2] }; if (e.gear) return e; return { ...e, pts: e.pts.map((p, i) => [X[o + 2 * i], X[o + 2 * i + 1], p[2] || 0, ...(L.arc[k][i] >= 0 ? [X[L.arc[k][i]] / BK] : [])]), ...holds(e, L.hd[k], X) }; };
+  const wayOf = (r, X) => { const h = L.hd[r.e]?.[r.i]; if (h && h.a >= 0) { const w = X[h.a] / BK; return [Math.cos(w), Math.sin(w)]; } return endOf(En(r.e, X), r.i).u; }, tip = r => ({ k: 'pt', e: r.e, i: r.i ? ents[r.e].pts.length - 1 : 0 });
+  const S = (r, X) => { if (r.k === 'ax') return [[0, 0], r.i ? [0, 1] : [1, 0]]; if (r.k === 'end') { const p = P(tip(r), X), u = wayOf(r, X); return [p, [p[0] + 20 * u[0], p[1] + 20 * u[1]]]; } const e = ents[r.e], o = L.idx[r.e], j = next(e, r.i); return [[X[o + 2 * r.i], X[o + 2 * r.i + 1]], [X[o + 2 * j], X[o + 2 * j + 1]]]; };
   const D = (r, X) => X[L.idx[r.e] + 2], R0 = (r, X) => r.k === 'circ' || r.k === 'ctr' ? D(r, X) / 2 : Arc(r, X).r, wide = r => r && (r.k === 'circ' || r.k === 'actr' || (r.k === 'ctr' && ents[r.e].t === 'circle'));
   // a distance that goes to the near or the far side of something round
   const rim = (c, X) => (c.ca && wide(c.a) ? (c.ca === 'far' ? 1 : -1) * R0(c.a, X) : 0) + (c.cb && wide(c.b) ? (c.cb === 'far' ? 1 : -1) * R0(c.b, X) : 0);
@@ -104,7 +117,14 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
           break;
         }
         case 'col': { const l = S(c.b, X), [p, q] = S(c.a, X); R.push(off(p, l), off(q, l)); break; }
-        case 'on': { const p = P(c.a, X); if (c.b.k === 'ell') { const o = L.idx[c.b.e], w = X[o + 4] / BK, dx = p[0] - X[o], dy = p[1] - X[o + 1], u = dx * Math.cos(w) + dy * Math.sin(w), v = dy * Math.cos(w) - dx * Math.sin(w), a = X[o + 2], b = X[o + 3], q = Math.hypot(u / a, v / b); R.push((q - 1) * Math.min(Math.abs(a), Math.abs(b))); } else if (isRound(ents, c.b)) { const q = P(c.b, X); R.push(Math.hypot(p[0] - q[0], p[1] - q[1]) - R0(c.b, X)); } else R.push(off(p, S(c.b, X))); break; }
+        case 'on': { const p = P(c.a, X); if (c.b.k === 'ell') { const o = L.idx[c.b.e], w = X[o + 4] / BK, dx = p[0] - X[o], dy = p[1] - X[o + 1], u = dx * Math.cos(w) + dy * Math.sin(w), v = dy * Math.cos(w) - dx * Math.sin(w), a = X[o + 2], b = X[o + 3], q = Math.hypot(u / a, v / b); R.push((q - 1) * Math.min(Math.abs(a), Math.abs(b))); } else if (c.b.k === 'cur') { const q = spotOn(En(c.b.e, X), { p }); R.push(q.end ? q.v : (p[0] - q.p[0]) * q.u[1] - (p[1] - q.p[1]) * q.u[0]); } else if (isRound(ents, c.b)) { const q = P(c.b, X); R.push(Math.hypot(p[0] - q[0], p[1] - q[1]) - R0(c.b, X)); } else R.push(off(p, S(c.b, X))); break; }
+        case 'cd': { const q = spotOn(En(c.b.e, X), isPoint(c.a) ? { p: P(c.a, X) } : { l: S(c.a, X) }, c.cb === 'far'); R.push(q.v - Math.abs(v)); break; }
+        case 'plen': R.push(runOf(En(c.a.e, X)) - v); break;
+        case 'elen': { const l = r => runOf(En(r.e, X), r.k === 'seg' ? r.i : null); R.push(l(c.a) - l(c.b)); break; }
+        case 'hs': R.push((Math.exp(X[L.hd[c.a.e][c.a.i].s] / 10) - v) * 10); break;
+        case 'curv': { // the same direction, and the same bend: nought beside a straight line
+          const a = endOf(En(c.a.e, X), c.a.i), u = a.u; let n, k = [0, 0]; if (isEnd(c.b)) { const b = endOf(En(c.b.e, X), c.b.i); n = b.u; k = b.v; } else if (isRound(ents, c.b)) { const m = P(c.b, X), r2 = R0(c.b, X) ** 2 || 1e-9; k = [(m[0] - a.p[0]) / r2, (m[1] - a.p[1]) / r2]; const l = Math.hypot(...k) || 1e-9; n = [-k[1] / l, k[0] / l]; } else n = unit(S(c.b, X));
+          R.push((u[0] * n[1] - u[1] * n[0]) * 20, u[0] * a.q[1] - u[1] * a.q[0] - 1.5 * a.l * a.l * (u[0] * k[1] - u[1] * k[0])); break; }
         case 'coin': case 'conc': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] - q[0], p[1] - q[1]); break; }
         case 'cor': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] - q[0], p[1] - q[1], R0(c.a, X) - R0(c.b, X)); break; }
         case 'ea': R.push(2 * X[L.idx[c.a.e] + 2] - v); break; case 'eb': R.push(2 * X[L.idx[c.a.e] + 3] - v); break; case 'ew': { const t = X[L.idx[c.a.e] + 4] / BK - v * Math.PI / 180; R.push(Math.sin(t) * BK); break; }
@@ -129,7 +149,9 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
         case 'sy': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] + q[0], p[1] - q[1]); break; }
         case 'sx': { const p = P(c.a, X), q = P(c.b, X); R.push(p[0] - q[0], p[1] + q[1]); break; }
         case 'mid': { const p = P(c.a, X); const [a, b] = S(c.b, X); R.push(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2); break; }
-        case 'tan': { const j = J.get(c), ra = isRound(ents, c.a), rb = isRound(ents, c.b);
+        case 'tan': { if (isEnd(c.a) || isEnd(c.b)) { const [e, o] = isEnd(c.a) ? [c.a, c.b] : [c.b, c.a], u = wayOf(e, X); if (isRound(ents, o)) { const p = P(tip(e), X), q = P(o, X), l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1e-9; R.push((u[0] * (p[0] - q[0]) + u[1] * (p[1] - q[1])) / l * 20); } else { const n = unit(S(o, X)); R.push((u[0] * n[1] - u[1] * n[0]) * 20); } break; }
+          if (isBent(c.a) || isBent(c.b)) { const [l, o] = isBent(c.a) ? [c.b, c.a] : [c.a, c.b]; R.push(spotOn(En(o.e, X), { l: S(l, X) }).v); break; }
+          const j = J.get(c), ra = isRound(ents, c.a), rb = isRound(ents, c.b);
           if (j) { // they share a corner, so it is their directions there that must agree
             const p = P(j, X), n = r => { if (isRound(ents, r)) { const q = P(r, X), l = R0(r, X) || 1e-9; return [(p[0] - q[0]) / l, (p[1] - q[1]) / l]; } const u = unit(S(r, X)); return [u[1], -u[0]]; }, a = n(c.a), b = n(c.b); R.push((a[0] * b[1] - a[1] * b[0]) * Math.min(1e3, ra ? R0(c.a, X) : R0(c.b, X))); break; }
           if (ra && rb) { const p = P(c.a, X), q = P(c.b, X), d = Math.hypot(p[0] - q[0], p[1] - q[1]); R.push(c.in ? d - Math.abs(R0(c.a, X) - R0(c.b, X)) : d - R0(c.a, X) - R0(c.b, X)); break; }

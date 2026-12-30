@@ -1,7 +1,7 @@
 // Shaping a smooth body by hand: dots on its sections and outlines that are pulled in the view. The numbers in the panel follow, and the solid is rebuilt when the dot is let go.
 import * as THREE from 'three';
 const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(...a);
-const fieldOf = f => f?.type === 'surf' ? 'rows' : f?.type === 'smooth' ? ((f.p.kind || 'sizes') === 'sizes' ? 'secs' : 'outs') : null;
+const fieldOf = f => f?.type === 'surf' ? (f.p.src === 'edges' ? null : 'rows') : f?.type === 'smooth' ? ((f.p.kind || 'sizes') === 'sizes' ? 'secs' : 'outs') : null;
 const read = (s, k) => (k === 'secs' ? [s] : String(s).split('|')).map(r => String(r).split(';').map(q => q.trim()).filter(Boolean).map(q => q.split(',').map(t => t.trim()))).filter(r => r.length);
 const write = R => R.map(r => r.map(q => q.join(', ')).join('; ')).join(' | ');
 // A: { V, svg, lay, bar, feature() -> {f, M, u} or null, ev, step() -> smallest step, change(f, done), toast }

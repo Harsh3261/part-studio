@@ -23,7 +23,7 @@ export function skbar(S) {
   const R = s => $(s)?.getBoundingClientRect(), put = (e, l, t, w, h) => { e.style.left = l + 'px'; e.style.top = t + 'px'; if (w != null) e.style.width = w + 'px'; if (h != null) e.style.height = h + 'px'; };
   function place() {
     const r = R('#ribbon'), v = R('#view'), c = R('#colL'), t = R('#tabs'); if (!v?.width) return; if (r?.height) put(bar, r.left, r.top, r.width, r.height); else put(bar, 0, v.top - 90, innerWidth, 86);
-    put(cv, v.left, v.top, v.width, v.height); const top = Math.max(c.top, t?.bottom || 0); put(side, c.left, top, c.width, c.bottom - top); hud.style.left = v.left + v.width / 2 + 'px'; hud.style.top = v.top + 8 + 'px'; no.style.left = v.right - 44 + 'px'; ok.style.left = v.right - 84 + 'px'; ok.style.top = no.style.top = v.top + 8 + 'px';
+    put(cv, v.left, v.top, v.width, v.height); /* with a panel open the column itself can be without a size: what is left of the view counts then */ const has = c?.width > 40, cl = has ? c.left : 0, top = Math.max(has ? c.top : v.top, t?.bottom || 0); put(side, cl, top, has ? c.width : v.left - cl, (has ? c.bottom : v.bottom) - top); hud.style.left = v.left + v.width / 2 + 'px'; hud.style.top = v.top + 8 + 'px'; no.style.left = v.right - 44 + 'px'; ok.style.left = v.right - 84 + 'px'; ok.style.top = no.style.top = v.top + 8 + 'px';
   }
   const ro = new ResizeObserver(place); for (const s of ['#ribbon', '#view', '#colL', '#tabs']) if ($(s)) ro.observe($(s)); addEventListener('resize', place);
   // ---------- tree or panel at the left ----------

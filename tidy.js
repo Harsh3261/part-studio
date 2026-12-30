@@ -7,6 +7,7 @@ export const KNOWN = new Set(['id', 'part', 'sub', 'x', 'y', 'z', 'rx', 'ry', 'r
 const three = v => Array.isArray(v) ? v.slice(0, 3) : v && typeof v === 'object' ? ['x', 'y', 'z'].map(k => v[k]) : null, num = v => { const q = typeof v === 'string' ? parseFloat(v) : v; return Number.isFinite(q) ? q : null; };
 export function tidyProject(o, uid, types) {
   const say = [], odd = new Set(), byName = new Map(o.parts.map(p => [String(p.name || '').toLowerCase(), p.id])), ids = new Set(o.parts.map(p => p.id)), subs = new Set((o.subs || []).map(s => s.id)); let placed = 0, lost = 0, noPick = 0, dropped = 0;
+  for (const p of o.parts) { const d = p.doc, L = d?.configs; if (Array.isArray(L) && L.length && (typeof d.cfg !== 'number' || !L[d.cfg])) d.cfg = Math.max(0, L.findIndex(c => c?.name === d.cfg)); } // the open configuration may be given by its name
   for (const p of o.parts) for (const f of p.doc?.features || []) { // a sketch or feature put on a plane by its everyday name
     if (f.type === 'hole' && f.p) ownDia(f.p); const on = f.p?.on, w = typeof on === 'string' ? on : on?.plane; if (!w || (p.doc.features.some(q => q.id === w))) continue; const k = planeOf(w); if (!k) continue; delete f.p.on; [f.p.rx, f.p.ry, f.p.rz] = TURN[k]; }
   for (const a of [o.asm, ...(o.subs || []).map(s => s.asm || s)]) {

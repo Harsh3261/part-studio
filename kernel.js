@@ -48,6 +48,11 @@ export function ringOf(p, ev) {
 }
 export const rowOf = (n, sym) => { const L = Array.from({ length: n }, (_, k) => k); return sym ? [...L, ...L.slice(1).map(k => -k)] : L; };
 
+// a step with a rule, such as L > 50, is on only while that is so. A rule that cannot be worked out changes nothing
+export function byRule(doc, fits) {
+  if (!doc?.features?.some(f => String(f.when ?? '').trim())) return false; const sc = resolveVars(doc.vars, fits, doc.units).scope; let n = false;
+  for (const f of doc.features) { if (!String(f.when ?? '').trim()) continue; let on; try { on = +evalExpr(`if(${f.when}, 1, 0)`, sc) > 0; } catch (e) { continue; } if (!!f.off === on) { if (on) delete f.off; else f.off = true; n = true; } } return n;
+}
 export function resolveVars(vars, fits, units) {
   const scope = { ...MATHS, ...MORE }, values = {}, errors = {}, late = []; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
   for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c / unitK(units); }

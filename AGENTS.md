@@ -25,6 +25,7 @@ await A.addMate('coincident', 'i2: Head bottom', 'i1: top');
 await A.setVar('plate', 'bx', -10);        // the pin follows
 const report = await A.qa();               // size, volume, open edges, loose pieces, thin walls, overhang, overlaps, can it be put together
 const stl = await A.exportFile('stl', { part: 'pin' });   // { name, type, bytes }
+const pdf = await A.exportFile('pdf');   // also remarks: [{ sheet, mistake, text }], what a checker would point out
 const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 ```
 

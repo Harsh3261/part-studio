@@ -31,7 +31,7 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 
 ## Shapes in a sketch, and steps that go together
 
-- `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot`, `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
+- `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot` (a point, `pts: [[x, y]]`), `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
 - `sk.pats` repeats them: `{ k: 'cir', src: [1], n: '6' }` or `{ k: 'lin', src: [1], n: '4', d: '12', a: '0' }`. `{ k: 'div', src: [0], n: '5' }` sets points at equal distances along a line (`ends: 'no'`: only between its ends). `sk.areas: [[x, y]]` uses only the areas that hold these points.
 - A curve from a formula: `{ t: 'spline', pts: [[0, 0, 0]], eq: { by: 'x', y: 'x^2/20', a: '-10', b: '10' } }`, or `eq: { by: 't', x: '10*cos(t)', y: '6*sin(t)', a: '0', b: '360' }`. The points are worked out from it.
 - Words in a sketch are a point that carries them: `{ t: 'dot', pts: [[0, 0, 0]], txt: { s: 'No 7', h: '5', al: 'left' } }`. Also `a` (turned by °), `w`, `gap`, `line` (letter width, spacing and line to line in percent), `fx`, `fy` (turned over), and `on` (the `id` of a line, arc or circle in the same sketch they stand on) with `up` and `under`. `{L}` in the words is the value of L.
@@ -77,7 +77,7 @@ A component can carry `name` (its own name), `nobom: true` (not in the parts lis
 
 ## Configurations in a file
 
-`doc.configs` is a list of `{ "name": "As cast", "vars": { "L": "40" }, "off": ["ids of steps that are off"] }`, and `doc.cfg` is the one that is open. `"from": "As cast"` makes one follow another; `"own": { "vars": [], "off": [] }` names what is its own. `doc.newOff: true` keeps new steps out of the others. `pr` holds material, colour and part number when the part has `perCfg: true`.
+`doc.configs` is a list of `{ "name": "As cast", "vars": { "L": "40" }, "off": ["ids of steps that are off"] }`, and `doc.cfg` is the one that is open, by its name or its number from 0. `"from": "As cast"` makes one follow another; `"own": { "vars": [], "off": [] }` names what is its own. `doc.newOff: true` keeps new steps out of the others. `pr` holds material, colour and part number when the part has `perCfg: true`.
 
 ## Holes
 
@@ -102,4 +102,4 @@ It opens the project, builds it, writes `check.json`, the files and pictures, an
 
 ## What the check cannot tell
 
-Shape only. No strength, no wear, no heat. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.
+Shape only. Strength, vibration, buckling and heat are a question of their own: `stress({ hold: [{ at: [[x, y, z]] }], load: [{ kind: 'force', v: 500, dir: '-Z', at: [[x, y, z]] }] })`, where every `at` is a spot on a face. Read its `checks`: they say whether the numbers have settled. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.

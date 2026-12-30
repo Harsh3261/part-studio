@@ -5,6 +5,7 @@ import { ellipse, circle3, arcSlot } from './skx.js';
 const H = Math.hypot, r6 = v => +(+v).toFixed(6), TAU = 2 * Math.PI, seg = (e, i) => ({ k: 'seg', e, i }), pt = (e, i) => ({ k: 'pt', e, i }), actr = (e, i) => ({ k: 'actr', e, i });
 // kinds of each tool: key, name, picture
 export const KINDS = {
+  dim: [['one', 'One size', 'M4 6v12 M20 6v12 M4 12h16'], ['chain', 'Chain', 'M3 5v12 M12 5v12 M21 5v12 M3 11h18 M12 11h.01'], ['base', 'From one edge', 'M4 3v18 M12 5v6 M20 11v6 M4 8h8 M4 14h16'], ['ord', 'From zero', 'M4 9v12 M12 9v12 M20 9v12 M4 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M11 4l1-1v4 M18.500 3.500h3l-3 3.500h3'], ['all', 'All along', 'M3 18c0-7 5-3 6-8s6-6 12-5 M3 21v-5 M21 8V3']],
   spline: [['p', 'Through points', 'M3 17C7 3 11 21 15 11s5-5 6-6 M3 17h.01 M9 13h.01 M15 11h.01 M21 5h.01'], ['eq', 'From a formula', 'M4 4v16h16 M5 18c3 0 4-11 7-11s3 7 7 7']],
   line: [['free', 'Lines', 'M4 19L10 8l6 6 4-9'], ['mid', 'From the middle', 'M4 19L20 5 M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4']],
   rect: [['c', 'Corner to corner', 'M4 6h16v12H4z'], ['m', 'From the centre', 'M4 6h16v12H4z M12 10v4 M10 12h4'], ['c3', 'By three corners', 'M3 13L13 4l8 8-10 9z'], ['m3', 'Centre, turned', 'M3 13L13 4l8 8-10 9z M12 11v3 M10.500 12.500h3'], ['par', 'Slanted', 'M8 6h13l-5 12H3z']],

@@ -1,7 +1,7 @@
 // Open and closed shapes of a sketch: joining lines that meet, walls round an open line, cutting pieces away, growing lines, rounding and cutting corners, copies that follow, and finding slips.
 // An open line is {t:'path', pts:[[x, y, corner radius, bend to the next point]...]}; a point is {t:'dot', pts:[[x, y, 0]]}. A closed outline stays {t:'poly'}, a circle {t:'circle'}, a centre line {t:'cl'}.
 import { turnWords } from './letters.js';
-import { bulgeArc, expandOpen, splineOpen, splineBez, splinePts, bezPt, bezDir } from './curves.js';
+import { bulgeArc, expandOpen, splineOpen, splineBez, splinePts, bezPt, bezDir, turnEnds } from './curves.js';
 
 const H = Math.hypot, TAU = 2 * Math.PI, r6 = v => +v.toFixed(6), at2 = (p, q, e = 1e-5) => H(p[0] - q[0], p[1] - q[1]) < e;
 export const nSides = e => !e?.pts ? 0 : e.t === 'cl' ? 1 : e.t === 'path' ? e.pts.length - 1 : e.t === 'poly' ? e.pts.length : 0;
@@ -134,7 +134,7 @@ export function cutAt(E, i, d1, d2) { const n = E.pts.length, shut = E.t === 'po
 export function twoFor(ents, cons, e, i, R) { const E = ents[e], n = E.pts.length, P = E.pts.map(p => [...p]), h = (i - 1 + n) % n; if (P[h][3]) P[h][3] = R.ka; const a = [R.a[0], R.a[1], 0, ...(R.k ? [R.k] : [])], b = [R.b[0], R.b[1], 0, ...(P[i][3] ? [R.kb] : [])]; P.splice(i, 1, a, b); const f = r => !r || r.e !== e || !['pt', 'seg', 'actr'].includes(r.k) ? r : r.k === 'pt' ? (r.i === i ? null : { ...r, i: r.i > i ? r.i + 1 : r.i }) : { ...r, i: r.i >= i ? r.i + 1 : r.i }, C = []; for (const c of cons) { if (['len', 'eq', 'mid', 'reg', 'cen'].includes(c.t) && [c.a, c.b].some(r => r?.e === e && r.k === 'seg' && (r.i === i || r.i === h)) && c.t !== 'eq') continue; const x = f(c.a), y = f(c.b), m = f(c.m); if (!x || (c.b && !y) || (c.m && !m)) continue; C.push({ ...c, a: x, ...(c.b ? { b: y } : {}), ...(c.m ? { m } : {}) }); } const L = ents.slice(); L[e] = { ...E, pts: P }; return { ents: L, cons: C, seg: i, before: h, after: i + 1 }; }
 
 // ---------- copies that follow ----------
-const moved = ({ eq, ...e }, f, flip, turn = 0) => e.ell ? (c => { const w = flip ? 2 * turn - e.ell.w : e.ell.w + turn; return { ...e, ...ellipse(f(c), e.ell.a, e.ell.b, w, e.pts.length) }; })(e.ell.c) : e.pts ? { ...e, ...(e.txt ? { txt: turnWords(e.txt, turn, flip) } : {}), pts: e.pts.map(p => { const q = f(p); return [r6(q[0]), r6(q[1]), p[2] || 0, ...(p[3] ? [flip ? -p[3] : p[3]] : [])]; }) } : { ...e, c: f(e.c).map(r6) };
+const moved = ({ eq, ...e }, f, flip, turn = 0) => e.ell ? (c => { const w = flip ? 2 * turn - e.ell.w : e.ell.w + turn; return { ...e, ...ellipse(f(c), e.ell.a, e.ell.b, w, e.pts.length) }; })(e.ell.c) : e.pts ? { ...e, ...(e.txt ? { txt: turnWords(e.txt, turn, flip) } : {}), ...(e.t0 || e.t1 ? turnEnds(e, f) : {}), pts: e.pts.map(p => { const q = f(p); return [r6(q[0]), r6(q[1]), p[2] || 0, ...(p[3] ? [flip ? -p[3] : p[3]] : [])]; }) } : { ...e, c: f(e.c).map(r6) };
 export const shiftEnt = moved;
 // what a set of rows or a ring makes of the shapes it repeats. num(v) works out a number or a formula. Copies carry of: which set they belong to
 export function copiesOf(ents, pats, num) {

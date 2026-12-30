@@ -25,7 +25,7 @@ export const SHAPES = [['rect', 'Rectangle'], ['circle', 'Circle'], ['slot', 'Sl
 const screwOpts = p => [['custom', 'Custom Ø'], ...screwSizes().map(k => [k, 'For ' + k + ' screw']), ...(['simple', 'slot'].includes(p?.kind || 'simple') || pinOf(p?.std) ? PIN_D.map(d => ['pin ' + d, `For a dowel pin Ø${d} mm`]) : [])];
 const pinHint = p => { const D = pinOf(p.std), h = fitDev(p.pcl || 'H7', D), s = fitDev('m6', D); if (!h || !s) return ''; const w = v => Math.abs(v) < 5e-7 ? 'no play' : `${Math.abs(v).toFixed(3)} ${v > 0 ? 'loose' : 'tight'}`; return `A pin of class m6 in it is between ${w(h.up - s.lo)} and ${w(h.lo - s.up)}, in mm`; };
 // Field kinds: 'i' picture buttons, 'p' something picked on the model. A row starting with '#' opens a group: ['#', title, show, always open?]
-const openLine = f => f?.sk?.shape === 'sketch' && (f.sk.ents || []).some(e => e.t === 'path' && !e.con);
+export const openLine = f => f?.sk?.shape === 'sketch' && (f.sk.ents || []).some(e => e.t === 'path' && !e.con);
 const THIN = [['thinSide', 'Wall goes', 's', [['in', 'Inside'], ['out', 'Outside'], ['mid', 'Both sides'], ['two', 'Both sides, two walls']], p => full(p.thin)], ['thin2', 'Second wall', 'e', null, p => full(p.thin) && p.thinSide === 'two', 'Blank = the same'], ['tr', 'Round the corners, inside radius', 'e', null, (p, f) => full(p.thin) && openLine(f), 'Blank = sharp']];
 export const ENDS = [['blind', 'Blind'], ['all', 'Through all'], ['next', 'Up to next'], ['vertex', 'Up to vertex'], ['to', 'Up to surface'], ['offset', 'Offset from surface'], ['mid', 'Mid plane'], ['both', 'Through all, both']];
 const LOFTS = [['two', 'This shape and a top'], ['many', 'Two or more sketches']];

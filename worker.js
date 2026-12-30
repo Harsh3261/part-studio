@@ -75,5 +75,5 @@ self.onmessage = async e => {
     let out; if (x && !need(doc)) out = x.X.build(doc, e.data.tag === 'active' ? { ...opts, on: step => self.postMessage({ id, progress: { step } }) } : opts); else { const m = await meshEngine(); out = m.build(m.W, doc, opts); out.engine = 'mesh'; }
     out.ms = Math.round(performance.now() - t0); out.heap = memory?.buffer.byteLength || 0;
     self.postMessage({ id, out }, [...send(out.mesh) || [], ...send(out.ghost) || []]);
-  } catch (err) { const m = String(err?.message || err); self.postMessage({ id, fatal: m, trap: /out of memory|memory access|unreachable|table index|call stack/i.test(m) || err instanceof WebAssembly.RuntimeError || err instanceof RangeError }); }
+  } catch (err) { const m = String(err?.message || err); self.postMessage({ id, fatal: m, at: err?.at, trap: /out of memory|memory access|unreachable|table index|call stack/i.test(m) || err instanceof WebAssembly.RuntimeError || err instanceof RangeError }); }
 };

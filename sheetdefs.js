@@ -22,4 +22,5 @@ export const BASENOTE = 'Draw the sheet as it looks from the side: lines, and ar
 export const SHEETICONS = {
   hem: 'M4 17h12a3 3 0 000-6h-7', h_closed: 'M3 15h14a2 2 0 000-4H9', h_open: 'M3 17h13a4 4 0 000-8H8', h_tear: 'M3 17h12c5 0 5-8 0-8c-3 0-5 2-8 6.500', h_rolled: 'M3 18h10a5 5 0 10-4.600-7',
   bflange: 'M3 5h4a2 2 0 012 2v6a2 2 0 002 2h6a2 2 0 002-2V7 M3 5v3h3v7a3 3 0 003 3h10a3 3 0 003-3V7h-3',
+  cornerV: 'M4 20V9l5 5v6 M4 9l7-5 5 4.500-7 5.500 M16 8.500l4 3V18l-4-2.500z M12.500 14v6',
   mitred: 'M3 20V9l5-5h13v5H9.500L8 10.500V20z M3 9l5 1.500 M8 4l1.500 5', unfold: 'M3 20h18 M3 17h18 M6 13V8a3 3 0 013-3h3 M15 9l3 4 3-4 M18 13V5', fold: 'M3 20h9a5 5 0 005-5V9 M3 17h8a3 3 0 003-3V9h3 M20 13V4 M17 7l3-3 3 3' };

@@ -1214,7 +1214,7 @@ export class Exact {
   }
   // stress check of the solid: faces held, faces pushed. Everything goes out in mm, N and MPa
   stress(doc, meshes, q, fits, F, say) { return this.holding(() => {
-    const K = this.K, u = unitK(doc.units), t0 = performance.now(), body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) throw new Error('No solid to check yet'); if (this.solids(body).length > 1) throw new Error('This part is in more than one piece. Join them first');
+    const K = this.K, u = 1 /* the body comes in mm */, t0 = performance.now(), body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) throw new Error('No solid to check yet'); if (this.solids(body).length > 1) throw new Error('This part is in more than one piece. Join them first');
     const bb = this.bb(body), size = len(sub(bb.max, bb.min)), env = { q: [Math.max(0.0006 * size, 0.004 / u), 0.12] }, { list, A } = this.faceList(body, env), far = Math.max(1 / u, 0.02 * size); if (A.open) throw new Error('This shape has a gap in its surface, so it cannot be filled');
     const faces = P => new Set(P.map(r => { const h = this.match(list, [r], bb, far).hit[0]; if (!h) throw new Error('A chosen face is no longer there. Choose it again'); return h.i; })), at = i => [A.pos[3 * i] * u, A.pos[3 * i + 1] * u, A.pos[3 * i + 2] * u];
     const sides = S => { let n = [0, 0, 0], a = 0; for (let t = 0; t < A.tf.length; t++) if (S.has(A.tf[t])) { const [p, r, s] = [0, 1, 2].map(k => at(A.tri[3 * t + k])), c = mul(cross(sub(r, p), sub(s, p)), 0.5); n = add(n, c); a += len(c); } return { n, a }; };

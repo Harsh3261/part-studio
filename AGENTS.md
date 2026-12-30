@@ -59,15 +59,25 @@ They are kept as words in the file, so a mate holds after a size changes and aft
 
 When the components already stand where they belong, `await A.mateByPlace()` finds the mates by itself: shafts in holes, faces that touch, holes in one line, the place along a shaft. Nothing moves, and nothing is said twice. `{ dry: true }` only lists them, `{ of: ["i2"] }` looks round one component, `{ turn: ["gear", "flywheel"] }` names what turns together with its shaft. `left` holds what it found and was not sure of, `alone` the components that line up with nothing, which often means that they stand in the wrong place.
 
-`await A.fillScrews()` puts a screw into every hole that goes through parts in one line, with nuts where nothing is threaded; `{ dry: true }` only says which size and length it would take, `{ washers: "both" }` adds washers. Each group is one pattern that follows its holes.
+`await A.fillScrews()` puts a screw into every hole that goes through parts in one line, with nuts where nothing is threaded; `{ dry: true }` only says which size and length it would take, `{ washers: "both" }` adds washers, `{ kind: "csk" }` takes countersunk ones. Each group is one pattern that follows its holes.
 
 ## Components: patterns, mirror, settings
 
 In a file, `asm.pats` repeats components: `{ "id": "p1", "kind": "lin", "src": "i2", "srcs": ["i2", "i3"], "n": 4, "d1": "X", "sp": 15, "n2": 2, "d2": "Y", "sp2": 20, "skip": "3" }` (`d1`, `d2` and a circular `axis` are `X`, `Y`, `Z` or `{ "item": "i1", "v": [direction], "p": [point] }` in the axes of that component; `f1`, `f2` turn them round; `"b1": true` goes both ways from the first, `"one2": true` makes an L and not a grid; `"e1": "len", "L1": 100` fills 100 mm from first to last, and `"e1": "to", "to1": { "item": "i1", "v": [1, 0, 0], "p": [90, 0, 0] }` goes up to that face, with `"by1": "sp"` keeping the spacing and not the count), `{ "kind": "cir", "src": "i2", "n": 6, "axis": "Z", "cx": 0, "cy": 0, "angle": 360 }` (or `"by": "step", "step": 20` for the angle from one to the next), and `{ "kind": "mir", "src": "i2", "n": 2, "pl": "YZ", "off": 0, "how": {} }`. The copies are made when the project opens.
 
-The steps of an exploded view are `asm.ex`, in the order they come apart: `{ "ids": ["i2"], "d": [0, 0, 40], "n": "Cover off", "w": 1 }` (`d` in mm, `n` a name, `w` together with the step before). Without `ex` it is worked out. `asm.exl: false` leaves the thin lines out.
+The steps of an exploded view are `asm.ex`, in the order they come apart: `{ "ids": ["i2"], "d": [0, 0, 40], "n": "Cover off", "w": 1 }` (`d` in mm, `n` a name, `w` together with the step before). `"a": 90` also turns them by that many degrees, round `"v": [1, 0, 0]` through their middle (`each: 1`: each round its own), or round an axis of a component, `"on": { "item": "i1", "v": [direction], "p": [point] }`. Without `ex` it is worked out. `asm.exl: false` leaves the thin lines out.
 
 A component can carry `name` (its own name), `nobom: true` (not in the parts list) and `ref: true` (for reference only: no mass, no list, no overlap check). A part can carry `wt`, a known weight in grams.
+
+## Drawings in a file
+
+The open sheet is `dwg`, the others are in `dwg.pages`. Everything on it can be written there.
+
+- `more` holds views added to front, top and right: `{ "id": "v1", "kind": "std", "look": "back", "src": "bush" }` (`src`: another model on the same sheet, a part’s id, `id|configuration` or `asm`), `{ "id": "v2", "kind": "proj", "from": "front", "side": "r" }` (seen from the right; `l`, `t`, `b`, or `tr` for a corner), with `x`, `y` for its middle on the sheet in mm.
+- `vw` holds the settings of one view: `{ "front": { "rot": 30, "brk": { "ax": "h", "f": [0.2, 0.4], "and": [[0.6, 0.8]] }, "crop": { "k": "free", "P": [[0, 0], [20, 0], [10, 15]], "edge": "torn" }, "exp": 1, "hideB": ["body"] } }`: turned by °, broken in two places (parts of its length), shown only inside an outline (with a torn edge), pulled apart by itself, a body left out.
+- `details`: `{ "v": "top", "c": [20, 0], "r": 8, "s": 2, "sh": "free", "P": [[-8, -8], [8, -8], [0, 8]], "edge": "torn" }` (`P` counts from the middle `c`).
+- `dims`: `un: "in"` writes one size in another unit, `gp: "1"` leaves gaps where its lines cross others (`"all"`: its own line too, `"0"`: none), `an` turns a note, `dr` measures a straight size along that direction (°), `t: "ang", run: 1` is an angle counted on round one arc, `{ "v": "top", "t": "area", "a": { "p": [10, 10], "free": 1 }, "p": "hatch" }` fills the closed area round a point (`cross`, `tone`), and `dp` on a `zone` hatches it that deep.
+- `balW`: `l`, `r`, `t`, `b`, `sq` or `ring`, where the balloons stand.
 
 ## Sets, comparing, and solids from elsewhere
 

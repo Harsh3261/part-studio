@@ -1106,6 +1106,7 @@ function editSketch(f, fresh, after) {
     else if (s.shape === 'polygon') { const n = Math.round(ev(s.n, 6)), d = ev(s.d, 10); const R = s.across === 'flats' ? d / 2 / Math.cos(Math.PI / n) : d / 2; ents = [{ t: 'poly', pts: Array.from({ length: n }, (_, i) => { const a = Math.PI / 2 + i * 2 * Math.PI / n; return [+(R * Math.cos(a)).toFixed(4), +(R * Math.sin(a)).toFixed(4), r]; }) }]; }
     else if (s.shape === 'gear') { try { ents = [{ t: 'poly', pts: gearPts(ev(s.gm, 2), ev(s.gz, 20), ev(s.ga || '20', 20), ev(s.gb || '0', 0)) }]; } catch (e) { toast(e.message); } }
     else if (s.shape === 'slot') { const Ls = ev(s.w, 30), d = ev(s.d, 10); ents = [{ t: 'poly', pts: [[-Ls / 2, -d / 2, d / 2], [Ls / 2, -d / 2, d / 2], [Ls / 2, d / 2, d / 2], [-Ls / 2, d / 2, d / 2]] }]; }
+    else if (s.shape === 'text') ents = [{ t: 'dot', pts: [[0, 0, 0]], txt: { s: s.text || '', h: s.th || '8', al: s.talign || 'center', ...(s.tw ? { w: s.tw } : {}), ...(s.tgap ? { gap: s.tgap } : {}), ...(s.tline ? { line: s.tline } : {}), ...(/lr|both/.test(s.tfl) ? { fx: true } : {}), ...(/ud|both/.test(s.tfl) ? { fy: true } : {}) } }];
     else if (s.shape === 'dxf') ents = (s.loops || []).map(l => ({ t: 'poly', pts: l.map(p => [p[0], p[1], 0]) }));
     for (const part of String(s.shape === 'face' ? '' : s.cutouts || '').split(';')) { const n = part.split(',').map(t => ev(t.trim(), NaN)); if (n.length === 3 && n.every(isFinite) && n[2] > 0) ents.push({ t: 'circle', c: [n[0], n[1]], d: n[2] }); }
   }

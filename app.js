@@ -2658,7 +2658,9 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
 ]);
 // ---------------- projects written by an AI ----------------
 async function copyText(t, done) { try { await navigator.clipboard.writeText(t); toast(done); } catch (e) { modal('Copy this', `<textarea class="aibox" readonly>${esc(t)}</textarea><p class="note">Select it all and copy it.</p>`); const b = modalEl.querySelector('textarea'); b.focus(); b.select(); } }
-async function aiCopy() { const m = await import('./ai.js'); copyText(m.aiGuide(DU()), 'Copied. Paste it into the AI, then describe what you want to make'); }
+async function aiCopy() { // Safari lets a page copy only within the tap itself, so it is given the text as a promise there and then
+  const say = 'Copied. Paste it into the AI, then describe what you want to make', t = import('./ai.js').then(m => m.aiGuide(DU())); t.catch(() => { });
+  try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': t.then(s => new Blob([s], { type: 'text/plain' })) })]); toast(say); } catch (e) { copyText(await t, say); } }
 function aiPaste() {
   modal('Paste from an AI', `<p class="note" style="margin-top:0">Paste the whole answer here. Your project now open is replaced; Undo brings it back.</p><textarea class="aibox" id="aiTxt" placeholder='{"v":2,"name":…' aria-label="The project, as text" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea><div class="errbox" id="aiErr" hidden></div><div class="acts" style="margin-top:10px">${navigator.clipboard?.readText ? '<button class="btn" id="aiClip">Paste</button>' : ''}<button class="btn pri" id="aiGo">Open it</button><button class="btn" id="aiHow">Copy instructions for an AI</button></div>`, async (e, close) => {
     const bad = t => { const b = $('#aiErr'); b.hidden = false; b.textContent = t; }; if (e.target.id === 'aiHow') { aiCopy(); return; }

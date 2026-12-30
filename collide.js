@@ -37,8 +37,13 @@ function cross(A, o, F, q, B, N, tol) {
   const n0 = F[q], n1 = F[q + 1], n2 = F[q + 2]; if (n0 === 0 && n1 === 0 && n2 === 0) return false; let p = false, m = false; const a0 = A[o], a1 = A[o + 1], a2 = A[o + 2];
   for (let i = 0; i < 3; i++) { const d = db[i] = n0 * (B[3 * i] - a0) + n1 * (B[3 * i + 1] - a1) + n2 * (B[3 * i + 2] - a2); if (d > tol) p = true; if (d < -tol) m = true; } if (!p || !m) return false;
   p = m = false; for (let i = 0; i < 3; i++) { const k = o + 3 * i, d = da[i] = N[0] * (A[k] - B[0]) + N[1] * (A[k + 1] - B[1]) + N[2] * (A[k + 2] - B[2]); if (d > tol) p = true; if (d < -tol) m = true; } if (!p || !m) return false;
-  const dx = N[1] * n2 - N[2] * n1, dy = N[2] * n0 - N[0] * n2, dz = N[0] * n1 - N[1] * n0, l = Math.hypot(dx, dy, dz); if (l < 1e-6) return false; const u = span(A, o, da, dx / l, dy / l, dz / l), u0 = u[0], u1 = u[1], v = span(B, 0, db, dx / l, dy / l, dz / l); return Math.min(u1, v[1]) - Math.max(u0, v[0]) > tol;
+  const dx = N[1] * n2 - N[2] * n1, dy = N[2] * n0 - N[0] * n2, dz = N[0] * n1 - N[1] * n0, l = Math.hypot(dx, dy, dz); if (l < 1e-6) return false; const u = span(A, o, da, dx / l, dy / l, dz / l), u0 = u[0], u1 = u[1], v = span(B, 0, db, dx / l, dy / l, dz / l), hi = Math.min(u1, v[1]), lo = Math.max(u0, v[0]); if (!(hi - lo > tol)) return false; if (tol < 0.05) return true;
+  // a long line of crossing can still be a shallow one, such as the edge of a bore on a ring of the same size, whose facets stand a little turned: there, one of the two has to end right behind the line
+  const c = (lo + hi) / 2; return reach(A, o, da, dx / l, dy / l, dz / l, c) > SKIN && reach(B, 0, db, dx / l, dy / l, dz / l, c) > SKIN;
 }
+const SKIN = 0.05; // what the facets of two round faces may be off together
+// cut square to the line at c: how far the triangle goes on past the other's plane, on the side where that is less
+function reach(T, o, d, x, y, z, c) { let a = 0, b = 0; const f = i => x * T[o + 3 * i] + y * T[o + 3 * i + 1] + z * T[o + 3 * i + 2] - c; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, p = f(i), q = f(j); if ((p > 0) === (q > 0)) continue; const v = d[i] + (d[j] - d[i]) * p / (p - q); if (v > a) a = v; if (-v > b) b = -v; } return Math.min(a, b); }
 const SP = [0, 0];
 function span(T, o, d, x, y, z) { let lo = Infinity, hi = -Infinity; const f = i => x * T[o + 3 * i] + y * T[o + 3 * i + 1] + z * T[o + 3 * i + 2]; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if ((d[i] > 0) === (d[j] > 0) && d[i] !== 0) continue; const s = d[i] === d[j] ? 0 : d[i] / (d[i] - d[j]), v = f(i) + (f(j) - f(i)) * Math.max(0, Math.min(1, s)); if (v < lo) lo = v; if (v > hi) hi = v; } SP[0] = lo; SP[1] = hi; return SP; }
 

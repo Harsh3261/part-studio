@@ -2,6 +2,20 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 43
+- Mate what lines up: finds the mates of parts that already stand where they belong (shafts in holes, faces that touch, holes in one line, the place along a shaft), shows them in groups with ticks, and adds them in one step. What lines up with nothing is named
+- Screws in holes: every hole through parts in one line gets a screw, with size and length chosen from the holes, washers and nuts as wanted. Each group can be opened again to change size, length or kind for all of it, and a new hole gets one too
+- Edit in place: a part is opened where it sits, with the others faint round it. Their edges show in a sketch and can be copied. A new part can start on a face of another one
+- Mates: a concentric one can turn between two angles or stand at one, or need not be exactly in line. Width in the middle, at a distance, at a percentage or free. Distances to the near or far side of round things. Limits on a thread, a hinge held at an angle, coupled slides with a ratio. Planes and axes of the part's own. Sizes can be sums with variables
+- The mate list can be searched and sorted. What does not hold comes first and names the mate that is in the way. Pointing at a mate shows both places, and a mate can have a name
+- Component patterns: over a length, up to a face, edge or corner, both ways, an L instead of a grid, by the angle from one to the next. They follow when the picked part changes
+- "Can it be put together?" is many times quicker: 82 components in seconds, where it did not finish before
+- Mass of an assembly: surface area, moments of inertia, measured from any component, and a list of the parts by mass, count, volume, triangles or rebuild time
+- Insert Components asks which part, with its configuration, and can put in several in a row. Copy with mates takes several components at once
+- Kept sizes can have a lowest and a highest value and turn red outside them. Holes that are not quite in line are found. The full check shows in red where a skin is open. A section can cut along a plane of your own. Isolate can keep the others faint. A step of the exploded view can go along an edge
+- Own materials take stiffness, Poisson's ratio and expansion, can be kept for all projects, and the last used ones are on top
+- Commands: `mateByPlace`, `fillScrews`, `mass`, `holesOutOfLine`
+
 ## 42
 - New stress check, for parts and now also for assemblies. Strength, vibration (at what speeds it rings), buckling (at what load it bows out) and heat (how warm it gets, and the stress that makes). Supports that hold fast, slide on a face or turn on a pin. Forces, pressure, turning moments, a pin in a hole, a force away from the part, liquid, own weight, spinning, and warming up. The pieces follow curved faces exactly, and get smaller by themselves where the answer was in doubt
 - It says whether its numbers can be trusted: whether the forces balance, whether the stress had settled, whether the part moves too much for the method, and what is still loose, in words

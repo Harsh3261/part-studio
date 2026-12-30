@@ -771,7 +771,9 @@ const pgOpen = {};
 const fieldsOf = f => f.type === 'lib' ? fieldsOfPiece(f.p.lib) : DEFS[f.type]?.fields || [];
 const SHAPERS = ['fillet', 'chamfer', 'round', 'fround', 'draft', 'shell', 'thicken', 'moveface', 'delface', 'flange', 'coat']; // steps that shape what is there. They can be repeated with the step they belong to
 const srcB = {}; function bodiesOf(pt, cfg) { const key = pt.id + '|' + (cfg || '') + '|' + JSON.stringify(pt.doc.features).length; if (srcB[key]) return srcB[key].L; srcB[key] = { L: null }; outFor(pt, cfg || activeCfg(pt)).then(o => { srcB[key].L = (o.bodies || []).map(b => b.id); if (srcB[key].L.length > 1) renderProps(); }).catch(() => { delete srcB[key]; }); return null; }
+const boxesOf = f => { const p = { ...DEFS[f.type].def, ...f.p }; return f.id + fieldsOf(f).map((q, i) => q[0] === '#' ? (q[2] && q[2] !== 'e' && !q[2](p, f) ? '' : '#') : q[4] && !q[4](p, f) ? '' : i).join(); }; let boxesNow = '';
 function fieldsHTML(f, fields) {
+  boxesNow = boxesOf(f);
   const p = { ...DEFS[f.type].def, ...f.p }; if (f.type === 'lib') for (const v of p.lib?.vars || []) { const k = 'v_' + v.name; if (String(p[k] ?? '').trim() === '' && isFinite(+v.expr)) p[k] = v.num ? v.expr : String(+(+v.expr * unitK(p.lib.units || 'mm') / unitK(doc().units)).toFixed(4)); } /* the sizes the piece came with, not empty boxes */ if (f.type === 'thread') { p.size = sizeName(p.size); p.fam = f.p.size === 'custom' ? 'custom' : threadOf(p.size)?.fam || f.p.fam || 'mc'; } if (f.type === 'hole') { p.tsize = sizeName(p.tsize); if (!f.p.fam) p.fam = famOf(p.tsize) || 'mc'; if (!f.p.tgo) p.tgo = String(f.p.tdep ?? '').trim() ? 'typed' : 'full'; } if (f.p.mid === true && f.type === 'extrude') p.end = 'mid'; let h = '', g = null; const close = () => { if (g) h += '</div></details>'; g = null; };
   for (const fd of fields) {
     const [k, label, kind = 'e', opts, show, hint0] = fd, hint = typeof hint0 === 'function' ? hint0(p, f) : hint0;
@@ -1000,6 +1002,7 @@ props.addEventListener('change', e => {
   } else if (t.dataset.ownv) { const d = doc(), nm = t.dataset.ownv; if (cfgAll && d.configs) { for (const c of d.configs) (c.vars ||= {})[nm] = t.value.trim(); for (const c of d.configs) if (c.own) c.own.vars = c.own.vars.filter(x => x !== nm); } renderVars(); t._was = undefined; }
   else if (t._was !== undefined && (t.dataset.k || t.dataset.sk) && !t.dataset.text) { const say = oneCfg(f, t.dataset.k ? f.p : f.sk, t.dataset.k || t.dataset.sk, (t.closest('.f')?.querySelector('label')?.textContent || 'Size').trim(), t._was); t._was = undefined; if (say) { commit(); renderVars(); renderProps(); renderTree(); buildActive(); toast(say); return; } }
   commit();
+  /* a size that was typed can bring other boxes with it, such as which way a wall goes */ if (boxesOf(f) !== boxesNow) setTimeout(() => { if (fOf(sel) !== f) return; const a = document.activeElement, id = a?.id && props.contains(a) ? a.id : ''; renderProps(); const n = id && document.getElementById(id); if (n) { n.focus({ preventScroll: true }); n.select?.(); } }, 0);
 });
 props.addEventListener('toggle', e => { const d = e.target.closest?.('[data-pg]'); if (d) pgOpen[d.dataset.pg] = d.open; }, true);
 props.addEventListener('click', e => {

@@ -2,6 +2,29 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 42
+- New stress check, for parts and now also for assemblies. Strength, vibration (at what speeds it rings), buckling (at what load it bows out) and heat (how warm it gets, and the stress that makes). Supports that hold fast, slide on a face or turn on a pin. Forces, pressure, turning moments, a pin in a hole, a force away from the part, liquid, own weight, spinning, and warming up. The pieces follow curved faces exactly, and get smaller by themselves where the answer was in doubt
+- It says whether its numbers can be trusted: whether the forces balance, whether the stress had settled, whether the part moves too much for the method, and what is still loose, in words
+- Assemblies: where the parts touch is found by itself. Each place can be joined, press and slide, or stay apart. The answer names the part that is worked hardest
+- A report to keep, with picture, supports, loads, results and checks; the shape bending or swinging as a moving picture
+- Drawings: sizes keep to their own corner when the part changes. A size could jump to another corner that landed on the old spot and read a wrong length without a word. A size whose corner is gone is red now
+- Drawings: the curve where a hole or keyway runs out of a shaft is one line, and no size is offered on circles that are not there. Hole notes have numbers in the inspection sheet, and its limits are exact. Threads made with the Thread step are named in hole notes. Section arrows are drawn the way the standard asks. PDF text is in the file once
+- 3MF files can be opened. STEP files carry the part number
+- A thread on a shaft that has its chamfer already runs out through it
+- Assemblies: many equal components are drawn in one go (302 components: 9 drawing calls, it was 911), shadows are worked out only when something moved, cut faces only where the cut goes, and Mate opens at once. A computer without a graphics card turns the view with a coarser picture that gets sharp when it stands still
+- Exploded view pulled apart by hand: choose a component, or several, and pull an arrow or the part itself. Every pull is a step with a name, a way and a distance, thin lines show where each part belongs, and Play goes through the steps in order. The automatic exploded view is the start
+- Turning a crank takes all rods and pistons along, whichever mate was made first, also inside flexible subassemblies. A turn no longer slides anything along its shaft, the handle turns as far as it says, and a small gear driven by a big one keeps its ratio
+- Components without mates that touch what is moved are named: “24 components are not mated, so they stay where they are”
+- “Can it be put together?” says when it is not finished, names the parts that were not tried to the end, and can go on with more time
+- Mates that hold on to a step by its name follow when it is renamed. What the mates work out by themselves is no Undo step. Enter adds the mate, Tab goes to the next box and then to Add
+- The other configurations of an assembly keep the size of a part when that part gets its first own configuration. Swapping a part says that it counts for all of them
+- Removing a component says which mates and copies went with it. At the end of a limit a component still counts as free. Neighbours in a section get different hatching
+- Turning a crank takes everything along that is mated to it, whichever mate came first, and slides nothing along its shaft. A mate that stops it is named
+- Auto Dimension on an assembly: over all, main axes, distances between them and the fastening holes. Sheets fill better, and notes and balloons keep clear of sizes
+- A tube can be placed by its middle. A part in separate pieces is told at every rebuild. Commands: `hide(components, on)`, and `view` with `hide` or `only`
+- Bent parts can be shown laid flat on a drawing, with bend lines, notes and a bend table
+- Phone: Insert part asks what to put in, the Move bar stays while the tool is on, and an arrow follows the finger to the end
+
 ## 41.1
 - The stress check gave far too low numbers for parts drawn in inches: their size was taken into millimetres twice. Parts in millimetres were right
 

@@ -70,7 +70,7 @@ export function section(A) {
     else if (x === 'often') { S.whole = A.parts().filter(p => OFTEN.test(p.name)).map(p => p.id); if (!S.whole.length) A.toast('No part here is called a shaft, screw, pin or the like. Tick them below'); redo(); } else if (x === 'none') { S.whole = []; redo(); }
     else if (x === 'look') { const f = frame(q); V.keep(); V.look(mul(f.face, -1), f.p); }
     else if (x === 'save') { const L = of.cuts ||= []; let n = L.length + 1; while (L.some(c => c.name === 'Cut ' + String.fromCharCode(64 + n))) n++; L.push({ name: n < 27 ? 'Cut ' + String.fromCharCode(64 + n) : 'Cut ' + n, s: JSON.parse(JSON.stringify({ ...S, on: true })) }); keep(); show(); A.toast('Kept with the project. Tap its name to see it again'); }
-    else if (x === 'sheet') A.draws(q, frame(q)); else if (x === 'area') { b.disabled = true; try { const r = await A.slice(spec(null, S.act)); info = r; } catch (er) { A.toast(er.message); info = null; } show(); }
+    else if (x === 'sheet') A.draws(q, frame(q)); else if (x === 'area') { b.disabled = true; try { const r = await A.slice(spec(null, S.act)); info = r; } catch (er) { A.toast(er.message); info = null; } show(); $('.secinfo')?.scrollIntoView({ block: 'nearest' }); }
   });
   // ---------- what was tapped ----------
   async function pick(hit) { // true when the tap was for the section

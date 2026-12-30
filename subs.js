@@ -41,5 +41,7 @@ export function subs(A) {
   }
   // subassemblies nothing uses any more go away
   function tidy() { const p = P(); if (!p.subs?.length) return; const used = new Set(p.open ? [p.open] : []), walk = a => (a?.items || []).forEach(i => { if (i.sub && !used.has(i.sub)) { used.add(i.sub); walk(asmOf(i.sub)); } }); walk(asmOf(null)); if (p.open) walk(p.asm); const gone = p.subs.filter(s => !used.has(s.id)); if (gone.length) p.subs = p.subs.filter(s => used.has(s.id)); }
-  return { twice, all, get, asmOf, every, leaves, leaf, rel, topId, open, fits, make, dissolve, tidy, pathRef };
+  // which configuration of a part is used: by every component of every assembly, and in what the configurations of those assemblies keep about it. to: the name it has now, to the one it gets
+  const pinned = (part, to) => { const set = (o, k) => { const v = to(o[k]); if (v) o[k] = v; else delete o[k]; }; for (const a of [P().asm, P().root, ...all().map(s => s.asm)].filter(Boolean)) for (const it of a.items || []) if (it.part === part) { set(it, 'cfg'); for (const c of a.configs || []) if (c.items?.[it.id]) set(c.items[it.id], 'c'); } };
+  return { twice, all, get, asmOf, every, pinned, leaves, leaf, rel, topId, open, fits, make, dissolve, tidy, pathRef };
 }

@@ -280,8 +280,8 @@ export class Viewer {
       if (it.matrix) { g.matrixAutoUpdate = false; g.matrix.copy(it.matrix); }
       if (it.hl) { const l = new THREE.LineSegments(it.hl, new THREE.LineBasicMaterial({ color: 0xff7a1a, depthTest: false, transparent: true })); l.renderOrder = 9; g.add(l); this.content.add(g); continue; }
       if (it.ghost) {
-        const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ color: it.color, transparent: true, opacity: 0.22, depthWrite: false }));
-        const e = new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: it.color, transparent: true, opacity: 0.85 }));
+        const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ color: it.color, transparent: true, opacity: it.op ?? 0.22, depthWrite: false }));
+        const e = new THREE.LineSegments(it.edges, new THREE.LineBasicMaterial({ color: it.lcol ?? it.color, transparent: true, opacity: it.lop ?? 0.85 }));
         g.add(m, e); this.content.add(g); continue;
       }
       let geo = it.geo;

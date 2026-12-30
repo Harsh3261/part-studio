@@ -5,15 +5,16 @@ import { ellipse, circle3, arcSlot } from './skx.js';
 const H = Math.hypot, r6 = v => +(+v).toFixed(6), TAU = 2 * Math.PI, seg = (e, i) => ({ k: 'seg', e, i }), pt = (e, i) => ({ k: 'pt', e, i }), actr = (e, i) => ({ k: 'actr', e, i });
 // kinds of each tool: key, name, picture
 export const KINDS = {
+  spline: [['p', 'Through points', 'M3 17C7 3 11 21 15 11s5-5 6-6 M3 17h.01 M9 13h.01 M15 11h.01 M21 5h.01'], ['eq', 'From a formula', 'M4 4v16h16 M5 18c3 0 4-11 7-11s3 7 7 7']],
   line: [['free', 'Lines', 'M4 19L10 8l6 6 4-9'], ['mid', 'From the middle', 'M4 19L20 5 M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4']],
   rect: [['c', 'Corner to corner', 'M4 6h16v12H4z'], ['m', 'From the centre', 'M4 6h16v12H4z M12 10v4 M10 12h4'], ['c3', 'By three corners', 'M3 13L13 4l8 8-10 9z'], ['m3', 'Centre, turned', 'M3 13L13 4l8 8-10 9z M12 11v3 M10.500 12.500h3'], ['par', 'Slanted', 'M8 6h13l-5 12H3z']],
   circle: [['c', 'From the centre', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2'], ['p3', 'Through three points', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M5 7.500h.01 M19 7.500h.01 M12 20h.01']],
-  arc: [['p3', 'Through a point', 'M4 18C5 9 12 5 20 6 M9.500 9.500h.01'], ['c', 'From the centre', 'M5 19V5 M5 5a14 14 0 0 1 14 14 M5 19h14'], ['tan', 'Running on', 'M3 19h7 M10 19a9 9 0 0 0 9-9V5']],
+  arc: [['p3', 'Three points', 'M4 18C5 9 12 5 20 6 M9.500 9.500h.01'], ['c', 'From the centre', 'M5 19V5 M5 5a14 14 0 0 1 14 14 M5 19h14'], ['tan', 'Runs on smoothly', 'M3 19h7 M10 19a9 9 0 0 0 9-9V5']],
   slot: [['e', 'End to end', 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z'], ['m', 'From the middle', 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z M12 10v4 M10 12h4'], ['ac', 'Round a centre', 'M4 16a11 11 0 0 1 16 0 M7.500 19a6 6 0 0 1 9 0 M4 16a2.300 2.300 0 0 0 3.500 3 M20 16a2.300 2.300 0 0 1-3.500 3'], ['a3', 'Arc through a point', 'M4 16a11 11 0 0 1 16 0 M7.500 19a6 6 0 0 1 9 0 M4 16a2.300 2.300 0 0 0 3.500 3 M20 16a2.300 2.300 0 0 1-3.500 3 M12 6h.01']],
   polygon: [['in', 'To a corner', 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z M12 12V3'], ['out', 'To a side', 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z M12 12h8']],
   fillet: [['r', 'Round it', 'M4 20V12a8 8 0 0 1 8-8h8'], ['c', 'Cut it off', 'M4 20V12l8-8h8']],
   trim: [['cut', 'Cut away', 'M4 4l16 16 M20 4l-6.500 6.500 M10.500 13.500L4 20'], ['ext', 'Extend', 'M3 12h9 M12 12h7 M16 9l3 3-3 3 M21 4v16'], ['cor', 'Meet in a corner', 'M4 20V6h14 M4 6L9 11'], ['spl', 'Split', 'M3 12h7 M14 12h7 M12 6v12']],
-  pattern: [['lin', 'Rows', 'M4 5h4v4H4z M10 5h4v4h-4z M16 5h4v4h-4z M4 14h4v4H4z M10 14h4v4h-4z M16 14h4v4h-4z'], ['cir', 'Ring', 'M12 3.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M19 8.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M16 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M8 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M5 8.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4']],
+  pattern: [['lin', 'Rows', 'M4 5h4v4H4z M10 5h4v4h-4z M16 5h4v4h-4z M4 14h4v4H4z M10 14h4v4h-4z M16 14h4v4h-4z'], ['cir', 'Ring', 'M12 3.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M19 8.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M16 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M8 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M5 8.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4'], ['div', 'Points along', 'M3 19L21 5 M2.500 16.500l3 5 M7.500 12.500l3 5 M13.500 7.500l3 5 M18.500 3l3 5']],
   move: [['move', 'Move', 'M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3'], ['copy', 'Copy', 'M4 4h11v11H4z M9 15v5h11V9h-5'], ['turn', 'Turn', 'M20 12a8 8 0 1 1-3-6.200 M17 2v4h-4'], ['scale', 'Scale', 'M4 20V10h10v10z M4 6V4h16v16h-2 M14 10l6-6']]
 };
 // how many points, and what may be typed at each step. w: across from the line of the first two

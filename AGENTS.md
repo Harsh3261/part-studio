@@ -31,8 +31,10 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 
 ## Shapes in a sketch, and steps that go together
 
-- `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot`, `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
-- `sk.pats` repeats them: `{ k: 'cir', src: [1], n: '6' }` or `{ k: 'lin', src: [1], n: '4', d: '12', a: '0' }`. `sk.areas: [[x, y]]` uses only the areas that hold these points.
+- `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot` (a point, `pts: [[x, y]]`), `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
+- `sk.pats` repeats them: `{ k: 'cir', src: [1], n: '6' }` or `{ k: 'lin', src: [1], n: '4', d: '12', a: '0' }`. `{ k: 'div', src: [0], n: '5' }` sets points at equal distances along a line (`ends: 'no'`: only between its ends). `sk.areas: [[x, y]]` uses only the areas that hold these points.
+- A curve from a formula: `{ t: 'spline', pts: [[0, 0, 0]], eq: { by: 'x', y: 'x^2/20', a: '-10', b: '10' } }`, or `eq: { by: 't', x: '10*cos(t)', y: '6*sin(t)', a: '0', b: '360' }`. The points are worked out from it.
+- Words in a sketch are a point that carries them: `{ t: 'dot', pts: [[0, 0, 0]], txt: { s: 'No 7', h: '5', al: 'left' } }`. Also `a` (turned by °), `w`, `gap`, `line` (letter width, spacing and line to line in percent), `fx`, `fy` (turned over), and `on` (the `id` of a line, arc or circle in the same sketch they stand on) with `up` and `under`. `{L}` in the words is the value of L.
 - `{ type: 'layout', sk }` is a sketch by itself. Other steps take it with `sk: { shape: 'use', use: 'its id', areas }`, and a loft goes through several: `{ type: 'loft', p: { how: 'many', secs: ['s1', 's2', 's3'] } }`.
 - `p.sep: true` keeps what a step adds as a separate body. Its name is the id of the step. `p.only: ['id']` limits a later step to some bodies. Steps `combine`, `movebody` and `bodies` work on bodies. A `part` step takes one body of another part with `onlyB`.
 - A sweep follows `p.psk` with `path: 'sketch'`; `p.thin` makes it a pipe. A rib with `how: 'sk'` grows from the lines in `p.psk`. A hole sits on the points in `p.psk`. `tpattern` puts copies where a list says.
@@ -46,14 +48,19 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 |---|---|
 | `origin`, `x axis`, `y axis`, `z axis`, `xy plane`, `xz plane`, `yz plane` | The part’s own axes and planes |
 | `top`, `bottom`, `left`, `right`, `front`, `back` | The outermost flat side |
+| `Mid plane plane`, `My axis axis` | A plane, axis or coordinate system of the part’s own: its name and then `plane`, `axis` or `origin` |
 | `Bore axis`, `Bore axis 2`, `Slab top`, `Slab bottom` | From a step, by its name. A number picks one of several holes |
 | `face at x, y, z`, `edge at x, y, z`, `corner at x, y, z` | What lies at that point of the part |
 
 They are kept as words in the file, so a mate holds after a size changes and after the project is opened again. The same words work in a file: `"mates": [{ "type": "concentric", "a": "i2: z axis", "b": "i1: Bore axis" }]`.
 
+When the components already stand where they belong, `await A.mateByPlace()` finds the mates by itself: shafts in holes, faces that touch, holes in one line, the place along a shaft. Nothing moves, and nothing is said twice. `{ dry: true }` only lists them, `{ of: ["i2"] }` looks round one component, `{ turn: ["gear", "flywheel"] }` names what turns together with its shaft. `left` holds what it found and was not sure of, `alone` the components that line up with nothing, which often means that they stand in the wrong place.
+
+`await A.fillScrews()` puts a screw into every hole that goes through parts in one line, with nuts where nothing is threaded; `{ dry: true }` only says which size and length it would take, `{ washers: "both" }` adds washers. Each group is one pattern that follows its holes.
+
 ## Components: patterns, mirror, settings
 
-In a file, `asm.pats` repeats components: `{ "id": "p1", "kind": "lin", "src": "i2", "srcs": ["i2", "i3"], "n": 4, "d1": "X", "sp": 15, "n2": 2, "d2": "Y", "sp2": 20, "skip": "3" }` (`d1`, `d2` and a circular `axis` are `X`, `Y`, `Z` or `{ "item": "i1", "v": [direction], "p": [point] }` in the axes of that component; `f1`, `f2` turn them round), `{ "kind": "cir", "src": "i2", "n": 6, "axis": "Z", "cx": 0, "cy": 0, "angle": 360 }`, and `{ "kind": "mir", "src": "i2", "n": 2, "pl": "YZ", "off": 0, "how": {} }`. The copies are made when the project opens.
+In a file, `asm.pats` repeats components: `{ "id": "p1", "kind": "lin", "src": "i2", "srcs": ["i2", "i3"], "n": 4, "d1": "X", "sp": 15, "n2": 2, "d2": "Y", "sp2": 20, "skip": "3" }` (`d1`, `d2` and a circular `axis` are `X`, `Y`, `Z` or `{ "item": "i1", "v": [direction], "p": [point] }` in the axes of that component; `f1`, `f2` turn them round; `"b1": true` goes both ways from the first, `"one2": true` makes an L and not a grid; `"e1": "len", "L1": 100` fills 100 mm from first to last, and `"e1": "to", "to1": { "item": "i1", "v": [1, 0, 0], "p": [90, 0, 0] }` goes up to that face, with `"by1": "sp"` keeping the spacing and not the count), `{ "kind": "cir", "src": "i2", "n": 6, "axis": "Z", "cx": 0, "cy": 0, "angle": 360 }` (or `"by": "step", "step": 20` for the angle from one to the next), and `{ "kind": "mir", "src": "i2", "n": 2, "pl": "YZ", "off": 0, "how": {} }`. The copies are made when the project opens.
 
 The steps of an exploded view are `asm.ex`, in the order they come apart: `{ "ids": ["i2"], "d": [0, 0, 40], "n": "Cover off", "w": 1 }` (`d` in mm, `n` a name, `w` together with the step before). Without `ex` it is worked out. `asm.exl: false` leaves the thin lines out.
 
@@ -70,7 +77,7 @@ A component can carry `name` (its own name), `nobom: true` (not in the parts lis
 
 ## Configurations in a file
 
-`doc.configs` is a list of `{ "name": "As cast", "vars": { "L": "40" }, "off": ["ids of steps that are off"] }`, and `doc.cfg` is the one that is open. `"from": "As cast"` makes one follow another; `"own": { "vars": [], "off": [] }` names what is its own. `doc.newOff: true` keeps new steps out of the others. `pr` holds material, colour and part number when the part has `perCfg: true`.
+`doc.configs` is a list of `{ "name": "As cast", "vars": { "L": "40" }, "off": ["ids of steps that are off"] }`, and `doc.cfg` is the one that is open, by its name or its number from 0. `"from": "As cast"` makes one follow another; `"own": { "vars": [], "off": [] }` names what is its own. `doc.newOff: true` keeps new steps out of the others. `pr` holds material, colour and part number when the part has `perCfg: true`.
 
 ## Holes
 
@@ -95,4 +102,4 @@ It opens the project, builds it, writes `check.json`, the files and pictures, an
 
 ## What the check cannot tell
 
-Shape only. No strength, no wear, no heat. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.
+Shape only. Strength, vibration, buckling and heat are a question of their own: `stress({ hold: [{ at: [[x, y, z]] }], load: [{ kind: 'force', v: 500, dir: '-Z', at: [[x, y, z]] }] })`, where every `at` is a spot on a face. Read its `checks`: they say whether the numbers have settled. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.

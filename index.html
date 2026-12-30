@@ -355,6 +355,7 @@ html:not(.pc) body.mating .status,body.measuring .tapbar,body.mating .tapbar{dis
 .pc .tapbar:not(.ask) .btn.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0b1726)}
 </style>
 <script>try{window.__simple=localStorage.getItem('partstudio.simple')==='1'}catch(e){}if(!window.__simple&&!matchMedia('(max-width:860px),(max-height:500px) and (pointer:coarse)').matches)document.documentElement.classList.add('pc')</script>
+<script id="early">window.__early=()=>{window.__early=null;try{(window.__psw=new Worker('./worker.js',{type:'module'})).onmessage=e=>{if(e.data.mod)window.__pswm=e.data.mod}}catch(e){window.__psw=null}};if(navigator.serviceWorker?.controller)window.__early()</script>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>

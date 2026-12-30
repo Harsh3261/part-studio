@@ -2,6 +2,14 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 46
+- Gears: a ring with teeth inside, a rack, bevel wheels for shafts at any angle, teeth at an angle (one way or herringbone), a chamfer on the tips, profile shift and a body size, all as choices of the Gear shape. The Gear mate takes the teeth from the parts and knows a ring
+- Gear train: also makes a planet set (sun, planets, carrier, ring), a bevel pair and a wheel with its rack, each with what carries it, mated and ready to turn. It says the ratio, and what does not fit is refused with a number that would
+- STEP: threads can go in as plain cylinders. An assembly with a few screws is a thirtieth of the size and opens at once
+- Opens quicker: the exact engine starts to load as soon as the page opens, is unpacked while it is still coming in, and is compiled once for all helpers. It also takes less memory
+- A part saved for the printer always stands on 0
+- For helpers: `shapes()` lists every shape of a sketch with its keys, `drawing` has switches for hidden lines, centre lines, balloons and the exploded picture, `makeTrain` knows planet, bevel and rack, `addMate` rack takes the wheel's size from the part
+
 ## 45
 - Motion study: the force in every joint, as a list and as a graph along the way, to choose bearings and pins by. One tap takes the forces on a part over into its stress check, with its own mass pulling along. It is worked out from all mates at once and checked against the torque of the motor
 - Belt: tap the round faces it runs on, inside or outside the belt, and it is made as a part, with its length and the number of teeth. The wheels turn each other by the ratio of their sizes

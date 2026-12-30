@@ -65,6 +65,8 @@ import { repair } from './repair.js';
 import { makers, pairPlan, pairSpec, trainPlan, trainSpec } from './makers.js';
 import { dxf, zip, stl, obj, threeMF, readSTL, read3MF, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
 
+window.__early?.(); // on the first visit the engine starts to load now, when the screen has its files; later visits start it before this
+
 {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -198,6 +200,7 @@ function loadProject(json) {
 }
 
 // ---------------- kernel ----------------
+let ENGINE = window.__pswm || null; // the compiled engine, for every worker after the first
 const engine = lead => ({
   seq: 0, pending: new Map(), now: 0, // pending holds what waits as well as what runs; now is the one the engine is on
   // One thing at a time. What the open screen asked for goes before what an earlier screen left behind, and the open part goes before everything
@@ -209,8 +212,9 @@ const engine = lead => ({
   // what runs belongs to a screen that was left, and something here is waiting for it: give it up
   skip() { const p = this.pending.get(this.now); if (!p) return; this.w.terminate(); this.pending.delete(this.now); this.now = 0; p.rej(new Error('cancelled')); this.spawn(); this.pump(); },
   spawn() {
-    this.w = window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' }))) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    this.w.onmessage = e => { if (this.up) { this.up(); this.up = null; } const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); if (e.data.progress?.step) p.step = e.data.progress.step; else this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
+    const o = { ...(ENGINE ? { name: 'given' } : {}), ...(window.__PS_WORKER ? {} : { type: 'module' }) }, early = window.__psw; window.__psw = null; if (window.__pswm) ENGINE = window.__pswm; // the first one was started by the page itself, before this file had arrived
+    this.w = early || (window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' })), o) : new Worker(new URL('./worker.js', import.meta.url), o)); if (ENGINE && !early) try { this.w.postMessage({ given: ENGINE }); } catch (e) { ENGINE = null; this.w.postMessage({ given: null }); }
+    this.w.onmessage = e => { if (e.data.mod) { ENGINE = e.data.mod; return; } if (this.up) { this.up(); this.up = null; } const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); if (e.data.progress?.step) p.step = e.data.progress.step; else this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
       e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data);
       if (e.data.out?.heap > 6e8 && !this.pending.size) this.restart(); this.pump(); };
     this.w.onerror = e => { this.up?.(); this.up = null; e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); this.now = 0; if (lead) setStatus(m, 'bad'); };

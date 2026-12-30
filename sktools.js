@@ -14,7 +14,7 @@ export function sketchTools(S) {
   T.spread = spread;
   const unlink = k => { if (S.ents[k]?.link) { const { link, ...r } = S.ents[k]; S.ents[k] = r; } };
   // put relations on one by one and keep only those that fit in with the rest. Gives how many stayed
-  T.add = list => { let n = 0; for (const c of list) { const keep = cl(S.ents); S.cons.push(c); S.solve(); if (S.stat.ok) n++; else { S.cons.pop(); S.ents = keep; S.solve(); } } return n; };
+  T.add = list => { let n = 0; for (const c of list) { const keep = cl(S.ents); S.cons.push(c); S.solve(); if (S.stat.ok && !(!CONS[c.t].dim && S.lost(keep, S.ents))) n++; else { S.cons.pop(); S.ents = keep; S.solve(); } } return n; };
   const clean = () => { S.cons = S.cons.filter(c => valid(c.a, S.ents) && (!c.b || valid(c.b, S.ents)) && (!c.m || valid(c.m, S.ents))); const ids = new Set(S.ents.map(e => e.id).filter(Boolean)); S.pats = S.pats.map(p => ({ ...p, src: p.src.filter(i => ids.has(i)) })).filter(p => p.src.length); };
   T.mend = () => { const n = S.ents.length; if (S.ents.some(e => e.t === 'path')) { const L = S.ents.flatMap((e, k) => e.t === 'path' ? [k] : []); if (S.cons.some(c => c.t === 'sym' && c.a.k === 'all')) { const r0 = mendEnds(S.ents, S.cons.filter(c => c.a.k !== 'all')); if (r0.ents.length !== n || r0.ents.some((e, k) => e.t !== S.ents[k]?.t)) spread(...L); } const r = mendEnds(S.ents, S.cons); S.ents = r.ents; S.cons = r.cons; } clean(); return n !== S.ents.length; };
   T.removeEnt = k => { spread(k); S.ents = S.ents.filter((_, i) => i !== k); S.cons = mapC(S.cons, r => r.e === k ? null : r.e > k ? { ...r, e: r.e - 1 } : r); clean(); };

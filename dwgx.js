@@ -6,7 +6,7 @@ const near = (a, b, e = 2e-3) => Math.abs(a - b) < e;
 const LISTS = ['vis', 'hid', 'smooth', 'gho', 'alt'];
 export function viewFx(V, w) {
   if (!V || !w) return V; let R = V;
-  if (w.mir) { const f = p => [-p[0] || 0, p[1]], g = c => ({ ...c, ...(c.pts ? { pts: c.pts.map(f) } : {}), ...(c.c ? { c: f(c.c) } : {}), ...(c.a ? { a: f(c.a) } : {}), ...(c.b ? { b: f(c.b) } : {}) }); R = { ...R, bb: [-R.bb[2], R.bb[1], -R.bb[0], R.bb[3]] }; for (const k of [...LISTS, 'ax', 'th', 'thh']) if (R[k]) R[k] = R[k].map(g); if (R.ex) R.ex = R.ex.map(f); if (R.sec) R.sec = R.sec.map(s => ({ ...s, loops: s.loops.map(l => l.map(f)) })); if (R.open) R.open = { ...R.open, L: R.open.L.map(l => l.map(f)) }; }
+  if (w.mir) { const f = p => [-p[0] || 0, p[1]], g = c => ({ ...c, ...(c.pts ? { pts: c.pts.map(f) } : {}), ...(c.c ? { c: f(c.c) } : {}), ...(c.a ? { a: f(c.a) } : {}), ...(c.b ? { b: f(c.b) } : {}) }); R = { ...R, bb: [-R.bb[2], R.bb[1], -R.bb[0], R.bb[3]] }; for (const k of [...LISTS, 'ax', 'th', 'thh']) if (R[k]) R[k] = R[k].map(g); if (R.ex) R.ex = R.ex.map(f); if (R.sec) R.sec = R.sec.map(s => ({ ...s, loops: s.loops.map(l => l.map(f)) })); if (R.open) R.open = { ...R.open, L: R.open.L.map(l => l.map(f)) }; if (R.nm) R.nm = { ...R.nm, p: R.nm.p.map((v, i) => i % 2 ? v : -v || 0) }; }
   if (w.slice && R.sec?.length) R = { ...R, vis: R.sec.flatMap(s => s.loops.map(l => ({ k: 's', pts: [...l, l[0]] }))), hid: [], smooth: [], th: [], thh: [], open: undefined, sliced: 1 };
   if (w.crop) R = crop(R, w.crop);
   return R;

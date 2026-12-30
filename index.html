@@ -90,7 +90,7 @@ main{height:calc(100% - 162px);display:grid;grid-template-columns:270px minmax(0
 .vars .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;gap:3px 5px;align-items:center;margin:6px 0}.vars .row .ib{grid-column:3;grid-row:1}.vars .row .val{grid-column:2;grid-row:2;text-align:left;padding-left:8px}.vars .row .val:not(.bad).same{display:none}.vars .row .val:not(.bad)::before{content:'= '}
 .vars input{height:36px;width:100%;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:0 7px;font-size:16px}
 .vars .val{font:12px "IBM Plex Mono",monospace;color:var(--mute);text-align:right;overflow:hidden;text-overflow:ellipsis}
-.vars .val.bad{color:var(--cut)}
+.vars .val.bad{color:var(--cut);font-family:inherit}.vars .row .val.bad{grid-column:1/-1;padding-left:2px}
 .tools{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 20px)}
 .tools .btn{height:46px;flex-direction:column;gap:1px;padding:0 7px;min-width:50px;font-size:12px!important;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px);font-size:13px}
 .status{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:8px;align-items:flex-end;pointer-events:none;flex-wrap:wrap}

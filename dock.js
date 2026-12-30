@@ -77,7 +77,7 @@ export function dock(A) {
   el.addEventListener('focusout', () => { if (dirty) later(); });
   el.addEventListener('keydown', e => { const i = field(), b = cur(); if (!i || !b) return; if (e.key === 'Escape') { e.stopPropagation(); i.blur(); } else if (e.key === 'Enter' && i.tagName === 'INPUT' && !['checkbox', 'color', 'range'].includes(i.type) && !i.matches('.mq,[data-lbf]')) { const s = typeof b.enter === 'function' ? b.enter(i) : b.enter, q = s && bd.querySelector(s); if (q && !q.disabled) { e.preventDefault(); e.stopPropagation(); i.blur(); q.click(); } } });
   $('#view').addEventListener('pointerdown', () => { if (el.contains(document.activeElement)) document.activeElement.blur(); }, true); // the keys belong to the view again
-  { let sk = busy(); new MutationObserver(() => { const s = busy(); if (s === sk) return; sk = s; if (!s) later(); }).observe(H, { attributes: true, attributeFilter: ['class'] }); }
+  { let sk = busy(); new MutationObserver(() => { const s = busy(); if (s === sk) return; sk = s; strip.inert = s; if (!s) later(); }).observe(H, { attributes: true, attributeFilter: ['class'] }); }
 
   // ---------- small pictures, drawn without the graphics card ----------
   let R = null, run = 0; const pics = new Map(), keep = (k, v) => { if (pics.size > 240) pics.delete(pics.keys().next().value); pics.set(k, v); return v; };

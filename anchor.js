@@ -12,7 +12,14 @@ export function read(s, features = []) {
   if ((m = /^(face|edge|corner|axis) at \(?\s*(-?[\d.]+)\s*[, ]\s*(-?[\d.]+)\s*[, ]\s*(-?[\d.]+)\s*\)?$/.exec(l))) return { d: 'at', k: m[1], at: [+m[2], +m[3], +m[4]] };
   if ((m = /^(.*\S)\s+(axis|top|bottom|origin|start|end)(?:\s+(\d+))?$/i.exec(t))) { const f = features.find(q => q.id === m[1]) || features.find(q => same(q.name, m[1])); if (f) { const of = m[2].toLowerCase(); return { d: 'step', step: f.id, of: of === 'start' ? 'bottom' : of === 'end' ? 'top' : of, n: m[3] ? +m[3] : undefined }; } }
   if ((m = /^(top|bottom|left|right|front|back)( side| face)?$/.exec(l))) return { d: 'side', side: m[1] }; { const f = features.find(q => q.id === t) || features.find(q => same(q.name, t)); if (f) return { d: 'step', step: f.id, of: 'axis' }; }
-  throw new Error(`“${t}” is not a place on it. ${features.length ? `Its steps are: ${names(features)}. ` : ''}Use one of: ${WORDS}`);
+  throw Object.assign(new Error(`“${t}” is not a place on it. ${features.length ? `Its steps are: ${names(features)}. ` : ''}Use one of: ${WORDS}`), { word: t });
+}
+// The words name a step, and s.st keeps which one that was. When the step gets another name, the words get it too, and the mate holds
+export function followName(s, features) {
+  if (s?.a == null || !features) return; if (typeof s.a === 'object') { if (s.a.step != null) { const f = features.find(q => q.id === s.a.step) || features.find(q => same(q.name, s.a.step)); if (f) s.a.step = f.id; } return; }
+  const f = s.st && features.find(q => q.id === s.st.id), was = s.st?.n, is = w => { try { return read(w, features); } catch (e) { return null; } };
+  if (f && f.name !== was && same(s.a.slice(0, was.length), was)) { const rest = s.a.slice(was.length); s.a = is(f.name + rest)?.step === f.id ? f.name + rest : f.id + rest; s.st.n = f.name; return; }
+  const q = is(s.a), n = q?.d === 'step' && features.find(x => x.id === q.step).name; if (n && same(s.a.slice(0, n.length), n)) s.st = { id: q.step, n }; else if (q) delete s.st;
 }
 const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase(), names = F => F.slice(0, 12).map(f => f.name).join(', ') + (F.length > 12 ? '…' : '');
 const morePts = s => String(s || '').split(';').map(q => q.split(',').map(v => v.trim())).filter(q => q.length > 1 && q[0]);

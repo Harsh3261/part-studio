@@ -55,6 +55,8 @@ They are kept as words in the file, so a mate holds after a size changes and aft
 
 In a file, `asm.pats` repeats components: `{ "id": "p1", "kind": "lin", "src": "i2", "srcs": ["i2", "i3"], "n": 4, "d1": "X", "sp": 15, "n2": 2, "d2": "Y", "sp2": 20, "skip": "3" }` (`d1`, `d2` and a circular `axis` are `X`, `Y`, `Z` or `{ "item": "i1", "v": [direction], "p": [point] }` in the axes of that component; `f1`, `f2` turn them round), `{ "kind": "cir", "src": "i2", "n": 6, "axis": "Z", "cx": 0, "cy": 0, "angle": 360 }`, and `{ "kind": "mir", "src": "i2", "n": 2, "pl": "YZ", "off": 0, "how": {} }`. The copies are made when the project opens.
 
+The steps of an exploded view are `asm.ex`, in the order they come apart: `{ "ids": ["i2"], "d": [0, 0, 40], "n": "Cover off", "w": 1 }` (`d` in mm, `n` a name, `w` together with the step before). Without `ex` it is worked out. `asm.exl: false` leaves the thin lines out.
+
 A component can carry `name` (its own name), `nobom: true` (not in the parts list) and `ref: true` (for reference only: no mass, no list, no overlap check). A part can carry `wt`, a known weight in grams.
 
 ## Sets, comparing, and solids from elsewhere

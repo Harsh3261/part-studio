@@ -39,7 +39,7 @@ export class Viewer {
     let r; try { if (Viewer.plain) throw new Error('Simple 3D was asked for'); r = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true }); } catch (e) { console.error('The 3D view falls back to simple drawing:', e); this.why = String(e?.message || e); r = new SoftRenderer(); } this.renderer = r; this.gl = r.soft ? null : r;
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.localClippingEnabled = true;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.debug.checkShaderErrors = false; r.domElement.addEventListener('webglcontextrestored', () => { this.stale = true; this.render(); }); r.localClippingEnabled = true;
     host.prepend(r.domElement);
     this.scene = new THREE.Scene();
     if (!r.soft) { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; }
@@ -48,7 +48,7 @@ export class Viewer {
     this.camera = this.pcam = new THREE.PerspectiveCamera(35, 1, 0.5, 20000); this.ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); this.ohh = 100; this.style = 'edges'; this.hist = [];
     this.controls = new OrbitControls(this.camera, r.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.12; this.controls.screenSpacePanning = true;
-    this.controls.addEventListener('change', () => this.render()); this.controls.addEventListener('start', () => this.keep()); this.controls.zoomToCursor = true;
+    this.controls.addEventListener('change', () => { this.went = true; this.render(); }); this.controls.addEventListener('start', () => this.keep()); this.controls.zoomToCursor = true;
     // mouse: left or middle drag turns, Ctrl + middle or right drag slides, Shift + middle zooms, wheel zooms at the pointer
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
     // which button does what follows the program the person is used to; OrbitControls itself swaps turning and sliding when Ctrl or Shift is held
@@ -60,14 +60,14 @@ export class Viewer {
     this.scene.add(this.key, this.key.target, new THREE.HemisphereLight(0xffffff, 0x444a55, 0.5));
     this.dark = matchMedia('(prefers-color-scheme: dark)').matches;
     this.bedOn = false; this.bed = new THREE.Group(); this.scene.add(this.bed); this.planes = new THREE.Group(); this.scene.add(this.planes); this.makeBed();
-    this.content = new THREE.Group(); this.scene.add(this.content);
+    this.content = new THREE.Group(); this.scene.add(this.content); this.many = new THREE.Group(); this.scene.add(this.many); this.bundles = []; this.stale = true; this.scene.onBeforeRender = (r, sc, cam) => this.before(cam);
     this.overlay = new THREE.Group(); this.scene.add(this.overlay);
     this.clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1e5); this.clipOn = false; this.cuts = [this.clip]; this.sec = { corner: false, cap: true, hatch: true, col: null, whole: null }; this.caps = [];
     this.showEdges = true; this.overhang = false;
     this.items = []; this.pickables = [];
     this.camera.position.set(220, -260, 200); this.controls.target.set(0, 0, 20);
     new ResizeObserver(() => this.resize()).observe(host); this.resize();
-    const loop = () => { if (this.controls.update()) this.render(); requestAnimationFrame(loop); }; loop();
+    const loop = t => { this.gap = t - (this.tick || t); this.tick = t; if (this.controls.update()) this.render(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     // hold to aim (touch): a crosshair above the finger picks what it points at when the finger lifts
     const aim = document.createElement('div'); aim.className = 'aim'; aim.innerHTML = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="14"/><path d="M24 2v15M24 31v15M2 24h15M31 24h15"/><circle class="d" cx="24" cy="24" r="1.6"/></svg>'; host.append(aim); let am = null; const LIFT = 64;
     const showAim = () => { const b = host.getBoundingClientRect(); am.cx = am.x; am.cy = am.y - LIFT; aim.style.transform = `translate(${am.cx - b.left}px,${am.cy - b.top}px)`; };
@@ -85,7 +85,7 @@ export class Viewer {
     });
   }
   simple(on) { /* a second picture over the dead one; the pointer still goes to the one underneath */
-    if (!this.gl || on === !!this.renderer.soft) return; if (on) { const s = new SoftRenderer(), c = this.gl.domElement, d = s.domElement; d.className = 'softgl'; d.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; c.after(d); s.localClippingEnabled = true; this.renderer = s; } else { this.renderer.domElement.remove(); this.renderer = this.gl; } this.onSimple && this.onSimple(on); this.resize(); this.render(); }
+    if (!this.gl || on === !!this.renderer.soft) return; if (on) { const s = new SoftRenderer(), c = this.gl.domElement, d = s.domElement; d.className = 'softgl'; d.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; c.after(d); s.localClippingEnabled = true; this.renderer = s; } else { this.renderer.domElement.remove(); this.renderer = this.gl; } this.stale = true; this.asOne(!on); this.onSimple && this.onSimple(on); this.resize(); this.render(); }
   // ---- camera: perspective or parallel, earlier views, zoom to an area, small turns ----
   get persp() { return this.camera === this.pcam; }
   setPersp(on) {
@@ -149,6 +149,10 @@ export class Viewer {
   mmPerPx(p) { if (!this.persp) return 2 * this.ohh / this.ocam.zoom / (this.host.clientHeight || 1); return 2 * this.camera.position.distanceTo(p) * Math.tan(this.camera.fov * Math.PI / 360) / (this.host.clientHeight || 1); }
   toScreen(p) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera); return [(v.x + 1) / 2 * this.host.clientWidth, (1 - v.y) / 2 * this.host.clientHeight, v.z]; }
   glow(a, col = 0xff7a1a) { const l = new THREE.LineSegments(linesFrom(new Float32Array(a)), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); l.renderOrder = 11; this.overlay.add(l); this.render(); }
+  // thin broken lines on the model, such as the ways the parts of an exploded view took. L: ends of straight pieces, or null
+  trail(L) {
+    const o = this.trailL; if (o) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); this.trailL = null; } if (!L?.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L), 3)); const s = (this.span || 60) / 90, l = this.trailL = new THREE.LineSegments(g, new THREE.LineDashedMaterial({ color: this.dark ? 0x9aa4b2 : 0x5b6573, dashSize: s, gapSize: s * 0.6, transparent: true, opacity: 0.8, depthWrite: false })); l.computeLineDistances(); l.frustumCulled = false; l.renderOrder = 4; this.scene.add(l);
+  }
   // things picked on a model: faces tinted, edges drawn thick, corners as a dot, each in its own colour. L: [{ tri, line, p, k, n, plane, col, M }]
   hi(L, own = 'hiG') {
     if (!this[own]) { this[own] = new THREE.Group(); this.scene.add(this[own]); } const G = this[own]; for (const c of [...G.children]) { G.remove(c); c.geometry?.dispose(); c.material?.dispose(); } const k = this.mmPerPx(this.controls.target), up = new THREE.Vector3(0, 1, 0); if (own === 'hiG') { this.hiL = L; this.hiK = k; }
@@ -194,10 +198,38 @@ export class Viewer {
   }
   render() {
     if (this._raf) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.hiL?.length) { const k = this.mmPerPx(this.controls.target) / this.hiK; if (k > 1.25 || k < 0.8) this.hi(this.hiL); } this.renderer.render(this.scene, this.camera); this.onDraw && this.onDraw(); });
+    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.hiL?.length) { const k = this.mmPerPx(this.controls.target) / this.hiK; if (k > 1.25 || k < 0.8) this.hi(this.hiL); } this.pace(); this.renderer.render(this.scene, this.camera); if (this.used) { for (const m of this.used) m.dispose(); this.used = null; } this.onDraw && this.onDraw(); });
+  }
+  // When a picture takes long, the view turns with a coarser one and gets sharp again as soon as it stands still
+  pace() {
+    const r = this.renderer; if (r.soft) return; const go = this.went; this.went = false; this.slow = go && this.gap > 80 ? (this.slow || 0) + 1 : 0; if (go && this.slow > 2 && !this.coarse) { this.coarse = r.getPixelRatio(); r.setPixelRatio(this.coarse * 0.5); this.controls.enableDamping = false; /* running on for ten more slow pictures helps nobody */ }
+    if (this.coarse) { clearTimeout(this.sharpT); this.sharpT = setTimeout(() => this.sharp(), 250); }
+  }
+  sharp() { if (!this.coarse) return; this.renderer.setPixelRatio(this.coarse); this.coarse = 0; this.slow = 0; this.controls.enableDamping = true; this.render(); }
+  // ---- many equal components: the graphics card gets them in one go ----
+  // The groups in content stay, for picking, moving and measuring. Here copies with the same shape and look become one drawing call; their places are taken from the groups for every picture
+  bundle(plain) {
+    for (const L of plain.values()) {
+      if (L.length < 3) continue; const n = L.length, at = new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16), objs = L[0].parts.map(p => { const m = p.material.clone(); m.clippingPlanes = p.material.clippingPlanes; const o = p.isMesh ? new THREE.InstancedMesh(p.geometry, m, 0) : new THREE.LineSegments(p.geometry, m); if (!p.isMesh) { o.isInstancedMesh = true; o.instanceColor = o.morphTexture = null; } o.instanceMatrix = at; o.count = n; o.frustumCulled = false; o.castShadow = p.castShadow; o.receiveShadow = p.receiveShadow; o.renderOrder = p.renderOrder; o.matrixAutoUpdate = false; this.many.add(o); return o; });
+      this.bundles.push({ L, at, objs });
+    }
+    this.asOne(!this.renderer.soft);
+  }
+  asOne(on) { this.many.visible = on; for (const b of this.bundles) for (const { parts } of b.L) for (const p of parts) p.material.visible = !on; }
+  // before every picture: places that changed, the shadows if anything moved, and only those cut faces that the cut goes through
+  before(cam) {
+    if (this.renderer.soft) return; const d = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()), side = !this.dirW || this.dirW.dot(d) < 0.97; if (side) (this.dirW ||= new THREE.Vector3()).copy(d); let moved = this.stale; this.stale = false;
+    for (const { L, at } of this.bundles) {
+      let mv = false; for (const q of L) { const e = q.g.matrixWorld.elements, w = q.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); mv = true; break; } } if (!mv && !side) continue; moved ||= mv;
+      for (const q of L) q.far = q.at[12] * d.x + q.at[13] * d.y + q.at[14] * d.z; L.sort((a, b) => a.far - b.far); L.forEach((q, i) => at.array.set(q.at, 16 * i)); at.needsUpdate = true; // the nearest first: what they cover is not worked out at all
+    }
+    for (const m of this.pickables) { if (m.userData.one) continue; const e = m.matrixWorld.elements, w = m.userData.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); moved = true; break; } }
+    for (const c of this.caps) { const v = c.pl.intersectsBox(c.box.copy(c.it.geo.boundingBox).applyMatrix4(c.g.matrixWorld)); c.q.visible = v; for (const p of c.pass) p.visible = v; }
+    if (moved) this.renderer.shadowMap.needsUpdate = true;
   }
   clear() {
-    this.content.traverse(o => { if (o.userData.cap) { o.material.map.dispose(); o.material.dispose(); o.geometry.dispose(); } });
+    for (const { objs } of this.bundles) for (const o of objs) { this.many.remove(o); o.dispatchEvent({ type: 'dispose' }); (this.used ||= []).push(o.material); } this.bundles = []; this.stale = true; this.trail(null); // the looks go after the next picture, so that their programs are not made again
+    this.content.traverse(o => { if (o.userData.cap) { o.material.dispose(); o.geometry.dispose(); } }); for (const t of this.hatchTx?.values() || []) t.dispose(); this.hatchTx = new Map();
     for (const c of [...this.content.children]) this.content.remove(c);
     this.items = []; this.pickables = []; this.caps = []; this.clearMeasure();
   }
@@ -213,16 +245,23 @@ export class Viewer {
   cutBy(it) { return this.clipOn && !(this.sec.whole && this.sec.whole(it)) ? { clippingPlanes: this.cuts, clipIntersection: this.sec.corner && this.cuts.length > 1 } : { clippingPlanes: [], clipIntersection: false }; }
   // is this spot still there, or was it cut away?
   kept(p, it) { if (!this.clipOn || it && this.sec.whole && this.sec.whole(it)) return true; const f = q => q.distanceToPoint(p) >= -1e-6; return this.sec.corner && this.cuts.length > 1 ? this.cuts.some(f) : this.cuts.every(f); }
+  // Which hatching each cut part gets: never the one of a part it touches, and the same for every copy of a part where that is possible. 0 to 5: direction, spacing and how light
+  hatches(items) {
+    const out = new Map(), L = [], first = new Map(), pad = 1e-3; if (!this.clipOn || !this.sec.cap) return out;
+    for (const it of items) { if (it.hl || it.ghost || !this.cutBy(it).clippingPlanes.length) continue; const b = it.geo.boundingBox.clone(); if (it.matrix) b.applyMatrix4(it.matrix);
+      const near = new Set(); for (const q of L) if (q.b.intersectsBox(b)) near.add(q.h); let h = first.get(it.geo) ?? 0; for (let k = 0; near.has(h) && k < 6; k++) h = (k + (first.get(it.geo) ?? 0) + 1) % 6; if (!first.has(it.geo)) first.set(it.geo, h); b.expandByScalar(pad); L.push({ b, h }); out.set(it, h); }
+    return out;
+  }
   // Cut faces: count back and front faces in the stencil buffer, then fill what is inside the solid with its own colour and hatching. One fill for each cutting plane
   cap(it, g, bb) {
-    const c = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length() * 1.1 || 1, ix = this.items.length, flip = (ix ^ (ix >> 1)) & 1, gap = [26, 34, 21][(ix >> 1) % 3], col = this.sec.col ? new THREE.Color(this.sec.col) : new THREE.Color(it.color).lerp(new THREE.Color(0xffffff), 0.12), ln = col.clone().multiplyScalar(0.55); let tx = null;
-    if (this.sec.hatch) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.fillStyle = '#' + col.getHexString(); x.fillRect(0, 0, 32, 32); x.strokeStyle = '#' + ln.getHexString(); x.lineWidth = 2; x.beginPath(); for (const o of [-32, 0, 32]) { x.moveTo(o - 2, flip ? -2 : 34); x.lineTo(o + 34, flip ? 34 : -2); } x.stroke();
-      tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(gap, gap); tx.anisotropy = 4; }
+    const c = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length() * 1.1 || 1, h = this.hatch?.get(it) || 0, flip = h & 1, gap = [26, 40, 19][(h >> 1) % 3], col = this.sec.col ? new THREE.Color(this.sec.col) : new THREE.Color(it.color).lerp(new THREE.Color(0xffffff), [0.12, 0.12, 0.34, 0.34, 0, 0][h % 6]), ln = col.clone().multiplyScalar(0.55); const tk = [h, col.getHexString()].join(); let tx = this.hatchTx.get(tk) || null;
+    if (this.sec.hatch && !tx) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.fillStyle = '#' + col.getHexString(); x.fillRect(0, 0, 32, 32); x.strokeStyle = '#' + ln.getHexString(); x.lineWidth = 2; x.beginPath(); for (const o of [-32, 0, 32]) { x.moveTo(o - 2, flip ? -2 : 34); x.lineTo(o + 34, flip ? 34 : -2); } x.stroke();
+      tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(gap, gap); tx.anisotropy = 4; this.hatchTx.set(tk, tx); }
     this.cuts.forEach((pl, i) => {
-      const k = 10 + 3 * this.caps.length, pass = (side, op) => { const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: [pl], stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); m.renderOrder = k; g.add(m); };
+      const k = 10 + 3 * this.caps.length, P = [], pass = (side, op) => { const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: [pl], stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); m.renderOrder = k; g.add(m); P.push(m); };
       pass(THREE.BackSide, THREE.IncrementWrapStencilOp); pass(THREE.FrontSide, THREE.DecrementWrapStencilOp);
       const others = this.cuts.filter(q => q !== pl).map(q => this.sec.corner ? this.anti(q) : q), q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ ...(tx ? { map: tx } : { color: col }), side: THREE.DoubleSide, clippingPlanes: others, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
-      q.renderOrder = k + 1; q.userData.cap = true; g.add(q); const e = { q, pl, g, c }; this.caps.push(e); this.seat(e); });
+      q.renderOrder = k + 1; q.userData.cap = true; g.add(q); const e = { q, pl, g, c, it, pass: P, box: new THREE.Box3() }; this.caps.push(e); this.seat(e); });
   }
   // the other side of a plane, kept in step with it
   anti(p) { p.anti ||= new THREE.Plane(); p.anti.normal.copy(p.normal).negate(); p.anti.constant = -p.constant; return p.anti; }
@@ -230,11 +269,12 @@ export class Viewer {
   // planes: [{ n, p }] with n pointing to the side that stays. While dragging only the planes move, nothing is made again
   setCuts(on, planes = [], opt = {}) {
     this.clipOn = !!on && planes.length > 0; Object.assign(this.sec, opt); while (this.cuts.length < planes.length) this.cuts.push(new THREE.Plane()); if (planes.length) this.cuts.length = planes.length;
-    planes.forEach((q, i) => { const pl = this.cuts[i]; pl.normal.set(...q.n).normalize(); pl.constant = -pl.normal.dot(new THREE.Vector3(...q.p)); this.anti(pl); }); this.clip = this.cuts[0]; for (const e of this.caps) this.seat(e); this.render();
+    planes.forEach((q, i) => { const pl = this.cuts[i]; pl.normal.set(...q.n).normalize(); pl.constant = -pl.normal.dot(new THREE.Vector3(...q.p)); this.anti(pl); }); this.clip = this.cuts[0]; this.stale = true; for (const e of this.caps) this.seat(e); this.render();
   }
   // items: [{id, geo, edges, color, matrix (THREE.Matrix4), sel, ghost}]
   setItems(items) {
     this.clear(); const bbAll = new THREE.Box3(); if (this.clipOn) for (const it of items) if (!it.hl && !it.ghost) { if (!it.geo.boundingBox) it.geo.computeBoundingBox(); const b = it.geo.boundingBox.clone(); bbAll.union(it.matrix ? b.applyMatrix4(it.matrix) : b); }
+    this.hatch = this.hatches(items); const plain = new Map();
     for (const it of items) {
       const g = new THREE.Group(); g.userData.id = it.id;
       if (it.matrix) { g.matrixAutoUpdate = false; g.matrix.copy(it.matrix); }
@@ -258,9 +298,13 @@ export class Viewer {
         if (style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cb)); g.add(m); }
       } else if (it.sel && !it.map) { // what is chosen stands out: bright edges, a line round it, and a hint of them through whatever is in front
         const ink = 0x0a6cff; if (it.edges) { for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: ink, ...cb }))) g.add(w); for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, ...cb }))) { h.renderOrder = 2; g.add(h); } } if (!see) g.add(new THREE.Mesh(geo, this.rim(ink, cb)));
-      } else if (style !== 'shaded' && this.showEdges && it.edges) for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, ...cb }))) g.add(w);
+      } else {
+        const W = style !== 'shaded' && this.showEdges && it.edges ? this.wires(it, new THREE.LineBasicMaterial({ color: this.dark ? 0x0b0c0e : 0x22262c, transparent: true, opacity: 0.75, ...cb })) : []; for (const w of W) g.add(w);
+        if (!see && !it.map && !it.vcol && !it.tint && !it.sel && !this.zebra && !this.overhang) { const k = [geo.id, it.edges?.id, W.length, it.color, !!it.metal, cutIt].join(); (plain.get(k) || plain.set(k, []).get(k)).push({ g, parts: [mesh, ...W] }); }
+      }
       this.content.add(g); this.items.push(it);
     }
+    for (const L of plain.values()) if (L.length > 2) for (const q of L) q.parts[0].userData.one = true; this.bundle(plain);
     const bb = this.bounds(); this.span = bb.isEmpty() ? 60 : Math.max(10, ...['x', 'y', 'z'].flatMap(k => [Math.abs(bb.min[k]), Math.abs(bb.max[k])]).map(q => q * 2)); if (!this.bedOn && [1, 2, 5, 10, 20, 50, 100, 200, 500].find(q => this.span / q <= 14) !== this.gridKey) this.makeBed();
     this.updateLight(); this.render();
   }

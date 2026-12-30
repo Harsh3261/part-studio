@@ -53,7 +53,7 @@ export function residual(m, at, L, drv) {
     case 'slot': { const e = at(m.fix2, 'axis'), d = flatTo(sub(e.p, B.p), B.n), l = len(d) || 1, u = mul(d, 1 / l), q = sub(A.p, B.p), s1 = dot(q, u), s = m.rev ? l - s1 : s1; para(A.n, B.n, m.al); out.push(dot(q, cross(B.n, u)), D != null ? s - D : m.at === 'mid' ? s - l / 2 : m.at === 'dist' ? s - off : m.at === 'pct' ? s - l * (m.pct ?? 50) / 100 : m.wide ? 0 : between(s, [0, l])); if (m.lockR != null) out.push(L * wrap(angAbout(B.s, A.s, B.n) - m.lockR * D2R, TAU)); break; }
     case 'lock': { const r = m.rel, R = mm(B.b.R, [r[0], r[4], r[8], r[1], r[5], r[9], r[2], r[6], r[10]]), t = add(B.b.t, ap(B.b.R, [r[12], r[13], r[14]])); out.push(...sub(A.b.t, t)); for (let i = 0; i < 9; i++) out.push(L * (A.b.R[i] - R[i]) * Math.SQRT1_2); break; }
     case 'gear': { if (!(m.za > 0 && m.zb > 0)) break; const N = B.n, d = flatTo(sub(B.p, A.p), N), as = norm(flatTo(A.s, N)), st = TAU / m.za;
-      if (m.same) { const w = side(N); out.push(L * turned(m, angAbout(w, as, N), angAbout(w, B.s, N), -m.zb / m.za, -(m.c0 || 0), st)); break; }
+      if (m.same) { const w = side(N); out.push(L * turned(m, angAbout(w, as, N), angAbout(w, B.s, N), (m.rev ? 1 : -1) * m.zb / m.za, -(m.c0 || 0), st)); break; }
       if (Math.abs(dot(A.n, B.n)) < 0.996) { /* axes at an angle: bevel gears. Each turns from the line towards the other one; near the contact both rims move the same way */
         const g = sub(B.p, A.p), face = (n, o, w) => { const q = norm(flatTo(o, n)); return dot(w, q) < 0 ? mul(q, -1) : q; }, ua = face(A.n, B.n, g), ub = face(B.n, A.n, mul(g, -1)), s = Math.sign(dot(cross(A.n, ua), cross(B.n, ub))) || 1;
         out.push(L * turned(m, angAbout(ua, norm(flatTo(A.s, A.n)), A.n), angAbout(ub, B.s, B.n), -s * m.zb / m.za, st / 2 - (m.phase || 0) * D2R, st)); break; }
@@ -86,7 +86,7 @@ export function begin(m, items) {
   if (m.type === 'hinge') { if (m.al == null) m.al = -Math.sign(dot(A.n, at(m.mov2, 'face').n) || 1) * Math.sign(dot(B.n, at(m.fix2, 'face').n) || 1); }
   if (m.type === 'rack' && m.a0 == null) { const e = flatTo(flatTo(sub(A.p, B.p), B.n), norm(flatTo(A.n, B.n))); m.dir = len(e) > 1e-6 && dot(cross(B.n, e), A.n) < 0 ? -1 : 1; m.a0 = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n); m.s0 = dot(sub(A.p, B.p), A.n); }
   if (m.type === 'gear' && Math.abs(dot(A.n, B.n)) < 0.996) delete m.same; else if (m.type === 'gear' && !m.same && len(flatTo(sub(B.p, A.p), B.n)) < 0.01) m.same = true; // on one line there is nowhere to mesh: it is a coupling
-  if (m.type === 'gear' && m.same && m.c0 == null) { const w = side(B.n); m.c0 = angAbout(w, norm(flatTo(A.s, B.n)), B.n) - angAbout(w, B.s, B.n) * m.zb / m.za; }
+  if (m.type === 'gear' && m.same && m.c0 == null) { const w = side(B.n); m.c0 = angAbout(w, norm(flatTo(A.s, B.n)), B.n) - angAbout(w, B.s, B.n) * (m.rev ? -1 : 1) * m.zb / m.za; }
   if (m.type === 'screw' && m.a0 == null) m.a0 = angAbout(B.s, A.s, B.n) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch;
   if (m.type === 'lock' && !m.rel) { const R = mm(tr(B.b.R), A.b.R), t = ap(tr(B.b.R), sub(A.b.t, B.b.t)); m.rel = [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, ...t, 1]; }
   return m;

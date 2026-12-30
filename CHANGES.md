@@ -3,6 +3,7 @@
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
 ## 45
+- Belt: tap the round faces it runs on, inside or outside the belt, and it is made as a part, with its length and the number of teeth. The wheels turn each other by the ratio of their sizes
 - Try sizes: one to three sizes of a part take several values, every mix is built and weighed and, if wanted, put through the stress check of the part. The lightest (or stiffest, or strongest) that keeps the safety you ask for is named, with a graph and a table, and can be taken over with one tap
 - Sheet metal: Bend or Jog. A sheet is bent along a line beside any straight edge, or steps up and runs on level. The distance counts to the outside or inside of the wall, or as marked on the flat sheet, and the flat pattern gives the same sheet back
 - Edge flange: where two flanges meet, the corner can be closed with a gap, cut square for sheet or slanting for a print

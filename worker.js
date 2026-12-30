@@ -10,22 +10,35 @@ async function meshEngine() {
     W.setup(); return { W, ...k };
   })();
 }
+// a page that starts this worker again hands over the engine it compiled the first time, which saves the download, the unpacking and the compiling
+const again = self.name === 'given' ? new Promise(r => { self.hand = r; self.onmessageerror = () => r(null); setTimeout(() => r(null), 4000); /* it never came: load it again */ }) : null;
+// while the file is still coming in it is already unpacked and compiled, where that is known to work
+const flows = typeof WebAssembly.compileStreaming === 'function' && /Chrome|Firefox/.test(self.navigator?.userAgent || '');
+async function engineModule() {
+  if (again) { const m = await again; if (m) return m; }
+  let raw; if (self.__OCCT_KERNEL_B64) raw = b64(self.__OCCT_KERNEL_B64); else {
+    const get = async () => { const r = await fetch(new URL('./vendor/occt/occt-wasm.wasm.gz', import.meta.url)); if (!r.ok) throw new Error('download failed (' + r.status + ')'); return r; };
+    if (flows) try { return await WebAssembly.compileStreaming(new Response((await get()).body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } })); } catch (e) { if (/download failed/.test(e.message)) throw e; }
+    raw = new Uint8Array(await (await get()).arrayBuffer());
+  }
+  return WebAssembly.compile(await unzip(raw));
+}
 async function exactEngine() {
   return exact ||= (async () => {
     try {
-      const [{ OcctKernel }, glue, B] = await Promise.all([import('./vendor/occt/index.js'), import('./vendor/occt/occt-wasm.js'), import('./brep.js')]);
-      let raw; if (self.__OCCT_KERNEL_B64) raw = b64(self.__OCCT_KERNEL_B64); else { const r = await fetch(new URL('./vendor/occt/occt-wasm.wasm.gz', import.meta.url)); if (!r.ok) throw new Error('download failed (' + r.status + ')'); raw = new Uint8Array(await r.arrayBuffer()); }
+      const [mod, { OcctKernel }, glue, B] = await Promise.all([engineModule(), import('./vendor/occt/index.js'), import('./vendor/occt/occt-wasm.js'), import('./brep.js')]); if (!again) try { self.postMessage({ mod }); } catch (e) { /* this browser keeps it here */ }
       const log = console.log; console.log = (...a) => /\*\*\*|Transfer|^\s*$/.test(a.join(' ')) ? 0 : log(...a);
       // keep hold of the engine's memory so its size can be reported
-      const createModule = o => glue.default({ ...o, instantiateWasm(imp, done) { WebAssembly.instantiate(o.wasmBinary || o.wasm || bin, imp).then(r => { memory = Object.values(r.instance.exports).find(v => v instanceof WebAssembly.Memory) || Object.values(imp).flatMap(m => Object.values(m)).find(v => v instanceof WebAssembly.Memory); done(r.instance, r.module); }).catch(fail); return {}; } });
-      const bin = await unzip(raw); let fail; const failed = new Promise((_, rej) => { fail = rej; });
-      const K = await Promise.race([OcctKernel.init({ createModule, wasm: bin }), failed]); return { K, B, X: new B.Exact(K) };
+      const createModule = o => glue.default({ ...o, instantiateWasm(imp, done) { WebAssembly.instantiate(mod, imp).then(inst => { memory = Object.values(inst.exports).find(v => v instanceof WebAssembly.Memory) || Object.values(imp).flatMap(m => Object.values(m)).find(v => v instanceof WebAssembly.Memory); done(inst, mod); }).catch(fail); return {}; } });
+      let fail; const failed = new Promise((_, rej) => { fail = rej; });
+      const K = await Promise.race([OcctKernel.init({ createModule }), failed]); return { K, B, X: new B.Exact(K) };
     } catch (e) { why = String(e?.message || e); return null; }
   })();
 }
+exactEngine(); // it is always needed, so it does not wait for the first question
 const send = m => m && [m.pos.buffer, m.tri.buffer];
 self.onmessage = async e => {
-  const { id, kind, doc, opts = {}, items, fits } = e.data;
+  const { id, kind, doc, opts = {}, items, fits } = e.data; if ('given' in e.data) { self.hand?.(e.data.given); return; }
   try {
     const x = await exactEngine(); const t0 = performance.now(); const need = d => (d.features || []).some(f => f.type === 'stl' && !f.off);
     if (kind === 'hello') { self.postMessage({ id, engine: x ? 'exact' : 'mesh', why }); return; }

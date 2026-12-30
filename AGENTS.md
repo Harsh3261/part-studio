@@ -1,6 +1,6 @@
 # Part Studio for AI helpers and scripts
 
-Everything a person can build here can also be built with commands. In the page they are on `window.PartStudio`. `PartStudio.help()` gives every command with a line about it; `PartStudio.features()` gives every kind of step with its keys and usual values.
+Everything a person can build here can also be built with commands. In the page they are on `window.PartStudio`. `PartStudio.help()` gives every command with a line about it; `PartStudio.features()` gives every kind of step with its keys and usual values, `PartStudio.shapes()` every shape a sketch can have (rectangle, polygon, gear, ring, rack, bevel wheel, text …) with its keys and where it lies.
 
 - Every command waits until the model is rebuilt and gives back plain data.
 - A mistake throws an `Error` that names the exact place, such as `$.parts[0].doc.features[2].p.w: “widht” …. Did you mean “width”?`. Nothing is changed when a command fails.
@@ -71,7 +71,7 @@ A component can carry `name` (its own name), `nobom: true` (not in the parts lis
 
 ## Sets, comparing, and solids from elsewhere
 
-- `makePair({ kind: 'print', d: 20, p: 5, len: 40, nutH: 16, gap: 0.25 })` makes a screw and its nut with a screw mate. `makeTrain({ how: 'stack', teeth: '16, 48, 16, 48', m: 1.5 })` makes gears on a plate with pins, already mated. Both give what they worked out in `say`, and throw when the numbers cannot work.
+- `makePair({ kind: 'print', d: 20, p: 5, len: 40, nutH: 16, gap: 0.25 })` makes a screw and its nut with a screw mate. `makeTrain({ how: 'stack', teeth: '16, 48, 16, 48', m: 1.5 })` makes gears on a plate with pins, already mated; `how: 'planet', zs: 18, zp: 18, np: 3` a planet set, `how: 'bevel', teeth: '20, 40', ang: 90` a bevel pair, `how: 'rack', zw: 20, rl: 100` a wheel with its rack. Both give what they worked out in `say`, and throw when the numbers cannot work.
 - `holesThrough([{ on: 'Cover', at: [20, 0, 6] }], { std: 'M5', last: 'tap' })` drills through every part under that spot: a clearance hole, and a thread in the last one. `cutWith('Knob', { gap: 0.25 })` cuts the shape of one component out of its neighbours. Both live in the assembly (`asm.acuts`), not in the parts; `cutsIntoParts(id)` makes them real steps.
 - Steps for reference: `axis` (used as `axis: 'ax:ID'` in a circular pattern) and `csys` (used as `on: { plane: 'ID' }`). `fround` makes the picked end of a wall half round.
 - Own properties: `props` of the project is the list of names, `props` of a part holds the words. `{mass}`, `{size}`, `{material}` or `{variable}` in the words are filled in.
@@ -109,6 +109,6 @@ Shape only. Strength, vibration, buckling and heat are a question of their own: 
 
 Several sizes at once: `setVars('shared', { wall: 2.4, gap: 0.3 })` builds one time. Only parts that use a changed size are built again. `open('Housing', { config: 'Short' })` opens a part, `configuration('Gear 2')` switches the assembly. `drawing({ every: true, auto: true })` gives every part a sheet with sizes. To look for clashes along a movement, call `turn(...)` and `interference()` in turns: what was found before is remembered, so each position is quick.
 
-What a machine does while it runs: `motionStudy({ turn: 'Crank', rpm: 600, follow: 'Piston', load: { on: 'Piston', force: 50 }, hits: true })` gives the torque and power of the motor, the speed and acceleration of what is followed, the force in every joint and what runs into what. With `mate: 'Boom cylinder', time: 3` a mate is moved from end to end instead. Parts need a material, or they count as without mass.
+What a machine does while it runs: `motionStudy({ turn: 'Crank', rpm: 600, follow: 'Piston', load: { on: 'Piston', force: 50 }, hits: true })` gives the torque and power of the motor, the speed and acceleration of what is followed, the force in every joint and what runs into what. With `mate: 'Boom cylinder', time: 3` a mate is moved from end to end instead. Several loads go into `loads: [ … ]`, a spring among them as `{ spring: 2, free: 40, from: { on: 'Lever', at: [70, 0, 5] }, to: { on: 'Base', at: [120, 0, 10] } }` (N/mm and mm, places in the axes of each component, `damper` in N·s/mm); `friction: 0.1` is the coefficient in all joints. Parts need a material, or they count as without mass.
 
 Which sizes are best: `trySizes({ sizes: { rib: [3, 4, 5], 'Plate: height (Z)': [6, 8] }, stress: true, safety: 2 })` builds every mix, runs the stress check that the part has (make it first with `stress({ …, keep: true })`) and names the lightest one that is strong enough. `use: true` takes it over.

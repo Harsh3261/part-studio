@@ -39,10 +39,10 @@ export class Viewer {
     let r; try { if (Viewer.plain) throw new Error('Simple 3D was asked for'); r = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true }); } catch (e) { console.error('The 3D view falls back to simple drawing:', e); this.why = String(e?.message || e); r = new SoftRenderer(); } this.renderer = r; this.gl = r.soft ? null : r;
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; if (r.debug) r.debug.checkShaderErrors = false; r.domElement.addEventListener('webglcontextrestored', () => { this.stale = true; this.render(); }); r.localClippingEnabled = true;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; if (r.debug) r.debug.checkShaderErrors = false; r.domElement.addEventListener('webglcontextrestored', () => { this.light(); this.stale = true; this.render(); }); r.localClippingEnabled = true;
     host.prepend(r.domElement);
     this.scene = new THREE.Scene();
-    if (!r.soft) { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; }
+    if (!r.soft) this.light();
     /* the graphics card can be taken away (a sleeping tab, too little memory). The view carries on drawn simply, and goes back by itself when the card returns */
     r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); console.error('The 3D view lost its WebGL context'); clearTimeout(this._lost); this._lost = setTimeout(() => this.simple(true), 600); }); r.domElement.addEventListener('webglcontextrestored', () => { clearTimeout(this._lost); this.simple(false); });
     this.camera = this.pcam = new THREE.PerspectiveCamera(35, 1, 0.5, 20000); this.ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20000); this.ohh = 100; this.style = 'edges'; this.hist = [];
@@ -84,6 +84,8 @@ export class Viewer {
       const hit = this.raycast(e); this.onPick && this.onPick(hit, e);
     });
   }
+  // the light of the room is a picture on the graphics card. It is gone when the card was taken away, and the model came back dark
+  light() { this.scene.environment = new THREE.PMREMGenerator(this.gl).fromScene(new RoomEnvironment(), 0.04).texture; }
   simple(on) { /* a second picture over the dead one; the pointer still goes to the one underneath */
     if (!this.gl || on === !!this.renderer.soft) return; if (on) { const s = new SoftRenderer(), c = this.gl.domElement, d = s.domElement; d.className = 'softgl'; d.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; c.after(d); s.localClippingEnabled = true; this.renderer = s; } else { this.renderer.domElement.remove(); this.renderer = this.gl; } this.stale = true; this.asOne(!on); this.onSimple && this.onSimple(on); this.resize(); this.render(); }
   // ---- camera: perspective or parallel, earlier views, zoom to an area, small turns ----
@@ -150,8 +152,9 @@ export class Viewer {
   toScreen(p) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera); return [(v.x + 1) / 2 * this.host.clientWidth, (1 - v.y) / 2 * this.host.clientHeight, v.z]; }
   glow(a, col = 0xff7a1a) { const l = new THREE.LineSegments(linesFrom(new Float32Array(a)), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); l.renderOrder = 11; this.overlay.add(l); this.render(); }
   // thin broken lines on the model, such as the ways the parts of an exploded view took. L: ends of straight pieces, or null
-  trail(L) {
-    const o = this.trailL; if (o) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); this.trailL = null; } if (!L?.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L), 3)); const s = (this.span || 60) / 90, l = this.trailL = new THREE.LineSegments(g, new THREE.LineDashedMaterial({ color: this.dark ? 0x9aa4b2 : 0x5b6573, dashSize: s, gapSize: s * 0.6, transparent: true, opacity: 0.8, depthWrite: false })); l.computeLineDistances(); l.frustumCulled = false; l.renderOrder = 4; this.scene.add(l);
+  // solid: pairs of points drawn as full lines, such as the springs of a motion study
+  trail(L, solid) {
+    for (const k of ['trailL', 'trailS']) { const o = this[k]; if (o) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); this[k] = null; } } if (solid?.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(solid), 3)); const l = this.trailS = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: this.dark ? 0x7fb2ff : 0x1c5fb8 })); l.frustumCulled = false; l.renderOrder = 4; this.scene.add(l); } if (!L?.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L), 3)); const s = (this.span || 60) / 90, l = this.trailL = new THREE.LineSegments(g, new THREE.LineDashedMaterial({ color: this.dark ? 0x9aa4b2 : 0x5b6573, dashSize: s, gapSize: s * 0.6, transparent: true, opacity: 0.8, depthWrite: false })); l.computeLineDistances(); l.frustumCulled = false; l.renderOrder = 4; this.scene.add(l);
   }
   // things picked on a model: faces tinted, edges drawn thick, corners as a dot, each in its own colour. L: [{ tri, line, p, k, n, plane, col, M }]
   hi(L, own = 'hiG') {
@@ -354,7 +357,7 @@ export class Viewer {
   }
   view(name) { this.square(name); if (this.inset) this.roomFor(this.inset); }
   // move the picture up by so many pixels, for a card that comes up from below
-  lift(px) { const H = this.host.clientHeight || 1, c = this.camera, t = this.controls.target, h = this.persp ? c.position.distanceTo(t) * Math.tan(this.pcam.fov * Math.PI / 360) : this.ohh / this.ocam.zoom, u = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion).multiplyScalar(-px / H * 2 * h); c.position.add(u); t.add(u); this.controls.update(); this.render(); }
+  lift(px) { const H = this.host.clientHeight; if (H < 20) return; const c = this.camera, t = this.controls.target, h = this.persp ? c.position.distanceTo(t) * Math.tan(this.pcam.fov * Math.PI / 360) : this.ohh / this.ocam.zoom, u = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion).multiplyScalar(-px / H * 2 * h); c.position.add(u); t.add(u); this.controls.update(); this.render(); }
   square(name) {
     const b = this.bounds(); const empty = b.isEmpty();
     const c = empty ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3());

@@ -2,6 +2,20 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 47
+- Sketch keeps a sketch. When it is done it stays in the tree and in sight, and a row offers what can be made of it: Extrude, Cut, Revolve, Loft, or nothing for now. Several steps can use the same sketch. Extruded boss, pressed first, still leads through the sketch to its panel, and also offers the sketches that wait. Cancel of an extrude no longer throws away what was drawn: it stays as a sketch. A tap on the lines of a sketch brings the row back
+- Sketch, drawing tools: words that take the part number, name, material or a variable; spread along a line, thin, slanted, turned letters, single-stroke letters to engrave, words taken apart into lines; Offset of one side or a whole chain; Convert the outline seen, the line where the part is cut, and shapes of other sketches, all following the part; Trim everything inside or outside a shape, keep what is cut as guide lines, a step in a line; ring patterns with sizes; several pictures, one colour of a picture made clear, a clean picture drawn as lines and arcs; blocks: a set of shapes held as one, put in several times, changed in one place
+- Sketch, sizes and relations: rows of sizes as a chain, from one edge or from zero; the length all along a line; sizes to a curve or to the side of an ellipse; from the middle of a line; Fully define with a choice of relations, start and side; relations at a crossing, one size for several, same length along, smooth joining with the same bend, where an edge goes through the plane; what is caught next, steps for length and angle; sizes that give way to the hand; a size with a name, locked, or marked to be inspected
+- Sketch, curves: handles with strength at the ends, smallest radius, fewer points, curves pulled by their points, a smooth curve laid along lines, part of an ellipse, parabola and conic
+- Drawing: two models on one sheet; which bodies a view shows; a view pulled apart by itself; views beside a view by pointing; details and views in a free outline, with a torn edge or none; several breaks in one view; any view turned; gaps where lines cross; one size in another unit; angles from one edge or on round an arc; more sizes added to a row later; notes turned; balloons in a square or a circle; hatched areas, also to a depth along an edge
+- Assembly: a component turned in a step of the exploded view; the smallest distance between two tapped faces; positions counted from any origin; mass in any unit and decimals; Coincident with an offset; countersunk screws and set screws among the standard parts
+- Motion study: the motor can follow a table of places over time, in one smooth movement or with a stop at every row, or a formula of t. All results are then shown over time, forces in the joints included
+- Undo no longer counts looking at another part as a step
+- On a phone the model stays still for a moment after a tap, so that a quick second tap hits what one sees
+- A typed turn of a geared component takes its gear train along
+- Search: the command whose name holds the word comes first. Gear, ring gear and rack have a command of their own
+- A command that opens a project closes a sketch that is open. A table too wide for the window fades at the side where it goes on
+
 ## 46
 - Gears: a ring with teeth inside, a rack, bevel wheels for shafts at any angle, teeth at an angle (one way or herringbone), a chamfer on the tips, profile shift and a body size, all as choices of the Gear shape. The Gear mate takes the teeth from the parts and knows a ring
 - Gear train: also makes a planet set (sun, planets, carrier, ring), a bevel pair and a wheel with its rack, each with what carries it, mated and ready to turn. It says the ratio, and what does not fit is refused with a number that would

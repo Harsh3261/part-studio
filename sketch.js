@@ -326,7 +326,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   const rimOf = c => { const f = (r, s) => !s || !(r.k === 'circ' || r.k === 'actr' || (r.k === 'ctr' && ents[r.e]?.t === 'circle')) ? 0 : (s === 'far' ? 1 : -1) * (r.k === 'actr' ? Aref(r).r : ents[r.e].d / 2); return (c.ca ? f(c.a, c.ca) : 0) + (c.cb && c.b ? f(c.b, c.cb) : 0); };
 
   // ----- the ends of an open curve: a handle shows the way it leaves and how strongly, and can be taken hold of -----
-  const holdsOn = k => { const e = ents[k]; return e?.t === 'spline' && !!e.open && !e.ell && !e.eq && !e.ctl && !e.link && (sel?.e === k || picks.some(r => r.e === k)) && ['select', 'relate', 'dim'].includes(tool); };
+  const holdsOn = k => { const e = ents[k]; return e?.t === 'spline' && !!e.open && !e.ell && !e.eq && !e.ctl && !e.link && (sel?.e === k || picks.some(r => r.e === k)) && ['select', 'relate'].includes(tool); };
   const spanAt = (e, i) => { const P = e.pts, n = P.length, [a, b] = i ? [P[n - 1], P[n - 2]] : [P[0], P[1]]; return Math.max(1e-9, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.45 * V.s); };
   const gripAt = (e, i) => { const { p, u, w } = endOf(e, i), [x, y] = toS(...p), l = 28 + Math.min(12, w) * spanAt(e, i), g = i ? -1 : 1; return { p: [x, y], q: [x + u[0] * l * g, y - u[1] * l * g] }; };
   // take the handle to a spot on the screen: the way it points, and with it how strong it is

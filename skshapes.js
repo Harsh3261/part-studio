@@ -8,7 +8,7 @@ export const KINDS = {
   line: [['free', 'Lines', 'M4 19L10 8l6 6 4-9'], ['mid', 'From the middle', 'M4 19L20 5 M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4']],
   rect: [['c', 'Corner to corner', 'M4 6h16v12H4z'], ['m', 'From the centre', 'M4 6h16v12H4z M12 10v4 M10 12h4'], ['c3', 'By three corners', 'M3 13L13 4l8 8-10 9z'], ['m3', 'Centre, turned', 'M3 13L13 4l8 8-10 9z M12 11v3 M10.500 12.500h3'], ['par', 'Slanted', 'M8 6h13l-5 12H3z']],
   circle: [['c', 'From the centre', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2'], ['p3', 'Through three points', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M5 7.500h.01 M19 7.500h.01 M12 20h.01']],
-  arc: [['p3', 'Through a point', 'M4 18C5 9 12 5 20 6 M9.500 9.500h.01'], ['c', 'From the centre', 'M5 19V5 M5 5a14 14 0 0 1 14 14 M5 19h14'], ['tan', 'Running on', 'M3 19h7 M10 19a9 9 0 0 0 9-9V5']],
+  arc: [['p3', 'Three points', 'M4 18C5 9 12 5 20 6 M9.500 9.500h.01'], ['c', 'From the centre', 'M5 19V5 M5 5a14 14 0 0 1 14 14 M5 19h14'], ['tan', 'Runs on smoothly', 'M3 19h7 M10 19a9 9 0 0 0 9-9V5']],
   slot: [['e', 'End to end', 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z'], ['m', 'From the middle', 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z M12 10v4 M10 12h4'], ['ac', 'Round a centre', 'M4 16a11 11 0 0 1 16 0 M7.500 19a6 6 0 0 1 9 0 M4 16a2.300 2.300 0 0 0 3.500 3 M20 16a2.300 2.300 0 0 1-3.500 3'], ['a3', 'Arc through a point', 'M4 16a11 11 0 0 1 16 0 M7.500 19a6 6 0 0 1 9 0 M4 16a2.300 2.300 0 0 0 3.500 3 M20 16a2.300 2.300 0 0 1-3.500 3 M12 6h.01']],
   polygon: [['in', 'To a corner', 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z M12 12V3'], ['out', 'To a side', 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z M12 12h8']],
   fillet: [['r', 'Round it', 'M4 20V12a8 8 0 0 1 8-8h8'], ['c', 'Cut it off', 'M4 20V12l8-8h8']],

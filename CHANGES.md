@@ -7,6 +7,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Section with two arms at an angle: tap a hole, the middle and another hole, and the second arm is turned into line with the first
 - A step can have a rule, such as L > 50, and switches itself on and off by it, in every configuration
 - Threads with several starts, an undercut at the inner end, and a start further in on the shaft
+- Large projects open many times quicker from the second time on: shapes that took a while to build are kept on the device (200 MB at most, Rebuild empties it)
 - Hem in the sheet metal tools. A mirrored copy can stay a body of its own
 
 ## 43

@@ -161,6 +161,19 @@ export function circle3(p, q, r) { const d = 2 * (p[0] * (q[1] - r[1]) + q[0] * 
 // a slot along an arc: centre, one end, the other end, half the width
 export function arcSlot(c, a, b, w, sg = 1) { const R = H(a[0] - c[0], a[1] - c[1]), a0 = Math.atan2(a[1] - c[1], a[0] - c[0]); let sw = ((Math.atan2(b[1] - c[1], b[0] - c[0]) - a0) * sg % TAU + TAU) % TAU; if (!(R > w) || sw < 1e-4) return null; const P = (r, t) => [r6(c[0] + r * Math.cos(t)), r6(c[1] + r * Math.sin(t)), 0], a1 = a0 + sg * sw, k = sg * Math.tan(sw / 4); return [[...P(R + w, a0), +k.toFixed(9)], [...P(R + w, a1), sg], [...P(R - w, a1), +(-k).toFixed(9)], [...P(R - w, a0), sg]]; }
 
+// what a slot measures, if this outline is one: two lines or two arcs round one middle, with a half circle at each end
+export function slotOf(e) {
+  if (e?.t !== 'poly' || e.pts?.length !== 4 || e.gear || e.ell || e.pts.some(p => p[2])) return null; const P = e.pts, b = i => P[i % 4][3] || 0, cap = i => Math.abs(Math.abs(b(i)) - 1) < 3e-3, g = i => bulgeArc(P[i % 4], P[(i + 1) % 4], b(i)), far = (p, q) => H(p[0] - q[0], p[1] - q[1]);
+  for (const i of [0, 1, 2, 3]) { if (!cap(i + 1) || !cap(i + 3)) continue; const a = g(i + 3), z = g(i + 1), w = 2 * z.r, tol = 2e-3 * w + 1e-6; if (Math.abs(a.r - z.r) > tol) continue;
+    if (Math.abs(b(i)) < 1e-6 && Math.abs(b(i + 2)) < 1e-6) { const l = far(a.c, z.c); if (l > 1e-6 && Math.abs(far(P[i], P[(i + 1) % 4]) - l) < tol) return { i, w, l, all: l + w, c1: a.c, c2: z.c }; continue; }
+    if (Math.abs(b(i)) < 1e-6 || Math.abs(b(i + 2)) < 1e-6) continue; const o = g(i), n = g(i + 2); if (far(o.c, n.c) > tol || Math.abs(o.r - n.r - w) > tol) continue; return { i, w, bow: true, r: (o.r + n.r) / 2, turn: Math.abs(o.sweep) * 180 / Math.PI, sg: Math.sign(o.sweep), C: o.c, c1: a.c, c2: z.c }; } return null;
+}
+// the same slot with another width, length, radius or turn. It grows both ways when its middle is on the origin, and away from its first end otherwise
+export function slotTo(e, z, q) {
+  const w = q.w ?? z.w, put = L => { const o = []; L.forEach((p, k) => { o[(z.i + k) % 4] = p; }); return o; }; if (z.bow) { const r = q.r ?? z.r, t = (q.turn ?? z.turn) * Math.PI / 180, a0 = Math.atan2(z.c1[1] - z.C[1], z.c1[0] - z.C[0]), at = a => [z.C[0] + r * Math.cos(a), z.C[1] + r * Math.sin(a)], S = t < TAU - 1e-3 && arcSlot(z.C, at(a0), at(a0 + z.sg * t), w / 2, z.sg); return S ? put(S) : null; }
+  const l = q.l ?? z.l, u = [(z.c2[0] - z.c1[0]) / z.l, (z.c2[1] - z.c1[1]) / z.l], mid = H(z.c1[0] + z.c2[0], z.c1[1] + z.c2[1]) < 1e-5, a = mid ? [-u[0] * l / 2, -u[1] * l / 2] : z.c1, c = [a[0] + u[0] * l, a[1] + u[1] * l], P = e.pts, s = (P[z.i][0] - z.c1[0]) * u[1] - (P[z.i][1] - z.c1[1]) * u[0] > 0 ? 1 : -1, n = [u[1] * w / 2 * s, -u[0] * w / 2 * s], f = (p, k, b) => [r6(p[0] + n[0] * k), r6(p[1] + n[1] * k), 0, ...(b ? [b] : [])]; return put([f(a, 1), f(c, 1, P[(z.i + 1) % 4][3]), f(c, -1), f(a, -1, P[(z.i + 3) % 4][3])]);
+}
+
 // ---------- finding slips ----------
 export function slips(ents, u = 1) {
   const L = [], say = (t, p, x = {}) => L.push({ t, p, ...x }), S = solidSides(ents).filter(s => !ents[s.e].con && ents[s.e].t !== 'cl'), len = s => s.circ ? TAU * s.r : s.g ? s.g.r * Math.abs(s.g.sweep) : H(s.b[0] - s.a[0], s.b[1] - s.a[1]);

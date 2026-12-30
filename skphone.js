@@ -88,8 +88,8 @@ export function skphone(S) {
   modal.classList.add('skpn'); requestAnimationFrame(edge);
   return {
     draw, tool: () => { if (fly && fly.key !== '@state') shut(); reach(); }, picked, shut,
-    // how much of the drawing the panel covers: [at the foot, at the right]
-    cover() { if (modal.classList.contains('more')) return [0, 0]; const r = cv.getBoundingClientRect(), p = side.getBoundingClientRect(); return p.width > r.width * 0.7 ? [Math.max(0, r.bottom - p.top), 0] : [0, Math.max(0, r.right - p.left)]; },
+    // how much of the drawing the panel covers: [at the foot, at the right]. It grows when something is drawn, so the most it takes counts: nothing slips under it later
+    cover() { if (modal.classList.contains('more')) return [0, 0]; const r = cv.getBoundingClientRect(), p = side.getBoundingClientRect(); return p.width > r.width * 0.7 ? [Math.max(0, r.bottom - p.top, parseFloat(getComputedStyle(side).maxHeight) || 0), 0] : [0, Math.max(0, r.right - p.left)]; },
     close() { shut(); ab.abort(); clearTimeout(hold); for (const [b, h, c, t] of was) { b.innerHTML = h; b.className = c; b.title = t; b.removeAttribute('aria-label'); b.hidden = false; b.disabled = false; } no.before(gridB, fitB); for (const e of [state, re, hud, rel]) e.remove(); modal.classList.remove('skpn', 'haspick', 'draws'); }
   };
 }

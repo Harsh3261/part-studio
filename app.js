@@ -1542,7 +1542,7 @@ if (V) V.onPick = (hit, ev) => {
       f.p.picks = f.p.picks || []; const near = activeOut?.engine === 'exact' ? -1 : f.p.picks.findIndex(p0 => { const p = Array.isArray(p0) ? p0 : p0.mid; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 3 / u; });
       if (near >= 0) f.p.picks.splice(near, 1); else f.p.picks.push(q); commit(); renderProps(); buildActive(); return;
     }
-    if (!hit) { if (want) return; tapbar(null); if (D?.S.on && !D.S.two && ses && document.body.classList.contains('propopen')) return; if (sel) { sel = null; renderTree(); renderProps(); buildActive(); } return; }
+    if (!hit) { if (want) return; tapbar(null); if (D?.S.on && !D.S.two && ses && document.body.classList.contains('propopen')) return; if (ses && picking(f) && document.body.classList.contains('propopen')) return; /* a finger beside the edge it meant: the step stays open for the next tap */ if (sel) { sel = null; renderTree(); renderProps(); buildActive(); } return; }
     if (part().kind !== 'mesh' && activeOut?.engine === 'exact') probeTap(hit, q); return;
   }
   if (mode === 'asm') { if (AC.on) { AC.tapped(hit); return; } if (MU.on) { if (hit && ev) edgeOf(hit, ev).then(h => MU.tapped(h)); else MU.tapped(hit); return; } if (AT.on) { if (hit && ev) edgeOf(hit, ev).then(h => AT.tapped(h)); else AT.tapped(hit); return; } const id = hit?.object ? SB.topId(hit.object.userData.id) : null; asmPart = hit?.object ? hit.object.userData.id : null; if (manyOn || ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) { if (id) chooseMore(id); return; } asmMore.clear(); asmSel = id; renderAsm(); asmBar(); }

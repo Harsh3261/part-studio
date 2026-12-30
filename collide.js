@@ -37,8 +37,13 @@ function cross(A, o, F, q, B, N, tol) {
   const n0 = F[q], n1 = F[q + 1], n2 = F[q + 2]; if (n0 === 0 && n1 === 0 && n2 === 0) return false; let p = false, m = false; const a0 = A[o], a1 = A[o + 1], a2 = A[o + 2];
   for (let i = 0; i < 3; i++) { const d = db[i] = n0 * (B[3 * i] - a0) + n1 * (B[3 * i + 1] - a1) + n2 * (B[3 * i + 2] - a2); if (d > tol) p = true; if (d < -tol) m = true; } if (!p || !m) return false;
   p = m = false; for (let i = 0; i < 3; i++) { const k = o + 3 * i, d = da[i] = N[0] * (A[k] - B[0]) + N[1] * (A[k + 1] - B[1]) + N[2] * (A[k + 2] - B[2]); if (d > tol) p = true; if (d < -tol) m = true; } if (!p || !m) return false;
-  const dx = N[1] * n2 - N[2] * n1, dy = N[2] * n0 - N[0] * n2, dz = N[0] * n1 - N[1] * n0, l = Math.hypot(dx, dy, dz); if (l < 1e-6) return false; const u = span(A, o, da, dx / l, dy / l, dz / l), u0 = u[0], u1 = u[1], v = span(B, 0, db, dx / l, dy / l, dz / l); return Math.min(u1, v[1]) - Math.max(u0, v[0]) > tol;
+  const dx = N[1] * n2 - N[2] * n1, dy = N[2] * n0 - N[0] * n2, dz = N[0] * n1 - N[1] * n0, l = Math.hypot(dx, dy, dz); if (l < 1e-6) return false; const u = span(A, o, da, dx / l, dy / l, dz / l), u0 = u[0], u1 = u[1], v = span(B, 0, db, dx / l, dy / l, dz / l), hi = Math.min(u1, v[1]), lo = Math.max(u0, v[0]); if (!(hi - lo > tol)) return false; if (tol < 0.05) return true;
+  // a long line of crossing can still be a shallow one, such as the edge of a bore on a ring of the same size, whose facets stand a little turned: there, one of the two has to end right behind the line
+  const c = (lo + hi) / 2; return reach(A, o, da, dx / l, dy / l, dz / l, c) > SKIN && reach(B, 0, db, dx / l, dy / l, dz / l, c) > SKIN;
 }
+const SKIN = 0.05; // what the facets of two round faces may be off together
+// cut square to the line at c: how far the triangle goes on past the other's plane, on the side where that is less
+function reach(T, o, d, x, y, z, c) { let a = 0, b = 0; const f = i => x * T[o + 3 * i] + y * T[o + 3 * i + 1] + z * T[o + 3 * i + 2] - c; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, p = f(i), q = f(j); if ((p > 0) === (q > 0)) continue; const v = d[i] + (d[j] - d[i]) * p / (p - q); if (v > a) a = v; if (-v > b) b = -v; } return Math.min(a, b); }
 const SP = [0, 0];
 function span(T, o, d, x, y, z) { let lo = Infinity, hi = -Infinity; const f = i => x * T[o + 3 * i] + y * T[o + 3 * i + 1] + z * T[o + 3 * i + 2]; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if ((d[i] > 0) === (d[j] > 0) && d[i] !== 0) continue; const s = d[i] === d[j] ? 0 : d[i] / (d[i] - d[j]), v = f(i) + (f(j) - f(i)) * Math.max(0, Math.min(1, s)); if (v < lo) lo = v; if (v > hi) hi = v; } SP[0] = lo; SP[1] = hi; return SP; }
 
@@ -65,3 +70,23 @@ export function sweep(A, B, R, t, d, a, b, tol, any, seen) {
 const Tm = new Float64Array(9);
 // shrinks w to the places s where the corners of X, moved by s·v against the plane through Y with direction n, stand more than tol on both sides of it
 function through(n, q, X, o, Y, p0, v, tol, w) { const n0 = n[q], n1 = n[q + 1], n2 = n[q + 2], y0 = Y[p0], y1 = Y[p0 + 1], y2 = Y[p0 + 2]; let mx = -Infinity, mn = Infinity; for (let i = o; i < o + 9; i += 3) { const h = n0 * (X[i] - y0) + n1 * (X[i + 1] - y1) + n2 * (X[i + 2] - y2); if (h > mx) mx = h; if (h < mn) mn = h; } if (mx - mn <= 2 * tol) return false; if (Math.abs(v) < 1e-12) return mx > tol && mn < -tol; const e = (tol - mx) / v, f = (-tol - mn) / v, lo = Math.min(e, f), hi = Math.max(e, f); if (lo > w[0]) w[0] = lo; if (hi < w[1]) w[1] = hi; return w[1] >= w[0]; }
+
+// How far two parts are from one another, by their meshes: { d, p, q } in A's axes, or null when it is more than max. till: the time to stop at; what was found by then has open set, and the true gap can only be smaller.
+// Shapes that run through each other have to be found with meets first
+export function nearest(A, B, R, t, max = Infinity, till = Infinity) {
+  if (!A.n || !B.n) return null; const aR = R.map(Math.abs), tb = new Float64Array(9), ta = new Float64Array(9); let best = max * max, hit = null, open = false, n = 0;
+  const far = (a, b) => { let s = 0; for (let i = 0; i < 3; i++) { const c = R[3 * i] * (b[0] + b[3]) / 2 + R[3 * i + 1] * (b[1] + b[4]) / 2 + R[3 * i + 2] * (b[2] + b[5]) / 2 + t[i], h = aR[3 * i] * (b[3] - b[0]) / 2 + aR[3 * i + 1] * (b[4] - b[1]) / 2 + aR[3 * i + 2] * (b[5] - b[2]) / 2, g = Math.max(c - h - a[3 + i], a[i] - c - h, 0); s += g * g; } return s; };
+  const st = [[0, 0, far(A.box[0], B.box[0])]]; while (st.length) {
+    const [i, j, f] = st.pop(); if (f >= best) continue; if (++n % 64 === 0 && performance.now() > till) { open = true; break; } const a = A.kid[i], b = B.kid[j];
+    if (a[2] && b[2]) { for (let y = b[0]; y < b[1]; y++) { const s = 9 * B.ord[y]; for (let c = 0; c < 9; c += 3) { const X = B.V[s + c], Y = B.V[s + c + 1], Z = B.V[s + c + 2]; for (let k = 0; k < 3; k++) tb[c + k] = R[3 * k] * X + R[3 * k + 1] * Y + R[3 * k + 2] * Z + t[k]; }
+      for (let x = a[0]; x < a[1]; x++) { const r = 9 * A.ord[x]; let g = 0; for (let k = 0; k < 3; k++) { const u = Math.max(Math.min(tb[k], tb[3 + k], tb[6 + k]) - Math.max(A.V[r + k], A.V[r + 3 + k], A.V[r + 6 + k]), Math.min(A.V[r + k], A.V[r + 3 + k], A.V[r + 6 + k]) - Math.max(tb[k], tb[3 + k], tb[6 + k]), 0); g += u * u; } if (g >= best) continue; for (let k = 0; k < 9; k++) ta[k] = A.V[r + k]; const w = between(ta, tb, best); if (w) { best = w.s; hit = w; } } } continue; }
+    const K = b[2] || (!a[2] && size(A.box[i]) > size(B.box[j])) ? [[a[0], j], [a[1], j]] : [[i, b[0]], [i, b[1]]]; for (const k of K) k.push(far(A.box[k[0]], B.box[k[1]])); if (K[0][2] < K[1][2]) K.reverse(); st.push(...K); // the nearer one is looked at first
+  } return hit ? { d: Math.sqrt(best), p: hit.p, q: hit.q, open } : open ? { d: max, open } : null;
+}
+// the shortest way between two triangles that do not cross: from a corner to the other one, or from side to side
+function between(a, b, best) {
+  let r = null; const put = (p, q) => { const s = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (s < best) { best = s; r = { s, p, q }; } }, c = (T, i) => [T[3 * i], T[3 * i + 1], T[3 * i + 2]], P = [c(a, 0), c(a, 1), c(a, 2)], Q = [c(b, 0), c(b, 1), c(b, 2)];
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], less = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], go = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k], clip = v => Math.max(0, Math.min(1, v));
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = P[i], q = Q[j], u = less(P[(i + 1) % 3], p), v = less(Q[(j + 1) % 3], q), w = less(p, q), A = dot(u, u), E = dot(v, v), F = dot(v, w), C = dot(u, w), B = dot(u, v), D = A * E - B * B; let k = D > 1e-12 * A * E ? clip((B * F - C * E) / D) : 0, m = E > 1e-18 ? (B * k + F) / E : 0; if (m < 0) { m = 0; k = A > 1e-18 ? clip(-C / A) : 0; } else if (m > 1) { m = 1; k = A > 1e-18 ? clip((B - C) / A) : 0; } put(go(p, u, k), go(q, v, m)); }
+  const onto = (S, T, turned) => { const u = less(T[1], T[0]), v = less(T[2], T[0]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = dot(n, n); if (l < 1e-18) return; const uu = dot(u, u), uv = dot(u, v), vv = dot(v, v), D = uu * vv - uv * uv; for (const p of S) { const w = less(p, T[0]), wu = dot(w, u), wv = dot(w, v), x = (vv * wu - uv * wv) / D, y = (uu * wv - uv * wu) / D; if (x < 0 || y < 0 || x + y > 1) continue; const q = go(p, n, -dot(w, n) / l); turned ? put(q, p) : put(p, q); } }; onto(P, Q, false); onto(Q, P, true); return r;
+}

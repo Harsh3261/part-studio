@@ -22,6 +22,7 @@ export function hands(A) {
   function step() {
     if (!g) return; g.raf = 0; const e = g.e; if (!e) return; g.e = null;
     if (g.kind === 'carry') { const p = ray(e).intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(view(), V.controls.target), new THREE.Vector3()); if (p) { g.d = p.sub(g.s); A.carry(g.id, g.d, false); } }
+    else if (g.kind === 'move' && A.along?.()) { g.n = new THREE.Vector3(...A.along()); g.c = g.s; const v = along(ray(e), g); if (v != null) { g.d = g.n.clone().multiplyScalar(v); A.move(g.id, g.d, false, g.s); } } // only along what was picked
     else if (g.kind === 'move' || g.kind === 'copy') { const p = ray(e).intersectPlane(g.pl, new THREE.Vector3()); if (p) { g.d = p.sub(g.s); A.move(g.id, g.d, false, g.s); } }
     else if (g.kind === 'turn') { const dx = e.clientX - g.px, dy = e.clientY - g.py, l = Math.hypot(dx, dy); if (l < 0.5) return; g.px = e.clientX; g.py = e.clientY; const m = V.camera.matrixWorld.elements, a = new THREE.Vector3(m[4] * dx + m[0] * dy, m[5] * dx + m[1] * dy, m[6] * dx + m[2] * dy).normalize(); A.turn(g.id, a.toArray(), l * 0.45, false, null, { pull: () => { const p = ray(e).intersectPlane(g.pl, new THREE.Vector3()); return p && { s: g.s, d: p.sub(g.s) }; } }); }
     else if (g.kind === 'mate') { const b = host.getBoundingClientRect(), a = V.toScreen(g.s.toArray()); line.setAttribute('x1', a[0]); line.setAttribute('y1', a[1]); line.setAttribute('x2', e.clientX - b.left); line.setAttribute('y2', e.clientY - b.top); line.style.display = 'block'; g.up = e; }

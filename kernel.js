@@ -13,6 +13,8 @@ const D = 180 / Math.PI, MORE = {
   sgn: Math.sign, int: Math.trunc, mod: (a, b) => a - b * Math.floor(a / b), hypot: Math.hypot, if_: (q, a, b) => q ? a : b
 };
 const MEANT = { log: 'Write ln(x) for the natural logarithm, or log10(x)', sqr: 'Write sqrt(x) for the root, or x^2 for the square', arcsin: 'Write asin(x). It gives degrees', arccos: 'Write acos(x). It gives degrees', arctan: 'Write atan(x). It gives degrees' };
+// names a formula in a step can use besides the variables: they belong to the solid as it is just before that step
+export const ABOVE = ['size_x', 'size_y', 'size_z', 'volume', 'area']; for (const n of ABOVE) MEANT[n] = `${n} is ${{ volume: 'the volume', area: 'the surface area' }[n] || 'the size along ' + n.slice(-1).toUpperCase()} of the solid above a step. Use it in a step that has something above it, not in a variable`;
 const SAFE = /^[\w\s+\-*/().,%^<>=?:!&|]*$/;
 const fnCache = new Map();
 

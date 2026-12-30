@@ -41,6 +41,9 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 - `when: 'L > 50'` beside `op` and `p` of any step is a rule: the step is on only while it holds.
 - A sketch in space is a step of its own: `{ type: 'space', id: 's1', p: { pts: '0,0,0; 0,0,50; 40,0,50, 5; 40,30,50', pr: '8' } }`. A fourth number is the radius of that corner, `|` begins a new line, `~` in front makes a smooth curve through the points, and a line that ends where it began is closed. `{ type: 'sweep', p: { path: 'space', sp: 's1' } }` and `{ type: 'frame', p: { kind: 'space', sp: 's1' } }` go along it.
 - A sweep follows `p.psk` with `path: 'sketch'`; `p.thin` makes it a pipe. A rib with `how: 'sk'` grows from the lines in `p.psk`. A hole sits on the points in `p.psk`. `tpattern` puts copies where a list says.
+- A rib with `draft: '3'` leans its sides out towards the part. `plane` with `n: '4'` gives a row of planes one offset apart: `on: { plane: 'ID/3' }` sits on the third, `pl:ID/3` names it in a list, `Shelf plane 3` in a mate.
+- `{ type: 'point', p: { how: 'typed', x1, y1, z1 } }` is a point of its own (`corner`, `along` an edge with `pct` or `pd`, `centre`, `face`, `two`, `meet`). Any key that takes a corner takes it as `{ pt: 'ID' }`, such as `end: 'vertex', vtx: { pt: 'ID' }`.
+- `size_x`, `size_y`, `size_z`, `volume` and `area` in a formula of a step are those of the solid just before that step, in the unit of the part. They do not work in a variable.
 - A pattern or mirror also repeats rounds, chamfers and drafts: `p.refs: ['id of the fillet']`.
 
 ## Places a mate can hold
@@ -74,7 +77,7 @@ A component can carry `name` (its own name), `nobom: true` (not in the parts lis
 - `makePair({ kind: 'print', d: 20, p: 5, len: 40, nutH: 16, gap: 0.25 })` makes a screw and its nut with a screw mate. `makeTrain({ how: 'stack', teeth: '16, 48, 16, 48', m: 1.5 })` makes gears on a plate with pins, already mated; `how: 'planet', zs: 18, zp: 18, np: 3` a planet set, `how: 'bevel', teeth: '20, 40', ang: 90` a bevel pair, `how: 'rack', zw: 20, rl: 100` a wheel with its rack. Both give what they worked out in `say`, and throw when the numbers cannot work.
 - `holesThrough([{ on: 'Cover', at: [20, 0, 6] }], { std: 'M5', last: 'tap' })` drills through every part under that spot: a clearance hole, and a thread in the last one. `cutWith('Knob', { gap: 0.25 })` cuts the shape of one component out of its neighbours. Both live in the assembly (`asm.acuts`), not in the parts; `cutsIntoParts(id)` makes them real steps.
 - Steps for reference: `axis` (used as `axis: 'ax:ID'` in a circular pattern) and `csys` (used as `on: { plane: 'ID' }`). `fround` makes the picked end of a wall half round.
-- Own properties: `props` of the project is the list of names, `props` of a part holds the words. `{mass}`, `{size}`, `{material}` or `{variable}` in the words are filled in.
+- Own properties: `props` of the project is the list of names, `props` of a part holds the words. `{mass}`, `{size}`, `{bar}` (the smallest round bar it comes out of), `{material}` or `{variable}` in the words are filled in.
 - `compare('part', 'other', { how: 'as' | 'mid' | 'best', tol: 0.1 })` measures how far two skins are apart, both ways round.
 - `toSteps('part')` reads an imported solid and gives the steps it would make, with `same` in %. Nothing changes until `{ replace: true }` or `{ replace: 'new' }`.
 

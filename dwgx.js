@@ -92,8 +92,8 @@ export function lookThrough(D, sh, o) {
   for (const [k, b] of B) if (b.x < 9 || b.y < 9 || b.x + b.w > sh.W - 9 || b.y + b.h > sh.H - 9) say(1, `The ${o.viewName(k)} view reaches past the border`);
   if (o.asm && D.balloons !== false && sh.unseen?.length) say(0, `Item${sh.unseen.length > 1 ? 's' : ''} ${sh.unseen.join(', ')} ${sh.unseen.length > 1 ? 'have' : 'has'} no balloon, because ${sh.unseen.length > 1 ? 'they' : 'it'} cannot be seen in these views`); return L.sort((a, b) => b.bad - a.bad);
 }
-// words that stand for something: {material}, {mass}, {rev}, {name}, {number}, {scale}, {date}, {sheet}, {by}
-export const FIELDS = { material: 'Material', mass: 'Mass', rev: 'Revision', name: 'Title', number: 'Part number', scale: 'Scale', date: 'Date', sheet: 'Sheet', by: 'Drawn by' };
+// words that stand for something: {material}, {mass}, {size}, {bar} (the smallest round bar the part comes out of), {rev}, {name}, {number}, {scale}, {date}, {sheet}, {by}
+export const FIELDS = { material: 'Material', mass: 'Mass', size: 'Size X × Y × Z', bar: 'Round bar it comes out of', rev: 'Revision', name: 'Title', number: 'Part number', scale: 'Scale', date: 'Date', sheet: 'Sheet', by: 'Drawn by' };
 export const fill = (t, m) => String(t ?? '').replace(/\{(\w+)\}/g, (a, k) => m?.[k] ?? a);
 // a size that is there already, put on by hand, is not given a second time
 export function notGiven(L, mine) { const at = d => d.b?.p && d.a?.p && ['h', 'v'].includes(d.t) ? [d.a.p, d.b.p].map(p => p[d.t === 'h' ? 0 : 1]).sort((a, b) => a - b) : null; return L.filter(d => { const s = at(d); return !s || !mine.some(m => { const q = m.v === d.v && m.t === d.t && at(m); return q && Math.abs(q[0] - s[0]) < 0.02 && Math.abs(q[1] - s[1]) < 0.02; }); }); }

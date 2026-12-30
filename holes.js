@@ -36,6 +36,7 @@ const DRILLS = new Map([...Object.entries(DRILLS_IN).map(([k, v]) => [/^\d/.test
 export const drillNames = () => [...DRILLS].map(([k, d]) => [k, `${/\//.test(k) || k === '1' ? k + ' in' : k}, Ø${+d.toFixed(3)} mm (${+(d / 25.4).toFixed(4)} in)`]);
 export const drillMm = k => DRILLS.get(String(k ?? '').trim()) ?? null;
 // a hole made for a dowel pin: the Ø of the pin, and the class it is reamed to
+// ISO 8734, table 1 (iTeh preview of the standard, and engineersedge.com 13805)
 export const PIN_D = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20], pinOf = k => { const m = /^pin (\d+(?:\.\d+)?)$/.exec(k || ''); return m ? +m[1] : null; };
 export const reamedTo = p => { const D = pinOf(p.std); return D ? p.pcl || 'H7' : ''; };
 export const portNames = std => Object.keys(PORTS).filter(k => !std || PORTS[k].std === std);

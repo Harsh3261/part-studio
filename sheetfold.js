@@ -45,7 +45,12 @@ const back = q => ({ ...q, a: q.b, b: q.a, ...(q.q ? { q: [...q.q].reverse() } :
 // the pieces joined into closed runs. What does not close is given back as open
 export function rounds(C, tol = 1e-3) {
   const near = (p, q) => d2(p, q) < tol, L = [], open = [], left = C.filter(c => c.k !== 'c' && !(c.k === 'p' && near(c.a, c.b))); for (const c of C) if (c.k === 'c' || c.k === 'p' && near(c.a, c.b)) L.push([c]);
-  while (left.length) { const c = left.shift(), R = [c]; let end = c.b; while (!near(end, R[0].a)) { const j = left.findIndex(q => near(q.a, end) || near(q.b, end)); if (j < 0) break; let q = left.splice(j, 1)[0]; if (!near(q.a, end)) q = back(q); R.push(q); end = q.b; } (near(end, R[0].a) ? L : open).push(R); } return { loops: L, open };
+  while (left.length) { const c = left.shift(), R = [c]; let end = c.b; while (!near(end, R[0].a)) { const j = left.findIndex(q => near(q.a, end) || near(q.b, end)); if (j < 0) break; let q = left.splice(j, 1)[0]; if (!near(q.a, end)) q = back(q); R.push(q); end = q.b; } (near(end, R[0].a) ? L : open).push(R); } return { loops: L.map(oneArc), open };
+}
+// arcs of one circle that follow each other become one arc: a round hole that goes from a wall into a bend
+function oneArc(L) {
+  if (L.length < 2 || !L.some(s => s.k === 'a')) return L; const same = (a, b) => a.k === 'a' && b.k === 'a' && Math.abs(a.r - b.r) < 1e-4 * a.r + 1e-6 && d2(a.c, b.c) < 1e-4 * a.r + 1e-6 && Math.sign(arcOf(a).sw) === Math.sign(arcOf(b).sw); let i = L.findIndex((s, k) => !same(L[(k + L.length - 1) % L.length], s)); if (i < 0) { const b = L.reduce((m, s) => Math.abs(arcOf(s).sw) > Math.abs(arcOf(m).sw) ? s : m); return [{ k: 'c', c: b.c, r: b.r }]; }
+  const Q = [...L.slice(i), ...L.slice(0, i)], o = []; for (const s of Q) { const p = o.at(-1); if (!p || !same(p, s)) { o.push(s); continue; } const A = arcOf(p), B = arcOf(s), sw = A.sw + B.sw, big = Math.abs(A.sw) > Math.abs(B.sw) ? p : s, m = A.a + sw / 2; o[o.length - 1] = { k: 'a', c: big.c, r: big.r, a: p.a, b: s.b, m: [big.c[0] + big.r * Math.cos(m), big.c[1] + big.r * Math.sin(m)] }; } return o;
 }
 const arcOf = s => { const A = p => Math.atan2(p[1] - s.c[1], p[0] - s.c[0]), a = A(s.a), w = v => { v %= 2 * Math.PI; return v < 0 ? v + 2 * Math.PI : v; }, b = w(A(s.b) - a), m = w(A(s.m) - a); return { a, sw: b > m ? b : b - 2 * Math.PI }; };
 // a drawn curve again, with points at equal distances along it

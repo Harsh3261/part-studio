@@ -39,7 +39,7 @@ export class Viewer {
     let r; try { if (Viewer.plain) throw new Error('Simple 3D was asked for'); r = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true }); } catch (e) { console.error('The 3D view falls back to simple drawing:', e); this.why = String(e?.message || e); r = new SoftRenderer(); } this.renderer = r; this.gl = r.soft ? null : r;
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.debug.checkShaderErrors = false; r.domElement.addEventListener('webglcontextrestored', () => { this.stale = true; this.render(); }); r.localClippingEnabled = true;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; if (r.debug) r.debug.checkShaderErrors = false; r.domElement.addEventListener('webglcontextrestored', () => { this.stale = true; this.render(); }); r.localClippingEnabled = true;
     host.prepend(r.domElement);
     this.scene = new THREE.Scene();
     if (!r.soft) { const pm = new THREE.PMREMGenerator(r); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; }

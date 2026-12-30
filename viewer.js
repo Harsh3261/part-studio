@@ -209,9 +209,16 @@ export class Viewer {
   cutBy(it) { return this.clipOn && !(this.sec.whole && this.sec.whole(it)) ? { clippingPlanes: this.cuts, clipIntersection: this.sec.corner && this.cuts.length > 1 } : { clippingPlanes: [], clipIntersection: false }; }
   // is this spot still there, or was it cut away?
   kept(p, it) { if (!this.clipOn || it && this.sec.whole && this.sec.whole(it)) return true; const f = q => q.distanceToPoint(p) >= -1e-6; return this.sec.corner && this.cuts.length > 1 ? this.cuts.some(f) : this.cuts.every(f); }
+  // Which hatching each cut part gets: never the one of a part it touches, and the same for every copy of a part where that is possible. 0 to 5: direction, spacing and how light
+  hatches(items) {
+    const out = new Map(), L = [], first = new Map(), pad = 1e-3; if (!this.clipOn || !this.sec.cap) return out;
+    for (const it of items) { if (it.hl || it.ghost || !this.cutBy(it).clippingPlanes.length) continue; const b = it.geo.boundingBox.clone(); if (it.matrix) b.applyMatrix4(it.matrix);
+      const near = new Set(); for (const q of L) if (q.b.intersectsBox(b)) near.add(q.h); let h = first.get(it.geo) ?? 0; for (let k = 0; near.has(h) && k < 6; k++) h = (k + (first.get(it.geo) ?? 0) + 1) % 6; if (!first.has(it.geo)) first.set(it.geo, h); b.expandByScalar(pad); L.push({ b, h }); out.set(it, h); }
+    return out;
+  }
   // Cut faces: count back and front faces in the stencil buffer, then fill what is inside the solid with its own colour and hatching. One fill for each cutting plane
   cap(it, g, bb) {
-    const c = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length() * 1.1 || 1, ix = this.items.length, flip = (ix ^ (ix >> 1)) & 1, gap = [26, 34, 21][(ix >> 1) % 3], col = this.sec.col ? new THREE.Color(this.sec.col) : new THREE.Color(it.color).lerp(new THREE.Color(0xffffff), 0.12), ln = col.clone().multiplyScalar(0.55); let tx = null;
+    const c = bb.getCenter(new THREE.Vector3()), size = bb.getSize(new THREE.Vector3()).length() * 1.1 || 1, h = this.hatch?.get(it) || 0, flip = h & 1, gap = [26, 40, 19][(h >> 1) % 3], col = this.sec.col ? new THREE.Color(this.sec.col) : new THREE.Color(it.color).lerp(new THREE.Color(0xffffff), [0.12, 0.12, 0.34, 0.34, 0, 0][h % 6]), ln = col.clone().multiplyScalar(0.55); let tx = null;
     if (this.sec.hatch) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.fillStyle = '#' + col.getHexString(); x.fillRect(0, 0, 32, 32); x.strokeStyle = '#' + ln.getHexString(); x.lineWidth = 2; x.beginPath(); for (const o of [-32, 0, 32]) { x.moveTo(o - 2, flip ? -2 : 34); x.lineTo(o + 34, flip ? 34 : -2); } x.stroke();
       tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(gap, gap); tx.anisotropy = 4; }
     this.cuts.forEach((pl, i) => {
@@ -231,6 +238,7 @@ export class Viewer {
   // items: [{id, geo, edges, color, matrix (THREE.Matrix4), sel, ghost}]
   setItems(items) {
     this.clear(); const bbAll = new THREE.Box3(); if (this.clipOn) for (const it of items) if (!it.hl && !it.ghost) { if (!it.geo.boundingBox) it.geo.computeBoundingBox(); const b = it.geo.boundingBox.clone(); bbAll.union(it.matrix ? b.applyMatrix4(it.matrix) : b); }
+    this.hatch = this.hatches(items);
     for (const it of items) {
       const g = new THREE.Group(); g.userData.id = it.id;
       if (it.matrix) { g.matrixAutoUpdate = false; g.matrix.copy(it.matrix); }

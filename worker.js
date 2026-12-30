@@ -11,7 +11,7 @@ async function meshEngine() {
   })();
 }
 // a page that starts this worker again hands over the engine it compiled the first time, which saves the download, the unpacking and the compiling
-const again = self.name === 'given' ? new Promise(r => { self.hand = r; self.onmessageerror = () => r(null); }) : null;
+const again = self.name === 'given' ? new Promise(r => { self.hand = r; self.onmessageerror = () => r(null); setTimeout(() => r(null), 4000); /* it never came: load it again */ }) : null;
 // while the file is still coming in it is already unpacked and compiled, where that is known to work
 const flows = typeof WebAssembly.compileStreaming === 'function' && /Chrome|Firefox/.test(self.navigator?.userAgent || '');
 async function engineModule() {

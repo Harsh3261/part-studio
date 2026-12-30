@@ -92,7 +92,7 @@ export function desk(A) {
   const PIC = { tree: 'treeV', edit: 'editV', cfg: 'cfgV', vars: 'varsV', check: 'massV', comp: 'treeV', inst: 'mateV', dset: 'editV', bset: 'tableV' };
   let tabAt = ''; const tabTop = {}; // every panel keeps its own place
   function tabs(cur) {
-    const L = $$('.pane').filter(p => p.dataset.m === A.mode && !(S.two && ['edit', 'inst'].includes(p.dataset.p))), one = L.some(p => p.dataset.p === cur) ? cur : L[0]?.dataset.p; document.body.classList.toggle('propopen', S.two || one === 'edit');
+    const top = $('#colL').scrollTop, L = $$('.pane').filter(p => p.dataset.m === A.mode && !(S.two && ['edit', 'inst'].includes(p.dataset.p))), one = L.some(p => p.dataset.p === cur) ? cur : L[0]?.dataset.p; document.body.classList.toggle('propopen', S.two || one === 'edit');
     $('#tabs').innerHTML = L.map(p => `<button data-t="${p.dataset.p}" class="${p.dataset.p === one ? 'on' : ''}" title="${p.dataset.t}" aria-label="${p.dataset.t}">${icon(PIC[p.dataset.p] || 'part', '')}</button>`).join('') + `<b>${esc(L.find(p => p.dataset.p === one)?.dataset.t || '')}</b>` + (['part', 'asm'].includes(A.mode) ? `<button id="tTwo" class="${S.two ? 'on' : ''}" title="${S.two ? 'Show one panel at a time' : 'Keep the tree beside the settings'}" aria-label="Keep the tree beside the settings">${icon('twoV', '')}</button>` : '');
     for (const p of $$('.pane')) { const m = p.dataset.m === A.mode; p.classList.toggle('vis', m); p.classList.toggle('on', m && (p.dataset.p === one || (S.two && ['edit', 'inst'].includes(p.dataset.p)))); } $('#tabs').style.display = ''; if (one === 'cfg') cfgTree(); { const c = $('#colL'), k = A.mode + one; if (k !== tabAt) { if (tabAt) tabTop[tabAt] = top; c.scrollTop = tabTop[k] || 0; tabAt = k; } }
   }

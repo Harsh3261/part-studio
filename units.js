@@ -2,7 +2,7 @@
 const LEN = {
   box: 'w d h r', cylinder: 'd h d2', sphere: 'd', tube: 'od id h', extrude: 'h thin h2 toff toff2 fo hw hf', plane: 'off moff', sweep: 'pr br cd pitch ch thin', loft: 'h w2 h2 d2 r2 ox oy',
   frame: 'fw fd fh w h t r', smooth: 'bot top wall', labels: 'd th h', surf: 't', thicken: 't',
-  insert: 'd depth lead', hole: 'tdep d depth cbd cbh csd sl ns hc toff sfd pass dd fsd uh', thread: 'd pitch len clr', flange: 'h r s0 s1', rib: 't x1 y1 x2 y2', fillet: 'r r2', chamfer: 'r r3', shell: 't', moveface: 'd dx dy dz', coat: 't', round: 'r', planecut: 'off', draft: 'nz', axis: 'x1 y1 z1', csys: '',
+  insert: 'd depth lead', hole: 'tdep d depth cbd cbh csd sl ns hc toff sfd pass dd fsd uh od ocd osd tadd', thread: 'd pitch len clr', flange: 'h r s0 s1', rib: 't x1 y1 x2 y2', fillet: 'r r2', chamfer: 'r r3', shell: 't', moveface: 'd dx dy dz', coat: 't', round: 'r', planecut: 'off', draft: 'nz', axis: 'x1 y1 z1', csys: '',
   lpattern: 'dx dy dz ex ey sp sp2 len len2 less less2', tpattern: 'sp', revolve: 'thin', part: 'gap', combine: 'gap', movebody: 'dx dy dz', fpattern: 'sp edge sd sl2 sdep', cpattern: 'cx cy', mirror: 'off off2'
 };
 const SKL = ['w', 'h', 'd', 'fillet', 'th', 'fo', 'gm', 'gb'], DIMS = ['len', 'dia', 'rad', 'alen', 'dist', 'dx', 'dy', 'pl', 'cr', 'ea', 'eb'], PLAIN = /^[-+]?(\d+\.?\d*|\.\d+)$/;

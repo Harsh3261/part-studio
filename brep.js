@@ -3,7 +3,7 @@
 import { unitK } from './units.js';
 import { relink, holdLinks } from './curves.js';
 import { evalExpr, resolveVars, COARSE, UNC, sketchLoops, ringOf, rowOf } from './kernel.js';
-import { holeSpec, morePoints, threadOf } from './holes.js';
+import { holeSpec, morePoints, threadOf, tapDepth } from './holes.js';
 import { solveSketch, CONS } from './solver.js';
 import { GLYPHS } from './glyphs.js';
 import { tree, meets as cross2, within } from './collide.js';
@@ -291,7 +291,7 @@ export class Exact {
   // how deep a hole goes: a number, through everything, or until it meets something. Holes run down from the face, along -Z
   holeDepth(p, ev, env) {
     const K = this.K, end = p.end || (blank(p.depth) ? 'all' : 'blind'), far = env.R || 1000 / env.u; if (p.kind === 'port') return { depth: far, through: false }; if (end === 'all') return { depth: far, through: true };
-    if (end === 'blind') { const d = ev(p.depth, 'Depth'); if (!(d > 0)) throw new Error('Depth must be above 0'); return { depth: d, through: false }; } if (env.prev == null) throw new Error('This end needs a solid to reach');
+    if (end === 'blind') { const auto = tapDepth(p, (v, l) => ev(v, l) * env.u, blank); const d = auto != null ? auto / env.u : ev(p.depth, 'Depth'); if (!(d > 0)) throw new Error('Depth must be above 0'); return { depth: d, through: false }; } if (env.prev == null) throw new Error('This end needs a solid to reach');
     if (end === 'vertex') { if (!p.vtx) throw new Error('Tap the corner to stop level with'); const d = -this.cornerZ(p.vtx, 'vtx', env); if (!(d > 1e-6)) throw new Error('That corner is not below the hole'); return { depth: d, through: false }; }
     if (end === 'next') return { depth: far, through: true, next: true };
     if (!['to', 'offset'].includes(end)) throw new Error(`“${end}” is not a way for a hole to end. Use blind, all, next, vertex, to or offset`); if (!p.to) throw new Error('Tap the face to stop at'); const g = this.stopFace(p.to, 'to', env), off = end === 'offset' ? ev(p.toff, 'Offset') * (p.trev ? -1 : 1) : 0; if (!g.plane) throw new Error('Pick a flat face for a hole to stop at'); if (Math.abs(g.n[2]) < 1e-6) throw new Error('That face runs along the hole, so it can never be reached'); const z = dot(g.n, g.p) / g.n[2]; if (!(-z - off > 1e-6)) throw new Error('That face is not below the hole'); return { depth: -z - off, through: false };

@@ -10,7 +10,7 @@ import { viseProject } from './vise.js';
 import { cylinderProject } from './cylinder.js';
 import { reducerProject } from './reducer.js';
 import { MATLIB } from './standards.js';
-import { holeSpec, threadOf, threadLabel, sizesOf, portNames, famOf, sizeName } from './holes.js';
+import { holeSpec, threadOf, threadLabel, sizesOf, portNames, famOf, sizeName, tapDepth } from './holes.js';
 import { openSketch } from './sketch.js';
 import { gearPts, polyFlat } from './curves.js';
 import { desk, pullable } from './desk.js';
@@ -798,7 +798,8 @@ function fieldsHTML(f, fields) {
   close(); return h;
 }
 function specOf(f, d, sc) { // a hole feature's sizes in mm
-  const u = unitK(d.units), num = (v, l, raw) => { const x = +evalExpr(v, sc); return raw ? x : x * u; }, blank = v => String(v ?? '').trim() === '', thru = f.p.end ? f.p.end !== 'blind' : blank(f.p.depth);
+  const u = unitK(d.units), num = (v, l, raw) => { const x = +evalExpr(v, sc); return raw ? x : x * u; }, blank = v => String(v ?? '').trim() === '', thru = f.p.end ? f.p.end !== 'blind' : blank(f.p.depth), auto = thru ? null : tapDepth(f.p, num, blank);
+  if (auto != null) f = { ...f, p: { ...f.p, depth: String(auto / u) } };
   return holeSpec(f.p, num, blank, { comp: +evalExpr(d.holeComp || '0', sc) * u || 0, fit: n => +(P.settings.fits[n] || 0), depth: thru || blank(f.p.depth) ? 1000 : num(f.p.depth), through: thru });
 }
 const threadWords = (f, q, sc, d) => (f.p.size === 'custom' ? `${f.p.form === 'trap' ? 'Tr' : 'M'}${+((v => v > 0 ? v * unitK(d.units) : q.D)(+evalExpr(f.p.d || '0', sc))).toFixed(2)} × ${+(evalExpr(f.p.pitch || '1', sc) * unitK(d.units)).toFixed(3)}` : threadLabel(f.p.size || 'M6')) + (f.p.hand === 'left' ? ' LH' : '');
@@ -996,7 +997,7 @@ props.addEventListener('change', e => {
     if (f.type === 'hole' && t.dataset.k === 'pstd') f.p.port = portNames(v)[2] || portNames(v)[0];
     if (f.type === 'thread' && t.dataset.k === 'fam') { if (v === 'custom') { const o = threadOf(f.p.size); f.p.size = 'custom'; if (o) { const u = unitK(doc().units); f.p.d = String(+(o.D / u).toFixed(4)); f.p.pitch = String(+(o.P / u).toFixed(4)); } } else { const D = threadOf(f.p.size)?.D || 6; f.p.size = sizesOf(v).find(k => threadOf(k).D >= D - 0.2) || sizesOf(v)[0]; f.p.pitch = ''; f.p.form = 'v'; } }
     if (t.dataset.k === 'from' && v !== 'plane') delete f.p.fpick;
-    if (f.type === 'hole' && t.dataset.k === 'std' && SCREWS[v]) { f.p.d = String(SCREWS[v].clr); f.p.cbd = String(SCREWS[v].head + 1); f.p.csd = String(SCREWS[v].csk); f.p.cbh = ''; }
+    if (f.type === 'hole' && t.dataset.k === 'std' && SCREWS[v]) { f.p.d = String(SCREWS[v].clr); f.p.cbd = String(SCREWS[v].head + 1); f.p.csd = String(SCREWS[v].csk); f.p.cbh = ''; } if (f.type === 'hole' && t.dataset.k === 'std') for (const k of ['od', 'ocd', 'osd', 'osa']) delete f.p[k];
     fillHole(f);
     if (f.type === 'thread' && t.dataset.k === 'size') f.p.pitch = '';
     renderProps(); buildActive(); if (t.tagName === 'SELECT' && t.dataset.k) { pickFor = null; tapbar(null); firstPick(f, true); }

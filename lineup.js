@@ -20,19 +20,19 @@ function over(A, B, n, enough) {
 const boxOf = P => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const p of P) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); } return [lo, hi]; }, corners = ([a, b]) => Array.from({ length: 8 }, (_, i) => [i & 1 ? b[0] : a[0], i & 2 ? b[1] : a[1], i & 4 ? b[2] : a[2]]);
 const near = (a, b, e) => [0, 1, 2].every(i => a[0][i] <= b[1][i] + e && b[0][i] <= a[1][i] + e);
 
-// items: the components of the open assembly. leaves: the parts in them, { id, item, path?, T (where it stands), rel? (where it stands in its component), skin, part?, lib? }
+// items: the components of the open assembly. leaves: the parts in them, { id, item, path?, T (where it stands), rel? (where it stands in its component), skin, part?, lib?, moves? }
 // mates: the mates that are there. of: only what touches these components. flat, begin: for flexible subassemblies
 // Gives { list: [{ kind: shaft | face | line | place | turn, m, mov, fix, on, gap?, d?, lockR? }], alone, hold }. For turn, m is the mate that gets lockR
 export function lineUp({ items, leaves, mates = [], of = null, flat = () => null, begin = begin0, spinNow = spin0, uid }) {
   let k0 = 0; uid ||= () => 'lu' + (++k0); const by = new Map(items.map(i => [i.id, i])), free = i => !i.fixed && !i.pat, want = of && new Set(of); let hold = null;
   const S = leaves.filter(l => l.skin && by.has(l.item) && !by.get(l.item).pat).map(l => ({ ...l, box: boxOf(corners(l.skin.bb).map(p => put(l.T, p))) }));
   if (!items.some(i => i.fixed) && S.length) { const v = b => sub(b[1], b[0]).reduce((s, x) => s * Math.max(x, 1e-3), 1), big = S.reduce((a, b) => v(b.box) > v(a.box) ? b : a); hold = big.item; } // nothing is fixed: the biggest part stands for the ground
-  const stays = id => id === hold || !free(by.get(id));
+  const stays = id => id === hold || !free(by.get(id)), still = l => !l.moves && stays(l.item); // moves: a part that is free to go inside a flexible subassembly
   for (const s of S) { s.rounds = s.skin.rounds.filter(r => r.part >= RULE.half).map(r => ({ r: r.r, hole: r.hole, w: r.w, lo: r.lo, hi: r.hi, p: put(s.T, r.p), n: way(s.T, r.n), src: r, s })); }
   const flats = s => s.flats ||= s.skin.flats.map(f => ({ p: put(s.T, f.p), o: put(s.T, f.o), n: way(s.T, f.n), w: f.w, src: f, s, get box() { return this.b ||= boxOf(corners(f.eb).map(q => put(s.T, q))); }, get T() { if (this.t) return this.t; const o = new Float64Array(f.T.length); for (let i = 0; i < o.length; i += 3) { const q = put(s.T, [f.T[i], f.T[i + 1], f.T[i + 2]]); o[i] = q[0]; o[i + 1] = q[1]; o[i + 2] = q[2]; } return this.t = o; } }));
   const place = (s, src, k, p, n, r) => ({ item: s.item, ...(s.path ? { path: s.path } : {}), k, p: put(s.rel, p), n: way(s.rel, n), ...(r ? { r } : {}), ref: src.ref, ...(s.key ? { key: s.key } : {}) }), axisRef = o => place(o.s, o.src, 'axis', o.src.loc, o.src.dir, o.r), faceRef = o => place(o.s, o.src, 'plane', o.src.p, o.src.n);
   // ---- what lies against what ----
-  const order = [...S].sort((a, b) => a.box[0][0] - b.box[0][0]), pairs = []; for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length && order[j].box[0][0] <= order[i].box[1][0] + 0.5; j++) { const a = order[i], b = order[j]; if (a.item === b.item || (stays(a.item) && stays(b.item)) || (want && !want.has(a.item) && !want.has(b.item)) || !near(a.box, b.box, 0.5)) continue; pairs.push([a, b]); }
+  const order = [...S].sort((a, b) => a.box[0][0] - b.box[0][0]), pairs = []; for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length && order[j].box[0][0] <= order[i].box[1][0] + 0.5; j++) { const a = order[i], b = order[j]; if (a.item === b.item || (still(a) && still(b)) || (want && !want.has(a.item) && !want.has(b.item)) || !near(a.box, b.box, 0.5)) continue; pairs.push([a, b]); }
   const shafts = [], faces = [], lines = [];
   for (const [a, b] of pairs) {
     const best = new Map(), touch = [], sm = Math.min(...[a, b].map(s => len(sub(s.box[1], s.box[0]))));
@@ -52,7 +52,7 @@ export function lineUp({ items, leaves, mates = [], of = null, flat = () => null
   shafts.sort((x, y) => x.g - y.g || y.both - x.both); faces.sort((x, y) => y.w - x.w); lines.sort((x, y) => x.g - y.g || y.a.r - x.a.r);
   // the part that stands nearer to something fixed is the one the other is put on
   const depth = new Map(), next = new Map(), tie = (x, y) => { (next.get(x) || next.set(x, []).get(x)).push(y); (next.get(y) || next.set(y, []).get(y)).push(x); }; for (const c of [...shafts, ...faces]) tie(c.a.s.item, c.b.s.item); for (const m of mates) { const q = itemsOf(m); for (let i = 1; i < q.length; i++) tie(q[0], q[i]); } { let Q = items.filter(i => stays(i.id)).map(i => i.id); Q.forEach(i => depth.set(i, 0)); while (Q.length) { const N = []; for (const i of Q) for (const j of next.get(i) || []) if (!depth.has(j)) { depth.set(j, depth.get(i) + 1); N.push(j); } Q = N; } } const far = id => depth.get(id) ?? 1e6;
-  const turnRound = c => { const [x, y] = [c.a.s.item, c.b.s.item]; if (stays(x) || (!stays(y) && far(x) < far(y))) { [c.a, c.b] = [c.b, c.a]; } return c; };
+  const turnRound = c => { const [x, y] = [c.a.s, c.b.s]; if (still(x) || (!still(y) && far(x.item) < far(y.item))) { [c.a, c.b] = [c.b, c.a]; } return c; };
   const mateOf = c => { turnRound(c); const R = c.kind === 'shaft' || c.kind === 'line' ? axisRef : faceRef, m = { id: uid(), type: c.kind === 'place' ? 'dist' : c.kind === 'face' ? 'face' : 'axis', mov: R(c.a), fix: R(c.b) }; if (c.kind === 'place') { m.off = c.d; m.al = Math.sign(dot(c.a.n, c.b.n)); m.flip = dot(sub(c.a.o, c.b.o), c.b.n) < 0; } return begin(m, items); };
   // ---- keep only what takes away a way to move ----
   const open = m => m.lim || m.alim || m.type === 'slot' ? { ...m, ...(m.lim ? { lim: [-1e9, 1e9] } : {}), ...(m.alim ? { alim: [-1e9, 1e9] } : {}), wide: 1 } : m;
@@ -73,6 +73,6 @@ export function lineUp({ items, leaves, mates = [], of = null, flat = () => null
     if (cands.length) { const now = [...mates, ...list.map(c => c.m)], Q = rowsOf([...now, ...cands.map(c => c.q)], false), s = room(Q.n); s.take(Q.inner); now.forEach((m, i) => s.take(Q.of[i])); cands.forEach((c, i) => { if (!s.take(Q.of[now.length + i])) return; const g = list.find(q => q.m === c.m); list.push({ kind: 'turn', m: c.m, lockR: +c.q.lockR.toFixed(6), a: { s: { item: c.i } }, b: { s: { item: c.j } }, sure: drives.has(c.i) || !!g && g.gap <= 0.02 && g.gap >= -0.02 }); }); } }
   // ---- what is still free ----
   const got = new Set(list.flatMap(c => [c.a.s.item, c.b.s.item])), was = new Set(mates.flatMap(itemsOf)), alone = [...new Set(S.map(s => s.item))].filter(i => !stays(i) && !got.has(i) && !was.has(i) && (!want || want.has(i)));
-  return { list: list.map(c => ({ kind: c.kind, m: c.m, mov: c.a.s.item, fix: c.b.s.item, on: c.sure !== false, ...(c.gap != null ? { gap: c.gap } : {}), ...(c.d != null ? { d: c.d } : {}), ...(c.lockR != null ? { lockR: c.lockR } : {}), ...(c.kind === 'shaft' || c.kind === 'line' ? { r: [c.a.r, c.b.r] } : {}) })), alone, hold, pairs: pairs.length, meshes: leaves.filter(l => !l.skin).map(l => l.id) };
+  return { list: list.map(c => ({ kind: c.kind, m: c.m, mov: c.a.s.item, fix: c.b.s.item, on: c.sure !== false, ...(c.gap != null ? { gap: c.gap, hole: c.a.hole ? 'mov' : 'fix' } : {}), ...(c.d != null ? { d: c.d } : {}), ...(c.lockR != null ? { lockR: c.lockR } : {}), ...(c.kind === 'shaft' || c.kind === 'line' ? { r: [c.a.r, c.b.r] } : {}) })), alone, hold, pairs: pairs.length, meshes: leaves.filter(l => !l.skin).map(l => l.id) };
 }
 const bodyOf = it => it && { R: bodies([it]).get(it.id).R, t: [0, 0, 0] }, widen = (b, u, e) => [b[0].map((v, i) => v - Math.abs(u[i]) * e), b[1].map((v, i) => v + Math.abs(u[i]) * e)];

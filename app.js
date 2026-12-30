@@ -799,7 +799,7 @@ function specOf(f, d, sc) { // a hole feature's sizes in mm
   const u = unitK(d.units), num = (v, l, raw) => { const x = +evalExpr(v, sc); return raw ? x : x * u; }, blank = v => String(v ?? '').trim() === '', thru = f.p.end ? f.p.end !== 'blind' : blank(f.p.depth);
   return holeSpec(f.p, num, blank, { comp: +evalExpr(d.holeComp || '0', sc) * u || 0, fit: n => +(P.settings.fits[n] || 0), depth: thru || blank(f.p.depth) ? 1000 : num(f.p.depth), through: thru });
 }
-const threadWords = (f, q, sc, d) => (f.p.size === 'custom' ? `${f.p.form === 'trap' ? 'Tr' : 'M'}${+q.D.toFixed(2)} × ${+(evalExpr(f.p.pitch || '1', sc) * unitK(d.units)).toFixed(3)}` : threadLabel(f.p.size || 'M6')) + (f.p.hand === 'left' ? ' LH' : '');
+const threadWords = (f, q, sc, d) => (f.p.size === 'custom' ? `${f.p.form === 'trap' ? 'Tr' : 'M'}${+((v => v > 0 ? v * unitK(d.units) : q.D)(+evalExpr(f.p.d || '0', sc))).toFixed(2)} × ${+(evalExpr(f.p.pitch || '1', sc) * unitK(d.units)).toFixed(3)}` : threadLabel(f.p.size || 'M6')) + (f.p.hand === 'left' ? ' LH' : '');
 // the threads on the outside of a part: name, size, where they start and how far they go
 function shaftThreads(d, out) { const sc = resolveVars(d.vars, P.settings.fits, d.units).scope, T = []; for (const f of d.features) if (f.type === 'thread' && !f.off && f.op !== 'cut' && !f.p.tin) { const q = (out?.threads || []).find(t => t.f === f.id); if (q?.D && !q.inn) try { T.push({ f: f.id, name: threadWords(f, q, sc, d), D: q.D, p: q.o, n: q.n, len: q.len }); } catch (e) { } } return T; }
 // one entry per hole for the drawing's callouts: what it is and where it sits

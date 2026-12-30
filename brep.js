@@ -1367,7 +1367,7 @@ export class Exact {
   _exportStep(items, name, fits) {
     const K = this.K, bodies = items.map(it => { if (usesMesh(it.doc)) throw new Error(`${it.name} contains an imported mesh, which has no exact surfaces. Export it as 3MF or STL`); const o = this.build(it.doc, { meshes: it.meshes, fits, returnBody: true }); const er = Object.keys(o.errors).length; if (o.body == null) throw new Error(it.name + ' has no solid'); if (er) throw new Error(`${it.name} has ${er} feature${er > 1 ? 's' : ''} with a problem. Fix ${er > 1 ? 'them' : 'it'} before exporting STEP`); return o.body; });
     const rgb = c => typeof c === 'string' && /^#?[0-9a-f]{6}$/i.test(c) ? [1, 3, 5].map(i => parseInt(c.replace(/^#?/, '#').slice(i, i + 2), 16) / 255) : Array.isArray(c) ? (c.some(v => v > 1) ? c.map(v => Math.min(1, v / 255)) : c) : undefined; const D = K.createXCAFDocument(); try {
-      D.setLengthUnit('mm'); if (!items[0].places) D.addShape(bodies[0], { name: items[0].name, color: rgb(items[0].color) });
+      D.setLengthUnit('mm'); if (!items[0].places) D.addShape(items[0].mat ? K.transform(K.copy(bodies[0]), items[0].mat) /* measured from another origin: its points move */ : bodies[0], { name: items[0].name, color: rgb(items[0].color) });
       else { const root = D.addShape(K.makeCompound([]), { name, assembly: true }); items.forEach((it, i) => { const lb = D.addShape(bodies[i], { name: it.name, color: rgb(it.color) }); it.places.forEach((T, j) => D.addReference(root, lb, { name: it.places.length > 1 ? `${it.name} ${j + 1}` : it.name, matrix: poseMatrix(T.slice(0, 3), T.slice(3).map(a => a * RAD)) })); }); }
       return D.exportSTEP({ unit: 'mm', schema: 'AP214' });
     } finally { D.close(); }

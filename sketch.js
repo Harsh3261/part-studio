@@ -658,7 +658,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
     return false;
   }
   side.addEventListener('pointerover', e => { const r = e.target.closest?.('[data-rl]'), c = r ? cons[+r.dataset.rl] : null; if (c !== litC && !finger) { litC = c; draw(); } }); side.addEventListener('pointerleave', () => { if (litC) { litC = null; draw(); } });
-  side.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.ty) { e.preventDefault(); setTyped(e.target.dataset.ty, e.target.value); setPoint(); } });
+  side.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.ty) { e.preventDefault(); setTyped(e.target.dataset.ty, e.target.value); const I = [...side.querySelectorAll('[data-ty]')], n = e.target.value.trim() && I.slice(I.indexOf(e.target) + 1).find(i => !i.value.trim()); if (n) { n.focus(); n.select(); } else setPoint(); } });
   side.onclick = e => {
     if (e.target.id === 'skConvAll') { convertAll(faceLoops); return; } if (e.target.id === 'skFinish') { finishDraft(true); refresh(); return; }
     const K = e.target.closest('[data-knd]')?.dataset.knd; if (K) { const t = tool; if (t === 'rect' && K === 'm') { setTool('crect'); return; } if (t === 'crect' && K !== 'm') { kind.rect = K; setTool('rect'); return; } if (draft?.t === 'line' && t === 'arc' && K !== 'c') { kind.arc = K; draft.mid = null; } else { if (draft) finishDraft(); kind[t] = K; TL.cor = null; TL.mv.stage = ''; if (t === 'pattern') TL.cur = -1; } refresh(); return; }

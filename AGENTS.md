@@ -107,6 +107,8 @@ It opens the project, builds it, writes `check.json`, the files and pictures, an
 
 Shape only. Strength, vibration, buckling and heat are a question of their own: `stress({ hold: [{ at: [[x, y, z]] }], load: [{ kind: 'force', v: 500, dir: '-Z', at: [[x, y, z]] }] })`, where every `at` is a spot on a face. Read its `checks`: they say whether the numbers have settled. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.
 
+Several sizes at once: `setVars('shared', { wall: 2.4, gap: 0.3 })` builds one time. Only parts that use a changed size are built again. `open('Housing', { config: 'Short' })` opens a part, `configuration('Gear 2')` switches the assembly. `drawing({ every: true, auto: true })` gives every part a sheet with sizes. To look for clashes along a movement, call `turn(...)` and `interference()` in turns: what was found before is remembered, so each position is quick.
+
 What a machine does while it runs: `motionStudy({ turn: 'Crank', rpm: 600, follow: 'Piston', load: { on: 'Piston', force: 50 }, hits: true })` gives the torque and power of the motor, the speed and acceleration of what is followed, the force in every joint and what runs into what. With `mate: 'Boom cylinder', time: 3` a mate is moved from end to end instead. Parts need a material, or they count as without mass.
 
 Which sizes are best: `trySizes({ sizes: { rib: [3, 4, 5], 'Plate: height (Z)': [6, 8] }, stress: true, safety: 2 })` builds every mix, runs the stress check that the part has (make it first with `stress({ …, keep: true })`) and names the lightest one that is strong enough. `use: true` takes it over.

@@ -8,6 +8,17 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Try sizes: one to three sizes of a part take several values, every mix is built and weighed and, if wanted, put through the stress check of the part. The lightest (or stiffest, or strongest) that keeps the safety you ask for is named, with a graph and a table, and can be taken over with one tap
 - Sheet metal: Bend or Jog. A sheet is bent along a line beside any straight edge, or steps up and runs on level. The distance counts to the outside or inside of the wall, or as marked on the flat sheet, and the flat pattern gives the same sheet back
 - Edge flange: where two flanges meet, the corner can be closed with a gap, cut square for sheet or slanting for a print
+- Drawings, Auto Dimension: sizes go to flat faces and to the middle of rounds, and no longer to where a chamfer, a round face or a letter happens to begin. Posts, pins and collars get their diameter and how many there are, a neck hidden under a collar gets it from the side, a hexagon is given across its flats, a round part has one diameter instead of two lengths, and levers are measured from eye to eye. Hole notes keep clear of sizes. Lines where two faces run smoothly into each other are gone from the views
+- Drawings, look-over: also finds notes that stand on each other, and a leader that runs through other words
+- Stress check: a narrow gap beside a spring or in a slot stays open. Where it cannot, the check says so in red and asks for finer pieces, instead of giving an answer that is many times too stiff
+- "Can it be put together?": a pin in a closed hole is no longer pulled out through the wall, a tight screw whose hole ends at the outermost face is not called stuck, and what lies in a trapped drawer is told with the drawer
+- Check interference remembers what it found: asked again after one part was moved, it looks only near that part. A gear train that took a minute per position takes about a second from the second time on
+- One changed shared size builds only the parts that use it. Letters cut into a part with a chamfer no longer take half a minute
+- Coincident mates: parts that lie flush already keep the way they stand. A mate, an angle or a place can be a formula with shared sizes. A turn against a limit stops right on it
+- Screws in holes: also takes holes a little wider than the drill for a tap, where a screw cuts its own thread in plastic
+- Check tab: a part can be marked as bought, then it stays out of the print files. File names keep ×, zip files have their date
+- A flat cut along a long thread no longer fails at certain lengths. A printed thread with 45° flanks is not called Tr any more, as a Tr tap would not fit it. When a fillet left the solid broken, the message names that fillet
+- For helpers: `setVars`, `open`, `configuration`, `createPart` with configurations, `drawing` with `page` and `every`, `stress` with `part`; `place` says when a part ended up elsewhere, wrong words are refused with a hint, and pictures by `view` are as bright as the window
 
 ## 44
 - Sketch in space: lines and smooth curves in all three directions, drawn on the model from corner to corner, along X, Y and Z or on one of the three planes, with typed lengths and a radius for every corner or for one. Points can be pulled by their arrows or typed, with variables. Sweep and Welded frame go along it, also round a closed one

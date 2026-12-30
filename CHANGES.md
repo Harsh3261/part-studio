@@ -33,6 +33,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A cut that touches a face exactly is tried again a hair larger instead of failing. A flat pattern of a part that is no sheet is refused with the reason
 - A step that leaves a part in loose pieces says so when the part is rebuilt
 - A file is checked more closely when it is read: dots, configurations and materials nobody knows are named, with the nearest one from the list
+- Panels: no text in a list is cut off, a step that was just started waits in amber instead of red, the result of a check scrolls into view, blue icons in the sketcher too
+- Everyday words for a material, such as steel, get a common one from the list as a suggestion
 - Commands: `hide`, and `view` with only some components shown
 
 ## 42

@@ -71,9 +71,9 @@ export function mateui(A) {
       // every rim near the tap. One that has the tap inside it goes first, and of those the outermost: from straight above, the hole of the part below shows through
       const rims = []; for (const s of seen.slice(0, 10)) {
         const p = rc.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(s.n, s.h.point), new THREE.Vector3()); if (!p) continue; const r = await read({ ...s.h, point: p }, 'any', 60), e = r?.alt?.edge, own1 = r && A.shown(r.item); if (!e?.circ || !own1) continue; const up = s.n.clone().transformDirection(own1.clone().invert()).toArray(); if (Math.abs(dot(e.n, up)) < 0.999) continue; /* the middle of a hole is as near to its wall as to the face round it: what was looked at decides */
-        const far = new THREE.Vector3(...e.p).applyMatrix4(own1).distanceTo(p); rims.push({ r, e, up, far, in: far <= e.r * 1.02, deep: p.distanceTo(rc.ray.origin) });
+        const far = new THREE.Vector3(...e.p).applyMatrix4(own1).distanceTo(p); rims.push({ r, e, up, far, in: far <= e.r * 1.02, hit: s.o === seen[0]?.o, deep: p.distanceTo(rc.ray.origin) });
       }
-      rims.sort((a, b) => b.in - a.in || (a.in ? a.deep - b.deep : a.far - a.e.r - b.far + b.e.r));
+      rims.sort((a, b) => b.in - a.in || (a.in ? a.deep - b.deep : b.hit - a.hit || a.far - a.e.r - b.far + b.e.r));
       for (const q0 of rims) {
         const { r, up } = q0; let e = q0.e;
         const it = items().find(i => i.id === id), pt = A.P.parts.find(x => x.id === it.part), big = pt.lib && ['hex', 'socket'].includes(pt.lib.k) && parseFloat(pt.lib.s.slice(1)), h0 = items().find(i => i.id === r.item), h = e.ac ? A.cutLeaf(r.item) : h0, hp = h && A.P.parts.find(x => x.id === h.part);

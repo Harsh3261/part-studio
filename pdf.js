@@ -39,7 +39,7 @@ export async function vectorPDF(sheets, { title = 'Drawing', at, black } = {}) {
       else if (p.t === 'fill') { paint(K); put(path(p.pts, true) + ' f'); } else if (p.t === 'tri') { paint(K); put(path([[p.x - 1.8, p.y + 3], [p.x + 1.8, p.y + 3], [p.x, p.y]], true) + ' f'); }
       else if (p.t === 'rect') { const f = rgb(p.fill), r = `${n3(p.x)} ${n3(Y(p.y + p.h))} ${n3(p.w)} ${n3(p.h)} re`; if (f) { paint(f); put(r + ' f'); } if (p.w2 > 0) { ink(K); width(p.w2); dash(''); put(r + ' S'); } }
       else if (p.t === 'circle') { const f = rgb(p.fill), r = arc(p.x, Y(p.y), p.r, 0, 360) + 'h'; if (f) { paint(f); put(r + ' f'); } if (p.w > 0) { ink(K); width(p.w); dash(''); put(r + ' S'); } }
-      else if (p.t === 'poly') { ink(K); width(p.w); dash(''); put(path(p.pts, true) + ' S'); }
+      else if (p.t === 'poly') { const f = rgb(p.fill); if (f) { paint(f); put(path(p.pts, true) + ' f'); } if (p.w !== 0) { ink(K); width(p.w); dash(''); put(path(p.pts, true) + ' S'); } }
       else if (p.t === 'arrow') { const H = p.h && headOf(p); if (H?.r) { paint(K); put(arc(p.x, Y(p.y), H.r, 0, 360) + 'f'); } else if (H) { ink(K); width(0.3); dash(''); put(path(H) + ' S'); } else { const L = 3 * (p.z || 1), W = 0.9 * (p.z || 1), x = p.x + p.dx * L, y = p.y + p.dy * L; paint(K); put(path([[p.x, p.y], [x - p.dy * W, y + p.dx * W], [x + p.dy * W, y - p.dx * W]], true) + ' f'); } }
       else if (p.t === 'img') { const k = pics.length; pics.push(await jpeg(p.src, 1, black)); put(`q ${n3(p.w)} 0 0 ${n3(p.h)} ${n3(p.x)} ${n3(Y(p.y + p.h))} cm /Im${k} Do Q`); }
       else if (p.t === 'text') { write(p.clip ? clip(p.txt, p.s, p.clip, p.bold) : p.txt, p.x, p.y, p.s, { bold: p.bold, mid: p.a === 'middle', rot: p.rot, fill: p.fill, halo: p.bg ? 1.6 : 0 }); forget(); }

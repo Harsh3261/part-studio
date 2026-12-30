@@ -11,9 +11,9 @@ import { recognise, remember } from './recog.js';
 import { flange, bendOn, edgeLine, unfold } from './sheetmetal.js';
 import { depthIn, fillSpots } from './area.js';
 import { pieceDocs } from './flib.js';
-import { chainsOf, wallChain, copiesOf, ellipse, shiftEnt } from './skx.js';
+import { chainsOf, wallChain, copiesOf, ellipse, shiftEnt, sideOf, nSides } from './skx.js';
 import { outlineOf, shadowOf, tidyOut, laidOver } from './seen.js';
-import { gearOf, splineBez, bezPt, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
+import { gearOf, splineBez, bezPt, bezOf, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets, expandOpen } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
 const O = { x: 0, y: 0, z: 0 }, ZD = { x: 0, y: 0, z: 1 };
@@ -1250,7 +1250,7 @@ export class Exact {
       if (ghost) { let src = doc.features.find(q => q.id === opts.ghost); for (let k = 0; k < 5 && src && ['lpattern', 'cpattern', 'fpattern', 'tpattern', 'mirror'].includes(src.type) && src.p.ref !== 'body'; k++) { const r = src.p.ref; src = doc.features.find(q => q.id === r); } const cutting = src?.op === 'cut' || ['hole', 'thread'].includes(src?.type) || doc.features.some(q => q.id === opts.ghost && q.type === 'fpattern' && q.p.seed); if (cutting && before != null) try { const e = 0.02 * len(sub(b.max, b.min)) + 0.2, B = this.bb(before), box = K.makeBoxFromCorners(v3(...B.min.map(q => q - e)), v3(...B.max.map(q => q + e))); ghost = ghost.flatMap(s => this.solids(K.common(s, box))); } catch (er) { } const g = ghost.map(s => this.analyse(s, env.q)), pos = [], tri = [], ln = []; let base = 0; const reach = len(sub(b.max, b.min)); for (const a of g) { for (let i = 0; i < a.pos.length; i++) pos.push(i % 3 === 2 && Math.abs(a.pos[i]) > 500 / u && Math.abs(a.pos[i]) > 4 * reach ? Math.sign(a.pos[i]) * reach : a.pos[i]); for (const t of a.tri) tri.push(t + base); base += a.pos.length / 3; ln.push(...a.lines); } out.ghost = { pos: S(new Float32Array(pos)), tri: new Uint32Array(tri) }; }
       if (opts.returnBody) out.body = u === 1 ? body : K.scale(body, O, u);
     }
-    if (opts.edges2d && frame && (before != null || opts.edges2d === 'k')) { try { const k = Object.keys(env.sks), i = k.indexOf(opts.ghost); const st = doc.features.find(q => q.id === opts.ghost)?.type === 'revolve'; out.edges2d = this.showsOn(before, st ? standing(frame) : frame, opts.edges2d, { sks: Object.fromEntries(Object.entries(env.sks).slice(0, i < 0 ? undefined : i)) }); if (st) for (const e of out.edges2d) e.up = 1; } catch (e) { if (/memory/i.test(e.message)) throw e; out.edges2d = []; } } if (opts.outline && frame && before != null) { try { out.outline = this.outlineOn(before, frame, env); out.loops = this.loopsOn(before, frame); } catch (e) { } }
+    if (opts.edges2d && frame && (before != null || opts.edges2d === 'k' || opts.edges2d === 'p')) { try { const k = Object.keys(env.sks), i = k.indexOf(opts.ghost); const st = doc.features.find(q => q.id === opts.ghost)?.type === 'revolve'; out.edges2d = this.showsOn(before, st ? standing(frame) : frame, opts.edges2d, { sks: Object.fromEntries(Object.entries(env.sks).slice(0, i < 0 ? undefined : i)) }); if (st) for (const e of out.edges2d) e.up = 1; } catch (e) { if (/memory/i.test(e.message)) throw e; out.edges2d = []; } } if (opts.outline && frame && before != null) { try { out.outline = this.outlineOn(before, frame, env); out.loops = this.loopsOn(before, frame); } catch (e) { } }
     if (!opts.returnBody) K.releaseSince(mark); return out;
   }
   // what a drawing on the model can show besides the solid: the centre lines of its round faces, and the sketches its steps were made from. All in mm
@@ -1293,7 +1293,7 @@ export class Exact {
     return out;
   }
   // what a sketch can take from the part: 's' its outline seen square on, 'x' the line where it cuts the sketch plane, 'k' the shapes of the sketches before it (env.sks), otherwise its edges
-  showsOn(body, M, how, env) { if (how === 'k') return this.sketchesOn(M, env?.sks || {}); if (body == null) return []; return how === 's' ? this.outlineSeen(body, M) : how === 'x' ? this.cutLine(body, M) : this.edgesOn(body, M); }
+  showsOn(body, M, how, env) { if (how === 'k') return this.sketchesOn(M, env?.sks || {}); if (how === 'p') return this.piercesOn(body, M, env?.sks || {}); if (body == null) return []; return how === 's' ? this.outlineSeen(body, M) : how === 'x' ? this.cutLine(body, M) : this.edgesOn(body, M); }
   cutLine(body, M) { const K = this.K, R = this.reach(body, M), F = K.transform(this.faces([polyLoop([[-R, -R], [R, -R], [R, R], [-R, R]])], (x, y) => v3(x, y, 0))[0], M), c = K.common(F, body); return c == null || !K.getSubShapes(c, 'edge').length ? [] : tidyOut(this.edgesOn(c, M)); }
   // the outline: every edge and every line where a round face turns away, cut where they cross. A piece is kept when the part is on one side of it and nothing on the other
   outlineSeen(body, M) {
@@ -1318,10 +1318,21 @@ export class Exact {
       (s.P3 || []).forEach((r, i) => { const P = r.pts || r, Q = P.map(p => [...ixf(M, p).slice(0, 2).map(v => +v.toFixed(6)), 0]).filter((p, i, A) => !i || Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) > 1e-6); if (Q.length < 2) return; const N = Math.min(24, Q.length - 1); out.push({ ...(r.curve ? { t: 'spline', open: true, pts: Array.from({ length: N + 1 }, (_, j) => Q[Math.round(j * (Q.length - 1) / N)]) } : { t: 'path', pts: Q }), sk: id, key: `r${i}`, of: s.name }); }); }
     return out;
   }
+  // the spots where lines of the sketches before this one and edges of the part go through its plane. A line of a sketch says which it is and the how manieth time it goes through
+  piercesOn(body, M, sks) {
+    const K = this.K, out = [], seen = new Set(), r = v => +v.toFixed(6) || 0, put = (p, x) => { const q = ixf(M, p), k = q.slice(0, 2).map(v => (+v.toFixed(4) || 0).toFixed(4)).join(); if (seen.has(k)) return; seen.add(k); out.push({ t: 'dot', pts: [[r(q[0]), r(q[1]), 0]], ...x }); };
+    const through = (f, a, b, N, hit) => { const T = i => a + (b - a) * i / N, h = t => ixf(M, f(t))[2], V = Array.from({ length: N + 1 }, (_, i) => h(T(i))), flat = v => Math.abs(v) < 1e-6; if (V.every(flat)) return; for (let i = 0; i <= N; i++) { if (flat(V[i])) { if (!(i && flat(V[i - 1])) || i < N && !flat(V[i + 1])) hit(f(T(i))); continue; } if (i === N || flat(V[i + 1]) || V[i] < 0 === V[i + 1] < 0) continue; let lo = T(i), hi = T(i + 1); for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (h(m) < 0 === V[i] < 0) lo = m; else hi = m; } hit(f((lo + hi) / 2)); } };
+    for (const [id, s] of Object.entries(sks)) { const L = s.M || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], up = p => xf(L, [p[0], p[1], 0]), mark = key => { let n = 0; return p => put(p, { sk: id, key: `${key}.${n++}`, of: s.name }); };
+      (s.ents || []).forEach((e, i) => { if (e.txt || e.t === 'dot') return; const hit = mark(e.id && !e.nth ? e.id : e.nth ? `c${e.of}.${e.s}.${e.nth}` : `n${i}`), turn = (c, R, a0, w) => through(t => up([c[0] + R * Math.cos(t), c[1] + R * Math.sin(t)]), a0, a0 + w, 48, hit); if (e.t === 'circle') return turn(e.c, e.d / 2, 0, TAU); if (e.t === 'spline') { for (const z of bezOf(e)) through(t => up(bezPt(z, t)), 0, 1, 16, hit); return; }
+        const q = e.t === 'cl' ? e : { ...e, pts: e.t === 'poly' ? expandFillets(e.pts) : expandOpen(e.pts) }; for (let j = 0; j < nSides(q); j++) { const z = sideOf(q, j); if (z.g) turn(z.g.c, z.g.r, Math.atan2(z.a[1] - z.g.c[1], z.a[0] - z.g.c[0]), z.g.sweep); else through(t => up([z.a[0] + (z.b[0] - z.a[0]) * t, z.a[1] + (z.b[1] - z.a[1]) * t]), 0, 1, 1, hit); } });
+      (s.P3 || []).forEach((q, i) => { const P = q.pts || q, hit = mark(`r${i}`); for (let j = 1; j < P.length; j++) through(t => P[j - 1].map((v, k) => v + (P[j][k] - v) * t), 0, 1, 1, hit); }); }
+    if (body != null) for (const h of K.getSubShapes(body, 'edge').slice(0, 6000)) { let c; try { c = K.curveData(h); } catch (e) { continue; } through(t => V3a(K.curvePointAtParam(h, t)), c.first, c.last, c.kind === 'line' ? 1 : 48, p => put(p, {})); }
+    return out;
+  }
   // a sketch with what it copies from the part and from other sketches brought up to date
   fresh(q, body, M, env, off, up) { // up: the sketch of a revolve
     if (!q?.ents?.some(e => e.link)) return q; const had = {}, sh = off && (off[0] || off[1]) ? L => L.map(e => ({ ...shiftEnt(e, p => [p[0] + off[0], p[1] + off[1]]), ...(e.sk ? { sk: e.sk, key: e.key } : {}) })) : L => L;
-    return { ...q, ents: relink(q.ents, body == null ? [] : this.loopsOn(body, M), (k, l) => { const st = up && l?.up; /* those copied before 46 were seen from above */ return had[k + (st ? 'u' : '')] ||= sh(this.showsOn(body, st ? standing(M) : M, { 2: 's', 3: 'x', 4: 'k' }[k], env)); }) };
+    return { ...q, ents: relink(q.ents, body == null ? [] : this.loopsOn(body, M), (k, l) => { const st = up && l?.up; /* those copied before 46 were seen from above */ return had[k + (st ? 'u' : '')] ||= sh(this.showsOn(body, st ? standing(M) : M, { 2: 's', 3: 'x', 4: 'k', 5: 'p' }[k], env)); }) };
   }
   // the same for a feature that is being sketched: what the part looks like just before it
   edgesSeen(doc, meshes, id, fits, how) { return this.holding(() => { const o = this.build(doc, { meshes, fits, ghost: id, outline: true, returnBody: true, edges2d: how || true }); return o.edges2d || []; }); }

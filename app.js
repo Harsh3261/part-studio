@@ -315,13 +315,13 @@ async function buildActive(kept) {
   try {
     const before = pickBase(), rollback0 = rollback, r = await K.call({ kind: 'build', tag: 'active', doc: pt.doc, opts: { ghost: sel, outline: true, rollback: before ?? rollback, meshes: meshesFor(pt.doc) } });
     crash(0); if (my !== buildSeq) return; clearTimeout(busyT);
-    activeOut = r.out; let again = false; if (adopt(pt, r.out)) commitQuiet();
+    activeOut = r.out; let again = false; const took = adopt(pt, r.out); if (took) commitQuiet();
     for (const id in r.out.refs || {}) { const f = fOf(id), q = r.out.refs[id]; if (!f || (f.p.picks || []).length !== q.picks.length) continue; if (q.picks.some((v, i) => !Array.isArray(v) && fresh(f.p.picks[i])) || q.drop.length || (q.on && Array.isArray(f.p.on?.face))) { if (f.p.picks) f.p.picks = q.picks.filter((v, i) => !q.drop.includes(i)); if (q.on && f.p.on?.face) f.p.on.face = q.on; for (const k in q.x || {}) if (f.p[k]) f.p[k] = q.x[k]; again = again || q.drop.length > 0; commitQuiet(); } }
     if (again) { renderProps(); return buildActive(); }
     if (rollback0 == null && before == null) { cache[ck(pt)] = { key: keyOf(pt), out: { ...r.out, ghost: null, whole: true } }; delete geoCache[ck(pt)]; }
     if (waiting(fOf(sel))) delete r.out.errors[sel];
     saidBuild(r.out); $('#stStop').hidden = true;
-    renderPartView(); renderTree(); renderCheck(); renderPropsHints(); if (bodyKey !== keyB() && !document.activeElement?.closest('#props input:not([type=checkbox])')) renderProps(); MS.refresh(); if (r.out.stats?.rough) surer(pt, r.out);
+    renderPartView(); renderTree(); renderCheck(); renderPropsHints(); if ((took || bodyKey !== keyB()) && !document.activeElement?.closest('#props input:not([type=checkbox])')) renderProps(); MS.refresh(); if (r.out.stats?.rough) surer(pt, r.out);
   } catch (e) { crash(0); if (my === buildSeq) clearTimeout(busyT); if (e.message !== 'cancelled' && my === buildSeq) setStatus(e.message, 'bad'); }
 }
 // ---------------- what a click would take, lit up before the click ----------------

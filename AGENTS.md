@@ -43,6 +43,7 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 - A sweep follows `p.psk` with `path: 'sketch'`; `p.thin` makes it a pipe. A rib with `how: 'sk'` grows from the lines in `p.psk`. A hole sits on the points in `p.psk`. `tpattern` puts copies where a list says.
 - A rib with `draft: '3'` leans its sides out towards the part. `plane` with `n: '4'` gives a row of planes one offset apart: `on: { plane: 'ID/3' }` sits on the third, `pl:ID/3` names it in a list, `Shelf plane 3` in a mate.
 - `{ type: 'point', p: { how: 'typed', x1, y1, z1 } }` is a point of its own (`corner`, `along` an edge with `pct` or `pd`, `centre`, `face`, `two`, `meet`). Any key that takes a corner takes it as `{ pt: 'ID' }`, such as `end: 'vertex', vtx: { pt: 'ID' }`.
+- A loft takes `thin: '2'` for a wall (`thinSide: 'in' | 'out' | 'mid'`, open at both ends), and `sq1: 'sq'`, `sq2: 'sq'` so that its sides leave the first and reach the last section square to it (`sq1k`, `sq2k`: how strongly, 1 is usual).
 - `size_x`, `size_y`, `size_z`, `volume` and `area` in a formula of a step are those of the solid just before that step, in the unit of the part. They do not work in a variable.
 - A pattern or mirror also repeats rounds, chamfers and drafts: `p.refs: ['id of the fillet']`.
 

@@ -16,6 +16,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Mates that hold on to a step by its name follow when it is renamed. What the mates work out by themselves is no Undo step. Enter adds the mate, Tab goes to the next box and then to Add
 - The other configurations of an assembly keep the size of a part when that part gets its first own configuration. Swapping a part says that it counts for all of them
 - Removing a component says which mates and copies went with it. At the end of a limit a component still counts as free. Neighbours in a section get different hatching
+- Turning a crank takes everything along that is mated to it, whichever mate came first, and slides nothing along its shaft. A mate that stops it is named
+- Auto Dimension on an assembly: over all, main axes, distances between them and the fastening holes. Sheets fill better, and notes and balloons keep clear of sizes
+- A tube can be placed by its middle. A part in separate pieces is told at every rebuild. Commands: `hide(components, on)`, and `view` with `hide` or `only`
+- Bent parts can be shown laid flat on a drawing, with bend lines, notes and a bend table
 - Phone: Insert part asks what to put in, the Move bar stays while the tool is on, and an arrow follows the finger to the end
 
 ## 41.1

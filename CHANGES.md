@@ -11,17 +11,15 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Drawings: the curve where a hole or keyway runs out of a shaft is one line, and no size is offered on circles that are not there. Hole notes have numbers in the inspection sheet, and its limits are exact. Threads made with the Thread step are named in hole notes. Section arrows are drawn the way the standard asks. PDF text is in the file once
 - 3MF files can be opened. STEP files carry the part number
 - A thread on a shaft that has its chamfer already runs out through it
-
-## 41.1
-- The stress check gave far too low numbers for parts drawn in inches: their size was taken into millimetres twice. Parts in millimetres were right
-
-## 42
 - Assemblies: many equal components are drawn in one go (302 components: 9 drawing calls, it was 911), shadows are worked out only when something moved, cut faces only where the cut goes, and Mate opens at once. A computer without a graphics card turns the view with a coarser picture that gets sharp when it stands still
 - Exploded view pulled apart by hand: choose a component, or several, and pull an arrow or the part itself. Every pull is a step with a name, a way and a distance, thin lines show where each part belongs, and Play goes through the steps in order. The automatic exploded view is the start
 - Mates that hold on to a step by its name follow when it is renamed. What the mates work out by themselves is no Undo step. Enter adds the mate, Tab goes to the next box and then to Add
 - The other configurations of an assembly keep the size of a part when that part gets its first own configuration. Swapping a part says that it counts for all of them
 - Removing a component says which mates and copies went with it. At the end of a limit a component still counts as free. Neighbours in a section get different hatching
 - Phone: Insert part asks what to put in, the Move bar stays while the tool is on, and an arrow follows the finger to the end
+
+## 41.1
+- The stress check gave far too low numbers for parts drawn in inches: their size was taken into millimetres twice. Parts in millimetres were right
 
 ## 41
 - Repair: a list of the edges, faces, mates and drawing sizes that lost their place after a change, with the nearest match, picking again, or leaving it out. Steps after a step that is switched off wait instead of failing

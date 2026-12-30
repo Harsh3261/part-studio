@@ -31,8 +31,8 @@ export function lengthOf(q, size, o = {}) {
 }
 // holes that take the same set: the same size through the same parts, starting on the same side of the same part
 export function groupsOf(leaves, { of = null, full = false } = {}) {
-  const G = new Map(), want = of && new Set(of); let odd = 0, taken = 0; for (const S of stacksOf(leaves)) { if (want && !S.segs.some(o => want.has(o.s.item))) continue; const q = planOf(S); if (!q) { odd++; continue; } if (q.full && !full) { taken++; continue; } const k = [q.host.s.id, q.size, q.tap, q.side * Math.sign(S.n[0] * 1e6 + S.n[1] * 1e3 + S.n[2] || 1), q.host.r.toFixed(3), dot(q.at, q.up).toFixed(2), q.grip.toFixed(2), q.depth.toFixed(1), q.parts.map(s => s.id).join('+'), q.up.map(v => v.toFixed(3)).join()].join('|'); (G.get(k) || G.set(k, []).get(k)).push(q); }
-  const L = [...G.values()].sort((a, b) => b.length - a.length); L.odd = odd; L.taken = taken; return L;
+  const G = new Map(), want = of && new Set(of); let odd = 0, taken = 0; const odds = new Map(); for (const S of stacksOf(leaves)) { if (want && !S.segs.some(o => want.has(o.s.item))) continue; const q = planOf(S); if (!q) { if (S.full && !full) { taken++; continue; } /* a pin or a shaft is in it */ odd++; const m = new Map(); for (const o of S.segs) m.set(o.s, Math.min(m.get(o.s) ?? Infinity, o.r)); const e = [...m].map(([s, r]) => ({ part: s.name || s.id, d: +(2 * r).toFixed(3) })).sort((a, b) => a.part < b.part ? -1 : 1), k = JSON.stringify(e), was = odds.get(k); if (was) was.holes++; else odds.set(k, { holes: 1, through: e }); continue; } if (q.full && !full) { taken++; continue; } const k = [q.host.s.id, q.size, q.tap, q.side * Math.sign(S.n[0] * 1e6 + S.n[1] * 1e3 + S.n[2] || 1), q.host.r.toFixed(3), dot(q.at, q.up).toFixed(2), q.grip.toFixed(2), q.depth.toFixed(1), q.parts.map(s => s.id).join('+'), q.up.map(v => v.toFixed(3)).join()].join('|'); (G.get(k) || G.set(k, []).get(k)).push(q); }
+  const L = [...G.values()].sort((a, b) => b.length - a.length); L.odd = odd; L.odds = [...odds.values()].sort((a, b) => b.holes - a.holes); L.taken = taken; return L;
 }
 // what does not go together, in words
 export function warn(q, o) {

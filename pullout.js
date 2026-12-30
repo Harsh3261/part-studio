@@ -38,20 +38,21 @@ export function pulling(A) {
   function ruler() { const px = unitPx(g.F, g.v); if (!g.M || px / g.px > 1.5 || px / g.px < 0.67) { g.px = px; g.M = marks(px, g.touch ? 7 : 6, least()); } return g.M; }
   function down(e, q) {
     if (g || q.ok && !q.ok()) return false; const touch = e.pointerType === 'touch', F = flat(q, touch), a = local(F, e); if (!a) return false;
-    g = { q, F, touch, id: e.pointerId, x: e.clientX, y: e.clientY, v: q.v, v0: q.v, raw: q.v, off: a[0] - q.v * F.per, a: a[0], log: [], fast: e.timeStamp, was: [], e, k: q.off }; return true;
+    g = { q, F, touch, id: e.pointerId, x: e.clientX, y: e.clientY, v: q.v, v0: q.v, raw: q.v, off: a[0] - q.v * F.per, a: a[0], log: [], was: [], e, k: q.off }; return true;
   }
   function move(e) {
-    if (!g || e.pointerId !== g.id) return; if (!g.live) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.touch ? 6 : 3)) return; g.live = true; g.fast = e.timeStamp; document.body.classList.add('pulling'); g.q.start?.(); }
+    if (!g || e.pointerId !== g.id) return; if (!g.live) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.touch ? 6 : 3)) return; g.live = true; document.body.classList.add('pulling'); g.q.start?.(); }
     g.e = e; const F = g.F, L = local(F, e); if (!L) return; const M = ruler(), mpp = V.mmPerPx(point(F, L[0])); let v, step;
     if (g.touch) {
-      // a finger that moves fast gets the fine marks. Once it has rested, or crept, for a moment it gets finer steps, for which it has to go further
+      // a finger on its way gets the fine marks. Once it has rested for a moment it gets finer steps, for which it has to go further, until it goes fast again
       const t = e.timeStamp, da = L[0] - g.a; g.a = L[0]; g.log.push([t, e.clientX, e.clientY]); while (g.log.length > 2 && t - g.log[0][0] > 160) g.log.shift(); const [t0, x0, y0] = g.log[0], sp = Math.hypot(e.clientX - x0, e.clientY - y0) / Math.max(8, t - t0);
-      if (sp > (g.slow ? 0.14 : 0.06)) { g.fast = t; if (g.slow) g.slow = false; } else if (!g.slow && t - g.fast > 420 && M.s < M.f * 0.999) { g.slow = true; g.raw = g.v; }
+      if (g.slow) { if (sp > 0.1) { g.slow = false; rest(e); } } else if (!g.rest || Math.hypot(e.clientX - g.rest[0], e.clientY - g.rest[1]) > 5) rest(e);
       g.raw += da / F.per * (g.slow ? Math.min(0.35, M.s * g.px / 6) : 1); step = g.slow ? M.s : M.f; v = near(g.raw, step); g.on = true;
     } else { const b = L[1] / mpp; g.on = b > F.at - 5 && b < F.at + WIDE + 5; if (g.on) g.off = 0; step = g.on ? M.f : least(); v = near((L[0] - g.off) / F.per, step); }
     if (!g.q.neg && v < step) v = g.q.free ? 0 : near(step, step); if (!v && !g.q.free) v = g.raw < 0 || L[0] < 0 ? -step : step; if (g.q.max) v = Math.min(v, g.q.max);
     if (v !== g.v) { g.was = [e.timeStamp, g.v, e.clientX, e.clientY, g.was[0] ?? 0]; g.v = v; g.q.set(v); } draw(); V.render();
   }
+  let resting = 0; function rest(e) { const m = g; m.rest = [e.clientX, e.clientY]; clearTimeout(resting); resting = setTimeout(() => { if (g === m && !m.slow && m.M && m.M.s < m.M.f * 0.999) { m.slow = true; m.raw = m.v; draw(); } }, 420); }
   function up(e) {
     if (!g || e && e.pointerId !== g.id) return; const m = g;
     // the little jerk of a finger that lifts off does not count: what it rested on before stays
@@ -72,7 +73,7 @@ export function pulling(A) {
     for (let i = lo; i <= hi; i++) { const n = i * M.f, k = isOn(n, M.l) ? 2 : isOn(n, M.m) ? 1 : 0, p = S(n, 0); if (p[0] < -60 || p[0] > w + 60 || p[1] < -30 || p[1] > h + 30) continue; const q = S(n, [7, 12, 17][k]); T[k].push(`M${f(p.slice(0, 2))}L${f(q.slice(0, 2))}`); if (k === 2) { const t = S(n, 32); N.push(`<text x="${t[0].toFixed(1)}" y="${t[1].toFixed(1)}">${A.num(Math.abs(near(n, M.f)))}</text>`); } }
     const z = S(0, 0), m0 = S(v, 0), m1 = S(v, WIDE), m2 = S(v, -10);
     svg.innerHTML = `<g class="rul${g.on ? ' on' : ''}${cut ? ' cut' : ''}"><path class="bd" d="M${[a, b, c, d].map(p => f(p.slice(0, 2))).join('L')}Z"/><path class="t0" d="${T[0].join('')}"/><path class="t1" d="${T[1].join('')}${T[2].join('')}"/>${N.join('')}<path class="ln" d="M${f(z.slice(0, 2))}L${f(m0.slice(0, 2))}"/><path class="mk" d="M${f(m2.slice(0, 2))}L${f(m1.slice(0, 2))}"/></g>`;
-    say.className = `show${touch ? ' big' : ''}${cut ? ' cut' : ''}`; say.innerHTML = `${cut === undefined ? '' : `<i>${cut ? 'Cut' : 'Add'}</i>`}<b>${A.num(Math.abs(v))}</b> ${A.unit()}`; say.dataset.v = v;
+    say.className = `show${touch ? ' big' : ''}${cut ? ' cut' : ''}`; say.innerHTML = `${cut === undefined ? '' : `<i>${cut ? 'Cut' : 'Add'}</i> `}<b>${A.num(Math.abs(v))}</b> ${A.unit()}${g.slow ? '<small>fine steps</small>' : ''}`; say.dataset.v = v;
     const e = g.e, r = say.getBoundingClientRect(), W = r.width, H = r.height, side = V.toScreen(point(F, v * F.per, 20 * mpp).toArray())[0] - V.toScreen(point(F, v * F.per).toArray())[0]; let x, y;
     if (touch) { x = e.clientX - W / 2; y = e.clientY - 66 - H; if (y < 6) { y = Math.max(6, e.clientY - H); x = e.clientX > innerWidth / 2 ? e.clientX - 76 - W : e.clientX + 76; } } else if (Math.abs(side) > 8) { x = side > 0 ? e.clientX - W - 18 : e.clientX + 18; y = e.clientY - H / 2; } else { x = e.clientX - W / 2; y = e.clientY - H - 20; }
     say.style.transform = `translate(${Math.round(Math.max(6, Math.min(innerWidth - W - 6, x)))}px,${Math.round(Math.max(6, Math.min(innerHeight - H - 6, y)))}px)`;

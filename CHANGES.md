@@ -2,6 +2,9 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 41.1
+- The stress check gave far too low numbers for parts drawn in inches: their size was taken into millimetres twice. Parts in millimetres were right
+
 ## 41
 - Repair: a list of the edges, faces, mates and drawing sizes that lost their place after a change, with the nearest match, picking again, or leaving it out. Steps after a step that is switched off wait instead of failing
 - Holes and cuts through several components of an assembly: clearance holes with counterbore or countersink in the first part and a thread in the last, or the shape of a component cut out of the others with a gap. They follow the parts, or stay in them, and can become real steps of the parts

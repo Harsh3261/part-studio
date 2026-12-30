@@ -2,12 +2,12 @@
 const LEN = {
   box: 'w d h r', cylinder: 'd h d2', sphere: 'd', tube: 'od id h', extrude: 'h thin h2 toff toff2 fo hw hf', plane: 'off moff', sweep: 'pr br cd pitch ch thin', loft: 'h w2 h2 d2 r2 ox oy',
   frame: 'fw fd fh w h t r', smooth: 'bot top wall', labels: 'd th h', surf: 't', thicken: 't',
-  insert: 'd depth lead', hole: 'tdep d depth cbd cbh csd sl ns hc toff sfd pass dd fsd uh', thread: 'd pitch len clr', flange: 'h r s0 s1', rib: 't x1 y1 x2 y2', fillet: 'r r2', chamfer: 'r r3', shell: 't', moveface: 'd', round: 'r', planecut: 'off',
-  lpattern: 'dx dy dz ex ey sp sp2 len len2 less less2', tpattern: 'sp', revolve: 'thin', part: 'gap', combine: 'gap', movebody: 'dx dy dz', fpattern: 'sp edge', cpattern: 'cx cy', mirror: 'off'
+  insert: 'd depth lead', hole: 'tdep d depth cbd cbh csd sl ns hc toff sfd pass dd fsd uh', thread: 'd pitch len clr', flange: 'h r s0 s1', rib: 't x1 y1 x2 y2', fillet: 'r r2', chamfer: 'r r3', shell: 't', moveface: 'd dx dy dz', coat: 't', round: 'r', planecut: 'off', draft: 'nz', axis: 'x1 y1 z1', csys: '',
+  lpattern: 'dx dy dz ex ey sp sp2 len len2 less less2', tpattern: 'sp', revolve: 'thin', part: 'gap', combine: 'gap', movebody: 'dx dy dz', fpattern: 'sp edge sd sl2 sdep', cpattern: 'cx cy', mirror: 'off'
 };
 const SKL = ['w', 'h', 'd', 'fillet', 'th', 'fo', 'gm', 'gb'], DIMS = ['len', 'dia', 'rad', 'alen', 'dist', 'dx', 'dy', 'pl', 'cr', 'ea', 'eb'], PLAIN = /^[-+]?(\d+\.?\d*|\.\d+)$/;
 // a remembered face or edge holds plain positions in the part's own units
-export const scaleRef = (r, k) => !r || typeof r !== 'object' ? r : Array.isArray(r) ? r.map(v => v * k) : { ...r, ...(r.mid ? { mid: r.mid.map(v => v * k) } : {}), ...(r.len != null ? { len: r.len * k } : {}), ...(r.rad != null ? { rad: r.rad * k } : {}), ...(r.eb ? { eb: r.eb.map(q => q.map(v => v * k)) } : {}), ...(r.bb ? { bb: r.bb.map(q => q.map(v => v * k)) } : {}) };
+export const scaleRef = (r, k) => !r || typeof r !== 'object' ? r : Array.isArray(r) ? r.map(v => v * k) : { ...r, ...(r.at ? { at: r.at.map(v => v * k) } : {}), ...(r.mid ? { mid: r.mid.map(v => v * k) } : {}), ...(r.len != null ? { len: r.len * k } : {}), ...(r.rad != null ? { rad: r.rad * k } : {}), ...(r.eb ? { eb: r.eb.map(q => q.map(v => v * k)) } : {}), ...(r.bb ? { bb: r.bb.map(q => q.map(v => v * k)) } : {}) };
 export const lengthKeys = t => (LEN[t] || '').split(' ').filter(Boolean).concat('x', 'y', 'z');
 export function convertDoc(doc, to, nice) {
   const from = MM[doc.units] ? doc.units : 'mm'; if (from === to) return doc; const k = MM[from] / MM[to], dp = { mm: 8, cm: 9, m: 11, in: 10, ft: 11 }[to] || 10;

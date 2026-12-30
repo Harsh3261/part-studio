@@ -2,6 +2,19 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 41
+- Repair: a list of the edges, faces, mates and drawing sizes that lost their place after a change, with the nearest match, picking again, or leaving it out. Steps after a step that is switched off wait instead of failing
+- Holes and cuts through several components of an assembly: clearance holes with counterbore or countersink in the first part and a thread in the last, or the shape of a component cut out of the others with a gap. They follow the parts, or stay in them, and can become real steps of the parts
+- Full round, axis, coordinate system (with export and centre of mass measured from it), coating thickness, moving or copying a hole or boss, holes and honeycomb over a whole face
+- Draft from half way up or from a height, both ways; where a flange stands; butt joints and the line along a side or corner of a frame section; mirror about a face that is tapped
+- Own properties for parts, as columns of the parts list and boxes in the title block, with sizes and mass filled in
+- Saved looks, and colours by material or by mass
+- Commands for all of the assembly cuts. Thread names are read the way people write them (Tr14×2, M8 × 1); a pitch the tables lack is built from its name
+- Fixed: a part made only of triangles crashed the Part tab; unknown words in a component were not reported; older mates written as words under mov and fix were dropped; a long project name was cut without a sign; on a phone the model no longer hides behind the row of view buttons, and moves up when a card comes over it
+- From three test runs by hand on PC and phone: Undo no longer gets stuck after a mate; a size typed while one configuration is open counts for that one (or choose All); configurations that follow another one come along from the size table; the two assembly hole commands work on the PC; the picture always shows where the parts stand; interference marks go away when parts move; Play turns back where another mate stops it; a nut can be pulled along its screw; the chosen component stands out; Mirror, Axis and Plane ask for their face at once and take only flat faces; sketches show and can be tapped while a loft is made; a thickness that works is proposed when a shell fails; on the phone a tap on a size puts the cursor into its box, and the list shows your own steps first
+- A new Fillet, Draft, Move face and the like starts with no picks: it used to start with the edges of the one before. A thread on the outside of a tube leaves the bore, a cross hole or a keyway as they are; it used to fill them
+- From Gemini's test of version 40: the stress check refuses a part it cannot fill to 97 %; gear trains refuse a minus sign; a hole with its own diameter keeps it; Tr16×4 and other pairs without a table say so in place of an error; best fit ends with least squares, so a block 0.3 mm too tall reads 0.15 and 0.15; configurations are a tab on the phone; the `turn` command turns a nut, a gear or a hinge and everything mated to it
+
 ## 40
 - Compare: lay a part over another part, a STEP or STL file, or an earlier project. Colour map with the distance at every point, average, RMS, 95 % and largest. As they are, middle on middle, or best fit (28)
 - Turn into steps: an imported solid becomes outlines, pockets, holes, turned shapes, rounds and chamfers with named sizes. It says how much came back (27)

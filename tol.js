@@ -15,14 +15,14 @@ export function fitDev(cls, D) {
 }
 export const KINDS = [['', 'No tolerance'], ['sym', '± equal'], ['dev', '+ and −'], ['lim', 'Limits'], ['min', 'MIN'], ['max', 'MAX'], ['fit', 'Fit'], ['fitv', 'Fit with its numbers'], ['basic', 'Basic'], ['ref', 'Reference']];
 const num = x => { const v = parseFloat(String(x ?? '').replace(',', '.').replace('−', '-')); return isFinite(v) ? v : null; }, dec = s => (String(s).split('.')[1] || '').length;
-const sg = x => { const s = String(x).replace('−', '-'), v = num(s); return (v > 0 && !/^\+/.test(s) ? '+' : '') + s; }, trim = v => String(+v.toFixed(4));
+const sg = x => { const s = String(x).replace('−', '-'), v = num(s); return (v > 0 && !/^\+/.test(s) ? '+' : '') + s; }, trim = v => String(+v.toFixed(4)), even = (a, b) => { const n = Math.max(dec(a), dec(b)), f = s => num(s) === 0 ? '0' : /^[+\-−]?[\d.,]+$/.test(s) && dec(s) < n ? s + (dec(s) || /\./.test(s) ? '' : '.') + '0'.repeat(n - dec(s)) : s; return [f(a), f(b)]; };
 // t: the tolerance, n: the size as written, v: the size in mm (or degrees), uf: mm per unit
 export function tolParts(t, n, v, uf = 1, ang = false) {
-  if (!t?.k) return { main: n }; const c = String(t.c || '').trim(); if (t.k === 'sym') return { main: t.up ? `${n} ±${String(t.up).replace(/^[+±-]/, '')}${ang ? '°' : ''}` : n }; if (t.k === 'dev') return t.up || t.lo ? { main: n, up: sg(t.up || '0'), lo: sg(t.lo || '0') } : { main: n };
+  if (!t?.k) return { main: n }; const c = String(t.c || '').trim(); if (t.k === 'sym') return { main: t.up ? `${n} ±${String(t.up).replace(/^[+±-]/, '')}${ang ? '°' : ''}` : n }; if (t.k === 'dev') return t.up || t.lo ? (([up, lo]) => ({ main: n, up, lo }))(even(sg(t.up || '0'), sg(t.lo || '0'))) : { main: n };
   if (t.k === 'lim') { if (!t.up && !t.lo) return { main: n }; const d = Math.max(dec(String(n).replace(/[^\d.].*$/, '')), dec(t.up || '0'), dec(t.lo || '0')), b = v / (ang ? 1 : uf); return { main: '', up: (b + (num(t.up) || 0)).toFixed(d), lo: (b + (num(t.lo) || 0)).toFixed(d) }; }
   if (t.k === 'min') return { main: n + ' MIN' }; if (t.k === 'max') return { main: n + ' MAX' }; if (t.k === 'fit') return { main: c ? `${n} ${c}` : n };
   if (t.k === 'fitv' && /\//.test(c) && !ang) { /* hole and shaft together, each with its limits */ const L = c.split('/').map(q => q.trim()).slice(0, 2), w = q => { const f = fitDev(q, v); return f ? `${q} ${sg(trim(f.up / uf))} / ${sg(trim(f.lo / uf))}` : q; }; return { main: n, up: w(L[0]), lo: w(L[1] || '') }; }
-  if (t.k === 'fitv') { const f = !ang && fitDev(c, v); return f ? { main: `${n} ${c}`, up: sg(trim(f.up / uf)), lo: sg(trim(f.lo / uf)) } : { main: c ? `${n} ${c}` : n }; } if (t.k === 'ref') return { main: `(${n})` }; return { main: n, box: t.k === 'basic' };
+  if (t.k === 'fitv') { const f = !ang && fitDev(c, v); return f ? (([up, lo]) => ({ main: `${n} ${c}`, up, lo }))(even(sg(trim(f.up / uf)), sg(trim(f.lo / uf)))) : { main: c ? `${n} ${c}` : n }; } if (t.k === 'ref') return { main: `(${n})` }; return { main: n, box: t.k === 'basic' };
 }
 // on one line, for a label on the model or in a sketch
 export function tolLine(t, n, v, uf, ang) { const p = tolParts(t, n, v, uf, ang); return p.box ? `[${p.main}]` : p.up ? (p.main ? `${p.main} ${p.up === '+' + p.lo.slice(1) && /^-/.test(p.lo) ? '±' + p.up.slice(1) : `${p.up} / ${p.lo}`}` : `${p.up} – ${p.lo}`) : p.main; }

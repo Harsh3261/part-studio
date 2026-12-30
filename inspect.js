@@ -5,11 +5,12 @@ const dp = s => (String(s).split('.')[1] || '').length, r9 = v => +v.toFixed(9);
 // one numbered thing as a line of the table. D: the sheet's settings, q: {no, dim|gdt, v}, label: the words on the drawing, uf: mm per drawing unit
 export function lineOf(D, q, label, uf, names) {
   if (q.gdt != null) { const g = D.gdt[q.gdt], t = num(g.tol); return { no: q.no, key: 'g' + g.id, what: names[g.sym] || 'Tolerance', need: `${g.dia ? 'Ø' : ''}${g.tol || '?'}${g.mod ? ' ' + g.mod : ''}${g.dat ? ' | ' + g.dat.split('|').join(' | ') : ''}`, nom: null, lo: t == null ? null : 0, hi: t, unit: '' }; }
+  if (q.hole) return { no: q.no, key: 'h' + q.hole.key, what: 'Hole', need: q.hole.txt.replace(/\n/g, '; '), nom: null, lo: null, hi: null, unit: '' };
   const d = D.dims[q.dim], ang = d.t === 'ang', key = 'd' + d.id; if (d.t === 'note') return { no: q.no, key, what: 'Note', need: String(d.txt || '').replace(/\n/g, '; '), nom: null, lo: null, hi: null, unit: '' }; if (d.t === 'surf') return { no: q.no, key, what: 'Surface finish', need: d.txt || '', nom: null, lo: null, hi: num(String(d.txt || '').replace(/^[^\d]*/, '')), unit: '' };
-  const v = ang ? q.v : q.v / uf, { lo, hi } = limits(d.tol?.k ? d.tol : q.mt, q.v, uf, ang);
-  return { no: q.no, key, what: ({ dia: 'Diameter', rad: 'Radius', ang: 'Angle' })[d.t] || (d.dbl || /Ø/.test(d.pre || '') ? 'Diameter' : 'Length'), need: label, nom: r9(v), lo, hi, unit: ang ? '°' : ({ 25.4: 'in', 10: 'cm' })[uf] || 'mm' };
+  const V = ang ? +q.v.toFixed(4) : +(q.v / uf).toFixed(uf > 1 ? 5 : 4) * uf, v = ang ? V : V / uf, { lo, hi } = limits(d.tol?.k ? d.tol : q.mt, V, uf, ang); // from the size as it is meant: a drawn line can be a hair off
+  return { no: q.no, key, what: d.ov && /^\s*(M\s?\d|Tr|G\s?\d|UN|\d+\/\d+\s?-|#)/.test(d.ov) ? 'Thread' : ({ dia: 'Diameter', rad: 'Radius', ang: 'Angle', chf: 'Chamfer' })[d.t] || (d.dbl || /Ø/.test(d.pre || '') ? 'Diameter' : 'Length'), need: label, nom: r9(v), lo: lo == null ? lo : r9(lo), hi: hi == null ? hi : r9(hi), unit: ang ? '°' : ({ 25.4: 'in', 10: 'cm' })[uf] || 'mm' };
 }
-export const verdict = (L, s) => { const v = num(s); if (v == null) return ''; if (L.lo == null && L.hi == null) return ''; const e = 1e-9; return (L.lo == null || v >= L.lo - e) && (L.hi == null || v <= L.hi + e) ? 'ok' : 'out'; };
+export const verdict = (L, s) => { const v = num(s); if (v == null) return ''; if (L.lo == null && L.hi == null) return ''; const e = 1e-7; return (L.lo == null || v >= L.lo - e) && (L.hi == null || v <= L.hi + e) ? 'ok' : 'out'; };
 const show = v => v == null ? '' : String(+v.toFixed(5));
 
 export function inspectui(A) {

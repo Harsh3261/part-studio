@@ -29,7 +29,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Panels of the steps: extrude along an edge, from a slanted or round face, with rounded corners and closed ends; revolve about an edge or a round face and as far as a corner or a face; fillet all edges of a step, and turn a fillet into a chamfer; stepped holes with thread; planes through a corner; scale from the middle or the centre of mass; frames from drawn lines with end and corner plates, and mass in the cut list; flanges with slots, a chosen inside corner, and the face that stays in the flat pattern
 - 109 more letters for text on a part, with €, arrows and the letters of the languages of Europe that use the Latin alphabet
 - Stress check: a peak in a sharp inside corner is named, with the stress beside it, which can be trusted. Large parts are cut into pieces by a limit of work, not of time, so the answer is the same on every machine. Natural frequencies of a free part are four times quicker
-- A tapped hole and its screw count as matching threads in the interference check, in patterns too. Films thinner than 0.02 of a thousandth of a millimetre are no overlap
+- A tapped hole and its screw count as matching threads in the interference check, in patterns too. Films thinner than 0.00002 mm are no overlap
 - A cut that touches a face exactly is tried again a hair larger instead of failing. A flat pattern of a part that is no sheet is refused with the reason
 - A step that leaves a part in loose pieces says so when the part is rebuilt
 - A file is checked more closely when it is read: dots, configurations and materials nobody knows are named, with the nearest one from the list

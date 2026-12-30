@@ -2,6 +2,16 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 42
+- New stress check, for parts and now also for assemblies. Strength, vibration (at what speeds it rings), buckling (at what load it bows out) and heat (how warm it gets, and the stress that makes). Supports that hold fast, slide on a face or turn on a pin. Forces, pressure, turning moments, a pin in a hole, a force away from the part, liquid, own weight, spinning, and warming up. The pieces follow curved faces exactly, and get smaller by themselves where the answer was in doubt
+- It says whether its numbers can be trusted: whether the forces balance, whether the stress had settled, whether the part moves too much for the method, and what is still loose, in words
+- Assemblies: where the parts touch is found by itself. Each place can be joined, press and slide, or stay apart. The answer names the part that is worked hardest
+- A report to keep, with picture, supports, loads, results and checks; the shape bending or swinging as a moving picture
+- Drawings: sizes keep to their own corner when the part changes. A size could jump to another corner that landed on the old spot and read a wrong length without a word. A size whose corner is gone is red now
+- Drawings: the curve where a hole or keyway runs out of a shaft is one line, and no size is offered on circles that are not there. Hole notes have numbers in the inspection sheet, and its limits are exact. Threads made with the Thread step are named in hole notes. Section arrows are drawn the way the standard asks. PDF text is in the file once
+- 3MF files can be opened. STEP files carry the part number
+- A thread on a shaft that has its chamfer already runs out through it
+
 ## 41.1
 - The stress check gave far too low numbers for parts drawn in inches: their size was taken into millimetres twice. Parts in millimetres were right
 

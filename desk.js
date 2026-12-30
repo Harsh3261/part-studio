@@ -48,10 +48,18 @@ export function desk(A) {
   function ribbon() {
     const T = TABS[A.mode], names = Object.keys(T), cur = tabOf[A.mode] && T[tabOf[A.mode]] ? tabOf[A.mode] : names[0], r = $('#ribbon'), nav = $('#cmdTabs'); r.style.display = names.length ? '' : 'none'; nav.innerHTML = names.map(n => `<button role="tab" aria-selected="${n === cur}" class="${n === cur ? 'on' : ''}" data-ct="${n}">${n}</button>`).join(''); nav.style.display = names.length ? '' : 'none';
     const tip = q => ` data-c="${esc(q.k + '|' + q.l)}" title="${esc(q.l + (keyOf(q.k + '|' + q.l) || q.s ? '  (' + (keyOf(q.k + '|' + q.l) || q.s) + ')' : ''))}"`, big = id => { const q = C[id]; return `<button class="big${q.l.split(' ').length > 2 && q.l.length > 16 ? ' wide' : ''}"${tip(q)}>${icon(q.i, '')}<span>${esc(q.l)}</span></button>`; }, sm = id => { const q = C[id]; return `<button class="sm"${tip(q)}>${icon(q.i, '')}<span>${esc(q.l)}</span></button>`; };
-    r.innerHTML = names.length ? T[cur].map((g, gi) => `<div class="rg">${g.map((b, bi) => b[0] === 'L' ? big(b[1]) : b[0] === 's' ? `<div class="stk">${b.slice(1).map(sm).join('')}</div>` : `<button class="big" data-list="${gi}.${bi}" aria-haspopup="menu">${icon(b[1], '')}<span>${esc(b[2])} ▾</span></button>`).join('')}</div>`).join('') : '';
+    r.innerHTML = names.length ? T[cur].map((g, gi) => `<div class="rg">${g.map((b, bi) => b[0] === 'L' ? big(b[1]) : b[0] === 's' ? `<div class="stk">${b.slice(1).map(sm).join('')}</div>` : `<button class="big" data-list="${gi}.${bi}" aria-haspopup="menu">${icon(b[1], '')}<span>${esc(b[2])} ▾</span></button>`).join('')}</div>`).join('') : ''; fitRib();
   }
+  // too many tools for the window: first a little closer together, then arrows at the ends, and the wheel moves along
+  function fitRib() {
+    const r = $('#ribbon'); if (!S.on) return; r.querySelectorAll('.rsc').forEach(b => b.remove()); r.classList.remove('tight'); const over = () => r.scrollWidth > r.clientWidth + 1; if (!r.offsetParent || !over()) return; r.classList.add('tight'); if (!over()) return;
+    r.insertAdjacentHTML('afterbegin', '<i class="rsc" data-rs="-1" title="More tools">‹</i>'); r.insertAdjacentHTML('beforeend', '<i class="rsc end" data-rs="1" title="More tools">›</i>'); ribEnds();
+  }
+  function ribEnds() { const r = $('#ribbon'), a = r.querySelector('[data-rs="-1"]'), b = r.querySelector('[data-rs="1"]'); if (!b) return; a.classList.toggle('off', r.scrollLeft < 2); b.classList.toggle('off', r.scrollLeft > r.scrollWidth - r.clientWidth - 2); }
+  $('#ribbon').addEventListener('scroll', ribEnds, { passive: true }); addEventListener('resize', fitRib);
+  $('#ribbon').addEventListener('wheel', e => { const r = $('#ribbon'); if (!S.on || e.ctrlKey || r.scrollWidth <= r.clientWidth + 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); r.scrollLeft += e.deltaMode ? e.deltaY * 40 : e.deltaY; }, { passive: false });
   $('#ribbon').addEventListener('click', e => {
-    if (!S.on) return; const l = e.target.closest('[data-list]'), b = e.target.closest('[data-c]'); e.stopImmediatePropagation();
+    if (!S.on) return; const l = e.target.closest('[data-list]'), b = e.target.closest('[data-c]'), go = e.target.closest('[data-rs]'); e.stopImmediatePropagation(); if (go) { const r = $('#ribbon'); r.scrollBy({ left: go.dataset.rs * r.clientWidth * .6, behavior: 'smooth' }); return; }
     if (l) { const T = TABS[A.mode], cur = tabOf[A.mode] || Object.keys(T)[0], [g, i] = l.dataset.list.split('.').map(Number); menu(l, T[cur][g][i][3].map(id => [C[id].l, () => run(id), { i: C[id].i }]), 'left'); } else if (b) run(b.dataset.c, b);
   }, true);
   $('#cmdTabs').onclick = e => { const b = e.target.closest('[data-ct]'); if (b) { tabOf[A.mode] = b.dataset.ct; ribbon(); } };

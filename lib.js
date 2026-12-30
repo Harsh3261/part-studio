@@ -44,7 +44,7 @@ export function libPart(kind, size, L, uid) {
 const rest = (kind, size, uid, F, at, x = {}) => ({ id: uid(), name: libName(kind, size), partNo: kind === 'oring' ? '' : libNote(kind) + ' ' + size, color: '#b9bec4', material: STEEL, kind: 'solid', doc: partDoc([], F), lib: { k: kind, s: size, L: 0, at }, ...x });
 function other(kind, size, uid) {
   if (kind === 'oring') { // inside diameter × section, as typed
-    const [id, cs] = String(size).split('×').map(Number); if (!(id > 0 && cs > 0 && cs < id)) throw new Error('Type the inside diameter and the thickness'); return rest(kind, size, uid, [feat('revolve', 'Ring', 'add', { angle: '360' }, { shape: 'sketch', ents: [{ t: 'circle', c: [(id + cs) / 2, 0], d: cs }] })], null, { color: '#1d1f22', material: NBR });
+    const [id, cs] = String(size).split('×').map(Number); if (!(id > 0 && cs > 0 && cs < 3 * id)) throw new Error('Type the inside diameter and the thickness'); return rest(kind, size, uid, [feat('revolve', 'Ring', 'add', { angle: '360' }, { shape: 'sketch', ents: [{ t: 'circle', c: [(id + cs) / 2, 0], d: cs }] })], null, { color: '#1d1f22', material: NBR });
   }
   const T = kindOf(kind)[3][size]; if (!T) throw new Error('That size is not in the list');
   if (kind === 'bearing') { // outside sizes are the standard's. What is inside is drawn simply: every maker has its own

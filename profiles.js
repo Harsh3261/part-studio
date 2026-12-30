@@ -18,7 +18,7 @@ export const TSLOT = { 20: [6, 1.8, 11, 1.2, 6.2, 4.3, 1.5], 30: [8, 2.2, 16.5, 
 export function outline(prof, q, u = 1) { // u: mm in one unit of q
   const x = q.w / 2, y = q.h / 2, t = q.t, tf = q.tf > 0 ? q.tf : t, ri = q.ri || 0, r2 = q.r2 || 0, bad = m => { throw new Error(m); };
   if (prof === 'tslot') {
-    const k = Object.keys(TSLOT).find(s => Math.abs(q.w * u - s) < 1e-6); if (!k) bad('The T-slot bar comes in 20, 30 and 40 mm'); const [o, l, c, m, d, b, r] = TSLOT[k].map(v => v / u), y1 = -x + l + m, e = c / 2 - (d - l - m), side = [[-x, -x, r], [-o / 2, -x], [-o / 2, -x + l], [-c / 2, -x + l], [-c / 2, y1], [-e, -x + d], [e, -x + d], [c / 2, y1], [c / 2, -x + l], [o / 2, -x + l], [o / 2, -x]], P = [];
+    const k = Object.keys(TSLOT).find(s => Math.abs(q.w * u - s) < 1e-3); if (!k) bad('The T-slot bar comes in 20, 30 and 40 mm'); const [o, l, c, m, d, b, r] = TSLOT[k].map(v => v / u), y1 = -x + l + m, e = c / 2 - (d - l - m), side = [[-x, -x, r], [-o / 2, -x], [-o / 2, -x + l], [-c / 2, -x + l], [-c / 2, y1], [-e, -x + d], [e, -x + d], [c / 2, y1], [c / 2, -x + l], [o / 2, -x + l], [o / 2, -x]], P = [];
     for (let i = 0; i < 4; i++) { const cs = [1, 0, -1, 0][i], sn = [0, 1, 0, -1][i]; for (const p of side) P.push([p[0] * cs - p[1] * sn, p[0] * sn + p[1] * cs, p[2] || 0]); } return [arcs(P), { c: [0, 0], r: b / 2 }];
   }
   if (2 * tf >= q.h || t >= q.w) bad('The wall is too thick for this section');

@@ -129,7 +129,8 @@ let undone = false; function commitAuto() { undone = false; const s = snapshot()
 function stepNames() { for (const a of [P.asm, P.root, ...(P.subs || []).map(q => q.asm)]) for (const m of a?.mates || []) for (const k of ['mov', 'mov2', 'fix', 'fix2', 'mid']) if (m[k]?.a != null) followName(m[k], P.parts.find(p => p.id === SB.leaf(m[k].item + (m[k].path ? '/' + m[k].path : ''), a)?.part)?.doc?.features); } // a step with a new name: the mates that hold on to it by name go along
 function commit() { typed = false; undone = false; if (MO?.away) MO.home(); if (P) { stepNames(); for (const p of P.parts) if (p.doc) byRule(p.doc, P.settings.fits); for (const p of P.parts) if (p.doc?.configs?.length) { storeCfg(p.doc); if (p.perCfg) p.doc.configs[p.doc.cfg || 0].pr = prOf(p); } asmX.store(); } const s = snapshot(); if (s === last) return; if (last) undoS.push(last); if (undoS.length > 150) undoS.shift(); redoS = []; last = s; save(); updUndo(); if (mode === 'asm') sizeNow(); }
 function restore(s) { const was = P?.active, fitWas = needFit, look = P && [P.asm, ...P.parts].map(o => [o === P.asm ? '' : o.id, o.sec, o.cuts]); P = JSON.parse(s); for (const [id, sec, cuts] of look || []) { const o = id ? P.parts.find(p => p.id === id) : P.asm; if (!o) continue; if (sec) o.sec = sec; else delete o.sec; if (cuts) o.cuts = cuts; else delete o.cuts; } SEC?.forget(); /* how it is cut open is a way of looking, not a step to undo */ last = look ? snapshot() : s; if (!fOf(sel)) sel = null; save(); updUndo(); renderAll(); if (P.active === was) needFit = fitWas; }
-function undo() { if (!undoS.length) return; redoS.push(last); const s = undoS.pop(); if (ses && undoS.length < ses.undo) ses = null; pickFor = null; restore(s); undone = true; }
+const beforeUndo = () => { if (MO?.on) MO.stop(); if (BL?.on) BL.stop(); };
+function undo() { if (!undoS.length) return; beforeUndo(); redoS.push(last); const s = undoS.pop(); if (ses && undoS.length < ses.undo) ses = null; pickFor = null; restore(s); undone = true; }
 // Editing a feature: every change shows on the model straight away. OK keeps it as one undo step; Cancel puts everything back, and a new feature goes away.
 let ses = null;
 function closeSes() { if (!ses) return; const s = ses; ses = null; if (undoS.length > s.undo + 1 && undoS[s.undo] === s.before) { undoS.length = s.undo + 1; updUndo(); } }
@@ -138,7 +139,7 @@ const PINS = new Set(['coat', 'fround', 'axis', 'csys', 'fillet', 'chamfer', 'ho
 function okEdit() { if (!ses) return; const again = pinned && ses.fresh && PINS.has(fOf(sel)?.type) ? JSON.parse(JSON.stringify(fOf(sel))) : null; if (again) setTimeout(() => nextOne(again), 0); else pinned = false; if (ses.fresh && (narrow() || doc()?.features.length < 2)) refit = true; if (document.activeElement?.closest?.('#props')) document.activeElement.blur(); commit(); pickFor = null; closeSes(); sel = null; tapbar(null); renderTree(); renderProps(); buildActive(); showTab('tree'); if (narrow()) setSheet('shut'); }
 function nextOne(f) { const keep = { ...f.p }; for (const k of ['picks', 'thick', 'more', 'psk', 'to', 'to2', 'vtx', 'vtx2', 'ed', 'c1', 'c2', 'c3', 'fa', 'fb', 'axp', 'only', 'tf', 'np', 'mp', 'mp2', 'dp3']) delete keep[k]; if (f.type === 'extrude') { delete keep.on; const g = addFeature('extrude', { op: f.op, p: keep, sk: { shape: 'sketch', ents: [] } }, true); g.p.on = f.p.on; buildActive().then(() => editSketch(g, true)); return; } if (['hole', 'insert', 'thread'].includes(f.type)) { toast('Tap where the next one goes'); runCmd(f.type === 'hole' ? 'a:hole' : 'f:' + f.type, f.name); return; } const g = addFeature(f.type, { op: f.op, p: keep }); if (g?.p) g.p.picks = []; }
 function cancelEdit() { if (!ses) return; pinned = false; const s = ses; ses = null; pickFor = null; tapbar(null); clearTimeout(buildT); const now = snapshot(); if (undoS.length >= s.undo) undoS.length = s.undo; if (now !== s.before) redoS = [now]; sel = null; activeTab.part = 'tree'; if (narrow()) sheet = 'shut'; const fit = needFit; restore(s.before); needFit = fit; if (now !== s.before) toast(s.fresh ? 'Cancelled. Redo brings it back' : 'Changes undone. Redo brings them back'); }
-function redo() { if (!redoS.length) return; undoS.push(last); restore(redoS.pop()); }
+function redo() { if (!redoS.length) return; beforeUndo(); undoS.push(last); restore(redoS.pop()); }
 function updUndo() { $('#bUndo').disabled = !undoS.length; $('#bRedo').disabled = !redoS.length; }
 function serialize(withBlobs) {
   const o = JSON.parse(JSON.stringify(P));
@@ -630,7 +631,7 @@ function renderPartSel() {
   if (mode === 'part') sizeNow();
   $('#partSel').innerHTML = P.parts.map(p => `<option value="${esc(p.id)}" ${p.id === P.active ? 'selected' : ''}>${esc(cfgLabel(p))}</option>`).join('');
 }
-function setActive(id) { P.active = id; sel = null; rollback = null; needFit = true; activeOut = null; commit(); renderPartSel(); renderTree(); renderProps(); renderVars(); renderCheck(); buildActive(); }
+function setActive(id) { if (TS?.on) TS.stop(); P.active = id; sel = null; rollback = null; needFit = true; activeOut = null; commit(); renderPartSel(); renderTree(); renderProps(); renderVars(); renderCheck(); buildActive(); }
 $('#partSel').onchange = e => setActive(e.target.value);
 // the part's own card: name, number, material, colour, and copying or removing it
 // the mirror image of a part, as a part of its own that follows the first

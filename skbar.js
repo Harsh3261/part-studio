@@ -23,7 +23,7 @@ export function skbar(S) {
   const R = s => $(s)?.getBoundingClientRect(), put = (e, l, t, w, h) => { e.style.left = l + 'px'; e.style.top = t + 'px'; if (w != null) e.style.width = w + 'px'; if (h != null) e.style.height = h + 'px'; };
   function place() {
     const r = R('#ribbon'), v = R('#view'), c = R('#colL'), t = R('#tabs'); if (!v?.width) return; if (r?.height) put(bar, r.left, r.top, r.width, r.height); else put(bar, 0, v.top - 90, innerWidth, 86);
-    put(cv, v.left, v.top, v.width, v.height); const top = Math.max(c.top, t?.bottom || 0); put(side, c.left, top, c.width, c.bottom - top); hud.style.left = v.left + v.width / 2 + 'px'; hud.style.top = v.top + 8 + 'px'; no.style.left = v.right - 44 + 'px'; ok.style.left = v.right - 84 + 'px'; ok.style.top = no.style.top = v.top + 8 + 'px';
+    put(cv, v.left, v.top, v.width, v.height); /* with a panel open the column itself can be without a size: what is left of the view counts then */ const has = c?.width > 40, cl = has ? c.left : 0, top = Math.max(has ? c.top : v.top, t?.bottom || 0); put(side, cl, top, has ? c.width : v.left - cl, (has ? c.bottom : v.bottom) - top); hud.style.left = v.left + v.width / 2 + 'px'; hud.style.top = v.top + 8 + 'px'; no.style.left = v.right - 44 + 'px'; ok.style.left = v.right - 84 + 'px'; ok.style.top = no.style.top = v.top + 8 + 'px';
   }
   const ro = new ResizeObserver(place); for (const s of ['#ribbon', '#view', '#colL', '#tabs']) if ($(s)) ro.observe($(s)); addEventListener('resize', place);
   // ---------- tree or panel at the left ----------
@@ -52,11 +52,14 @@ export function skbar(S) {
     if (e.target.closest('#cmdTabs [data-ct]')) setTimeout(() => modal.classList.toggle('offtab', sel && cur() !== 'Sketch'), 0);
   }; addEventListener('click', cap, true); addEventListener('pointerdown', cap, true);
   const row = () => { const T = $('#tree'); T?.querySelectorAll('.insk').forEach(l => l.classList.remove('insk')); T?.querySelector(`li[data-sk="${S.id}"],li[data-id="${S.id}"]`)?.classList.add('insk'); };
-  let last = '', said = ''; function draw() {
+  // what the next click does, at the left end of the bottom bar
+  const TIPS = { select: 'Choose a tool above, or press L for lines, R for a rectangle, C for a circle. Click a line or a number to change it', line: 'Click where the line starts, then every corner. Click the start again to close it, Esc ends it', cline: 'Click where the centre line starts, then where it ends', arc: 'Click the points of the arc', circle: 'Click the centre, then how far it reaches', rect: 'Click two opposite corners', crect: 'Click the middle, then a corner', slot: 'Click the two ends, then the width', polygon: 'Click the middle, then a corner', ellipse: 'Click the middle, then the ends of both axes', spline: 'Click the points of the curve. Esc or a double click ends it', point: 'Click where the point goes', text: 'Click where the words go, then type them in the panel', gear: 'Click where the gear goes, then set it in the panel', fillet: 'Click the corners to round', trim: 'Click what is to go', offset: 'Click a line or an outline, then type the distance', mirror: 'Choose what to mirror, then the line', pattern: 'Choose what to repeat, then how', move: 'Choose what to move, then from where to where', convert: 'Click an edge or a face of the part to copy it into the sketch', areas: 'Click the areas the step takes', dim: 'Click a line or a circle, or two things, then where the number goes. Type the size', relate: 'Click one thing, or two, then choose how they relate' };
+  let toolWas = null; const tipNow = () => { const k = S.tool(), e = $('#stTip'); if (k === toolWas) return; toolWas = k; e.dataset.base = TIPS[k] || ''; if (!D.querySelector('#skTools :hover')) e.textContent = e.dataset.base; };
+  let last = '', said = ''; function draw() { tipNow();
     const q = S.state(), p = S.where(), t = `${p ? `<b>${esc(p)}</b>` : ''}<b class="${q.k}">${esc(q.t)}</b><b>Editing ${esc(S.name)}</b>`; if (t !== last) { last = t; stat.innerHTML = t; } const g = S.snap() ? `${S.snap()} ${S.unit}` : 'Off'; if (g !== said) { said = g; hud.querySelector('span').textContent = g; }
     undoB.disabled = !S.canUndo(); redoB.disabled = !S.canRedo();
   }
-  S.frame?.tree(); modal.classList.add('inpc'); H.classList.add('skpc'); place(); requestAnimationFrame(place); row(); showSide(); $('#stTip').textContent = 'Choose a tool above, or press L for lines, R for a rectangle, C for a circle';
+  S.frame?.tree(); modal.classList.add('inpc'); H.classList.add('skpc'); place(); requestAnimationFrame(place); row(); showSide(); tipNow();
   // ---------- the right button ----------
   const usedK = 'partstudio.pc.sklast', used = () => { try { return JSON.parse(localStorage.getItem(usedK)) || []; } catch (e) { return []; } };
   const toolItem = k => { const b = bar.querySelector(`[data-tool="${k}"]`); return b && [b.title.replace(/\s*\(.*$/, '') || b.textContent.trim(), () => S.setTool(k), { svg: b.querySelector('svg')?.outerHTML || '', k: S.letter(k).toUpperCase() || undefined, on: S.tool() === k }]; };
@@ -78,6 +81,6 @@ export function skbar(S) {
   }
   return { draw, menu, tool(t) { mine = null; showSide(); if (t && t !== 'select') { try { localStorage.setItem(usedK, JSON.stringify([t, ...used().filter(x => x !== t)].slice(0, 6))); } catch (e) { } } }, picked: showSide, place, close() {
     ro.disconnect(); removeEventListener('resize', place); removeEventListener('click', cap, true); removeEventListener('pointerdown', cap, true); bar.removeEventListener('click', click, true); shut(); hud.remove(); stat.innerHTML = ''; modal.classList.remove('inpc', 'treeon', 'offtab'); H.classList.remove('skpc'); bar.classList.remove('skrib'); for (const e of [bar, cv, side, ok, no]) for (const k of ['left', 'top', 'width', 'height']) e.style[k] = ''; for (const b of [ok, no]) { b.textContent = b.dataset.was; b.title = ''; }
-    undoB.disabled = dis[0]; redoB.disabled = dis[1]; tabs.innerHTML = was; S.frame?.back(); row(); D.querySelectorAll('#tree .insk').forEach(l => l.classList.remove('insk')); $('#stTip').textContent = ''; if (sel && home && home !== 'Sketch') nav.querySelector(`[data-ct="${home}"]`)?.click();
+    undoB.disabled = dis[0]; redoB.disabled = dis[1]; tabs.innerHTML = was; S.frame?.back(); row(); D.querySelectorAll('#tree .insk').forEach(l => l.classList.remove('insk')); delete $('#stTip').dataset.base; $('#stTip').textContent = ''; if (sel && home && home !== 'Sketch') nav.querySelector(`[data-ct="${home}"]`)?.click();
   } };
 }

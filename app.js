@@ -742,8 +742,8 @@ function featMenu(id, anchor) {
   menu(anchor, [
     ['Edit', () => { sel = id; renderTree(); renderProps(); scheduleBuild(0); if (narrow()) showTab('edit'); }],
     [f.off ? 'Unsuppress' : 'Suppress', () => { if (String(f.when || '').trim()) { toast('This step follows its rule. Empty “Only when” to switch it by hand'); return; } f.off = !f.off; commit(); renderTree(); buildActive(); }],
-    ['Move up', () => moveF(i, i - 1)],
-    ['Move down', () => moveF(i, i + 1)],
+    ['Move up', () => moveF(i, i - 1), { off: !i }],
+    ['Move down', () => moveF(i, i + 1), { off: i === doc().features.length - 1 }],
     ['Duplicate', () => dupFeature(f)],
     ...(['fillet', 'chamfer'].includes(f.type) ? [[swapSay(f), () => swapRound(f)]] : []),
     ['Save to the library…', () => LB.save(f.id)],
@@ -768,7 +768,7 @@ function dropFeatures(ids) {
 }
 // items: [words, what to do, { i: picture, k: shortcut, on: tick, off: greyed, bad: red }] or null for a line. anchor: a button or a point
 function menu(anchor, items, side) {
-  closeMenu(); const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu'); const pics = items.some(it => it?.[2]), pt = !anchor.getBoundingClientRect;
+  closeMenu(); const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu'); const pics = items.some(it => it?.[2] && ('i' in it[2] || 'on' in it[2])), pt = !anchor.getBoundingClientRect;
   m.innerHTML = items.map((it, i) => { if (!it) return '<hr>'; const o = it[2] || {}; return `<button role="menuitem" data-i="${i}" class="${o.bad ? 'bad' : ''}" ${o.off ? 'disabled' : ''}>${pics ? `<i class="pc">${o.on ? '✓' : o.i ? icon(o.i, '') : ''}</i>` : ''}<span>${esc(it[0])}</span>${o.k ? `<kbd>${esc(o.k)}</kbd>` : ''}</button>`; }).join('');
   document.body.append(m); const r = pt ? { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y } : anchor.getBoundingClientRect(), vv = window.visualViewport, H = Math.min(innerHeight, vv && vv.scale < 1.05 ? vv.height : Infinity); const rs = getComputedStyle(document.documentElement), [sT, sR, sB, sL] = ['t', 'r', 'b', 'l'].map(k => 6 + (parseFloat(rs.getPropertyValue('--sa' + k)) || 0)); /* clear of the camera and of the line at the bottom of the phone */ m.style.maxHeight = H - sT - sB + 'px'; /* a long menu scrolls: on a phone the bars of the browser take a part of the height */ m.style.maxWidth = innerWidth - sL - sR + 'px'; const mw = m.offsetWidth, mh = m.offsetHeight;
   m.style.left = Math.max(sL, Math.min(innerWidth - mw - sR, side === 'left' || pt ? r.left : r.right - mw)) + 'px'; m.style.top = (r.bottom + mh + sB > H ? Math.max(sT, Math.min(H - mh - sB, pt ? H - mh - sB : r.top - mh - 4)) : r.bottom + (pt ? 2 : 4)) + 'px'; const more = () => m.classList.toggle('more', m.scrollHeight - m.clientHeight - m.scrollTop > 6); m.onscroll = more; more();

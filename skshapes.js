@@ -14,6 +14,7 @@ export const KINDS = {
   polygon: [['in', 'To a corner', 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z M12 12V3'], ['out', 'To a side', 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z M12 12h8']],
   fillet: [['r', 'Round it', 'M4 20V12a8 8 0 0 1 8-8h8'], ['c', 'Cut it off', 'M4 20V12l8-8h8']],
   trim: [['cut', 'Cut away', 'M4 4l16 16 M20 4l-6.500 6.500 M10.500 13.500L4 20'], ['ext', 'Extend', 'M3 12h9 M12 12h7 M16 9l3 3-3 3 M21 4v16'], ['cor', 'Meet in a corner', 'M4 20V6h14 M4 6L9 11'], ['spl', 'Split', 'M3 12h7 M14 12h7 M12 6v12']],
+  convert: [['e', 'Edges', 'M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8'], ['s', 'Outline seen', 'M4 8l8-4 8 4v8l-8 4-8-4z'], ['x', 'Where it is cut', 'M3 15l6-6h12l-6 6z M9 9V4h7v5 M9 15v5h5v-5'], ['k', 'Other sketches', 'M4 4h11v11H4z M12 12a4.500 4.500 0 1 0 9 0a4.500 4.500 0 1 0-9 0']],
   pattern: [['lin', 'Rows', 'M4 5h4v4H4z M10 5h4v4h-4z M16 5h4v4h-4z M4 14h4v4H4z M10 14h4v4h-4z M16 14h4v4h-4z'], ['cir', 'Ring', 'M12 3.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M19 8.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M16 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M8 16a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M5 8.500a2 2 0 1 0 0 4a2 2 0 1 0 0-4'], ['div', 'Points along', 'M3 19L21 5 M2.500 16.500l3 5 M7.500 12.500l3 5 M13.500 7.500l3 5 M18.500 3l3 5']],
   move: [['move', 'Move', 'M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3'], ['copy', 'Copy', 'M4 4h11v11H4z M9 15v5h11V9h-5'], ['turn', 'Turn', 'M20 12a8 8 0 1 1-3-6.200 M17 2v4h-4'], ['scale', 'Scale', 'M4 20V10h10v10z M4 6V4h16v16h-2 M14 10l6-6']]
 };

@@ -209,8 +209,8 @@ export class Viewer {
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
     // the card below grows after a tap: for a moment the picture stays exactly where it was, so that a quick second tap hits what one sees
-    const rest = (this.holdTill || 0) - performance.now(), was = this.was; if (rest > 0 && was?.[0] === w && (was[1] !== h || this.held)) { this.renderer.setSize(w, h, false); for (const c of [this.pcam, this.ocam]) c.setViewOffset(w, was[1], 0, 0, w, h); this.held = true; clearTimeout(this.holdT); this.holdT = setTimeout(() => this.resize(), rest + 20); this.render(); return; }
-    if (this.held) { this.held = false; clearTimeout(this.holdT); this.pcam.clearViewOffset(); this.ocam.clearViewOffset(); }
+    const rest = (this.holdTill || 0) - performance.now(), was = this.was; if (rest > 0 && was?.[0] === w && (was[1] !== h || this.lagging)) { this.renderer.setSize(w, h, false); for (const c of [this.pcam, this.ocam]) c.setViewOffset(w, was[1], 0, 0, w, h); this.lagging = true; clearTimeout(this.holdT); this.holdT = setTimeout(() => this.resize(), rest + 20); this.render(); return; }
+    if (this.lagging) { this.lagging = false; clearTimeout(this.holdT); this.pcam.clearViewOffset(); this.ocam.clearViewOffset(); }
     this.stay(w, h);
     this.renderer.setSize(w, h, false); this.pcam.aspect = w / h; this.pcam.updateProjectionMatrix(); const o = this.ocam; o.top = this.ohh; o.bottom = -this.ohh; o.right = this.ohh * w / h; o.left = -o.right; o.updateProjectionMatrix(); this.render();
   }

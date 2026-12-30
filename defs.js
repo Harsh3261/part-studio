@@ -19,7 +19,7 @@ export const PRINTERS = {
   'Prusa MINI+': [180, 180, 180], 'Prusa MK4 / MK4S': [250, 210, 220], 'Creality Ender-3 V2': [220, 220, 250]
 };
 
-const SHAPES = [['rect', 'Rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Regular polygon'], ['gear', 'Spur gear'], ['sketch', 'Custom sketch'], ['text', 'Text'], ['face', 'Outline of a face'], ['dxf', 'Imported DXF'], ['use', 'Sketch of another step']];
+const SHAPES = [['rect', 'Rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Regular polygon'], ['gear', 'Gear or rack'], ['sketch', 'Custom sketch'], ['text', 'Text'], ['face', 'Outline of a face'], ['dxf', 'Imported DXF'], ['use', 'Sketch of another step']];
 const screwOpts = () => [['custom', 'Custom Ø'], ...screwSizes().map(k => [k, 'For ' + k + ' screw'])];
 // Field kinds: 'i' picture buttons, 'p' something picked on the model. A row starting with '#' opens a group: ['#', title, show, always open?]
 const openLine = f => f?.sk?.shape === 'sketch' && (f.sk.ents || []).some(e => e.t === 'path' && !e.con);
@@ -241,7 +241,12 @@ export const SKETCH_FIELDS = [
   ['d', 'Diameter', 'e', null, s => s.shape === 'circle'],
   ['n', 'Sides', 'e', null, s => s.shape === 'polygon'], ['d', 'Size', 'e', null, s => s.shape === 'polygon'],
   ['across', 'Size is across', 's', [['flats', 'Flats'], ['corners', 'Corners']], s => s.shape === 'polygon'],
+  ['gk', 'Kind', 's', [['', 'Teeth outside'], ['in', 'Ring, teeth inside'], ['rack', 'Rack, straight'], ['bevel', 'Bevel, for shafts at an angle']], s => s.shape === 'gear'],
   ['gm', 'Module', 'e', null, s => s.shape === 'gear', 'Pitch Ø ÷ teeth. Two gears mesh only with the same module'], ['gz', 'Teeth', 'e', null, s => s.shape === 'gear'], ['ga', 'Pressure angle °', 'e', null, s => s.shape === 'gear', 'Blank = 20'], ['gb', 'Backlash', 'e', null, s => s.shape === 'gear', 'Play of the pair on the pitch circle. Blank = none'],
+  ['gz2', 'Teeth of the other wheel', 'e', null, s => s.shape === 'gear' && s.gk === 'bevel', 'Its shaft crosses this one half of module × its teeth above the sketch, where the cone ends. Blank = as many as here'], ['gs', 'Angle between the shafts °', 'e', null, s => s.shape === 'gear' && s.gk === 'bevel', 'Blank = 90'],
+  ['gd', 'Outside diameter', 'e', null, s => s.shape === 'gear' && s.gk === 'in', 'Blank = 2.5 modules of wall behind the teeth'], ['gy', 'Body under the teeth', 'e', null, s => s.shape === 'gear' && s.gk === 'rack', 'Blank = 2 modules. The pitch line lies on the X axis of the sketch'],
+  ['gh', 'Helix angle °', 'e', null, s => s.shape === 'gear' && ['', undefined, 'in'].includes(s.gk), 'Blank = straight teeth. The other wheel of an outside pair takes the same angle with a minus, a ring the same angle'], ['gv', 'Helix goes', 's', [['', 'One way'], ['v', 'Both ways (herringbone)']], s => s.shape === 'gear' && ['', undefined, 'in'].includes(s.gk) && s.gh != null && String(s.gh).trim() !== ''],
+  ['gx', 'Profile shift', 'e', null, s => s.shape === 'gear' && !s.gk, 'In modules, such as 0.3 for a wheel with few teeth. Blank = none. The shafts move apart by as much'], ['gc', 'Chamfer on the tips', 'e', null, s => s.shape === 'gear' && !s.gk, 'Turned on, as on a lathe. Blank = none'], ['gce', 'Chamfer at', 's', [['', 'Both ends'], ['bot', 'The start'], ['top', 'The end']], s => s.shape === 'gear' && !s.gk && s.gc != null && String(s.gc).trim() !== ''],
   ['fillet', 'Corner radius', 'e', null, s => ['rect', 'slot', 'polygon'].includes(s.shape)],
   ['text', 'Text', 't', 'rows', s => s.shape === 'text', 'Enter starts a new line. {L} writes the value of the variable L'], ['th', 'Letter height', 'e', null, s => s.shape === 'text'], ['talign', 'Align', 's', [['center', 'Centre'], ['left', 'Left'], ['right', 'Right']], s => s.shape === 'text'],
   ['tw', 'Letter width %', 'e', null, s => s.shape === 'text', 'Blank = 100'], ['tgap', 'Spacing %', 'e', null, s => s.shape === 'text', 'Between the letters. Blank = 100'], ['tline', 'Line to line %', 'e', null, s => s.shape === 'text' && /\n/.test(s.text || ''), 'Of the letter height. Blank = 150'], ['tfl', 'Turn over', 's', [['', 'No'], ['lr', 'Left to right'], ['ud', 'Upside down']], s => s.shape === 'text', 'Left to right: to read from behind'],

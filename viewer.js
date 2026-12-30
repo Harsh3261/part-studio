@@ -357,7 +357,7 @@ export class Viewer {
   }
   view(name) { this.square(name); if (this.inset) this.roomFor(this.inset); }
   // move the picture up by so many pixels, for a card that comes up from below
-  lift(px) { const H = this.host.clientHeight || 1, c = this.camera, t = this.controls.target, h = this.persp ? c.position.distanceTo(t) * Math.tan(this.pcam.fov * Math.PI / 360) : this.ohh / this.ocam.zoom, u = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion).multiplyScalar(-px / H * 2 * h); c.position.add(u); t.add(u); this.controls.update(); this.render(); }
+  lift(px) { const H = this.host.clientHeight; if (H < 20) return; const c = this.camera, t = this.controls.target, h = this.persp ? c.position.distanceTo(t) * Math.tan(this.pcam.fov * Math.PI / 360) : this.ohh / this.ocam.zoom, u = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion).multiplyScalar(-px / H * 2 * h); c.position.add(u); t.add(u); this.controls.update(); this.render(); }
   square(name) {
     const b = this.bounds(); const empty = b.isEmpty();
     const c = empty ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3());

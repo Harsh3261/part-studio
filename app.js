@@ -688,6 +688,7 @@ function featMenu(id, anchor) {
     ['Move up', () => moveF(i, i - 1)],
     ['Move down', () => moveF(i, i + 1)],
     ['Duplicate', () => dupFeature(f)],
+    ...(['fillet', 'chamfer'].includes(f.type) ? [[f.type === 'fillet' ? 'Make it a chamfer' : 'Make it a fillet', () => { const to = f.type === 'fillet' ? 'chamfer' : 'fillet'; if (DEFS[f.type].label === f.name.replace(/ \d+$/, '')) f.name = nextName(DEFS[to].label + ' ', f); f.type = to; for (const k of ['kind', 'r2', 'r3', 'ca', 'flip']) delete f.p[k]; f.p = { ...structuredClone(DEFS[to].def), ...f.p }; commit(); renderTree(); renderProps(); buildActive(); }]] : []),
     ['Save to the library…', () => LB.save(f.id)],
     ['Roll back to here', () => { rollback = i + 1; renderTree(); buildActive(); }],
     ['Delete', () => delFeature(id)]

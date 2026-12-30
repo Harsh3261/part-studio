@@ -901,7 +901,7 @@ export class Exact {
       case 'flange': { const { list, A, own: own0 } = this.pickEdges(body, { ...p, rule: 'pick' }, env), own = new Map([...(own0 || [])].map(([i, x]) => { const v = ev(x, 'Length at an edge'); if (!(v > 0)) throw new Error('The length has to be above 0'); return [i, v]; })), gz = (v, w) => { if (v == null || String(v).trim() === '') return 0; const x = ev(v, w); if (!(x > 0)) throw new Error(w + ' has to be above 0'); return x; }, r = ev(p.r, 'Bend radius'), h = ev(p.h, 'Length'), ang = ev(p.ang, 'Angle'), z = v => (v == null || String(v).trim() === '' ? 0 : ev(v, 'End left free')); if (!(h > 0)) throw new Error('The length has to be above 0'); if (!(r >= 0)) throw new Error('The bend radius cannot be below 0'); if (!(ang >= 1 && ang <= 180)) throw new Error('The angle has to be between 1 and 180'); return ok(flange(this, body, list, A, { h, ang, r: Math.max(r, 1e-4), s0: z(p.s0), s1: z(p.s1), flip: !!p.flip, meas: p.meas || 'outer', pos: p.pos || '', own, rel: p.rel || '', rw: gz(p.rw, 'Slot width'), rd: gz(p.rd, 'Slot depth') }, polyLoop), 'The flange does not fit there. Try a smaller radius or length, or leave the ends free'); }
       case 'thicken': {
         const G = this.pickFaces(body, { ...p, open: 'pick' }, env), all = K.getSubShapes(body, 'face'), t = ev(p.t, 'Thickness'); if (!(t > 0)) throw new Error('Thickness must be above 0');
-        const L = this.sheetSolid(G.map(g => all[g.i]), p.side === 'in' ? -t : t, 'This face is too curved for that thickness. Try a thinner one'); const sheet = L.length > 1 ? this.one(L.reduce((a, q) => [K.fuse(a[0], q)], [L[0]])) : L[0];
+        const slim = 'This face is too curved for that thickness. Try a thinner one', L = p.side === 'both' ? this.solids(K.fuseAll([...this.sheetSolid(G.map(g => all[g.i]), t / 2, slim), ...this.sheetSolid(G.map(g => all[g.i]), -t / 2, slim)])) : this.sheetSolid(G.map(g => all[g.i]), p.side === 'in' ? -t : t, slim); const sheet = L.length > 1 ? this.one(L.reduce((a, q) => [K.fuse(a[0], q)], [L[0]])) : L[0];
         return ok(p.keep === 'only' ? sheet : p.side === 'in' ? K.cut(body, sheet) : K.fuse(body, sheet), 'This face cannot be thickened like that. Try a thinner one');
       }
       case 'coat': { // a skin of plating or paint: every face, the picked ones, or all but the picked ones move out by its thickness, so holes get smaller
@@ -929,7 +929,7 @@ export class Exact {
       }
       case 'scale': {
         const s = ev(p.sx ?? 100), t = blank(p.sy) ? s : ev(p.sy), u = blank(p.sz) ? s : ev(p.sz); if (!(s > 0 && t > 0 && u > 0)) throw new Error('Scale must be above 0');
-        return s === t && t === u ? K.scale(body, O, s / 100) : this.tidy(K.generalTransform(body, [s / 100, 0, 0, 0, 0, t / 100, 0, 0, 0, 0, u / 100, 0]));
+        const B = this.bb(env.whole ?? body), c = p.about === 'mid' ? mul(add(B.min, B.max), 0.5) : p.about === 'com' ? (g => [g.x, g.y, g.z])(K.getCenterOfMass(env.whole ?? body)) : [0, 0, 0]; return s === t && t === u ? K.scale(body, v3(...c), s / 100) : this.tidy(K.generalTransform(body, [s, t, u].flatMap((q, i) => [0, 1, 2].map(j => i === j ? q / 100 : 0).concat(c[i] * (1 - q / 100)))));
       }
     }
   }

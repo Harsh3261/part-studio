@@ -1643,12 +1643,12 @@ async function lineUp(m) {
   try { const v0 = await vol(0); if (v0 < 0.01) return; let best = [v0, 0]; for (const k of [0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875]) { const v = await vol(k); if (v < best[0] - 1e-3) best = [v, k]; if (v < 0.01) break; } for (const s of [0.0625, 0.03125, 0.015625, 0.0078, 0.0039]) for (const q of [1, -1]) { if (best[0] < 0.01) break; const k = best[1] + q * s, v = await vol(k); if (v < best[0] - 1e-3) best = [v, k]; } if (!best[1] || best[0] > 0.5 * v0 || !P.asm.mates.includes(m)) return; m.phase = +(((m.phase || 0) + best[1] * step) % step).toFixed(5); commit(); if (!MU.previewing) { await solveMates(); MU.rebase(); commit(); } toast(`Teeth lined up: turned by ${fx(best[1] * step, 2)}°`); } catch (e) { }
 }
 async function solveMates(draw = true) {
-  const my = ++mateSeq, seen = new Set();
+  const my = ++mateSeq, seen = new Set(), tidy = snapshot() === last; // nothing new yet: what is worked out here belongs to the step before, not to a step of its own
   // the subassemblies in use first, the innermost before the ones that hold them
   const inner = async a => { for (const it of a.items) { const b = it.sub && !it.sup && !seen.has(it.sub) && SB.asmOf(it.sub); if (!b) continue; seen.add(it.sub); if (!await inner(b)) return false; const was = (b.mates || []).map(m => m.bad), f = await mateFaces(b, my); if (f === null) return false; if (!f) (b.mates || []).forEach((m, i) => { m.bad ||= was[i] || ''; }); if (f && b.mates?.length) for (const m of settle(b.items.filter(i => !i.sup), usableIn(b)).bad.keys()) m.bad = 'Cannot be met together with the others'; applyPats(b); } return true; };
   if (!await inner(P.asm)) return;
   if (P.asm.mates?.length) { if (await mateFaces(P.asm, my) === null) return; for (const m of P.asm.mates) if (m.new && !m.bad) { delete m.new; if (usable().includes(m)) FX.fit(m, active(), usable().filter(q => q !== m && !q.new)); } const r = settle(active(), usable()); for (const m of r.bad.keys()) m.bad = 'Cannot be met together with the others'; }
-  if (await holePats(P.asm, my) === false) return; await mirHows(P.asm); applyPats(); for (const a of [P.asm, ...(P.subs || []).map(q => q.asm || q)]) for (const m of a?.mates || []) if (!m.bad) delete m.bad; if (undone) commitAuto(); else commit(); if (draw && mode === 'asm') renderAsm();
+  if (await holePats(P.asm, my) === false) return; await mirHows(P.asm); applyPats(); for (const a of [P.asm, ...(P.subs || []).map(q => q.asm || q)]) for (const m of a?.mates || []) if (!m.bad) delete m.bad; if (undone || tidy) commitAuto(); else commit(); if (draw && mode === 'asm') renderAsm();
 }
 const hash32 = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = Math.imul(h, 33) ^ s.charCodeAt(i); return (h >>> 0).toString(36) + s.length; };
 // put the parts where they are now without asking the engine: used while dragging, sliding and playing

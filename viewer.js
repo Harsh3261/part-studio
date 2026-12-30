@@ -238,7 +238,7 @@ export class Viewer {
   // The groups in content stay, for picking, moving and measuring. Here copies with the same shape and look become one drawing call; their places are taken from the groups for every picture
   bundle(plain) {
     for (const L of plain.values()) {
-      if (L.length < 3) continue; const n = L.length, at = new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16), objs = L[0].parts.map(p => { const m = p.material.clone(); m.clippingPlanes = p.material.clippingPlanes; const o = p.isMesh ? new THREE.InstancedMesh(p.geometry, m, 0) : new THREE.LineSegments(p.geometry, m); if (!p.isMesh) { o.isInstancedMesh = true; o.instanceColor = o.morphTexture = null; } o.instanceMatrix = at; o.count = n; o.frustumCulled = false; o.castShadow = p.castShadow; o.receiveShadow = p.receiveShadow; o.renderOrder = p.renderOrder; o.matrixAutoUpdate = false; this.many.add(o); return o; });
+      if (L.length < 3) continue; const n = L.length, at = new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16), objs = L[0].parts.map(p => { const m = p.material.clone(); m.clippingPlanes = p.material.clippingPlanes; const G = this.lod && p.userData.far || p.geometry, o = p.isMesh ? new THREE.InstancedMesh(G, m, 0) : new THREE.LineSegments(G, m); if (!p.isMesh) { o.isInstancedMesh = true; o.instanceColor = o.morphTexture = null; } o.instanceMatrix = at; o.count = n; o.frustumCulled = false; o.castShadow = p.castShadow; o.receiveShadow = p.receiveShadow; o.renderOrder = p.renderOrder; o.matrixAutoUpdate = false; this.many.add(o); return o; });
       this.bundles.push({ L, at, objs });
     }
     this.asOne(!this.renderer.soft);
@@ -251,7 +251,7 @@ export class Viewer {
       let mv = false; for (const q of L) { const e = q.g.matrixWorld.elements, w = q.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); mv = true; break; } } if (!mv && !side) continue; moved ||= mv;
       for (const q of L) q.far = q.at[12] * d.x + q.at[13] * d.y + q.at[14] * d.z; L.sort((a, b) => a.far - b.far); L.forEach((q, i) => at.array.set(q.at, 16 * i)); at.needsUpdate = true; // the nearest first: what they cover is not worked out at all
     }
-    for (const m of this.pickables) { if (m.userData.one) continue; const e = m.matrixWorld.elements, w = m.userData.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); moved = true; break; } }
+    for (const m of this.pickables) { if (m.userData.one && !this.lod) continue; const e = m.matrixWorld.elements, w = m.userData.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); moved = true; break; } }
     for (const c of this.caps) { const v = c.pl.intersectsBox(c.box.copy(c.it.geo.boundingBox).applyMatrix4(c.g.matrixWorld)); c.q.visible = v; for (const p of c.pass) p.visible = v; }
     if (this.lod?.before(cam, moved)) moved = true; if (moved) this.renderer.shadowMap.needsUpdate = true;
   }

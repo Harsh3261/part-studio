@@ -76,3 +76,11 @@ export function lineUp({ items, leaves, mates = [], of = null, flat = () => null
   return { list: list.map(c => ({ kind: c.kind, m: c.m, mov: c.a.s.item, fix: c.b.s.item, on: c.sure !== false, ...(c.gap != null ? { gap: c.gap, hole: c.a.hole ? 'mov' : 'fix' } : {}), ...(c.d != null ? { d: c.d } : {}), ...(c.lockR != null ? { lockR: c.lockR } : {}), ...(c.kind === 'shaft' || c.kind === 'line' ? { r: [c.a.r, c.b.r] } : {}) })), alone, hold, pairs: pairs.length, meshes: leaves.filter(l => !l.skin).map(l => l.id) };
 }
 const bodyOf = it => it && { R: bodies([it]).get(it.id).R, t: [0, 0, 0] }, widen = (b, u, e) => [b[0].map((v, i) => v - Math.abs(u[i]) * e), b[1].map((v, i) => v + Math.abs(u[i]) * e)];
+
+// holes of two parts that meet and were surely meant to be in one line, but are off by a little. leaves: { id, item, T, skin }; max: how far off still counts
+export function outOfLine(leaves, max = 1, least = 0.02) {
+  const H = leaves.flatMap(s => (s.skin?.rounds || []).filter(r => r.hole && r.part > 0.9).map(r => ({ s, r: r.r, n: way(s.T, r.n), p: put(s.T, r.p), lo: r.lo, hi: r.hi }))), out = [];
+  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const a = H[i], b = H[j]; if (a.s.item === b.s.item || Math.max(a.r, b.r) > 1.7 * Math.min(a.r, b.r)) continue; const c = dot(a.n, b.n); if (Math.abs(c) < 0.99999) continue; const w = sub(b.p, a.p), v = sub(w, mul(a.n, dot(w, a.n))), d = len(v); if (d > max || d < least || d > a.r + b.r) continue;
+    const at = z => dot(add(b.p, mul(b.n, z)), a.n) - dot(a.p, a.n), e = [at(b.lo), at(b.hi)], lo = Math.min(...e), hi = Math.max(...e); if (lo > a.hi + 0.3 || a.lo > hi + 0.3) continue; const z = Math.max(lo, a.lo), p = add(a.p, mul(a.n, z)); out.push({ d, a: a.s.id, b: b.s.id, r: [a.r, b.r], p: [p, add(p, v)] }); }
+  const seen = new Set(); return out.sort((x, y) => x.d - y.d).filter(q => { const k = [q.a, q.b, ...q.p[0].map(v => Math.round(v * 5))].join(); if (seen.has(k)) return false; seen.add(k); return true; });
+}

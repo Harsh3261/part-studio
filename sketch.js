@@ -886,12 +886,12 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   let picSrc = pict?.src || null; if (picSrc) { const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = picSrc; }
   $('#fImg').onchange = e => { const f = e.target.files[0]; if (!f) return; const im = new Image(), url = URL.createObjectURL(f); im.onload = () => { // kept with the part, so made no larger than it needs to be
     const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); push(); picSrc = c.toDataURL('image/jpeg', 0.8); pict = { src: picSrc, x: 0, y: 0, w: +(100 / unitK(unit)).toFixed(3), a: 0, o: 0.5 }; img = im; URL.revokeObjectURL(url); if (tool !== 'select') setTool('select'); refresh(); fit(); }; im.src = url; e.target.value = ''; };
+  const shut = () => { finishDraft(); closeNum(); removeEventListener('ps-other', gone); clearInterval(draftT); removeEventListener('pagehide', keepDraft); modal.classList.remove('show'); window.removeEventListener('keydown', key); ro.disconnect(); vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); modal.style.height = modal.style.top = ''; modal.classList.remove('kb', 'more', 'drawing'); document.documentElement.classList.remove('sketching'); }, gone = () => { try { closeMod(false); } catch (e) { } shut(); }; // another project was opened by a command while this was open
+  addEventListener('ps-other', gone);
   let sure = false; const first = now(), close = ok => {
     if (ok && draft) { if (draft.t !== 'line' && draft.t !== 'cl') { toastS('Finish the shape first, or press Undo to remove it'); return; } if (draft.t === 'line' && draft.pts.length > 1) { finishDraft(); refresh(); } } if (ok && !fine && askOpen()) return;
     if (!ok && now() !== first && !sure) { sure = true; const b = $('#skCancel'), t = b.textContent; b.textContent = 'Throw away?'; setTimeout(() => { sure = false; b.textContent = t; }, 3500); return; }
-    closeMod(ok);
-    finishDraft(); closeNum();
-    clearInterval(draftT); removeEventListener('pagehide', keepDraft); modal.classList.remove('show'); window.removeEventListener('keydown', key); ro.disconnect(); vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); modal.style.height = modal.style.top = ''; modal.classList.remove('kb', 'more', 'drawing'); document.documentElement.classList.remove('sketching');
+    closeMod(ok); shut();
     for (const e of ents) if (e.link && !isLinked(e)) delete e.link; const out = { ...sk, draft: undefined, shape: 'sketch', ents, cons }; delete out.pats; delete out.areas; delete out.pic; if (pats.length) out.pats = pats; if (areas.length) out.areas = areas; if (pict) out.pic = { ...pict, src: picSrc }; if (ok) onDone(out, { wall: wantWall }); else onCancel && onCancel();
   };
   // a line that is still open when the sketch is done: closed, a wall, or back to it

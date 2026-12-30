@@ -183,6 +183,8 @@ function save() {
 // the page is being left: whatever still waits to be saved goes now
 function flush() { if (!P || !saveT) return; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + (Object.keys(blobs).some(usedBlob) ? 0 : 6000))); } catch (e) { } save(); }
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+// a mark while something heavy is on the screen or being read. It goes when the page is left in the ordinary way; found at the next start, it says that the page was closed all of a sudden (heavy.js)
+function alive(o) { try { o ? localStorage.setItem('partstudio.alive', JSON.stringify({ n: P?.name, t: Date.now(), ...o })) : localStorage.removeItem('partstudio.alive'); } catch (e) { } } addEventListener('pagehide', () => alive(null)); document.addEventListener('visibilitychange', () => document.hidden ? alive(null) : HV?.mark());
 addEventListener('storage', e => { if (e.key !== 'partstudio.project' || !e.newValue || flush.told) return; flush.told = 1; toast('Part Studio is open in another tab too. Work in one of them only: the last one to save wins'); });
 // earlier versions: one every ten minutes of work, and one whenever another project is opened. The newest 20 stay
 const kept = {}, worth = q => q.parts.some(p => p.kind === 'mesh' || p.doc?.features?.length);
@@ -240,7 +242,7 @@ const engine = lead => ({
     this.w = early || (window.__PS_WORKER ? new Worker(URL.createObjectURL(new Blob([window.__PS_WORKER], { type: 'text/javascript' })), o) : new Worker(new URL('./worker.js', import.meta.url), o)); if (ENGINE && !early) try { this.w.postMessage({ given: ENGINE }); } catch (e) { ENGINE = null; this.w.postMessage({ given: null }); }
     this.w.onmessage = e => { if (e.data.mod) { ENGINE = e.data.mod; return; } if (this.up) { this.up(); this.up = null; } const p = this.pending.get(e.data.id); if (!p) return; if (e.data.progress !== undefined) { p.t = performance.now(); if (e.data.progress?.step) p.step = e.data.progress.step; else this.told?.(e.data.progress); return; } this.pending.delete(e.data.id); if (e.data.fatal && e.data.trap) { this.restart(); if (!p.retried) { this.call(p.msg, true).then(p.res, p.rej); return; } p.rej(new Error('This step needs more memory than the browser allows. Suppress it or simplify the part')); return; }
       e.data.fatal ? p.rej(new Error(e.data.fatal)) : p.res(e.data);
-      if (e.data.out?.heap > (HV?.on ? HV.heap : 6e8) && !this.pending.size) this.restart(); this.pump(); };
+      if ((e.data.out?.heap > (HV?.on ? HV.heap : 6e8) || e.data.heap > 2.5e8) && !this.pending.size) this.restart(); /* its memory never gets smaller, so it starts afresh */ this.pump(); };
     this.w.onerror = e => { this.up?.(); this.up = null; e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); this.now = 0; if (lead) setStatus(m, 'bad'); };
   },
   call(msg, retried) { if (!retried) { msg = { ...msg }; if (msg.doc) msg.doc = full(msg.doc); if (msg.items) msg.items = msg.items.map(i => i.doc ? { ...i, doc: full(i.doc) } : i); if (msg.picks) msg.picks = msg.picks.map(i => i?.doc ? { ...i, doc: full(i.doc) } : i); } if (msg.opts) msg.opts.fits = P.settings.fits; else msg.fits = P.settings.fits; return new Promise((res, rej) => { const id = ++this.seq; if (msg.tag === 'active') for (const [i, p] of this.pending) if (i !== this.now && p.msg.tag === 'active') { this.pending.delete(i); p.rej(new Error('cancelled')); } /* only the newest rebuild of the open part matters */ this.pending.set(id, { res, rej, t: performance.now(), msg, retried, scr: mode }); this.pump(); }); },
@@ -308,7 +310,7 @@ function geoFor(pt, out, cfg, plain) {
   if (!out.pk && out.mesh.tri) { const s = small(out); if (s !== out && cache[id]?.out === out) cache[id].out = s; out = s; } const p = out.pk || pack(out.mesh.pos, out.mesh.tri), geo = geoPacked(p); const g = { key, geo, edges: out.pk?.li ? linesPacked(p, geo) : out.lines ? linesFrom(out.lines) : edgesFrom(geo), sharp: out.sharp, pick: pickOf(out), mesh: out.mesh, ed: null }; farFor(g, out);
   geoCache[id] = g; return g;
 }
-function farFor(g, out) { const k = out.fk; if (k) { const geo = geoPacked(k); g.far = { geo, edges: linesPacked(k, geo), sharp: k.sharp, dev: k.dev }; } } // the shape for a picture from far away (heavy.js)
+function farFor(g, out) { const k = out.fk; if (k) { const geo = geoPacked(k); g.far = { geo, edges: linesPacked(k, geo), sharp: k.sharp, dev: k.dev }; g.far.edges.userData.sharp = k.sharp; } } // the shape for a picture from far away (heavy.js)
 const edFor = g => g.ed || (g.ed = edgeData(g.mesh.pos, g.mesh.tri));
 
 // ---------------- viewer ----------------
@@ -1705,14 +1707,16 @@ function cutSays(list) { // what the engine found when it made the cuts
 }
 let asmSeq = 0;
 // ---- large assemblies: a lighter picture (heavy.js). It is fetched with the first one that may be large, or after the page was closed all of a sudden
+// a question with a few answers; closing it is 'no'
+const askFirst = (t, html, L) => new Promise(res => { let done = false; const end = v => { if (!done) { done = true; res(v); } }, el = modal(t, `${html}<div class="acts" style="flex-wrap:wrap">${L.map(([k, w], i) => `<button class="btn ${i === 1 ? 'pri' : ''}" data-big="${k}">${w}</button>`).join('')}</div>`, (e, close) => { const b = e.target.closest('[data-big]'); if (b) { end(b.dataset.big); close(); } }, true), mo = new MutationObserver(() => { if (!el.classList.contains('show')) { mo.disconnect(); end('no'); } }); mo.observe(el, { attributes: true, attributeFilter: ['class'] }); });
 let HV = null, died = null; const hv = async () => { if (HV || !V) return HV; const m = await import('./heavy.js'); if (HV) return HV; const pt = i => P.parts.find(p => p.id === i.part), outOf = i => { const k = pt(i) && ck(pt(i), i.cfg); return k && (cache[plainOn() && hasThread(pt(i)) ? k + '~' : k])?.out; }, dropNote = () => $('#bigNote')?.remove();
   HV = m.heavy({ V, P: () => P, phone: () => matchMedia('(pointer:coarse)').matches, here: () => mode === 'asm', busy: () => K.pending.size > 0 || !!MO?.on || !!grab, fresh: () => K.restart(), redraw: () => { if (mode === 'asm' && !grab) renderAsm(); }, set: v => { P.settings.light = v; dropNote(); commit(); renderAsm(); }, hideAll: () => { for (const i of P.asm.items) i.hide = true; commit(); },
     tris: i => outOf(i)?.stats?.tris || 0, bytes: i => { const q = pt(i); return q ? q.kind === 'mesh' ? blobs[q.id]?.byteLength || 0 : (q.doc?.features || []).reduce((s, f) => s + (blobs[f.id]?.byteLength || 0), 0) : 0; }, lacks: i => { const o = outOf(i); return !!o?.mesh && pt(i).kind !== 'mesh' && !('fk' in o) && o.stats?.tris >= 700; },
     far: async i => { const q = pt(i), o = outOf(i); if (!q || !o) return false; const key = keyOf(q, i.cfg), id = ck(q, i.cfg) + (plainOn() && hasThread(q) ? '~' : ''); try { const n = small((await K.call({ kind: 'build', doc: plainOn() ? docS(q, i.cfg) : docFor(q, i.cfg), opts: { light: true, far: true, meshes: meshesFor(q.doc) } })).out); HV.built++; if (cache[id]?.key !== key) return false; const now = cache[id].out; now.fk = n?.fk || null; if (geoCache[id]?.key === key) farFor(geoCache[id], now); if (now.pk) SHAPES.put(madeKey(key, id.endsWith('~'), meshesFor(q.doc)), now); return !!now.fk; } catch (e) { return false; } },
     tidy: L => { const on = new Set([ck(part())]); for (const i of L) { const k = pt(i) && ck(pt(i), i.cfg); on.add(k); on.add(k + '~'); } for (const id in geoCache) if (!on.has(id)) { delete geoCache[id]; delete cache[id]; } else if (mode === 'asm') geoCache[id].ed = null; },
     note: (t, L = []) => { dropNote(); if (!t) return; const d = document.createElement('div'); d.id = 'bigNote'; d.className = 'plain3d'; d.setAttribute('role', 'status'); d.innerHTML = '<span></span><button aria-label="Close this note">✕</button>'; d.firstChild.textContent = t; for (const [w, f] of L) { const b = document.createElement('button'); b.className = 'wd'; b.textContent = w; b.onclick = f; d.lastChild.before(b); } d.lastChild.onclick = dropNote; $('#view').append(d); setTimeout(() => d.remove(), 20000); },
-    ask: (t, html, L) => new Promise(res => { let done = false; const end = v => { if (!done) { done = true; res(v); } }, el = modal(t, `${html}<div class="acts" style="flex-wrap:wrap">${L.map(([k, w], i) => `<button class="btn ${i === 1 ? 'pri' : ''}" data-big="${k}">${w}</button>`).join('')}</div>`, (e, close) => { const b = e.target.closest('[data-big]'); if (b) { end(b.dataset.big); close(); } }, true), mo = new MutationObserver(() => { if (!el.classList.contains('show')) { mo.disconnect(); end('no'); } }); mo.observe(el, { attributes: true, attributeFilter: ['class'] }); }) });
-  if (died) { HV.sudden(died); died = null; } return HV; };
+    ask: askFirst });
+  if (died) { if (!died.step) HV.sudden(died); died = null; } return HV; };
 const seemsBig = L => HV || died || P.settings.light || L.length >= 60 || new Set(L.map(i => i.part)).size >= 20;
 const asItem = ({ it, pt, g }, tops, CH, BY, off) => { const m = mat4(it), q = propOf(pt, it.cfg); if (off) m.premultiply(off); return { id: it.id, geo: g.geo, edges: g.edges, far: g.far, sharp: g.sharp, pick: g.pick, look: it.look || tops.get(SB.topId(it.id))?.look, color: BY ? BY.of({ pt, it }) : q.color, metal: !BY && metalOf(q), matrix: m, sel: CH.has(it.top || it.id), glass: it.glass, clear: pt.clear }; };
 async function asmGeos(items, shown) {
@@ -2970,7 +2974,12 @@ function removeParts(S) {
   P.parts = P.parts.filter(p => !S.has(p.id)); if (!P.parts.length) P.parts.push(blankProject().parts[0]); if (!P.parts.some(p => p.id === P.active)) P.active = P.parts[0].id; asmSel = null; sel = null; activeOut = null; needFit = true; commit(); renderPartSel(); setMode(mode); if (mode === 'part') buildActive();
 }
 function newProject() { const prev = last; loadProject(blankProject()); undoS = new Past([prev]); updUndo(); afterLoad('part'); toast('Started a new project. Undo brings the old one back'); }
+const TOOBIG = 'partstudio.toobig'; // a file that closed the page
 async function stepFile(f, fmt) {
+  { let was = ''; try { was = localStorage.getItem(TOOBIG); } catch (e) { } const again = was === f.name + '|' + f.size, mb = Math.round(f.size / 1e6); if (again || f.size > (matchMedia('(pointer:coarse)').matches ? 4e7 : 2e8)) { const r = await askFirst(again ? 'This file closed the page last time' : 'This is a very large file', `<p>${esc(f.name)} has ${mb || 'less than 1'} MB. Reading it can take twenty times as much memory, and the browser may close the page.</p><p class="note">Your work is saved on this device either way. A computer copes with larger files than a phone.</p>`, [['no', 'Not now'], ['go', 'Read it']]); if (r !== 'go') { setStatus('Nothing imported'); return; } } }
+  if (f.size > 2e6) alive({ step: f.name, size: f.size }); try { return await readStep(f, fmt); } finally { alive(null); HV?.mark(); }
+}
+async function readStep(f, fmt) {
   setStatus('Reading ' + f.name + '…', 'busy'); toast('Reading ' + f.name + ' — large files take a while');
   if (fmt === 'step') {
     try {
@@ -3090,7 +3099,7 @@ function dropStarters() {
   for (const p of P.parts) { const F = p.doc?.features, f = F?.[0]; if (F?.length === 1 && f.type === 'box' && f.name === 'Box 1' && !used.has(p.id) && Object.entries(std).every(([k, v]) => String(f.p[k]) === v) && ['x', 'y', 'z', 'rx', 'ry', 'rz'].every(k => String(f.p[k]) === '0')) { p.doc.features = []; n++; } }
   last = snapshot(); save(); if (n) setTimeout(() => toast('Removed the starter block' + (n > 1 ? 's' : '') + ' from the older version'), 800);
 }
-try { const a = JSON.parse(localStorage.getItem('partstudio.alive')); if (a) { localStorage.removeItem('partstudio.alive'); if (!(await navigator.locks?.query?.())?.held?.some(l => l.name === 'partstudio-tab')) died = a; } } catch (e) { } // the mark of a page that never said goodbye, unless it is open in another tab
+try { const a = JSON.parse(localStorage.getItem('partstudio.alive')); if (a) { localStorage.removeItem('partstudio.alive'); if (!(await navigator.locks?.query?.())?.held?.some(l => l.name === 'partstudio-tab')) { died = a; if (a.step) localStorage.setItem('partstudio.toobig', a.step + '|' + a.size); } } } catch (e) { } // the mark of a page that never said goodbye, unless it is open in another tab
 try { navigator.locks?.request('partstudio-tab', { mode: 'shared' }, () => new Promise(() => { })).catch(() => { }); } catch (e) { }
 try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else { loadProject(blankProject()); P.settings.starters = 1; last = snapshot(); } } catch (e) { loadProject(blankProject()); }
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }

@@ -790,6 +790,11 @@ export class Exact {
   }
   // where a lost pick is kept in a step: { k, i } or { k: 'on' }
   goneIn(p) { const L = this.lastLost; if (!L) return null; return L.picks.map((q, j) => { let w = null; if (p.on?.face === q) w = { k: 'on' }; else for (const k in p) { if (p[k] === q) w = { k }; else if (Array.isArray(p[k])) { const i = p[k].findIndex(x => x === q || x?.at === q); if (i >= 0) w = { k, i }; } if (w) break; } return w && { ...w, mid: Array.isArray(q) ? q : q.mid, kind: q.k, ...(L.to[j] ? { to: L.to[j] } : {}) }; }).filter(Boolean); }
+  // the edges that a step made: those that lie on the outside of its own shape
+  edgesOf(list, p, env, tol) {
+    if (!p.ref) throw new Error('Choose the step whose edges to take'); const t = env.tools?.[p.ref], K = this.K; if (!t?.L?.length) throw new Error('That step makes no shape of its own. Choose another one'); const F = [t.L, t.also || []].flat().flatMap(s => K.getSubShapes(s, 'face')).map(h => ({ h, B: this.bb(h) })), d = Math.min(tol, 0.02 / env.u);
+    const on = q => { const v = K.makeVertex(...q); return F.some(f => q.every((x, i) => x > f.B.min[i] - d && x < f.B.max[i] + d) && K.distanceBetween(v, f.h) < d); }, at = (e, k) => { const n = e.pts.length - 1; if (n > 1) return e.pts[Math.round(k * n)]; return add(e.pts[0], mul(sub(e.pts[1], e.pts[0]), k)); }; return list.filter(e => [0.2, 0.5, 0.8].every(k => on(at(e, k))));
+  }
   pickEdges(body, p0, env) {
     const p = (p0.picks || []).some(q => Array.isArray(q?.at)) ? { ...p0, picks: p0.picks.map(q => Array.isArray(q?.at) ? Object.assign([...q.at], { r: q.r }) : q) } : p0; // a fresh pick that already has a size of its own
     const A = this.analyse(body, env.q), bb = this.bb(body), rule = p.rule || 'pick', E = A.edges, tol = 1e-3 * Math.max(1, len(sub(bb.max, bb.min))) + 0.01;
@@ -805,7 +810,8 @@ export class Exact {
     let list = E.filter(e => !e.smooth); if (p.curved === undefined || p.curved === false) list = list.filter(e => e.line);
     if (rule === 'outside') list = list.filter(e => e.convex); if (rule === 'inside') list = list.filter(e => !e.convex); if (rule === 'vertical') list = list.filter(e => e.line && Math.abs(e.d[2]) > 0.999);
     if (rule === 'top' || rule === 'bottom') { const z = rule === 'top' ? bb.max[2] : bb.min[2], s = rule === 'top' ? 1 : -1; list = list.filter(e => e.pts.every(q => Math.abs(q[2] - z) < tol) && (e.n1[2] * s > 0.999 || e.n2[2] * s > 0.999)); }
-    if (!list.length) throw new Error('No sharp edges match this rule'); return { list, A };
+    if (rule === 'step') list = this.edgesOf(list, p, env, tol);
+    if (!list.length) throw new Error(rule === 'step' ? 'No sharp edge of that step is left' : 'No sharp edges match this rule'); return { list, A };
   }
   faceList(body, env) {
     const K = this.K, FH = K.getSubShapes(body, 'face'), A = this.analyse(body, env.q), bb = this.bb(body), F = new Map();
@@ -1065,7 +1071,7 @@ export class Exact {
           const bodyOn = () => { const S = lot(body), at = [...(p.picks || []), ...(Array.isArray(p.thick) ? p.thick.map(q => q.at) : [])].map(q => Array.isArray(q) ? q : q?.mid).filter(Boolean); let T = only ? which() : S.map((_, k) => k); if (!only && at.length && (p.rule || 'pick') === 'pick' && (f.type !== 'shell' || p.open === 'pick')) { const hold = new Set(); for (const q of at) { const v = K.makeVertex(...q); let b = -1, bd = Infinity; S.forEach((h, k) => { const d = K.distanceBetween(v, h); if (d < bd - 1e-6) { bd = d; b = k; } }); if (b >= 0) hold.add(b); } T = T.filter(k => hold.has(k)); }
             const alone = ['planecut', 'draft', 'thicken', 'flange'].includes(f.type), whole = body, R = T.map(() => []); if (alone || (f.type === 'shell' && p.thick?.length)) { let got = 0, why = null; T.forEach((k, j) => { try { R[j] = lot(this.bodyOp(f, S[k], ev, env)); got++; } catch (e) { if (/memory/i.test(e.message)) throw e; if (f.type === 'planecut' && /removed everything/.test(e.message)) return; why = e; } }); if (why) throw why; if (!got) throw new Error('Cut removed everything'); }
             else { const q = lot(this.bodyOp(f, T.length === S.length ? whole : pack(T.map(k => S[k])), ev, env)); if (q.length === T.length) q.forEach((h, j) => R[j].push(h)); else if (T.length === 1) R[0] = q; else q.forEach(h => { let b = 0, bd = -1; const C = this.bb(h), m = mul(add(C.min, C.max), 0.5); T.forEach((k, j) => { const B = this.bb(S[k]), d = -len(sub(mul(add(B.min, B.max), 0.5), m)); if (bd === -1 || d > bd) { bd = d; b = j; } }); R[b].push(h); }); } [c.body, c.ids] = swap(S, T, R); };
-          env.whole = body; const own = ['combine', 'bodies', 'movebody'].includes(f.type) || (f.type === 'planecut' && p.keep === 'both'); if (own) {
+          env.whole = body; env.tools = tools; const own = ['combine', 'bodies', 'movebody'].includes(f.type) || (f.type === 'planecut' && p.keep === 'both'); if (own) {
             if (body == null) throw new Error('No solid yet'); const S = lot(body), at = id => c.ids.indexOf(id), who = (Array.isArray(p.who) ? p.who : []).map(at).filter(k => k >= 0);
             if (f.type === 'planecut') { const T = only ? which() : S.map((_, k) => k); let n = 0; const R = T.map(k => { const half = keep => { try { return lot(this.bodyOp({ ...f, p: { ...p, keep } }, S[k], ev, env)); } catch (e) { if (/removed everything/.test(e.message)) return []; throw e; } }, a = half('above'), b = half('below'); if (a.length && b.length) n++; return [...a, ...b]; }); if (!n) throw new Error('The plane does not pass through the part'); [c.body, c.ids] = swap(S, T, R); }
             else if (f.type === 'bodies') { if (!who.length) throw new Error('Tap the bodies on the model, or tick them in the list'); const T = p.how === 'keep' ? S.map((_, k) => k).filter(k => !who.includes(k)) : who; [c.body, c.ids] = swap(S, T, T.map(() => [])); }

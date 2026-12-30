@@ -39,7 +39,7 @@ export const DEFS = {
   cylinder: { label: 'Cylinder', g: 'Primitives', solid: true, def: { d: '20', h: '10', d2: '', anchor: 'bottom' },
     fields: [['d', 'Diameter'], ['h', 'Height'], ['d2', 'Top Ø (cone)', 'e', null, null, 'Blank = same as bottom'], ['anchor', 'Origin', 's', [['bottom', 'Bottom centre'], ['center', 'Centre']]]] },
   sphere: { label: 'Sphere', g: 'Primitives', solid: true, def: { d: '20' }, fields: [['d', 'Diameter']] },
-  tube: { label: 'Tube', g: 'Primitives', solid: true, def: { od: '20', id: '14', h: '10' }, fields: [['od', 'Outside Ø'], ['id', 'Inside Ø'], ['h', 'Height']] },
+  tube: { label: 'Tube', g: 'Primitives', solid: true, def: { od: '20', id: '14', h: '10', anchor: 'bottom' }, fields: [['od', 'Outside Ø'], ['id', 'Inside Ø'], ['h', 'Height'], ['anchor', 'Origin', 's', [['bottom', 'Bottom centre'], ['center', 'Centre']]]] },
   extrude: { label: 'Extrude', g: 'Sketch', solid: true, sketch: true, def: { h: '10', end: 'blind', flip: false, taper: '', twist: '0', mid: false, thin: '', thinSide: 'in', h2: '10' },
     defSk: { shape: 'rect', w: '30', h: '20', d: '20', n: '6', across: 'flats', fillet: '0', cutouts: '', ents: [{ t: 'poly', pts: [[-15, -10, 0], [15, -10, 0], [15, 10, 0], [-15, 10, 0]] }] },
     fields: [['#', 'From', null, p => p.from && p.from !== 'plane'], ['from', 'Start at', 's', [['plane', 'Sketch plane'], ['offset', 'Offset from it'], ['vertex', 'Level with a corner'], ['face', 'A parallel face']]], ['fo', 'Start offset', 'e', null, p => p.from === 'offset'], ['fpick', 'Corner', 'p', 'vertex', p => p.from === 'vertex'], ['fpick', 'Face', 'p', 'face', p => p.from === 'face'],

@@ -242,7 +242,7 @@ function toolFor(W, f, ev, env) {
     case 'tube': {
       const od = ev(p.od, 'Outside Ø'), id = ev(p.id, 'Inside Ø'), h = ev(p.h, 'Height');
       if (!(od > id && id > 0 && h > 0)) throw new Error('Outside Ø must be bigger than inside Ø');
-      return CrossSection.circle(od / 2).subtract(CrossSection.circle(id / 2)).extrude(h);
+      return CrossSection.circle(od / 2).subtract(CrossSection.circle(id / 2)).extrude(h, 0, 0, [1, 1], p.anchor === 'center');
     }
     case 'extrude': {
       const h = ev(p.h, 'Depth'); if (!(h > 0)) throw new Error('Depth must be above 0');

@@ -250,7 +250,7 @@ export class Exact {
       case 'sphere': { const d = ev(p.d, 'Diameter'); if (!(d > 0)) throw new Error('Diameter must be above 0'); return [K.makeSphere(d / 2)]; }
       case 'tube': {
         const od = ev(p.od, 'Outside Ø'), id = ev(p.id, 'Inside Ø'), h = ev(p.h, 'Height'); if (!(od > id && id > 0 && h > 0)) throw new Error('Outside Ø must be bigger than inside Ø');
-        return this.faces([circleLoop(0, 0, od / 2), circleLoop(0, 0, id / 2)], (x, y) => v3(x, y, 0)).map(s => K.extrude(s, 0, 0, h));
+        return this.faces([circleLoop(0, 0, od / 2), circleLoop(0, 0, id / 2)], (x, y) => v3(x, y, p.anchor === 'center' ? -h / 2 : 0)).map(s => K.extrude(s, 0, 0, h));
       }
       case 'extrude': return this.extrusion(f, ev, env);
       case 'revolve': {

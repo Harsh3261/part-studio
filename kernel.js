@@ -452,7 +452,7 @@ export function build(W, doc, opts = {}) {
     };
     try {
       const p = f.p || {};
-      if (['combine', 'bodies', 'movebody', 'tpattern'].includes(f.type) || p.sep || p.only?.length || p.psk || p.secs?.length || p.thick?.length || p.dir === 'pick' || p.path === 'edges' || p.gap || (p.about && p.about !== 'y') || (f.type === 'planecut' && p.keep === 'both') || f.sk?.shape === 'use') throw new Error('This needs the exact engine. It cannot be used in a part that contains an imported mesh, or on a browser that is too old for it');
+      if (['combine', 'bodies', 'movebody', 'tpattern'].includes(f.type) || p.sep || p.only?.length || p.psk || p.secs?.length || p.thick?.length || p.dir === 'pick' || p.path === 'edges' || p.gap || (p.about && p.about !== 'y') || (f.type === 'planecut' && (p.keep === 'both' || !['X', 'Y', 'Z', undefined].includes(p.axis))) || (f.type === 'draft' && /^pl:/.test(p.neutral)) || p.way || f.sk?.shape === 'use') throw new Error('This needs the exact engine. It cannot be used in a part that contains an imported mesh, or on a browser that is too old for it');
       if (p.on || (p.end && !['blind', 'mid'].includes(p.end)) || p.thin || p.flip || p.d2 || p.draft || (p.from && p.from !== 'plane')) throw new Error('Working on faces, end options and thin walls need the exact engine. They cannot be used in a part that contains an imported mesh');
       if (f.type === 'stl') {
         const mesh = (opts.meshes || {})[f.id];

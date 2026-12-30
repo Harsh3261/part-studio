@@ -393,7 +393,7 @@ async function addLooks() {
   const made = madeAxes(); if (!V || !(SHOW.axes || SHOW.sketches || SHOW.origin || SHOW.mid || someSk() || loftNow() || made.length || bare())) return; const my = ++looksN, L = mode === 'asm' ? leaves().filter(i => !i.hide).map(i => ({ id: i.id, pt: P.parts.find(p => p.id === i.part), cfg: i.cfg })) : [{ id: 'part', pt: part() }];
   for (const { id, pt, cfg } of L) {
     if (!pt) continue; let q = null; const lf = loftNow(), sk1 = someSk() || !!lf || bare(), mid = SHOW.mid && mode === 'part' ? await midOf() : null; if (SHOW.axes || SHOW.sketches || sk1) { if (pt.kind === 'mesh' || !pt.doc?.features?.length) q = { axes: null, sketches: [] }; else { const key = keyOf(pt, cfg); q = looksOf.get(key); if (!q) { try { q = await K.call({ kind: 'looks', doc: mode === 'asm' ? docS(pt, cfg) : pt.doc, meshes: meshesFor(pt.doc) }); } catch (e) { q = { axes: null, sketches: [] }; } if (looksOf.size > 80) looksOf.clear(); looksOf.set(key, q); } } }
-    if (my !== looksN) return; V.extras(id, { axes: SHOW.axes ? q?.axes : null, sketches: SHOW.sketches || sk1 ? (q?.sketches || []).filter(k => lf ? fOf(k.id)?.type === 'layout' : seeSk(k.id)).map(k => lf && !(lf.p.secs || []).includes(k.id) ? { ...k, dim: 1 } : k) : null, origin: SHOW.origin, mid, made });
+    if (my !== looksN) return; V.extras(id, { axes: SHOW.axes ? q?.axes : null, sketches: SHOW.sketches || sk1 ? (q?.sketches || []).filter(k => lf ? fOf(k.id)?.type === 'layout' : seeSk(k.id)).map(k => lf && !(lf.p.secs || []).includes(k.id) ? { ...k, dim: 1 } : mode === 'part' && fOf(k.id)?.type === 'layout' ? { ...k, fill: 1 } : k) : null, origin: SHOW.origin, mid, made });
   }
   if (needFit && mode === 'part' && !activeOut?.stats && !V.bounds().isEmpty()) { needFit = false; V.view('iso'); }
 }
@@ -1578,7 +1578,7 @@ if (V) V.onPick = (hit, ev) => {
     if (want && hit?.plane) { if (['outline', 'dxf', 'flat'].includes(want)) { toast('Tap a flat face of the solid'); return; } tapDo(endWant(), { plane: hit.plane, name: hit.name }); return; }
     if (hit?.plane) { if (pickFor) { pickHit(hit); return; } if (/^pl:/.test(hit.plane)) { sel = hit.plane.slice(3); renderTree(); renderProps(); } tapbar({ plane: hit.plane, name: hit.name }); return; }
     { const lf = loftNow(), id = lf && ev && !pickFor && sketchAt(ev); if (id) { const L = lf.p.secs ||= [], i = L.indexOf(id); i >= 0 ? L.splice(i, 1) : L.push(id); commit(); renderProps(); buildActive(); toast(`${fOf(id).name} ${i >= 0 ? 'is off the list' : `is section ${L.length}`}`); return; } }
-    if (!pickFor && !ses && !RP.wants && ev) { const id = sketchAt(ev, hit?.object ? ev.pointerType === 'touch' ? 9 : 5 : 0); if (id && seeSk(id)) { nextBar(id); return; } } // the lines of a sketch that stands by itself
+    if (!pickFor && !ses && !RP.wants && ev) { const id = sketchAt(ev, hit?.object ? ev.pointerType === 'touch' ? 9 : 5 : 0) || (!hit?.object && V.areaAt(ev)); if (id && seeSk(id)) { nextBar(id); return; } } // the lines of a sketch that stands by itself
     const f = fOf(sel), u = unitK(doc()?.units), q = hit && [hit.point.x / u, hit.point.y / u, hit.point.z / u].map(v => +v.toFixed(4));
     if (RP.wants) { if (hit) RP.tapped(q); else toast('Tap the part'); return; }
     if (pickFor) { pickHit(hit, q); return; }

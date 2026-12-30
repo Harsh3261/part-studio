@@ -27,7 +27,7 @@ let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + 
 // How far a mate is from being met, as lengths in mm. Turns are multiplied by L, the size of the assembly, so both kinds count alike. drv: { m, v } drives one mate to a value
 export function residual(m, at, L, drv) {
   let A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type); const out = [], D = drv && drv.m === m ? drv.v : null, off = m.off || 0;
-  const para = (a, b, s) => { if (!s) s = dot(a, b) < 0 ? -1 : 1; const d = sub(a, mul(b, s)); out.push(L * d[0], L * d[1], L * d[2]); }, onLine = (p, l) => out.push(...flatTo(sub(p, l.p), l.n)), square = (a, b) => out.push(L * dot(a, b));
+  const para = (a, b, s) => { if (!s) s = dot(a, b) < 0 ? -1 : 1; const d = sub(a, mul(b, s)); out.push(L * d[0], L * d[1], L * d[2]); }, onLine = (p, l) => { const v = flatTo(sub(p, l.p), l.n), d = m.play > 0 && m.type === 'axis' ? len(v) : 0; out.push(...(m.play > 0 && m.type === 'axis' ? mul(v, d <= m.play ? 0 : 1 - m.play / d) : v)); }, /* play: how far the two centre lines may be apart */ square = (a, b) => out.push(L * dot(a, b));
   const rnd = o => m.type === 'dist' && m.from && o.k !== 'plane' && o.r ? (m.from === 'near' ? o.r : -o.r) : 0, gap = v => out.push(D != null ? v - D : m.lim ? between(v, m.lim) : v - off), angle = v => { if (D != null) out.push(L * wrap(v - D * D2R, TAU)); else if (m.alim) out.push(L * between(v / D2R, m.alim, 360) * D2R); };
   switch (m.type) {
     case 'face': case 'dist': {
@@ -59,6 +59,7 @@ export function residual(m, at, L, drv) {
         out.push(L * turned(m, angAbout(ua, norm(flatTo(A.s, A.n)), A.n), angAbout(ub, B.s, B.n), -s * m.zb / m.za, st / 2 - (m.phase || 0) * D2R, st)); break; }
       if (len(d) < 1e-3) break; const u = norm(d); /* a tooth of one sits in the gap of the other on the line between their centres */ out.push(L * turned(m, angAbout(u, as, N), angAbout(u, B.s, N), m.zb / m.za, (0.5 - m.zb / 2) * st - (m.phase || 0) * D2R, st)); break; }
     case 'screw': out.push(L * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - (m.h0 || 0) - D); else if (m.lim) out.push(between(dot(sub(A.p, B.p), B.n) - (m.h0 || 0), m.lim)); break;
+    case 'link': { const sa = dot(A.p, A.n) - (m.l0 || 0), sb = dot(B.p, B.n) - (m.k0 || 0), ra = m.ra || 1, rb = m.rb || 1; out.push((sa * rb - (m.flip ? -1 : 1) * sb * ra) / Math.max(ra, rb)); if (D != null) out.push(sa - D); break; } // two slides: ra mm of one for rb mm of the other
     case 'rack': { const a = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n), s = dot(sub(A.p, B.p), A.n); out.push(wrap(s - (m.s0 || 0) - (m.flip ? -1 : 1) * (m.dir || 1) * m.dia / 2 * (a - (m.a0 || 0)), Math.PI * m.dia)); if (D != null) out.push(s - (m.s0 || 0) - D); break; }
   }
   return out;
@@ -66,7 +67,7 @@ export function residual(m, at, L, drv) {
 // what a mate reads now: the distance, angle or place along a slot that it could be given
 export function reading(m, items) {
   const at = placer(bodies(items)), free = { ...m, off: 0 }; delete free.lim; delete free.alim; delete free.lockR; delete free.hold; const r = residual(free, at, 1, { m: free, v: 0 }), n = r.length;
-  if (['face', 'dist', 'slot', 'width'].includes(m.type)) return r[n - 1]; if (m.type === 'ang' || m.type === 'hinge' || (m.type === 'axis' && n > 6)) return r[n - 1] / D2R; if (m.type === 'screw' || m.type === 'rack') return r[n - 1]; return 0;
+  if (['face', 'dist', 'slot', 'width'].includes(m.type)) return r[n - 1]; if (m.type === 'ang' || m.type === 'hinge' || (m.type === 'axis' && n > 6)) return r[n - 1] / D2R; if (m.type === 'screw' || m.type === 'rack' || m.type === 'link') return r[n - 1]; return 0;
 }
 // what has to be noted when a mate is made, so that parts start from where they stand
 export function begin(m, items) {
@@ -78,6 +79,7 @@ export function begin(m, items) {
   if (m.type === 'ang' && !m.ax) { let c = cross(B.n, A.n); if (len(c) < 1e-6) { const h = m.about && at(m.about, 'axis').n; c = h && Math.abs(dot(h, B.n)) < 0.1 ? h : side(B.n); } m.ax = ap(tr(B.b.R), norm(c)); }
   if (m.type === 'face' && m.flip == null && A.n && B?.n && (A.k === 'plane') !== (B.k === 'plane') && (A.circ || B.circ) && dot(A.n, B.n) > 0) m.flip = true; // a round edge has no outside: the part keeps the way it stands
   if (m.type === 'axis' && A.n && B?.n && lineLike(A) && lineLike(B)) { const now = () => +(angAbout(B.s, A.s, B.n) / D2R).toFixed(6); if (m.lock) { delete m.lock; m.lockR = m.z0 = now(); } if (m.alim && m.z0 == null) m.z0 = now(); } // angles are counted from where it stands when the limit is made
+  if (m.type === 'link' && m.l0 == null) { m.l0 = dot(A.p, A.n); m.k0 = dot(B.p, B.n); }
   if (m.type === 'screw' && m.lim && m.h0 == null) m.h0 = dot(sub(A.p, B.p), B.n);
   if (m.type === 'hinge') { if (m.al == null) m.al = -Math.sign(dot(A.n, at(m.mov2, 'face').n) || 1) * Math.sign(dot(B.n, at(m.fix2, 'face').n) || 1); }
   if (m.type === 'rack' && m.a0 == null) { const e = flatTo(flatTo(sub(A.p, B.p), B.n), norm(flatTo(A.n, B.n))); m.dir = len(e) > 1e-6 && dot(cross(B.n, e), A.n) < 0 ? -1 : 1; m.a0 = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n); m.s0 = dot(sub(A.p, B.p), A.n); }
@@ -194,7 +196,7 @@ function crawl(M, B, free, { L, pull, gap, held }) {
 }
 // How each component can still move: Map(id → { n, slide, turn }), and which are held
 export function freedom(items, mates) {
-  const open = v => v && (Math.abs(v[1] - v[0]) > 1e-6 ? [-1e9, 1e9] : v), M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))).map(m => m.lim || m.alim || m.type === 'slot' || (m.type === 'width' && m.at) ? { ...m, lim: open(m.lim), alim: open(m.alim), wide: 1 } : m), /* standing at the end of a limit is still free to go back */ B = bodies(items), L = sizeOf(M), at = placer(B), out = new Map(), free = items.filter(i => !i.fixed && !i.pat).map(i => i.id), root = new Map(free.map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
+  const open = v => v && (Math.abs(v[1] - v[0]) > 1e-6 ? [-1e9, 1e9] : v), M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))).map(m => m.lim || m.alim || m.play || m.type === 'slot' || (m.type === 'width' && m.at) ? { ...m, play: 0, lim: open(m.lim), alim: open(m.alim), wide: 1 } : m), /* standing at the end of a limit is still free to go back */ B = bodies(items), L = sizeOf(M), at = placer(B), out = new Map(), free = items.filter(i => !i.fixed && !i.pat).map(i => i.id), root = new Map(free.map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
   for (const m of M) { const q = itemsOf(m).filter(i => root.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); } const G = new Map(); for (const i of free) { const g = find(i); (G.get(g) || G.set(g, []).get(g)).push(i); }
   for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); out.set(i, { n, turn: t, slide: n - t }); }); } return out;
 }

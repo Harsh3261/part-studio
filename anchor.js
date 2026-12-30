@@ -39,7 +39,7 @@ export async function find(a, o) {
   if (!H || f.type === 'hole' && A.of === 'bottom' && p.end && p.end !== 'blind') throw new Error(`“${f.name}” has no flat ${A.of} that can be named. Use “face at x, y, z” instead`); const up = A.of === 'top'; return { k: 'plane', p: at([c[0], c[1], H[up ? 1 : 0]]), n: up ? n : n.map(v => -v) };
 }
 // other words for the mates
-const TYPE = { coincident: 'face', touch: 'face', flush: 'face', concentric: 'axis', coaxial: 'axis', distance: 'dist', angle: 'ang', parallel: 'par', perpendicular: 'perp', square: 'perp', tangent: 'tan', symmetric: 'sym', 'rack and pinion': 'rack', fasten: 'lock', fixed: 'lock' };
+const TYPE = { 'coupled slides': 'link', coupler: 'link', 'linear coupler': 'link', coincident: 'face', touch: 'face', flush: 'face', concentric: 'axis', coaxial: 'axis', distance: 'dist', angle: 'ang', parallel: 'par', perpendicular: 'perp', square: 'perp', tangent: 'tan', symmetric: 'sym', 'rack and pinion': 'rack', fasten: 'lock', fixed: 'lock' };
 export const mateType = t => { const l = String(t ?? '').trim().toLowerCase(); return TYPE[l] || l; };
 // { type: 'concentric', a: 'Pin: z axis', b: 'Plate: Bore axis' } as the app keeps it. items: the components; nameOf(item) -> its name and that of its part
 export function wordy(m, items, nameOf) {

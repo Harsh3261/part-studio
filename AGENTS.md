@@ -51,6 +51,8 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 
 They are kept as words in the file, so a mate holds after a size changes and after the project is opened again. The same words work in a file: `"mates": [{ "type": "concentric", "a": "i2: z axis", "b": "i1: Bore axis" }]`.
 
+When the components already stand where they belong, `await A.mateByPlace()` finds the mates by itself: shafts in holes, faces that touch, holes in one line, the place along a shaft. Nothing moves, and nothing is said twice. `{ dry: true }` only lists them, `{ of: ["i2"] }` looks round one component, `{ turn: ["gear", "flywheel"] }` names what turns together with its shaft. `left` holds what it found and was not sure of, `alone` the components that line up with nothing, which often means that they stand in the wrong place.
+
 ## Components: patterns, mirror, settings
 
 In a file, `asm.pats` repeats components: `{ "id": "p1", "kind": "lin", "src": "i2", "srcs": ["i2", "i3"], "n": 4, "d1": "X", "sp": 15, "n2": 2, "d2": "Y", "sp2": 20, "skip": "3" }` (`d1`, `d2` and a circular `axis` are `X`, `Y`, `Z` or `{ "item": "i1", "v": [direction], "p": [point] }` in the axes of that component; `f1`, `f2` turn them round), `{ "kind": "cir", "src": "i2", "n": 6, "axis": "Z", "cx": 0, "cy": 0, "angle": 360 }`, and `{ "kind": "mir", "src": "i2", "n": 2, "pl": "YZ", "off": 0, "how": {} }`. The copies are made when the project opens.

@@ -189,7 +189,7 @@ export function sketchLoops(sk) {
   const loops = [];
   for (const e of sk.ents || []) {
     if ((e.con || e.t === 'cl') && !sk.all) continue; // construction geometry only guides the rest
-    if (e.txt) { try { loops.push(...wordsOf(e, sk.num).map(l => l.poly)); } catch (x) { if (!sk.soft) throw x; } if (!sk.all) continue; }
+    if (e.txt) { try { loops.push(...wordsOf(e, sk.num, sk.ents).map(l => l.poly)); } catch (x) { if (!sk.soft) throw x; } if (!sk.all) continue; }
     if (e.t === 'poly' && e.pts && (e.pts.length >= 3 || (e.pts.length === 2 && e.pts.some(p => p[3])))) loops.push(filletPoly(e.pts));
     else if (sk.all && (e.t === 'path' || e.t === 'cl') && e.pts) loops.push(e.pts.flatMap((p, i) => Math.abs(p[3] || 0) > 1e-6 && i < e.pts.length - 1 ? bulgeArc(p, e.pts[i + 1], p[3]).pts.slice(0, -1) : [[p[0], p[1]]]));
     else if (sk.all && (e.t === 'dot' || (e.t === 'spline' && e.open))) loops.push(e.t === 'dot' ? [e.pts[0].slice(0, 2)] : splinePts(e));

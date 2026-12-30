@@ -32,7 +32,8 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 ## Shapes in a sketch, and steps that go together
 
 - `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot`, `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
-- `sk.pats` repeats them: `{ k: 'cir', src: [1], n: '6' }` or `{ k: 'lin', src: [1], n: '4', d: '12', a: '0' }`. `sk.areas: [[x, y]]` uses only the areas that hold these points.
+- `sk.pats` repeats them: `{ k: 'cir', src: [1], n: '6' }` or `{ k: 'lin', src: [1], n: '4', d: '12', a: '0' }`. `{ k: 'div', src: [0], n: '5' }` sets points at equal distances along a line (`ends: 'no'`: only between its ends). `sk.areas: [[x, y]]` uses only the areas that hold these points.
+- Words in a sketch are a point that carries them: `{ t: 'dot', pts: [[0, 0, 0]], txt: { s: 'No 7', h: '5', al: 'left' } }`. Also `a` (turned by °), `w`, `gap`, `line` (letter width, spacing and line to line in percent), `fx`, `fy` (turned over), and `on` (the `id` of a line, arc or circle in the same sketch they stand on) with `up` and `under`. `{L}` in the words is the value of L.
 - `{ type: 'layout', sk }` is a sketch by itself. Other steps take it with `sk: { shape: 'use', use: 'its id', areas }`, and a loft goes through several: `{ type: 'loft', p: { how: 'many', secs: ['s1', 's2', 's3'] } }`.
 - `p.sep: true` keeps what a step adds as a separate body. Its name is the id of the step. `p.only: ['id']` limits a later step to some bodies. Steps `combine`, `movebody` and `bodies` work on bodies. A `part` step takes one body of another part with `onlyB`.
 - A sweep follows `p.psk` with `path: 'sketch'`; `p.thin` makes it a pipe. A rib with `how: 'sk'` grows from the lines in `p.psk`. A hole sits on the points in `p.psk`. `tpattern` puts copies where a list says.

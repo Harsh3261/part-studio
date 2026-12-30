@@ -65,6 +65,7 @@ import { repair } from './repair.js';
 import { makers, pairPlan, pairSpec, trainPlan, trainSpec } from './makers.js';
 import { dxf, zip, stl, obj, threeMF, readSTL, read3MF, readDXF, saveFile, b64, pdfFromJpegs } from './io.js';
 
+Element.prototype.checkVisibility ||= function () { return this.getClientRects().length > 0; }; // iOS before 17.4
 window.__early?.(); // on the first visit the engine starts to load now, when the screen has its files; later visits start it before this
 
 {

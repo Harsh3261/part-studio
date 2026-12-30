@@ -19,6 +19,8 @@
 --acc:light-dark(#1f6fd1,#5a9cf0);--acct:light-dark(#1557a8,#8dbcf7);--accbg:light-dark(#dce9fa,#1d3350);--cut:light-dark(#c4352b,#ef6b5f);--ok:light-dark(#1f7a46,#5cc489);--warn:light-dark(#9a6300,#e5b25a);
 --view:light-dark(#dfe3e8,#202328)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* iOS before 17.5 does not know light-dark(): the same colours by themselves */
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#e9ebee;--panel:#f7f8f9;--panel2:#eef0f3;--line:#d3d7dd;--ink:#1b1e22;--mute:#5f6670;--acc:#1f6fd1;--acct:#1557a8;--accbg:#dce9fa;--cut:#c4352b;--ok:#1f7a46;--warn:#9a6300;--view:#dfe3e8}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16181b;--panel:#1f2226;--panel2:#272a2f;--line:#33373d;--ink:#e6e8eb;--mute:#9aa1aa;--acc:#5a9cf0;--acct:#8dbcf7;--accbg:#1d3350;--cut:#ef6b5f;--ok:#5cc489;--warn:#e5b25a;--view:#202328}}.btn.ok{background:#23804b!important;border-color:#23804b!important}#okY svg{stroke:var(--ok)!important}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}

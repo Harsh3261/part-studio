@@ -24,7 +24,7 @@ export function desk(A) {
     fit: add('v:fit', 'fitV', 'Zoom to Fit', all, '', 'F'), area: add('x:area', 'areaV', 'Zoom to Area', all), prev: add('x:prev', 'prevV', 'Previous View', all), norm: add('x:normal', 'normalV', 'Normal To', part, 'look straight at', '8'), viso: add('v:iso', 'isoV', 'Isometric', all, 'view', '7'), vfr: add('v:front', 'frontV', 'Front view', all, '', '1'), vba: add('v:back', 'frontV', 'Back view', all, '', '2'), vle: add('v:left', 'rightV', 'Left view', all, '', '3'), vri: add('v:right', 'rightV', 'Right view', all, '', '4'), vto: add('v:top', 'topV', 'Top view', all, '', '5'), vbo: add('v:bottom', 'topV', 'Bottom view', all, '', '6'),
     save: add('x:save', 'saveV', 'Save project', 'part asm dwg bom', 'download', 'Ctrl+S'), open: add('x:open', 'openV', 'Open project', 'part asm dwg bom', '', 'Ctrl+O'), rebuild: add('x:rebuild', 'rebuildV', 'Rebuild', all, 'refresh', 'Ctrl+B'), keys: add('x:keys', 'keysV', 'Keyboard shortcuts', 'part asm dwg bom', 'help')
   };
-  let lastCmd = null, ptr = { x: innerWidth / 2, y: innerHeight / 2 };
+  let lastCmd = null, used = [], ptr = { x: innerWidth / 2, y: innerHeight / 2 };
   const X = {
     std: () => A.stdParts(),
     prim: at => menu(at, [['box', 'Box'], ['cylinder', 'Cylinder'], ['sphere', 'Sphere'], ['tube', 'Tube']].map(([t, l]) => [l, () => A.addFeature(t), { i: t }]).concat(null, [['gear', 'Spur gear', { gm: (A.DU() === 'in' ? '0.1' : A.DU() === 'cm' ? '0.2' : '2'), gz: '20', ga: '20', gb: '' }], ['polygon', 'Hexagon bar', {}], ['slot', 'Slot shape', { w: (A.DU() === 'in' ? '1' : A.DU() === 'cm' ? '3' : '30'), d: (A.DU() === 'in' ? '0.25' : A.DU() === 'cm' ? '0.8' : '8') }]].map(([shape, l, k]) => [l, () => A.addFeature('extrude', { sk: { shape, ...k } }), { i: shape === 'gear' ? 'gearV' : 'boss' }]))),
@@ -35,7 +35,8 @@ export function desk(A) {
     area: () => { toast('Drag a box around what you want to see. Esc stops'); V.area(hud); }, prev: () => { if (!V.prev()) toast('No earlier view'); }, normal: () => A.lookAtSel(),
     save: () => A.saveProject(), open: () => $('#fOpen').click(), rebuild: () => A.rebuild(), keys: () => keys()
   };
-  function run(id, at) { const q = C[id]; if (!q) return; if (!/^[vx]:(iso|front|back|left|right|top|bottom|fit|prev|area|keys|save)/.test(q.k)) lastCmd = id; const [k, v] = q.k.split(':'); if (k === 'x') X[v](at || { x: ptr.x, y: ptr.y }); else if (k === 'v') { V?.glide(v); A.drawDims(); } else A.runCmd(q.k, q.l); setTimeout(hud, 0); }
+  const did = (k, l) => { const id = C[k + '|' + l] ? k + '|' + l : Object.keys(C).find(q => C[q].k === k); if (id && !/^[vx]:(fit|prev|area|keys|save|open)/.test(id)) used = [id, ...used.filter(q => q !== id)].slice(0, 40); }, recent = m => used.filter(q => C[q].m.split(' ').includes(m)).slice(0, 8).map(q => C[q]);
+  function run(id, at) { const q = C[id]; if (!q) return; did(q.k, q.l); if (!/^[vx]:(iso|front|back|left|right|top|bottom|fit|prev|area|keys|save)/.test(q.k)) lastCmd = id; const [k, v] = q.k.split(':'); if (k === 'x') X[v](at || { x: ptr.x, y: ptr.y }); else if (k === 'v') { V?.glide(v); A.drawDims(); } else A.runCmd(q.k, q.l); setTimeout(hud, 0); }
 
   // ---------------- tool tabs ----------------
   // L: large with words below, s: a stack of small ones, m: a large one that opens a list
@@ -274,7 +275,7 @@ export function desk(A) {
   const RING = { part: ['smart', 'cut', 'meas', 'fillet', 'fit', 'sec', 'boss', 'norm'], asm: ['mate', 'std', 'meas', 'hide', 'fit', 'sec', 'ins', 'move'] }, SKR = ['dim', 'arc', 'rect', 'trim', 'circle', 'relate', 'line', 'select'];
   if (V) ring({ el: V.host, on: () => S.on && S.ring && RING[A.mode] && !$('.modal.show'), skip: e => { if (A.mode !== 'asm') return false; const h = V.raycast(e), it = h && !h.plane && P().asm.items.find(i => i.id === A.topId(h.object.userData.id)); return !!it && !it.fixed; }, items: () => RING[A.mode].map(k => ({ id: c[k], l: C[c[k]].l, svg: icon(C[c[k]].i, '') })), run: id => run(id, { x: ptr.x, y: ptr.y }), click: e => { V.onMenu?.(V.raycast(e), e); } });
   ring({ el: $('#skc').parentElement, on: () => S.on && S.ring && A.sketching(), skip: e => e.target.id !== 'skc', items: () => SKR.map(k => { const b = $(`#skTools [data-tool="${k}"]`); return b && { id: k, l: b.title.replace(/\s*\(.*$/, '') || b.textContent.trim() || k, svg: b.querySelector('svg')?.outerHTML || '' }; }), run: k => $(`#skTools [data-tool="${k}"]`)?.click() });
-  return { FT, S, place, panel, ribbon, tabs, tree, comp, hud, triad, key, cfgTree, sbox, closeCtx, run, C };
+  return { FT, S, place, panel, ribbon, tabs, tree, comp, hud, triad, key, cfgTree, sbox, closeCtx, run, C, did, recent };
 }
 // the boxes that lie on the model can be pulled aside by their title, so they never hide what has to be tapped. Double-click puts one back
 export function pullable(ids, opened) {

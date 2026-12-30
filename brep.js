@@ -1214,6 +1214,8 @@ export class Exact {
   }
   // the same for a feature that is being sketched: what the part looks like just before it
   edgesSeen(doc, meshes, id, fits) { return this.holding(() => { const o = this.build(doc, { meshes, fits, ghost: id, outline: true, returnBody: true, edges2d: true }); return o.edges2d || []; }); }
+  // the edges of another part as seen from a sketch plane M, which is given in the axes of that part. All in mm
+  edgesFlat(doc, meshes, M, fits) { return this.holding(() => { const body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = this.K.checkpoint(); if (body == null) return []; const L = this.edgesOn(body, M); this.free(mark); return L; }); }
   loopsOn(body, M, only) {
     const K = this.K, n = [M[2], M[6], M[10]], o = [M[3], M[7], M[11]], out = [], r = p => p.map(v => +v.toFixed(6));
     for (const F of only ? [only] : K.getSubShapes(body, 'face')) {
@@ -1313,6 +1315,21 @@ export class Exact {
     if (H) { if (out.edge) out.edge.H = K.getSubShapes(body, 'edge')[find(E(), ref ? far : tol).c.e.i]; if (out.face || (!out.face && (!ref || ref.k === 'flat' || ref.k === 'round'))) { const h = find(list, ref ? far : Infinity); if (h) { out.face ||= { k: 'other', p: h.c.mid, what: 'Curved face', now: h.now, ref: h.ref, line: seg(A.edges.filter(c => (c.f[0] === h.c.i) !== (c.f[1] === h.c.i))), tri: new Float32Array(h.c.T.flatMap(t => [...t[0], ...t[1], ...t[2]])) }; out.face.H = K.getSubShapes(body, 'face')[h.c.i]; const EH = K.getSubShapes(body, 'edge'), rim = A.edges.filter(c => (c.f[0] === h.c.i) !== (c.f[1] === h.c.i)); out.face.per = rim.reduce((s, c) => s + K.curveLength(EH[c.i]), 0); if (out.face.what === 'Cone') out.face.ends = [...new Set(rim.map(c => K.curveData(EH[c.i])).filter(D => D.kind === 'circle').map(D => +(2 * D.radius).toFixed(6)))].sort((x, y) => y - x); } } if (out.point) out.point.H = K.makeVertex(...out.point.p); return out; }
     this.free(mark); return out;
   }
+  // every round and flat face of a part, each with a reference that lasts: what "Mate what lines up" looks at. All in mm
+  skins(doc, meshes, fits) { return this.holding(() => {
+    const K = this.K, body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) return null; const { list, bb } = this.faceList(body, { q: [0.04, 0.2] }), FH = K.getSubShapes(body, 'face'), at = new Map(), flats = [];
+    const ref = g => ({ k: g.k, mid: g.mid, n: g.n, rad: g.rad, eb: g.eb, bb: [bb.min, bb.max] }), sq = T => T.reduce((s, t) => s + len(cross(sub(t[1], t[0]), sub(t[2], t[0]))) / 2, 0);
+    for (const g of list) {
+      if (g.n) { const o = g.T.reduce((m, t) => { const w = len(cross(sub(t[1], t[0]), sub(t[2], t[0]))); return w > m[0] ? [w, t[0]] : m; }, [0, g.mid])[1]; flats.push({ p: g.mid, o, n: g.n[0], w: sq(g.T), T: new Float32Array(g.T.flatMap(t => [...t[0], ...t[1], ...t[2]])), eb: g.eb, ref: ref(g) }); continue; }
+      let S; try { S = K.surfaceData(FH[g.i]); } catch (e) { continue; } if (S.kind !== 'cylinder') continue; let d = norm(V3a(S.axis)); const p0 = V3a(S.location), i0 = d.findIndex(v => Math.abs(v) > 1e-6); if (d[i0] < 0) d = mul(d, -1);
+      const p = sub(p0, mul(d, dot(p0, d))), u = norm(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), v = cross(d, u), turn = new Uint8Array(24); let lo = Infinity, hi = -Infinity, out = 0;
+      for (const t of g.T) { const c = mul(add(t[0], add(t[1], t[2])), 1 / 3), r = sub(c, p); out += dot(t[3], sub(r, mul(d, dot(r, d)))) * len(cross(sub(t[1], t[0]), sub(t[2], t[0]))); for (const q of [c, ...[[0, 1], [1, 2], [2, 0]].map(([i, j]) => mul(add(t[i], t[j]), 0.5))]) turn[Math.floor((Math.atan2(dot(sub(q, p), v), dot(sub(q, p), u)) / (2 * Math.PI) + 1) * 24) % 24] = 1; for (const q of t.slice(0, 3)) { const h = dot(q, d); lo = Math.min(lo, h); hi = Math.max(hi, h); } }
+      const k = [...p, ...d, S.radius].map(x => Math.round(x * 1e3) + 0).join() + (out < 0), L = at.get(k) || at.set(k, []).get(k), one = { p, n: d, loc: p0, dir: norm(V3a(S.axis)), r: S.radius, hole: out < 0, lo, hi, turn, w: sq(g.T), ref: ref(g) };
+      const m = L.find(o => o.lo < hi - 1e-3 && lo < o.hi - 1e-3); if (!m) L.push(one); else { m.lo = Math.min(m.lo, lo); m.hi = Math.max(m.hi, hi); m.turn.forEach((x, i) => { if (turn[i]) m.turn[i] = 1; }); m.w += one.w; } // the two halves of one hole
+    }
+    const rounds = [...at.values()].flat().map(({ turn, ...o }) => ({ ...o, part: turn.reduce((s, x) => s + x, 0) / 24 }));
+    this.free(mark); return { rounds, flats, bb: [bb.min, bb.max] };
+  }); }
   // from the rim of a counterbore or countersink down to the edge a screw of this size really sits on: a spot on that edge
   stepIn(doc, meshes, { p, n, r }, lo, hi, fits) { return this.holding(() => {
     const K = this.K, body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = K.checkpoint(); if (body == null) return null; let best = null, far = Infinity; const a = norm(n);

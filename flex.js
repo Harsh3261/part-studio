@@ -2,7 +2,7 @@
 // For the solver, a flexible component becomes its frame (everything inside that is fixed) plus its moving parts, with the inner mates in front of the outer ones.
 import * as S from './mates.js';
 import { poseM, after, inv, at, along } from './subs.js';
-const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['al', 'flip', 'ax', 'rel', 'a0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
+const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['al', 'flip', 'ax', 'rel', 'a0', 'l0', 'k0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
 const toPose = M => { const a = S.anglesOf(M.R); return { x: r9(M.t[0]), y: r9(M.t[1]), z: r9(M.t[2]), rx: r9(a[0]), ry: r9(a[1]), rz: r9(a[2]) }; }, unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 export function flexing(SB, keyOf) {
   // what can move inside a flexible component
@@ -39,6 +39,6 @@ export function flexing(SB, keyOf) {
     // the parts inside, for undoing a step of a drag
     kids: items => items.filter(i => i.sub && i.flex && !i.sup).flatMap(it => [...(moving(it)?.values() || [])].map(c => [it.id + '/' + c.id, c])),
     // switched on or off: turns are counted from another place, so note again where things stand
-    renew: (id, mates, items, on) => { for (const m of mates) if (REFS.some(k => m[k]?.item === id && m[k].path)) { for (const k of ['rel', 'ax', 'a0', 'c0', 's0']) delete m[k]; } }
+    renew: (id, mates, items, on) => { for (const m of mates) if (REFS.some(k => m[k]?.item === id && m[k].path)) { for (const k of ['rel', 'ax', 'a0', 'c0', 's0', 'l0', 'k0']) delete m[k]; } }
   };
 }

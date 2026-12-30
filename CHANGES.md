@@ -4,6 +4,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 44
 - Sketch in space: lines and smooth curves in all three directions, drawn on the model from corner to corner, along X, Y and Z or on one of the three planes, with typed lengths and a radius for every corner or for one. Points can be pulled by their arrows or typed, with variables. Sweep and Welded frame go along it, also round a closed one
+- Section with two arms at an angle: tap a hole, the middle and another hole, and the second arm is turned into line with the first
+- A step can have a rule, such as L > 50, and switches itself on and off by it, in every configuration
+- Threads with several starts, an undercut at the inner end, and a start further in on the shaft
+- Hem in the sheet metal tools. A mirrored copy can stay a body of its own
 
 ## 43
 - Mate what lines up: finds the mates of parts that already stand where they belong (shafts in holes, faces that touch, holes in one line, the place along a shaft), shows them in groups with ticks, and adds them in one step. What lines up with nothing is named

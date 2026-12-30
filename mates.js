@@ -32,7 +32,7 @@ export function residual(m, at, L, drv) {
   switch (m.type) {
     case 'face': case 'dist': {
       const d = m.type === 'dist'; A = asPlane(A, B); B = asPlane(B, A); const pl = B.k === 'plane' ? B : A.k === 'plane' ? A : null, o = pl === B ? A : B, plain = !d && !off && !m.lim && D == null;
-      if (pl) { if (o.k === 'plane') para(o.n, pl.n, d ? m.al : m.flip ? 1 : -1); else if (lineLike(o)) square(o.n, pl.n); const h = dot(sub(o.p, pl.p), pl.n); gap((d && m.flip ? -h : h) - rnd(o)); break; }
+      if (pl) { if (o.k === 'plane') para(o.n, pl.n, d ? m.al : m.flip ? 1 : -1); else if (lineLike(o)) square(o.n, pl.n); const h = dot(sub(o.p, pl.p), pl.n); if (m.cen && o.k === 'plane') { out.push(...flatTo(sub(A.p, B.p), pl.n)); /* p is the middle of each outline then */ if (m.lockR != null) out.push(L * wrap(angAbout(B.s, A.s, B.n) - m.lockR * D2R, TAU)); } gap((d && m.flip ? -h : h) - rnd(o)); break; }
       if (A.circ && B.circ && !d) { para(A.n, B.n, m.al); const v = sub(A.p, B.p), h = dot(v, B.n); out.push(...flatTo(v, B.n)); gap(h); break; }
       if (lineLike(A) && lineLike(B)) { para(A.n, B.n, m.al); plain ? onLine(A.p, B) : gap(len(flatTo(sub(A.p, B.p), B.n)) - rnd(A) - rnd(B)); break; }
       if (lineLike(A) || lineLike(B)) { const l = lineLike(A) ? A : B, q = l === A ? B : A; plain ? onLine(q.p, l) : gap(len(flatTo(sub(q.p, l.p), l.n)) - rnd(q) - rnd(l)); break; }

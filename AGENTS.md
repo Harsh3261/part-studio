@@ -1,6 +1,6 @@
 # Part Studio for AI helpers and scripts
 
-Everything a person can build here can also be built with commands. In the page they are on `window.PartStudio`. `PartStudio.help()` gives every command with a line about it; `PartStudio.features()` gives every kind of step with its keys and usual values.
+Everything a person can build here can also be built with commands. In the page they are on `window.PartStudio`. `PartStudio.help()` gives every command with a line about it; `PartStudio.features()` gives every kind of step with its keys and usual values, `PartStudio.shapes()` every shape a sketch can have (rectangle, polygon, gear, ring, rack, bevel wheel, text …) with its keys and where it lies.
 
 - Every command waits until the model is rebuilt and gives back plain data.
 - A mistake throws an `Error` that names the exact place, such as `$.parts[0].doc.features[2].p.w: “widht” …. Did you mean “width”?`. Nothing is changed when a command fails.
@@ -71,7 +71,7 @@ A component can carry `name` (its own name), `nobom: true` (not in the parts lis
 
 ## Sets, comparing, and solids from elsewhere
 
-- `makePair({ kind: 'print', d: 20, p: 5, len: 40, nutH: 16, gap: 0.25 })` makes a screw and its nut with a screw mate. `makeTrain({ how: 'stack', teeth: '16, 48, 16, 48', m: 1.5 })` makes gears on a plate with pins, already mated. Both give what they worked out in `say`, and throw when the numbers cannot work.
+- `makePair({ kind: 'print', d: 20, p: 5, len: 40, nutH: 16, gap: 0.25 })` makes a screw and its nut with a screw mate. `makeTrain({ how: 'stack', teeth: '16, 48, 16, 48', m: 1.5 })` makes gears on a plate with pins, already mated; `how: 'planet', zs: 18, zp: 18, np: 3` a planet set, `how: 'bevel', teeth: '20, 40', ang: 90` a bevel pair, `how: 'rack', zw: 20, rl: 100` a wheel with its rack. Both give what they worked out in `say`, and throw when the numbers cannot work.
 - `holesThrough([{ on: 'Cover', at: [20, 0, 6] }], { std: 'M5', last: 'tap' })` drills through every part under that spot: a clearance hole, and a thread in the last one. `cutWith('Knob', { gap: 0.25 })` cuts the shape of one component out of its neighbours. Both live in the assembly (`asm.acuts`), not in the parts; `cutsIntoParts(id)` makes them real steps.
 - Steps for reference: `axis` (used as `axis: 'ax:ID'` in a circular pattern) and `csys` (used as `on: { plane: 'ID' }`). `fround` makes the picked end of a wall half round.
 - Own properties: `props` of the project is the list of names, `props` of a part holds the words. `{mass}`, `{size}`, `{material}` or `{variable}` in the words are filled in.

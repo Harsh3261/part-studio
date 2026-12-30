@@ -26,4 +26,4 @@ export function tidyProject(o, uid, types) {
   return { say, placed };
 }
 // does a mate know where on the part it holds? A lock holds the whole part
-export const placedRef = (s, type) => type === 'lock' || s.a != null || s.ref != null || s.pick != null || Array.isArray(s.p) && s.p.length === 3 && s.p.every(v => Number.isFinite(+v));
+export const placedRef = (s, type) => type === 'lock' || s.sk != null || s.a != null || s.ref != null || s.pick != null || Array.isArray(s.p) && s.p.length === 3 && s.p.every(v => Number.isFinite(+v));

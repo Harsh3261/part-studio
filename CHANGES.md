@@ -20,6 +20,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Coincident: the middle of one flat face on the middle of the other, and stopped from turning at a typed angle
 - Interference: about how deep an overlap is, and what only touches if asked for. A part with a typed weight can have a typed centre of mass
 - Exploded view: a step can go along an edge or face that is tapped
+- "Can it be put together?" takes along what is in the way, such as a piston with its rings, and names rings in grooves: they have to be spread open. A tube slides off a ring of its own size
+- A hole that begins a rounding error below a face is open. A skin of a few millionths was left over it when points were typed to six places
+- Screws in holes says which holes were left alone because no screw suits them. A washer round a screw is mated in line with it
 
 ## 42
 - New stress check, for parts and now also for assemblies. Strength, vibration (at what speeds it rings), buckling (at what load it bows out) and heat (how warm it gets, and the stress that makes). Supports that hold fast, slide on a face or turn on a pin. Forces, pressure, turning moments, a pin in a hole, a force away from the part, liquid, own weight, spinning, and warming up. The pieces follow curved faces exactly, and get smaller by themselves where the answer was in doubt

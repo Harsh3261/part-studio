@@ -201,7 +201,7 @@ table.bom input[data-b=name]{field-sizing:content;min-width:150px;max-width:420p
 @media(max-width:860px),(max-height:500px) and (pointer:coarse){
  .onlyN{display:inline-flex;align-items:center;justify-content:center}html.sketching,html.sketching body{overflow:hidden;overscroll-behavior:none}
  #mSketch{padding:0;inset:0;height:100vh;height:100dvh;align-items:stretch}#mSketch .card{border:0;border-radius:0;width:100%;height:100%;position:relative;-webkit-user-select:none;user-select:none}
- #mSketch .hd{flex-wrap:nowrap;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;gap:6px}#mSketch .hd h3,#mSketch #skSnap{display:none}#mSketch #skCancel{order:-1}#mSketch .hd .btn{flex:1;padding:0 6px;height:46px;white-space:nowrap}
+ #mSketch .hd{flex-wrap:nowrap;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;gap:6px}#mSketch .hd h3,#mSketch #skSnap{display:none}#mSketch #skCancel{order:-1}#mSketch .hd .btn{flex:1 0 auto;padding:0 6px;height:46px;white-space:nowrap}
  #mSketch .bd{display:flex;flex-direction:column;flex:1;min-height:0;padding:0;overflow:hidden}#mSketch .skwrap{display:contents}
  #mSketch #skc{order:1;flex:1;min-height:0;height:0;border-radius:0}
  #mSketch #skTools{order:3;margin:0!important;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));flex:none;overscroll-behavior-x:contain;scrollbar-width:none}#mSketch #skTools::-webkit-scrollbar{display:none}
@@ -246,7 +246,8 @@ body{-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}inp
  main,body.m-bom main{width:100%;flex:none;height:calc(100% - 110px);display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:44px minmax(0,1fr);grid-template-areas:none}#view,body.m-dwg #view,body.m-bom #view{grid-area:1/1/3/2}
  body.m-part.editing.propopen:not(.shut) main{height:calc(100% - 50px)}body.m-part.editing.propopen:not(.shut):not(.tall):not(.kbup) .pane.vis.on{height:auto}body.shut .pane.vis.on{display:block!important}body.editing.shut #okc{display:none}.tabs{grid-area:1/2/2/3}.pane.vis.on,body.tall .pane.vis.on{grid-area:2/2/3/3;height:auto}.tabs #grab{display:none}.ribbon{width:100%;height:60px;padding-bottom:0}
 }
-@media(max-width:380px){.modebar .seg button{padding:0 4px;font-size:13px}}
+@media(max-width:380px){.modebar .seg button{padding:0 4px;font-size:13px}.tabs button{flex:1 1 auto;padding:0 2px;font-size:13px}}
+@media(max-height:600px){#props .errbox{position:static}}
 .hist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:center;margin:0 0 8px}.hist .btn{padding:0;min-width:0;height:44px}.hist .btn svg{width:20px;height:20px}.hist span{grid-column:1/-1;order:-1;font-size:12px;color:var(--mute);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hist b{margin-right:8px;font-weight:600;font-size:13px;color:var(--ink)}
 /* ---- settings of one feature: groups that fold, picture buttons, OK and Cancel ---- */
 .phead{position:sticky;top:0;z-index:3;background:var(--panel);margin:-12px -12px 8px;padding:10px 12px 8px;border-bottom:1px solid var(--line)}.phead h2{margin:0 0 6px!important}.phead h2 input{flex:1;height:34px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--ink);font-weight:600;font-size:15px;padding:0 6px}.phead h2 input:hover,.phead h2 input:focus{border-color:var(--line);background:var(--panel2)}.phead h2 .ic{color:var(--acc);width:20px;height:20px}

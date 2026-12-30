@@ -40,6 +40,8 @@ export function heavy(A) {
       const w = this.weigh(L), set = A.P().settings.light, was = this.on; this.w = w; this.mb = w.mb; this.on = set ? set === 'on' : this.large(w) || this.after?.name === A.P().name && w.pieces > 20; if (this.on !== was || !!V.lod !== this.on) { V.lod = this.on ? new Lod(V) : null; if (phone) { const s = V.key.shadow, n = this.on ? 1024 : 2048; if (s.mapSize.x !== n) { s.mapSize.set(n, n); s.map?.dispose(); s.map = null; } } }
       this.mark(); return this.on;
     },
+    // are hidden components left unbuilt? Yes, as soon as all of them together would be a large assembly
+    spare(L) { return this.on || this.sure === A.P().name || this.large(this.weigh(L)); },
     // one short line, once for each project, with the way to switch it off
     line() {
       const p = A.P(), k = p.name + '|' + this.on; if (!this.on) { A.note(''); this.told = ''; return; } if (p.settings.light || this.told === k) return; this.told = k;
@@ -64,5 +66,6 @@ export function heavy(A) {
         const todo = L.filter(i => A.lacks(i)); let n = 0; for (const i of todo) { if (my !== this.my || !this.on || !A.here()) return; if (A.busy()) { await new Promise(r => setTimeout(r, 600)); if (my !== this.my) return; } if (await A.far(i)) n++; if (n && n % 25 === 0) A.redraw(); } if (n % 25) A.redraw();
       }, 2500); },
   };
-  return H;
+  // another project is opened: what was known belongs to the one before
+  addEventListener('ps-other', () => { clearTimeout(H.rt); clearTimeout(H.ct); H.my = null; H.on = false; H.w = null; H.sure = H.no = ''; V.lod = null; store.set('partstudio.alive', null); }); return H;
 }

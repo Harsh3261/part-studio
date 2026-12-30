@@ -247,8 +247,8 @@ export class Viewer {
   // before every picture: places that changed, the shadows if anything moved, and only those cut faces that the cut goes through
   before(cam) {
     if (this.renderer.soft) return; if (this.lod && !this.scene.onAfterRender.on) { this.scene.onAfterRender = () => this.lod?.after(); this.scene.onAfterRender.on = true; } const d = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()), side = !this.dirW || this.dirW.dot(d) < 0.97; if (side) (this.dirW ||= new THREE.Vector3()).copy(d); let moved = this.stale; this.stale = false;
-    if (!this.lod) for (const { L, at } of this.bundles) {
-      let mv = false; for (const q of L) { const e = q.g.matrixWorld.elements, w = q.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); mv = true; break; } } if (!mv && !side) continue; moved ||= mv;
+    if (!this.lod) for (const { L, at, objs } of this.bundles) {
+      let mv = false; for (const o of objs) if (o.count !== L.length) { o.count = L.length; mv = true; } for (const q of L) { const e = q.g.matrixWorld.elements, w = q.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); mv = true; break; } } if (!mv && !side) continue; moved ||= mv;
       for (const q of L) q.far = q.at[12] * d.x + q.at[13] * d.y + q.at[14] * d.z; L.sort((a, b) => a.far - b.far); L.forEach((q, i) => at.array.set(q.at, 16 * i)); at.needsUpdate = true; // the nearest first: what they cover is not worked out at all
     }
     for (const m of this.pickables) { if (m.userData.one && !this.lod) continue; const e = m.matrixWorld.elements, w = m.userData.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); moved = true; break; } }

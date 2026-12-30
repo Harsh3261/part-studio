@@ -16,6 +16,9 @@ export function fitDev(cls, D) {
 // a class with no numbers on file here, such as N9 or r6: whoever draws types them from a table of their own
 const noFile = (c, v) => { c = String(c || '').trim(); return !!c && !/\//.test(c) && !(v > 0 ? fitDev(c, v) : fitDev(c, 10) || fitDev(c, 100)); };
 const devOf = (t, v, uf) => fitDev(t.c, v) || (noFile(t.c, v) && (num(t.up) != null || num(t.lo) != null) ? { up: (num(t.up) || 0) * uf, lo: (num(t.lo) || 0) * uf } : null);
+// the units a size can be written in, in mm, and a typed tolerance carried from one unit to another
+export const UNIT = { mm: 1, cm: 10, in: 25.4 };
+export const tolUnit = (t, from, to) => { if (!t || from === to) return t; const f = s => { const v = num(s); if (v == null) return s; return (/^\+/.test(String(s).trim()) ? '+' : '') + String(+(v * from / to).toFixed(to > 20 ? 4 : 3)); }; return { ...t, ...(t.up != null ? { up: f(t.up) } : {}), ...(t.lo != null ? { lo: f(t.lo) } : {}) }; };
 export const KINDS = [['', 'No tolerance'], ['sym', '± equal'], ['dev', '+ and −'], ['lim', 'Limits'], ['min', 'MIN'], ['max', 'MAX'], ['fit', 'Fit'], ['fitv', 'Fit with its numbers'], ['fitn', 'Numbers of a fit, without the class'], ['basic', 'Basic'], ['ref', 'Reference']];
 const num = x => { const v = parseFloat(String(x ?? '').replace(',', '.').replace('−', '-')); return isFinite(v) ? v : null; }, dec = s => (String(s).split('.')[1] || '').length;
 const sg = x => { const s = String(x).replace('−', '-'), v = num(s); return (v > 0 && !/^\+/.test(s) ? '+' : '') + s; }, trim = v => String(+v.toFixed(4)), even = (a, b) => { const n = Math.max(dec(a), dec(b)), f = s => num(s) === 0 ? '0' : /^[+\-−]?[\d.,]+$/.test(s) && dec(s) < n ? s + (dec(s) || /\./.test(s) ? '' : '.') + '0'.repeat(n - dec(s)) : s; return [f(a), f(b)]; };

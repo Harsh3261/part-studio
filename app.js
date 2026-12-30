@@ -2355,7 +2355,7 @@ function showTemplates() {
   modal('Templates', `<div class="tpl">${TEMPLATES.map(t => `<button data-tpl="${t.id}"><b>${esc(t.name)}</b><span>${esc(t.desc)}</span></button>`).join('')}</div><p class="note">Part templates are added to this project as a new part. The sample assembly replaces the project (your current one stays in Undo).</p>`, (e, close) => {
     const b = e.target.closest('[data-tpl]'); if (!b) return; close(); const t = TEMPLATES.find(x => x.id === b.dataset.tpl);
     if (t.project) { const prev = last; loadProject(sampleProject()); undoS = [prev]; updUndo(); afterLoad('asm'); return; }
-    const p = t.make(); P.parts.push(p); setActive(p.id); setMode('part'); renderPartSel();
+    const p = t.make(), q = P.parts.length === 1 && P.parts[0], bare = t.id !== 'blank' && q && q.kind !== 'mesh' && !q.doc?.features?.length && !q.doc?.vars?.length && !P.asm.items.some(i => i.part === q.id); if (bare) P.parts = [p]; else P.parts.push(p); /* an untouched first part makes way */ setActive(p.id); setMode('part'); renderPartSel();
   });
 }
 // Phones grey out files whose type they do not know, STEP and DXF among them, so there every file can be picked. What it is, is read from the file itself

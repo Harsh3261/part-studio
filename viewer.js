@@ -147,6 +147,10 @@ export class Viewer {
   mmPerPx(p) { if (!this.persp) return 2 * this.ohh / this.ocam.zoom / (this.host.clientHeight || 1); return 2 * this.camera.position.distanceTo(p) * Math.tan(this.camera.fov * Math.PI / 360) / (this.host.clientHeight || 1); }
   toScreen(p) { const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera); return [(v.x + 1) / 2 * this.host.clientWidth, (1 - v.y) / 2 * this.host.clientHeight, v.z]; }
   glow(a, col = 0xff7a1a) { const l = new THREE.LineSegments(linesFrom(new Float32Array(a)), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); l.renderOrder = 11; this.overlay.add(l); this.render(); }
+  // thin broken lines on the model, such as the ways the parts of an exploded view took. L: ends of straight pieces, or null
+  trail(L) {
+    const o = this.trailL; if (o) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); this.trailL = null; } if (!L?.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L), 3)); const s = (this.span || 60) / 90, l = this.trailL = new THREE.LineSegments(g, new THREE.LineDashedMaterial({ color: this.dark ? 0x9aa4b2 : 0x5b6573, dashSize: s, gapSize: s * 0.6, transparent: true, opacity: 0.8, depthWrite: false })); l.computeLineDistances(); l.frustumCulled = false; l.renderOrder = 4; this.scene.add(l);
+  }
   // things picked on a model: faces tinted, edges drawn thick, corners as a dot, each in its own colour. L: [{ tri, line, p, k, n, plane, col, M }]
   hi(L, own = 'hiG') {
     if (!this[own]) { this[own] = new THREE.Group(); this.scene.add(this[own]); } const G = this[own]; for (const c of [...G.children]) { G.remove(c); c.geometry?.dispose(); c.material?.dispose(); } const k = this.mmPerPx(this.controls.target), up = new THREE.Vector3(0, 1, 0); if (own === 'hiG') { this.hiL = L; this.hiK = k; }
@@ -220,7 +224,7 @@ export class Viewer {
     if (moved) this.renderer.shadowMap.needsUpdate = true;
   }
   clear() {
-    for (const { objs } of this.bundles) for (const o of objs) { this.many.remove(o); o.dispatchEvent({ type: 'dispose' }); (this.used ||= []).push(o.material); } this.bundles = []; this.stale = true; // the looks go after the next picture, so that their programs are not made again
+    for (const { objs } of this.bundles) for (const o of objs) { this.many.remove(o); o.dispatchEvent({ type: 'dispose' }); (this.used ||= []).push(o.material); } this.bundles = []; this.stale = true; this.trail(null); // the looks go after the next picture, so that their programs are not made again
     this.content.traverse(o => { if (o.userData.cap) { o.material.dispose(); o.geometry.dispose(); } }); for (const t of this.hatchTx?.values() || []) t.dispose(); this.hatchTx = new Map();
     for (const c of [...this.content.children]) this.content.remove(c);
     this.items = []; this.pickables = []; this.caps = []; this.clearMeasure();

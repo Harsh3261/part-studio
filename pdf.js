@@ -18,7 +18,7 @@ export async function vectorPDF(sheets, { title = 'Drawing', at } = {}) {
   const used = new Map(), pages = []; let no = 0;
   for (const sh of sheets) {
     at?.(++no, sheets.length); await new Promise(r => setTimeout(r, 0)); const out = [], pics = [], put = s => out.push(s), Y = y => sh.H - y; let lw = null, st = null, fl = null, da = '';
-    const width = w => { if (w !== lw) { put(`${n3(w)} w`); lw = w; } }, ink = c => { const k = c.map(n3).join(' '); if (k !== st) { put(`${k} RG`); st = k; } }, paint = c => { const k = c.map(n3).join(' '); if (k !== fl) { put(`${k} rg`); fl = k; } }, dash = d => { d = d || ''; if (d !== da) { put(`[${d}] 0 d`); da = d; } }, K = [0.067, 0.067, 0.067];
+    const width = w => { if (w !== lw) { put(`${n3(w)} w`); lw = w; } }, ink = c => { const k = c.map(n3).join(' '); if (k !== st) { put(`${k} RG`); st = k; } }, paint = c => { const k = c.map(n3).join(' '); if (k !== fl) { put(`${k} rg`); fl = k; } }, dash = d => { d = d || ''; if (d !== da) { put(`[${d}] 0 d`); da = d; } }, K = [0.067, 0.067, 0.067], K0 = K;
     const path = (P, close) => P.map((q, i) => `${n3(q[0])} ${n3(Y(q[1]))} ${i ? 'l' : 'm'}`).join(' ') + (close ? ' h' : ''), forget = () => { lw = st = fl = null; da = '?'; };
     // text at x, y (the line of writing) turned by rot about that point. halo: white round it, so that lines behind do not run through
     const write = (t, x, y, s, o = {}) => {
@@ -31,9 +31,10 @@ export async function vectorPDF(sheets, { title = 'Drawing', at } = {}) {
         u += r.w * s; } } put('Q'); };
     put(`q ${n3(MM)} 0 0 ${n3(MM)} 0 0 cm 1 J 1 j`);
     for (const p of sh.ops) {
+      if (p.np) continue; const K = rgb(p.ink) || K0;
       if (p.t === 'line') { if (!(p.w > 0)) continue; ink(K); width(p.w); dash(p.dash); put(`${path([[p.x1, p.y1], [p.x2, p.y2]])} S`); }
       else if (p.t === 'vec') { ink(K); width(p.w); dash(p.dash); let n = 0, b = []; for (const l of p.L) { if (l.length < 2) continue; b.push(path(l)); n += l.length; if (n > 800) { put(b.join('\n') + ' S'); b = []; n = 0; } } if (b.length) put(b.join('\n') + ' S'); }
-      else if (p.t === 'hatch') { const L = hatchOver(p); if (!L.length) continue; put('q'); put(p.L.map(l => path(l, true)).join('\n') + ' W* n'); put('0.067 0.067 0.067 RG 0.16 w [] 0 d'); put(L.map(l => path(l)).join('\n') + ' S Q'); }
+      else if (p.t === 'hatch') { const L = hatchOver(p); if (!L.length) continue; put('q'); put(p.L.map(l => path(l, true)).join('\n') + ' W* n'); put(`${K.map(n3).join(' ')} RG 0.16 w [] 0 d`); put(L.map(l => path(l)).join('\n') + ' S Q'); }
       else if (p.t === 'fill') { paint(K); put(path(p.pts, true) + ' f'); } else if (p.t === 'tri') { paint(K); put(path([[p.x - 1.8, p.y + 3], [p.x + 1.8, p.y + 3], [p.x, p.y]], true) + ' f'); }
       else if (p.t === 'rect') { const f = rgb(p.fill), r = `${n3(p.x)} ${n3(Y(p.y + p.h))} ${n3(p.w)} ${n3(p.h)} re`; if (f) { paint(f); put(r + ' f'); } if (p.w2 > 0) { ink(K); width(p.w2); dash(''); put(r + ' S'); } }
       else if (p.t === 'circle') { const f = rgb(p.fill), r = arc(p.x, Y(p.y), p.r, 0, 360) + 'h'; if (f) { paint(f); put(r + ' f'); } if (p.w > 0) { ink(K); width(p.w); dash(''); put(r + ' S'); } }

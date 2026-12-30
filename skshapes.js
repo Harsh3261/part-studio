@@ -52,6 +52,14 @@ export function shapeFor(kind, P, o = {}) {
   if (kind === 'ellipse') { const l = H(b[0] - a[0], b[1] - a[1]), w = c ? Math.abs(across(P, c).w) : l * 0.5; return w > 1e-6 ? { ents: [ellipse(a, l, w, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI)], half: !c, cons: () => [], mid: [a, e => ({ t: 'coin', a: { k: 'ctr', e } })] } : null; }
   return null;
 }
+// Guide lines that come with a shape and stay with it. how: 'x' from corner to corner, 'm' from side to side, for a rectangle; anything for a slot, whose guide runs from one end's middle to the other's.
+// e: the number of the shape, n: the number the first guide gets. Gives { ents, cons }
+export function guidesOf(kind, ent, how, e, n) {
+  if (!how || !ent?.pts || ent.pts.length !== 4) return null; const P = ent.pts, line = (a, b, k) => ({ t: k ? 'path' : 'cl', ...(k ? { con: true } : {}), pts: [[r6(a[0]), r6(a[1]), 0, ...(k ? [k] : [])], [r6(b[0]), r6(b[1]), 0]] }), mid = i => [(P[i][0] + P[(i + 1) % 4][0]) / 2, (P[i][1] + P[(i + 1) % 4][1]) / 2], stick = (k, i, to) => ({ t: 'coin', a: pt(n + k, i), b: to });
+  if (kind.startsWith('rect')) return how === 'x' ? { ents: [line(P[0], P[2]), line(P[1], P[3])], cons: [stick(0, 0, pt(e, 0)), stick(0, 1, pt(e, 2)), stick(1, 0, pt(e, 1)), stick(1, 1, pt(e, 3))] } : { ents: [line(mid(3), mid(1)), line(mid(0), mid(2))], cons: [[0, 0, 3], [0, 1, 1], [1, 0, 0], [1, 1, 2]].map(([k, i, s]) => ({ t: 'mid', a: pt(n + k, i), b: seg(e, s) })) };
+  if (kind.startsWith('slot')) { const a = bulgeArc(P[1], P[2], P[1][3]).c, b = bulgeArc(P[3], P[0], P[3][3]).c, k = P[0][3] || 0; return { ents: [line(b, a, k)], cons: [stick(0, 0, actr(e, 3)), stick(0, 1, actr(e, 1)), ...(k ? [{ t: 'conc', a: actr(n, 0), b: actr(e, 0) }] : [])] }; }
+  return null;
+}
 const arcCons = e => [{ t: 'conc', a: actr(e, 0), b: actr(e, 2) }];
 // numbers that were typed stay as sizes. V: what was typed, by step: [{l, g}, {w}]
 export function typedSizes(kind, V, e, ent) {

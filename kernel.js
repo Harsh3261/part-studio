@@ -7,6 +7,12 @@ const MATHS = {
   tan: d => Math.tan(d * Math.PI / 180), sqrt: Math.sqrt, abs: Math.abs, min: Math.min, max: Math.max,
   round: Math.round, floor: Math.floor, ceil: Math.ceil, pow: Math.pow, inch: 25.4
 };
+// added later, so none of these is reserved: a variable of the same name, as an older project may have, goes before it
+const D = 180 / Math.PI, MORE = {
+  asin: v => Math.asin(v) * D, acos: v => Math.acos(v) * D, atan: v => Math.atan(v) * D, atan2: (y, x) => Math.atan2(y, x) * D, exp: Math.exp, ln: Math.log, log10: Math.log10,
+  sgn: Math.sign, int: Math.trunc, mod: (a, b) => a - b * Math.floor(a / b), hypot: Math.hypot, if_: (q, a, b) => q ? a : b
+};
+const MEANT = { log: 'Write ln(x) for the natural logarithm, or log10(x)', sqr: 'Write sqrt(x) for the root, or x^2 for the square', arcsin: 'Write asin(x). It gives degrees', arccos: 'Write acos(x). It gives degrees', arctan: 'Write atan(x). It gives degrees' };
 const SAFE = /^[\w\s+\-*/().,%^<>=?:!&|]*$/;
 const fnCache = new Map();
 
@@ -24,24 +30,36 @@ export function evalExpr(src, scope) {
   const key = names.join(',') + '|' + s;
   let f = fnCache.get(key);
   if (!f) {
-    f = new Function(...names, `"use strict";return (${s.replace(/\^/g, '**')});`);
+    f = new Function(...names, `"use strict";return (${s.replace(/\^/g, '**').replace(/\bif\s*\(/g, 'if_(')});`);
     if (fnCache.size > 2000) fnCache.clear();
     fnCache.set(key, f);
   }
-  const v = f(...names.map(n => scope[n]));
+  let v; try { v = f(...names.map(n => scope[n])); } catch (e) { const w = /^(\w+) is not defined/.exec(e.message)?.[1]; throw w && Object.hasOwn(MEANT, w) ? new Error(MEANT[w]) : e; }
   if (typeof v !== 'number' || !isFinite(v)) throw new Error(`"${s}" does not give a number`);
   return v;
 }
 
+// where the copies of a ring stand, in degrees from the first, and the steps of a row: one way, or both ways from the first
+export function ringOf(p, ev) {
+  const n = Math.round(ev(p.n, 'Count')), empty = v => String(v ?? '').trim() === ''; if (!(n >= 2 && n <= 360)) throw new Error('Count must be 2 to 360'); let st, L;
+  if (p.by === 'step') { st = ev(p.sa, 'Angle between two'); if (!(Math.abs(st) > 0)) throw new Error('Type the angle between two copies'); if (Math.abs(st) * (p.sym ? 2 : 1) * (n - 1) >= 360 - 1e-6) throw new Error(`${n} at ${+st.toFixed(3)}° go once round or more. Take fewer, or a smaller angle`); }
+  else { const tot = empty(p.angle) ? 360 : ev(p.angle); st = Math.abs(tot) >= 360 ? Math.sign(tot) * 360 / n : tot / (n - 1); if (p.sym && Math.abs(tot) * 2 >= 360) throw new Error('Both ways needs a total angle below 180°'); }
+  L = Array.from({ length: n - 1 }, (_, k) => (k + 1) * st); return p.sym ? [...L, ...L.map(a => -a)] : L;
+}
+export const rowOf = (n, sym) => { const L = Array.from({ length: n }, (_, k) => k); return sym ? [...L, ...L.slice(1).map(k => -k)] : L; };
+
 export function resolveVars(vars, fits, units) {
-  const scope = { ...MATHS }, values = {}, errors = {}; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
+  const scope = { ...MATHS, ...MORE }, values = {}, errors = {}, late = []; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
   for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c / unitK(units); }
   for (const v of [...(Array.isArray(fits?.shared) ? fits.shared : []), ...(vars || [])]) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
     if (n in MATHS) { errors[n] = 'Reserved name'; continue; }
-    try { scope[n] = values[n] = evalExpr(v.expr, scope); } catch (e) { errors[n] = e.message; }
+    try { scope[n] = values[n] = evalExpr(v.expr, scope); delete errors[n]; } catch (e) { errors[n] = e.message; late.push([n, v.expr]); }
   }
+  // one that uses a variable further down the list is worked out once that one is known
+  for (let more = true; more && late.length;) { more = false; for (const [i, [n, x]] of [...late.entries()].reverse()) { if (n in values) { late.splice(i, 1); continue; } try { scope[n] = values[n] = evalExpr(x, scope); delete errors[n]; late.splice(i, 1); more = true; } catch (e) { errors[n] = e.message; } } }
+  if (late.length > 1) { const L = late.map(q => q[0]), uses = (x, n) => new RegExp(`\\b${n}\\b`).test(String(x)); for (const [n, x] of late) { const seen = new Set(), go = y => late.some(([m, z]) => uses(y, m) && (m === n || (!seen.has(m) && seen.add(m) && go(z)))); if (L.length > 1 && go(x)) errors[n] = 'This goes round in a circle: it needs a size that needs this one'; } }
   return { scope, values, errors };
 }
 
@@ -259,7 +277,7 @@ function toolFor(W, f, ev, env) {
       return cs.revolve(0, ang);
     }
     case 'hole': {
-      if (!['simple', 'cbore', 'csink', 'tap'].includes(p.kind || 'simple') || ['next', 'vertex', 'to', 'offset'].includes(p.end) || (p.end === 'all' && String(p.depth ?? '').trim() !== '') || p.more || p.tip || p.ns || p.hc || (p.fitc && p.fitc !== 'normal' && p.std !== 'custom') || (p.kind === 'csink' && p.std !== 'custom' && !SCREWS[p.std]?.csk) || (p.std !== 'custom' && !SCREWS[p.std]) || (p.kind === 'tap' && !TAP[p.tsize || 'M6'])) throw new Error('This hole needs the exact engine. It cannot be used in a part that contains an imported mesh');
+      if (!['simple', 'cbore', 'csink', 'tap'].includes(p.kind || 'simple') || ['next', 'vertex', 'to', 'offset'].includes(p.end) || (p.end === 'all' && String(p.depth ?? '').trim() !== '') || p.more || p.tip || ['od', 'ocd', 'osd', 'osa', 'tadd', 'uh', 'fsd'].some(k => String(p[k] ?? '').trim() !== '') || (p.kind === 'tap' && p.end === 'blind' && String(p.depth ?? '').trim() === '') || p.ns || p.hc || (p.fitc && p.fitc !== 'normal' && p.std !== 'custom') || (p.kind === 'csink' && p.std !== 'custom' && !SCREWS[p.std]?.csk) || (p.std !== 'custom' && !SCREWS[p.std]) || (p.kind === 'tap' && !TAP[p.tsize || 'M6'])) throw new Error('This hole needs the exact engine. It cannot be used in a part that contains an imported mesh');
       const s0 = SCREWS[p.std]; const ku = 1 / env.u;
       const scr = s0 ? { clr: s0.clr * ku, head: s0.head * ku, headH: s0.headH * ku, csk: s0.csk * ku } : null;
       const comp = (env.holeComp || 0) * ku;
@@ -434,7 +452,7 @@ export function build(W, doc, opts = {}) {
     };
     try {
       const p = f.p || {};
-      if (['combine', 'bodies', 'movebody', 'tpattern'].includes(f.type) || p.sep || p.only?.length || p.psk || p.secs?.length || p.thick?.length || p.dir === 'pick' || p.path === 'edges' || p.gap || (p.about && p.about !== 'y') || (f.type === 'planecut' && p.keep === 'both') || f.sk?.shape === 'use') throw new Error('This needs the exact engine. It cannot be used in a part that contains an imported mesh, or on a browser that is too old for it');
+      if (['combine', 'bodies', 'movebody', 'tpattern'].includes(f.type) || p.sep || p.only?.length || p.psk || p.secs?.length || p.thick?.length || p.dir === 'pick' || p.path === 'edges' || p.gap || (p.about && p.about !== 'y') || (f.type === 'planecut' && (p.keep === 'both' || !['X', 'Y', 'Z', undefined].includes(p.axis))) || (f.type === 'draft' && /^pl:/.test(p.neutral)) || p.way || p.rend || p.rule === 'step' || f.sk?.shape === 'use') throw new Error('This needs the exact engine. It cannot be used in a part that contains an imported mesh, or on a browser that is too old for it');
       if (p.on || (p.end && !['blind', 'mid'].includes(p.end)) || p.thin || p.flip || p.d2 || p.draft || (p.from && p.from !== 'plane')) throw new Error('Working on faces, end options and thin walls need the exact engine. They cannot be used in a part that contains an imported mesh');
       if (f.type === 'stl') {
         const mesh = (opts.meshes || {})[f.id];
@@ -460,13 +478,10 @@ export function build(W, doc, opts = {}) {
           const n = Math.round(ev(p.n, 'Count')), n2 = Math.round(String(p.n2 ?? '').trim() === '' ? 1 : ev(p.n2));
           if (!(n >= 1 && n2 >= 1 && n * n2 <= 400)) throw new Error('Count must be 1 or more (400 copies max)');
           const dx = ev(p.dx || 0), dy = ev(p.dy || 0), dz = ev(p.dz || 0), ex = ev(p.ex || 0), ey = ev(p.ey || 0);
-          for (let a = 0; a < n; a++) for (let b = 0; b < n2; b++) if (a || b) copies.push(keep(ref.m.translate([a * dx + b * ex, a * dy + b * ey, a * dz])));
+          for (const a of rowOf(n, p.sym)) for (const b of rowOf(n2, p.sym2)) if ((a || b) && !(p.seed && a && b)) copies.push(keep(ref.m.translate([a * dx + b * ex, a * dy + b * ey, a * dz])));
         } else if (f.type === 'cpattern') {
-          const n = Math.round(ev(p.n, 'Count')); const tot = String(p.angle ?? '').trim() === '' ? 360 : ev(p.angle);
-          if (!(n >= 2 && n <= 360)) throw new Error('Count must be 2 to 360');
-          const step = tot >= 360 ? 360 / n : tot / (n - 1);
           const cx = ev(p.cx || 0), cy = ev(p.cy || 0);
-          for (let k = 1; k < n; k++) copies.push(keep(ref.m.translate([-cx, -cy, 0]).rotate([0, 0, k * step]).translate([cx, cy, 0])));
+          for (const a of ringOf(p, ev)) copies.push(keep(ref.m.translate([-cx, -cy, 0]).rotate([0, 0, a]).translate([cx, cy, 0])));
         } else {
           const n = p.plane === 'XZ' ? [0, 1, 0] : p.plane === 'XY' ? [0, 0, 1] : [1, 0, 0];
           const o = ev(p.off || 0);

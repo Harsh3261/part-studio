@@ -13,7 +13,8 @@ const rows = p => [p.b1 ? 2 * p.n - 1 : p.n, p.kind === 'lin' ? p.b2 ? 2 * (p.n2
 export const countOf = p => { if (p.kind === 'mir') return 2; const [a, b] = rows(p); return p.kind === 'lin' && p.one2 ? a + b - 1 : a * b; };
 const place2 = (p, k) => { const [a] = rows(p), i = p.one2 && k >= a ? 0 : k % a, j = p.one2 ? Math.max(0, k - a + 1) : Math.floor(k / a); return [nth(i, p.n), nth(j, p.n2 || 1)]; };
 // a pattern that fills a length, or goes up to something that was picked: works out how many there are, or how far apart. span(ids, v): from where to where these components reach along v
-export function layPat(p, pose, span) {
+export function layPat(p, pose, span, ev) {
+  if (p.X && ev) for (const [k, q] of Object.entries(p.X)) { let x; try { x = +ev(q.x) * q.u; } catch (e) { x = NaN; } if (isFinite(x)) p[k] = k === 'n' || k === 'n2' ? Math.max(1, Math.round(x)) : x; } // typed as a sum or with a variable
   if (p.kind !== 'lin') return ''; let say = '';
   for (const q of [1, 2]) {
     const e = p['e' + q], s = q === 1 ? '' : '2'; if (!e || !p['d' + q]) continue; const v = dirOf(p['d' + q], pose); if (!v) continue; if (p['f' + q]) v.negate(); let T = p['L' + q];
@@ -87,7 +88,7 @@ export function asmtools(A) {
   }
   function lightGap(i) { const g = st?.L?.[i]; if (!g) return; st.on = i; A.lit([g.a, g.b]); A.tags(g.p ? [{ c: 'etag own', h: esc(`${show(g.d)} ${U()}`), P: g.p[0].map((v, k) => (v + g.p[1][k]) / 2), l: 'Smallest gap', fn: () => { } }] : [], g.p); draw(); }
   // ---------- the panel ----------
-  const btn = (k, on, l, t = '') => `<button class="${on ? 'on' : ''}" data-cx="${k}" title="${t}">${l}</button>`, num = (k, l, v, u) => `<div class="f"><label for="cx_${k}">${l}</label><input id="cx_${k}" data-cn="${k}" value="${esc(v)}" inputmode="decimal" autocomplete="off">${u ? `<div class="hint">${u}</div>` : ''}</div>`, tick = (k, l, on) => `<label class="mchk"><input type="checkbox" data-cc="${k}" ${on ? 'checked' : ''}> ${l}</label>`;
+  const btn = (k, on, l, t = '') => `<button class="${on ? 'on' : ''}" data-cx="${k}" title="${t}">${l}</button>`, num = (k, l, v, u) => `<div class="f"><label for="cx_${k}">${l}</label><input id="cx_${k}" data-cn="${k}" value="${esc(st.p?.X?.[k]?.x ?? v)}" ${st.p?.X?.[k] ? `title="${esc(v)}"` : ''} inputmode="decimal" autocomplete="off">${u ? `<div class="hint">${u}</div>` : ''}</div>`, tick = (k, l, on) => `<label class="mchk"><input type="checkbox" data-cc="${k}" ${on ? 'checked' : ''}> ${l}</label>`;
   const dirRow = (k, val, word) => `<div class="secrow"><div class="seg">${['X', 'Y', 'Z'].map(a => btn(`${k}:${a}`, val === a, a)).join('')}</div><button class="btn ${st.at === k || typeof val === 'object' ? 'on' : ''}" data-cat="${k}">${st.at === k ? (typeof val === 'object' && val ? esc(val.what || 'Picked') + ' ✓' : word[0]) : typeof val === 'object' && val ? esc(val.what || 'Picked') : word[1]}</button></div>`;
   const sel = (k, l, L, v) => `<div class="f"><label for="cx_${k}">${l}</label><select id="cx_${k}" data-cs="${k}">${L.map(([q, n]) => `<option value="${q}" ${q === (v || '') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
   // how far a row goes: so many so far apart, over a length, or up to something on the model
@@ -125,7 +126,7 @@ export function asmtools(A) {
     if (!st) return; const d = e.target.dataset; if (d.csame != null) { const q = st.rows[+d.csame]; q.same = e.target.checked; const n = st.rows.findIndex(x => !x.same && !x.r); st.at = n < 0 ? st.rows.length : n; draw(); return; }
     if (d.cc) { if (st.p) { st.p[d.cc] = e.target.checked; push(); } else { st[d.cc] = e.target.checked; draw(); } return; }
     if (d.cs) { const p = st.p, k = d.cs, v = e.target.value; if (v) p[k] = v; else delete p[k]; if (k[0] === 'e' && v === 'len') p['L' + k[1]] ||= +(p['sp' + (k[1] === '1' ? '' : '2')] * Math.max(1, p['n' + (k[1] === '1' ? '' : '2')] - 1)).toFixed(6); if (k[0] === 'e') st.at = v === 'to' ? 'to' + k[1] : 'd' + k[1]; if (k === 'by' && v === 'step') p.step ??= +(Math.abs(p.angle) >= 360 ? p.angle / p.n : p.angle / (p.n - 1)).toFixed(4); push(); return; }
-    if (d.cn) { const len = !['n', 'n2', 'angle', 'step'].includes(d.cn), v = len ? A.lenOf(e.target.value) : A.numOf(e.target.value); if (!isFinite(v)) { toast('Type a number'); draw(); return; } if (st.p) { st.p[d.cn] = ['n', 'n2'].includes(d.cn) ? Math.max(1, Math.round(v)) : v; push(); } else { if (!(v > 0)) { toast('Type a gap above 0'); draw(); return; } st[d.cn] = v; draw(); } }
+    if (d.cn) { const len = !['n', 'n2', 'angle', 'step'].includes(d.cn), v = len ? A.lenOf(e.target.value) : A.numOf(e.target.value); if (!isFinite(v)) { toast('Type a number'); draw(); return; } if (st.p) { const t = e.target.value.trim(), X = st.p.X ||= {}; if (/[a-z_]/i.test(t.replace(/\b\d+(\.\d+)?\s*(mm|cm|in|m|ft)\b|\d[eE][-+]?\d/g, ''))) X[d.cn] = { x: t, u: len ? A.UF() : 1 }; else delete X[d.cn]; if (!Object.keys(X).length) delete st.p.X; st.p[d.cn] = ['n', 'n2'].includes(d.cn) ? Math.max(1, Math.round(v)) : v; push(); } else { if (!(v > 0)) { toast('Type a gap above 0'); draw(); return; } st[d.cn] = v; draw(); } }
   });
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !st) return; const d = b.dataset, p = st.p; if (document.activeElement?.matches?.('input') && box.contains(document.activeElement)) document.activeElement.blur(); if (!st) return;

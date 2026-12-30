@@ -766,8 +766,8 @@ function dropFeatures(ids) {
 function menu(anchor, items, side) {
   closeMenu(); const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu'); const pics = items.some(it => it?.[2]), pt = !anchor.getBoundingClientRect;
   m.innerHTML = items.map((it, i) => { if (!it) return '<hr>'; const o = it[2] || {}; return `<button role="menuitem" data-i="${i}" class="${o.bad ? 'bad' : ''}" ${o.off ? 'disabled' : ''}>${pics ? `<i class="pc">${o.on ? '✓' : o.i ? icon(o.i, '') : ''}</i>` : ''}<span>${esc(it[0])}</span>${o.k ? `<kbd>${esc(o.k)}</kbd>` : ''}</button>`; }).join('');
-  document.body.append(m); const r = pt ? { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y } : anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
-  m.style.left = Math.max(6, Math.min(innerWidth - mw - 6, side === 'left' || pt ? r.left : r.right - mw)) + 'px'; m.style.top = (r.bottom + mh + 6 > innerHeight ? Math.max(6, pt ? innerHeight - mh - 6 : r.top - mh - 4) : r.bottom + (pt ? 2 : 4)) + 'px';
+  document.body.append(m); const r = pt ? { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y } : anchor.getBoundingClientRect(), vv = window.visualViewport, H = Math.min(innerHeight, vv && vv.scale < 1.05 ? vv.height : Infinity); m.style.maxHeight = H - 12 + 'px'; /* a long menu scrolls: on a phone the bars of the browser take a part of the height */ const mw = m.offsetWidth, mh = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(innerWidth - mw - 6, side === 'left' || pt ? r.left : r.right - mw)) + 'px'; m.style.top = (r.bottom + mh + 6 > H ? Math.max(6, Math.min(H - mh - 6, pt ? H - mh - 6 : r.top - mh - 4)) : r.bottom + (pt ? 2 : 4)) + 'px'; const more = () => m.classList.toggle('more', m.scrollHeight - m.clientHeight - m.scrollTop > 6); m.onscroll = more; more();
   m.onclick = e => { const b = e.target.closest('button'); if (!b) return; closeMenu(); items[+b.dataset.i][1](); };
   setTimeout(() => document.addEventListener('pointerdown', outside), 0);
 }

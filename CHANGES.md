@@ -13,6 +13,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Stress check: a narrow gap beside a spring or in a slot stays open. Where it cannot, the check says so in red and asks for finer pieces, instead of giving an answer that is many times too stiff
 - "Can it be put together?": a pin in a closed hole is no longer pulled out through the wall, a tight screw whose hole ends at the outermost face is not called stuck, and what lies in a trapped drawer is told with the drawer
 - Check interference remembers what it found: asked again after one part was moved, it looks only near that part. A gear train that took a minute per position takes about a second from the second time on
+- Phone: long menus scroll to their last line. Before, the end of the project menu lay behind the address bar of Safari and could not be reached. A fade shows that there is more
 - One changed shared size builds only the parts that use it. Letters cut into a part with a chamfer no longer take half a minute
 - Coincident mates: parts that lie flush already keep the way they stand. A mate, an angle or a place can be a formula with shared sizes. A turn against a limit stops right on it
 - Screws in holes: also takes holes a little wider than the drill for a tap, where a screw cuts its own thread in plastic

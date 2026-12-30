@@ -2699,6 +2699,10 @@ if (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIn
   const keys = () => { for (const i of $$('input[inputmode=decimal]')) if (i.matches(below) || /[^\d.,\s]/.test(i.value)) { i.inputMode = 'text'; i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off'); } };
   for (const t of ['touchstart', 'focusin']) addEventListener(t, keys, { capture: true, passive: true });
 }
+// Safari enlarges the whole page when two fingers meet a button or a label over the model, and then the bars stand outside the screen. Lists, tables and dialogs can still be enlarged
+addEventListener('gesturestart', e => { if (window.visualViewport?.scale < 1.05 && e.target.closest?.('#view,#mSketch,header,.modebar,.ribbon,.tabs') && !e.target.closest('#bomWrap')) e.preventDefault(); }, { passive: false });
+// it can also leave the page pushed up after the keyboard has gone
+window.visualViewport?.addEventListener('resize', () => { const v = window.visualViewport; if (narrow() && v.scale < 1.05 && window.innerHeight - v.height < 120 && (window.scrollY || v.offsetTop > 1)) window.scrollTo(0, 0); });
 async function kindOfFile(f) {
   const h = new Uint8Array(await f.slice(0, 1024).arrayBuffer()), t = new TextDecoder('latin1').decode(h).replace(/^\u00ef\u00bb\u00bf/, '').trimStart(), n = f.name.toLowerCase(); if (h[0] === 0x50 && h[1] === 0x4b && (/\.3mf$/.test(n) || /3dmodel|\[Content_Types\]/i.test(t))) return '3mf'; if (/^ISO-10303-21/i.test(t)) return 'step'; if (t[0] === '{') return 'json'; if (/\.(igs|iges)$/.test(n) || /^.{72}S\s*1\s*$/m.test(t)) return 'iges'; if (/\.dxf$/.test(n) || /^(999[\s\S]*?)?0\s*[\r\n]+\s*SECTION/.test(t)) return 'dxf'; if (/\.stl$/.test(n) || /^solid\s/.test(t) || (f.size > 84 && f.size === 84 + 50 * new DataView(h.buffer).getUint32(80, true))) return 'stl'; if (/\.(step|stp)$/.test(n)) return 'step'; if (/\.(json|partstudio)$/.test(n)) return 'json'; return null;
 }

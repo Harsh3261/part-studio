@@ -77,6 +77,7 @@ export function skphone(S) {
     const T = panel.querySelector('.skk'); if (T && KINDS[k]) { const q = KINDS[k].find(z => z[0] === S.kind(k)) || KINDS[k][0], b = D.createElement('button'); b.className = 'btn skkind'; b.dataset.kl = k; b.setAttribute('aria-haspopup', 'menu'); b.innerHTML = `${line(q[2])}<span>${esc(q[1])}</span>${line(PIC.up, 2)}`; b.onclick = e => { e.stopPropagation(); kinds(k, b); }; T.before(b); }
     // what to tap comes first, in one sentence; the rest of it stands behind More, under the name of the tool
     if (!panel.firstElementChild?.matches('.note,.relsay,.skh')) { let m = null; for (const n of panel.querySelectorAll('.note')) { if (n.closest('.pg:not([open]),[data-sf=sk-all]')) continue; m = /(?:^|\s)((?:Tap|Choose)\b[^.]*\.)/.exec(n.textContent); if (m) { if (!m.index) n.classList.add('long'); break; } } const h = D.createElement('div'); h.className = 'hint1'; h.innerHTML = `<b>${esc(NAME[k] || S.title())}</b>${m ? `<span>${esc(m[1])}</span>` : ''}`; panel.prepend(h); }
+    { const f = panel.firstElementChild; if (f?.matches('.note,.relsay') && f.childNodes.length > 1) { const w = D.createElement('span'); w.append(...f.childNodes); f.append(w); } } // one piece of text, in the middle of its row
     const c = panel.querySelector('.mchk [data-so=con]'); if (c && DRAWS.has(t)) { const l = c.parentElement; l.classList.add('conc'); l.lastChild.textContent = ' Construction'; l.title = 'Draw as construction'; }
     more();
   }
@@ -84,7 +85,7 @@ export function skphone(S) {
 
   // ---------- each time it is drawn ----------
   let said = '', gs = '', pk = ''; const nm = state.querySelector('b'), em = state.querySelector('em'); function draw() {
-    const q = S.state(), n = S.title(), t = n + '|' + q.t; if (t !== said) { said = t; nm.textContent = n; em.textContent = q.t; state.dataset.k = q.k; state.setAttribute('aria-label', `${n}: ${q.t}. Show what is still free`); if (fly?.key === '@state') shut(); }
+    const q = S.state(), n = S.title(), t = n + '|' + q.t; if (t !== said) { said = t; nm.textContent = n; nm.classList.toggle('lg', n.length > 15); em.textContent = q.t; state.dataset.k = q.k; state.setAttribute('aria-label', `${n}: ${q.t}. Show what is still free`); if (fly?.key === '@state') shut(); }
     const g = S.snap() ? `${S.snap()} ${S.unit}` : 'Off'; if (g !== gs) { gs = g; gridB.querySelector('span').textContent = g; } un.disabled = !S.canUndo(); re.disabled = !S.canRedo();
     const z = KEEP.map(kindOf).join(); if (z !== pk) { pk = z; for (const k of KEEP) { const b = bar.querySelector(`[data-tool="${k}"] svg`); if (b) b.outerHTML = pictOf(k); } }
   }

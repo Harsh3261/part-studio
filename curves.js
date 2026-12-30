@@ -117,7 +117,7 @@ export function relink(ents, L0, E = []) {
     const off = (i, x, o) => Math.min(Math.abs(x - o), Math.abs(x - B[0][i] - (o - k.bb[0][i])), Math.abs(B[1][i] - x - (k.bb[1][i] - o)), Math.abs(x - (B[0][i] + (o - k.bb[0][i]) / s0[i] * sz[i])));
     const C = (k.pr ? L : L.filter(l => depth(l, L) === k.dep)).map(l => { const b = box2(l); return { l, s: [0, 1].reduce((s, i) => s + off(i, b[0][i], k.eb[0][i]) + off(i, b[1][i], k.eb[1][i]), 0) }; }).sort((a, b) => a.s - b.s);
     if (!C.length || (C.length > 1 && (C[0].s > 0.05 * Math.hypot(...sz) || C[1].s - C[0].s < 1e-7))) throw new Error('The outline this sketch copies has changed too much to follow. Open the sketch and convert it again');
-    const r = linkTo(C[0].l, k.pr ? [...E] : L, k.off); if (r && k.pr) { r.link.pr = 1; r.link.dep = 0; if (k.up) r.link.up = 1; for (const q of ['con', 'open', 'id']) if (e[q]) r[q] = e[q]; } if (!r) throw new Error('The copied outline cannot be offset by that much any more'); return r;
+    const r = linkTo(C[0].l, k.pr ? [...E] : L, k.off); if (r && k.pr) { r.link.pr = 1; r.link.dep = 0; if (k.up) r.link.up = 1; } if (r) for (const q of ['con', 'open', 'id']) if (e[q]) r[q] = e[q]; /* a guide line stays one, and what hangs on it finds it by its id */ if (!r) throw new Error('The copied outline cannot be offset by that much any more'); return r;
   });
 }
 // what follows the outline of the part (2), the line where it cuts the sketch (3) or a shape of another sketch (4)

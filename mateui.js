@@ -13,16 +13,18 @@ const ANGLES = ['ang', 'alo', 'ahi', 'phase', 'spinA', 'hold', 'pct', 'tpi'], PL
 export function reckon(m, ev) { let ok = true; for (const [k, q] of Object.entries(m.X || {})) { let x; try { x = +ev(q.x) * (PLAIN.includes(k) ? 1 : q.u); } catch (e) { x = NaN; } if (!isFinite(x) || (k === 'off' && m.type === 'dist' && x < 0)) { ok = false; continue; } setVal(m, k, k === 'za' || k === 'zb' ? Math.max(1, Math.round(x)) : x); } return ok; }
 export const MATES = {
   face: ['Coincident', 'faceM', 'Two faces touch, or an edge or corner sits on something'], axis: ['Concentric', 'axisM', 'Round things share one centre line'], dist: ['Distance', 'distM', 'Keep them this far apart'], ang: ['Angle', 'angM', 'Keep them at this angle'], par: ['Parallel', 'parM', 'Same direction, any distance'], perp: ['Perpendicular', 'perpM', 'Square to each other'], tan: ['Tangent', 'tanM', 'A round face just touches'], lock: ['Lock', 'lockM', 'Move as one'],
+  ujoint: ['Universal joint', 'ujointV', 'Two shafts at an angle, one turns the other through a cross'],
   link: ['Coupled slides', 'distM', 'One slide moves the other, with a ratio'],
   width: ['Width', 'widthM', 'Centre a tab in a gap'], sym: ['Symmetric', 'symM', 'Mirror each other about a plane'], hinge: ['Hinge', 'hingeM', 'Swings, and nothing else'], slot: ['Slot', 'slotM', 'A pin or bolt in a slot'], gear: ['Gear', 'gearV', 'One turns the other'], rack: ['Rack and pinion', 'rackM', 'Turning becomes sliding'], screw: ['Screw', 'thread', 'Turning moves it along']
 };
-const COL = [0x2f7fe0, 0xc2459a, 0x2f7fe0, 0xc2459a], STD = ['face', 'axis', 'dist', 'ang', 'par', 'perp', 'tan', 'lock'], MORE = ['width', 'sym', 'hinge', 'slot', 'gear', 'rack', 'screw', 'link'];
+const COL = [0x2f7fe0, 0xc2459a, 0x2f7fe0, 0xc2459a], STD = ['face', 'axis', 'dist', 'ang', 'par', 'perp', 'tan', 'lock'], MORE = ['width', 'sym', 'hinge', 'slot', 'gear', 'rack', 'screw', 'link', 'ujoint'];
 const SLOTS = {
   width: [['mov', 'side', 'One side of the tab'], ['mov2', 'flat', 'Its other side'], ['fix', 'flat', 'One side of the gap'], ['fix2', 'flat', 'The other side of the gap']],
   sym: [['mov', 'any', 'A face, edge or corner'], ['fix', 'any', 'The matching one on the other part'], ['mid', 'flat', 'What is in the middle: a flat face or a plane']],
   hinge: [['mov', 'round', 'The hole or pin of the part that swings'], ['fix', 'round', 'The pin or hole it swings on'], ['mov2', 'flat', 'A flat side of the part that swings'], ['fix2', 'flat', 'The flat side it sits against']],
   slot: [['mov', 'round', 'The pin or bolt'], ['fix', 'round', 'A round end of the slot'], ['fix2', 'round', 'The other round end']],
   gear: [['mov', 'round', 'The gear that is turned: tap its bore'], ['fix', 'round', 'The gear that turns it: tap its bore']], rack: [['mov', 'line', 'The rack: tap an edge along it'], ['fix', 'round', 'The pinion: tap its bore']],
+  ujoint: [['mov', 'round', 'The shaft that is turned: tap it where it is round'], ['fix', 'round', 'The shaft that turns it: tap it where it is round']],
   link: [['mov', 'flat', 'A flat face of the first slide, square to the way it goes'], ['fix', 'flat', 'The same on the second slide']],
   screw: [['mov', 'round', 'The screw'], ['fix', 'round', 'The nut or threaded hole']], lock: [['mov', 'comp', 'The part to hold'], ['fix', 'comp', 'The part it holds on to']]
 };

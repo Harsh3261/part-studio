@@ -72,7 +72,7 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')) : t;
 { const fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) { if (!/[Tt]ap /.test(t.data)) continue; const v = words(t.data); if (v !== t.data) t.data = v; } }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3 && /[Tt]ap /.test(n.data)) { const v = words(n.data); if (v !== n.data) n.data = v; } }); for (const k of ['#props', '#mates', '#instProps', '#dwgSet', '#tapbar', '#tree', '#skPts', '#compList']) { const e = document.querySelector(k); if (e) ob.observe(e, { childList: true, subtree: true }); } }
 const VERSION = '41'; // the same number as in sw.js
-let toastT; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); };
+let toastT, toastAt = 0; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); toastAt = performance.now(); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }, calm = () => { if (performance.now() - toastAt > 400) toast(''); }; // something new opens: an older message goes
 
 // ---------------- state ----------------
 let SEC = null; let P = null; let blobs = {}; let mode = 'part'; let sel = null; let asmSel = null, asmPart = null; let asmMore = new Set(), manyOn = false; /* components chosen besides the main one; every tap adds one more */ let rollback = null; let showTool = true;
@@ -269,8 +269,8 @@ try { V = new Viewer($('#view')); if (V.why) plainNote(`Simple 3D view: this bro
 catch (e) { console.error(e); const t = 'The 3D view cannot start: ' + String(e?.message || e) + '. Close other tabs and reload, or try another browser.'; $('#stBuild').textContent = t; plainNote(t); }
 if (V) { // on a phone, a card over the bottom of the model moves the model up into what is left to see
   const CARDS = ['secbar', 'mateBox', 'measCard', 'feaCard', 'cmpCard', 'devCard', 'mkCard', 'rpCard', 'acCard'].map(i => document.getElementById(i)).filter(Boolean); let down = false;
-  V.low = () => { if (document.documentElement.classList.contains('pc')) return 0; const h = V.host.getBoundingClientRect(); let top = h.bottom; for (const e of CARDS) { const b = e.getBoundingClientRect(); if (b.height && b.width >= 0.8 * h.width && b.bottom > h.top + h.height * 0.6) top = Math.min(top, b.top); } const l = h.bottom - top; return l > 70 ? l : 0; };
-  const move = () => { if (down) return; const l = Math.min(V.low(), 0.72 * V.host.clientHeight - 60), d = l - (V.under || 0); if (Math.abs(d) < 24) return; V.under = Math.max(0, l); V.lift(d / 2); }; for (const ev of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(ev, () => { down = ev === 'pointerdown'; if (!down) setTimeout(move, 60); }, true); const ro = new ResizeObserver(move); for (const e of CARDS) ro.observe(e);
+  V.low = () => { if (document.documentElement.classList.contains('pc')) return 0; const h = V.host.getBoundingClientRect(); let top = h.bottom; for (const e of CARDS) { const b = e.getBoundingClientRect(); if (b.height && b.width >= 0.8 * h.width && b.bottom > h.top + h.height * 0.6) top = Math.min(top, b.top); } const l = h.bottom - top; if (l > 70) return l; const s = (document.querySelector('#tapbar.ask.show') || document.querySelector('#view .status'))?.getBoundingClientRect(); return s?.height ? Math.min(110, Math.max(0, h.bottom - s.top)) : 0; }; // the row with the size and the unit
+  const move = () => { if (down) return; const l = Math.min(V.low(), 0.72 * V.host.clientHeight - 60), d = l - (V.under || 0); if (Math.abs(d) < 24) return; const was = V.shows(V.under || 0) || V.shows(); V.under = Math.max(0, l); V.lift(d / 2); if (was && V.shows() === false) V.view('fit'); }; for (const ev of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(ev, () => { down = V.held = ev === 'pointerdown'; if (!down) setTimeout(move, 60); }, true); const ro = new ResizeObserver(move); for (const e of CARDS) ro.observe(e); { const b = document.getElementById('tapbar'); if (b) ro.observe(b); }
 }
 if (V) V.top = () => { const e = $('#view .tools'), b = e?.getBoundingClientRect(), h = V.host.getBoundingClientRect(); return !b?.height || b.width < 0.8 * h.width ? 0 : Math.max(0, b.bottom - h.top); };
 const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
@@ -383,10 +383,10 @@ function renderPartView() {
   if (out?.hl?.length && (!out.mine?.length || !showTool || picking(fOf(sel)))) items.push({ id: 'hl', hl: linesFrom(out.hl) });
   if (out?.ghost && showTool) { const g = geoFromMesh(out.ghost); const f = fOf(sel); items.push({ id: 'ghost', ghost: true, geo: g, edges: edgesFrom(g), color: f && f.op === 'cut' ? 0xe0453a : 0x3b82f6 }); }
   if (TH.on && out?.mesh && items[0]?.id === 'part') { items.length = 1; items[0] = { ...items[0], geo: thinGeo(out), vcol: true, pick: null }; } thinCard();
-  SEC?.apply(); V.setItems(items); addLooks(); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.planesDead = false; V.setPlanes(nf || needPlane || new Set(['XY', 'XZ', 'YZ'].filter(seePl)), (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => seePl(q.id) || q.sel || needPlane)); drawDims();
-  const st = out?.stats; sizeNow = () => { $('#stDims').textContent = st ? `${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid'; }; sizeNow();
+  const seen = V.shows(); SEC?.apply(); V.setItems(items); addLooks(); const nf = pt.kind !== 'mesh' && !pt.doc.features.length; V.planesDead = false; V.setPlanes(nf || needPlane || new Set(['XY', 'XZ', 'YZ'].filter(seePl)), (out?.planes || []).map(q => ({ ...q, name: fOf(q.id)?.name || 'Plane', sel: q.id === sel })).filter(q => seePl(q.id) || q.sel || needPlane)); drawDims();
+  const st = out?.stats; sizeNow = () => { $('#stDims').textContent = st ? `${narrow() && pt.doc?.configs?.length > 1 ? activeCfg(pt) + ' · ' : ''}${L(st.bb.max[0] - st.bb.min[0])} × ${L(st.bb.max[1] - st.bb.min[1])} × ${L(st.bb.max[2] - st.bb.min[2])} ${UL()}` : 'No solid'; }; sizeNow();
   if (st && !hadSolid) needFit = true; hadSolid = !!st;
-  if (needFit && (st || !pt.doc?.features?.length)) { needFit = refit = false; V.view('iso'); } else if (refit && st) { refit = false; V.view('fit'); }
+  if (needFit && (st || !pt.doc?.features?.length)) { needFit = refit = false; V.view('iso'); } else if (st) { /* it was all in the picture and the last step made it larger: bring it back in, though not under a finger that is dragging a size */ const out = seen && V.shows() === false; if (V.held && !refit) V.due ||= out; else if (refit || out || V.due) { refit = V.due = false; V.view('fit'); } }
   updSection(); if (ST?.on) ST.repaint(); if (CP?.on) CP.repaint();
 }
 // ---------------- working on the model: tap a face or edge, see and change its dimensions ----------------
@@ -425,8 +425,8 @@ const nextName = (w, f) => { const n = doc().features.filter(x => x !== f && x.n
 // a ribbon tool that needs a plane or face: use the one already tapped, or ask for one
 let want = null;
 function askPlane(k, label) {
-  if (meshOnly()) return;
-  if (tapAt?.flat) { tapDo(k, { hit: tapAt }); return; } { const pl = planeAt || (fOf(sel)?.type === 'plane' ? { plane: 'pl:' + sel, name: fOf(sel).name } : null); if (pl && k !== 'outline' && k !== 'dxf') { tapDo(k, pl); return; } } if (ses) { commit(); closeSes(); sel = null; renderTree(); renderProps(); scheduleBuild(0); } want = k; needPlane = k !== 'outline' && k !== 'dxf'; if (D?.S.on && needPlane) showTab('tree'); renderPartView(); const b = $('#tapbar'); b.innerHTML = `<b>${esc(label)}: tap ${k === 'outline' || k === 'dxf' ? 'a flat face' : 'a plane or a flat face'}</b><button class="btn" data-tap="stop">Cancel</button>`; b.classList.add('show', 'ask'); b.style.left = b.style.top = ''; b.onclick = e => { if (e.target.closest('[data-tap]')) { endWant(); tapbar(null); } };
+  calm(); if (meshOnly()) return;
+  if (tapAt?.flat) { tapDo(k, { hit: tapAt }); return; } { const pl = planeAt || (fOf(sel)?.type === 'plane' ? { plane: 'pl:' + sel, name: fOf(sel).name } : null); if (pl && k !== 'outline' && k !== 'dxf') { tapDo(k, pl); return; } } if (ses) { commit(); closeSes(); sel = null; renderTree(); renderProps(); scheduleBuild(0); } want = k; needPlane = k !== 'outline' && k !== 'dxf'; if (D?.S.on && needPlane) showTab('tree'); renderPartView(); const b = $('#tapbar'); b.innerHTML = `<b>${esc(label)}: tap ${k === 'outline' || k === 'dxf' ? 'a flat face' : 'a plane or a flat face'}</b>${needPlane ? [['XY', 'Top'], ['XZ', 'Front'], ['YZ', 'Right'], ...doc().features.filter(f => f.type === 'plane' && !f.off).slice(-2).map(f => ['pl:' + f.id, f.name])].map(([p, n]) => `<button class="btn" data-pl="${p}">${esc(n)}</button>`).join('') : ''}<button class="btn" data-tap="stop">Cancel</button>`; b.classList.add('show', 'ask'); b.style.left = b.style.top = ''; b.onclick = e => { const p = e.target.closest('[data-pl]')?.dataset.pl; if (p) { const k = endWant(); tapDo(k, { plane: p, name: { XY: 'Top', XZ: 'Front', YZ: 'Right' }[p] || fOf(p.slice(3))?.name }); return; } if (e.target.closest('[data-tap]')) { endWant(); tapbar(null); } };
 }
 function endWant() { if (!want) return null; const k = want; want = null; needPlane = false; renderPartView(); return k; }
 function tapDo(k, t) {
@@ -562,16 +562,21 @@ function tabs() {
 }
 // phone panel: shut, half or tall. It never moves by itself unless something needs filling in
 let sheet = '';
-function setSheet(s) { sheet = s; document.body.classList.remove('shut', 'tall'); if (s) document.body.classList.add(s); tabs(); }
+function setSheet(s) { const was = narrow() && V && mode === 'part' && !s && document.body.classList.contains('shut') && V.shows(); sheet = s; document.body.classList.remove('shut', 'tall'); if (s) document.body.classList.add(s); tabs(); if (was) requestAnimationFrame(() => { V.resize(); if (V.shows() === false) V.view('fit'); }); } // a card that comes up leaves less room for the picture
 function showTab(t) { activeTab[mode] = t; if (sheet === 'shut' && narrow()) sheet = ''; setSheet(sheet); }
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'grab') { setSheet(sheet === 'shut' ? '' : sheet === '' ? 'tall' : 'shut'); return; } if (narrow() && b.classList.contains('on') && sheet !== 'shut') { setSheet('shut'); return; } showTab(b.dataset.t); };
 $('#dZoom').onclick = () => { SH.zoom(SH.Z > 1.3 ? 1 : 2.6); if (SH.Z === 1) $('#sheetWrap').scrollTo(0, 0); };
 { // keep the box being typed in above the phone's keyboard
-  const vv = window.visualViewport; let up = false; const kb = () => { if (!narrow() || document.documentElement.classList.contains('sketching')) return; const now = window.innerHeight - vv.height > 120 && vv.scale < 1.05; const B = document.body; B.classList.toggle('kbup', now); B.style.height = now ? vv.height + 'px' : ''; B.style.top = now ? vv.offsetTop + 'px' : ''; if (now && !up) document.activeElement?.scrollIntoView?.({ block: 'center' }); up = now; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb);
+  // on a phone a message stands at the foot of the picture, over the size and the unit, never over the model or a button
+  const mt = $('#toast'), place = () => { if (!mt.classList.contains('show')) return; if (!narrow()) { mt.style.bottom = ''; return; } const box = s => { const e = document.querySelector(s), b = e?.checkVisibility() && e.getBoundingClientRect(); return b?.height ? b : null; }, H = innerHeight, sk = box('#mSketch.show .pts'), low = sk ? (sk.width < 0.8 * innerWidth ? H : sk.top) : box('.modal.show:not(#mSketch)') ? H : box('#view')?.bottom ?? H; mt.style.bottom = Math.max(4, H - low + 4) + 'px'; };
+  new MutationObserver(place).observe(mt, { attributes: true, attributeFilter: ['class'], childList: true }); window.addEventListener('resize', place); new ResizeObserver(place).observe($('#view'));
+  // a dialog keeps to what the keyboard leaves free
+  const vv = window.visualViewport; { const f = () => { const s = document.documentElement.style, on = narrow() && window.innerHeight - vv.height > 120 && vv.scale < 1.05; s.setProperty('--kbd', on ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px' : '0px'); s.setProperty('--kbt', on ? vv.offsetTop + 'px' : '0px'); const a = document.activeElement; if (on && a?.closest('.modal.show')) a.scrollIntoView({ block: 'nearest' }); }; vv?.addEventListener('resize', f); vv?.addEventListener('scroll', f); } let up = false; const kb = () => { if (!narrow() || document.documentElement.classList.contains('sketching')) return; const now = window.innerHeight - vv.height > 120 && vv.scale < 1.05; const B = document.body; B.classList.toggle('kbup', now); B.style.height = now ? vv.height + 'px' : ''; B.style.top = now ? vv.offsetTop + 'px' : ''; if (now && !up) document.activeElement?.scrollIntoView?.({ block: 'center' }); if (V && mode === 'part' && now !== up) { if (now) V.seenAll = V.shows(); else if (V.seenAll) requestAnimationFrame(() => { V.resize(); if (V.shows() === false) V.view('fit'); }); } up = now; }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb);
 }
 $('#modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
 
 function renderPartSel() {
+  if (mode === 'part') sizeNow();
   $('#partSel').innerHTML = P.parts.map(p => `<option value="${esc(p.id)}" ${p.id === P.active ? 'selected' : ''}>${esc(cfgLabel(p))}</option>`).join('');
 }
 function setActive(id) { P.active = id; sel = null; rollback = null; needFit = true; activeOut = null; commit(); renderPartSel(); renderTree(); renderProps(); renderVars(); renderCheck(); buildActive(); }
@@ -715,7 +720,7 @@ function closeMenu() { $('#menu')?.remove(); document.removeEventListener('point
 let modalEl = null;
 function askText(label, value, done) { const el = modal(label, `<div class="f"><input id="askT" value="${esc(value || '')}" aria-label="${esc(label)}"></div><div class="acts"><button class="btn pri" data-askok>OK</button></div>`, (e, close) => { if (e.target.closest('[data-askok]')) { const v = $('#askT').value; close(); done(v); } }); const i = $('#askT'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-askok]').click(); } }; }
 function modal(title, html, onClick) {
-  if (!modalEl) { modalEl = document.createElement('div'); modalEl.className = 'modal'; modalEl.innerHTML = '<div class="card"><div class="hd"><h3></h3><button class="btn" data-close>Close</button></div><div class="bd"></div></div>'; document.body.append(modalEl); }
+  calm(); if (!modalEl) { modalEl = document.createElement('div'); modalEl.className = 'modal'; modalEl.innerHTML = '<div class="card"><div class="hd"><h3></h3><button class="btn" data-close>Close</button></div><div class="bd"></div></div>'; document.body.append(modalEl); }
   modalEl.querySelector('.card').classList.remove('wide'); modalEl.querySelector('h3').textContent = title; modalEl.querySelector('.bd').innerHTML = html; modalEl.classList.add('show');
   modalEl.onclick = e => { if (e.target === modalEl || e.target.closest('[data-close]')) { modalEl.classList.remove('show'); return; } onClick && onClick(e, () => modalEl.classList.remove('show')); };
 }
@@ -725,7 +730,7 @@ $('#bAdd').onclick = () => {
   modal('Add feature', html, (e, close) => { const b = e.target.closest('[data-add]'); if (b) { close(); addFeature(b.dataset.add); } });
 };
 function addFeature(type, init, quiet) {
-  if (meshOnly()) return; if (type === 'layout' && !quiet && !init) { const pl = planeAt, f = addFeature('layout', { sk: { shape: 'sketch', ents: [] } }, true); if (pl) { setOnPlane(f, pl.plane); commit(); } buildActive().then(() => editSketch(f, true)); return f; }
+  calm(); if (meshOnly()) return; if (type === 'layout' && !quiet && !init) { const pl = planeAt, f = addFeature('layout', { sk: { shape: 'sketch', ents: [] } }, true); if (pl) { setOnPlane(f, pl.plane); commit(); } buildActive().then(() => editSketch(f, true)); return f; }
   const fs = doc().features; const n = fs.filter(f => f.type === type).length + 1;
   const uu = unitK(doc().units), f = feat(type, DEFS[type].label + ' ' + n, null); if (uu > 1) convertDoc({ units: 'mm', features: [f] }, doc().units, true); Object.assign(f.p, init?.p); if (init?.sk) f.sk = { ...f.sk, ...JSON.parse(JSON.stringify(init.sk)) }; if (init?.op) f.op = init.op;
   if (type === 'loft' && !init && !quiet) { const all = JSON.stringify(fs.filter(q => q.type !== 'layout')), L = fs.filter(q => q.type === 'layout' && !q.off && !all.includes(`"${q.id}"`)); if (L.length > 1) Object.assign(f.p, { how: 'many', secs: L.map(q => q.id) }); } // sketches that wait for a use are what it goes through
@@ -853,7 +858,7 @@ const byFace = t => ['shell', 'fround', 'draft', 'thicken', 'moveface', 'delface
 let propsOf = null; // whose settings the panel shows: another step starts at the top
 // the box that is being changed stays where it is on the screen when the card is drawn again, longer or shorter
 function holdPlace(box) {
-  const a = document.activeElement, id = a?.id && box.contains(a) ? a.id : '', y = id && a.getBoundingClientRect().top; return () => { const n = id && document.getElementById(id); if (!n) return; const d = n.getBoundingClientRect().top - y; if (Math.abs(d) < 2) return; for (let e = box; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += d; return; } };
+  const a = document.activeElement, id = a?.id && box.contains(a) ? a.id : '', y = id && a.getBoundingClientRect().top, bad = !!box.querySelector('.errbox'); return () => { const n = id && document.getElementById(id); if (!n || (!bad && box.querySelector('.errbox'))) return; const d = n.getBoundingClientRect().top - y; if (Math.abs(d) < 2) return; for (let e = box; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += d; return; } };
 }
 function renderProps() {
   if (propsOf !== sel) { propsOf = sel; for (let e = $('#props'); e && e !== document.body; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0; }

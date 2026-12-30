@@ -66,7 +66,7 @@ export function skphone(S) {
   }
   state.onclick = why; re.onclick = () => { shut(); S.redo(); }; gridB.onclick = () => grid(gridB); on(un, 'click', shut, { capture: true });
   // the cross: two taps, but not a double tap
-  let asked = 0; on(no, 'click', e => { shut(); if (no.classList.contains('ask') && e.isTrusted && performance.now() - asked < 450) { e.stopImmediatePropagation(); return; } setTimeout(() => { if (no.classList.contains('ask')) asked = performance.now(); }, 0); }, { capture: true });
+  let asked = 0; on(no, 'click', e => { shut(); if (no.classList.contains('ask') && e.isTrusted && performance.now() - asked < 260) { e.stopImmediatePropagation(); return; } setTimeout(() => { if (no.classList.contains('ask')) asked = performance.now(); }, 0); }, { capture: true });
   on(card, 'pointerdown', e => { if (fly && !fly.el.contains(e.target) && !fly.at?.contains(e.target) && !e.target.closest('.skmoreb')) { const k = fly.key; if (e.target.closest(`[data-tool="${k}"],[data-kl]`)) return; shut(); } }, { capture: true });
 
   // ---------- the panel above the tools ----------

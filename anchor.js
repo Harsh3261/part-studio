@@ -35,7 +35,7 @@ export async function find(a, o) {
   if (A.n > 1) { const q = morePts(p.more)[A.n - 2]; if (!q) throw new Error(`the step “${f.name}” has ${1 + morePts(p.more).length} place${morePts(p.more).length ? 's' : ''}, so there is no number ${A.n}`); c = [ev(q[0]) - ev(p.x), ev(q[1]) - ev(p.y), 0]; }
   if (f.type === 'box' && p.anchor === 'corner') c = [ev(p.w) / 2, ev(p.d) / 2, 0];
   if (A.of === 'origin') return { k: 'point', p: at(c) }; if (A.of === 'plane') return { k: 'plane', p: at([0, 0, 0]), n };
-  if (A.of === 'axis') { const d = p.d ?? p.od ?? (f.sk?.shape === 'circle' ? f.sk.d : ''); let r = 0; try { r = ev(d) / 2 * u; } catch (e) { } if (f.type === 'hole' && p.std && p.std !== 'custom') r = 0; return { k: 'axis', p: at(c), n, r: r > 0 ? r : 0 }; }
+  if (A.of === 'axis') { const d = p.d ?? p.od ?? (f.sk?.shape === 'circle' ? f.sk.d : ''); let r = 0; try { r = ev(d) / 2 * u; } catch (e) { } if (f.type === 'hole' && (p.drl || p.std && p.std !== 'custom')) r = 0; return { k: 'axis', p: at(c), n, r: r > 0 ? r : 0 }; }
   const H = ['box', 'cylinder', 'tube'].includes(f.type) ? [p.anchor === 'center' ? -ev(p.h) / 2 : 0, p.anchor === 'center' ? ev(p.h) / 2 : ev(p.h)] : f.type === 'extrude' && ['blind', undefined, ''].includes(p.end) && !p.d2 ? (p.mid ? [-ev(p.h) / 2, ev(p.h) / 2] : p.flip ? [-ev(p.h), 0] : [0, ev(p.h)]) : f.type === 'extrude' && p.end === 'mid' ? [-ev(p.h) / 2, ev(p.h) / 2] : f.type === 'hole' ? [-ev(p.depth), 0] : null;
   if (!H || f.type === 'hole' && A.of === 'bottom' && p.end && p.end !== 'blind') throw new Error(`“${f.name}” has no flat ${A.of} that can be named. Use “face at x, y, z” instead`); const up = A.of === 'top'; return { k: 'plane', p: at([c[0], c[1], H[up ? 1 : 0]]), n: up ? n : n.map(v => -v) };
 }

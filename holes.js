@@ -1,6 +1,7 @@
 // What each hole type measures. One place for the 3D cut, the panel's summary line and the drawing callout. Everything here is in mm.
 import { SCREWS, TAP, COARSE, UNC } from './kernel.js';
 import * as STD from './standards.js';
+import { fitDev } from './tol.js';
 const { THREADS, PORTS } = STD, DRILL = STD.DRILL || {}, CLEAR = STD.CLEAR || {}, SHCS = STD.SHCS || {}, CSK = STD.CSK || {};
 
 export const FAMILIES = [['mc', 'Metric coarse'], ['mf', 'Metric fine'], ['unc', 'UNC'], ['unf', 'UNF'], ['unef', 'UNEF'], ['un', 'UN 8, 12, 16 series'], ['g', 'BSP parallel (G)'], ['tr', 'Trapezoidal (Tr)'], ['acme', 'Acme']];
@@ -27,6 +28,14 @@ export function screwOf(k) {
   return { clr: { close: c?.[0] ?? null, normal: c?.[1] ?? s?.clr ?? null, loose: c?.[2] ?? null }, head: h?.[0] ?? s?.head ?? null, headH: h?.[1] ?? s?.headH ?? null, csk: q?.[0] ?? s?.csk ?? null, ang: q?.[0] ? q[1] : 90, sure: !!q?.[0] };
 }
 export const cbOf = (k, fc) => { const s = screwOf(k), d = s?.clr[fc || 'normal']; return s?.head != null && d != null ? s.head + Math.max(1, d - mmOf(k)) : null; }; // the counterbore for a screw head: a little wider than the head
+// drills by name: #1 to #60, A to Z, and inch fractions in 64ths up to 1 in. In mm
+const frac = n => { let d = 64; while (n % 2 === 0 && d > 1) { n /= 2; d /= 2; } return d === 1 ? String(n) : `${n}/${d}`; };
+const DRILLS = new Map([...Object.entries(STD.DRILLS_IN || {}).map(([k, v]) => [/^\d/.test(k) ? '#' + k : k, v * 25.4]), ...Array.from({ length: 64 }, (_, i) => [frac(i + 1), (i + 1) / 64 * 25.4])].sort((a, b) => a[1] - b[1]));
+export const drillNames = () => [...DRILLS].map(([k, d]) => [k, `${/\//.test(k) || k === '1' ? k + ' in' : k}, Ø${+d.toFixed(3)} mm (${+(d / 25.4).toFixed(4)} in)`]);
+export const drillMm = k => DRILLS.get(String(k ?? '').trim()) ?? null;
+// a hole made for a dowel pin: the Ø of the pin, and the class it is reamed to
+export const PIN_D = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20], pinOf = k => { const m = /^pin (\d+(?:\.\d+)?)$/.exec(k || ''); return m ? +m[1] : null; };
+export const reamedTo = p => { const D = pinOf(p.std); return D ? p.pcl || 'H7' : ''; };
 export const portNames = std => Object.keys(PORTS).filter(k => !std || PORTS[k].std === std);
 export const portOf = k => PORTS[k];
 const f2 = v => String(+v.toFixed(2));
@@ -71,10 +80,11 @@ function shapeSpec(p, num, blank, o) {
     if (sf) { for (const v of pr) v[1] -= sf; pr.push([q.sf / 2, -sf], [q.sf / 2, e]); } else pr.push([rc, e]); pr.push([0, e]); out.prof = pr.filter((v, i) => !i || Math.abs(v[0] - pr[i - 1][0]) > 1e-9 || Math.abs(v[1] - pr[i - 1][1]) > 1e-9); out.d = d;
     out.tap = { d, D: t.D, off: sf, name: `${k.replace(/^ISO 6149 |^ISO 1179 /, '')} port, ${q.std}, ${threadLabel(q.th)}`, dep: q.full, port: true }; out.note = `${threadLabel(q.th)}, full thread at least ${f2(q.full)} mm, tap drill at least ${f2(q.drill)} mm deep with a bottoming tap (deeper with a standard one), measured from the spotface${dr.listed ? '' : `. Bore drawn at Ø${f2(d)}, the middle of its limits`}${q.std === 'ISO 1179-1' ? '. Narrow spotface, for stud ends B and E' : ''}${pass || q.pass ? `, passage Ø${f2(pd)}` : ''}${q.tube ? `, for ${q.tube} in tube` : ''}`; return out;
   }
-  const s = p.std && p.std !== 'custom' ? screwOf(p.std) : null; let d;
+  const pin = pinOf(p.std); if (pin && base !== 'simple') throw new Error('A hole for a dowel pin is a plain hole or a slot. Choose another size'); const s = p.std && p.std !== 'custom' && !pin ? screwOf(p.std) : null; let d; const by = (!p.std || p.std === 'custom') && !blank(p.drl) ? drillMm(p.drl) : null; if ((!p.std || p.std === 'custom') && !blank(p.drl) && !by) throw new Error(`There is no drill called “${p.drl}” on file`);
   const own = (k, l, raw) => s && !blank(p[k]) ? num(p[k], l, raw) : null; /* a size typed over the one from the table */
-  if (own('od', 'Hole Ø') != null) d = own('od', 'Hole Ø'); else if (s) { const fc = p.fitc || 'normal'; d = s.clr[fc]; if (d == null) throw new Error(`No ${fc} clearance size is confirmed for ${p.std}`); } else d = num(p.d, 'Diameter');
-  if (!(d > 0)) throw new Error('Diameter must be above 0'); if (p.fit && p.fit !== 'none' && !s) d += 2 * o.fit(p.fit); d += comp;
+  if (own('od', 'Hole Ø') != null) d = own('od', 'Hole Ø'); else if (s) { const fc = p.fitc || 'normal'; d = s.clr[fc]; if (d == null) throw new Error(`No ${fc} clearance size is confirmed for ${p.std}`); } else d = pin || by || num(p.d, 'Diameter');
+  if (pin) { const c = reamedTo(p), t = fitDev(c, pin); if (!t) throw new Error(`There are no limits on file for ${c}`); out.pin = { D: pin, c, ...t }; out.note = `For a dowel pin Ø${f2(pin)}: ream to Ø${f2(pin)} ${c}, which is ${(pin + t.lo).toFixed(3)} to ${(pin + t.up).toFixed(3)} mm`; } else if (by) out.note = `Drill ${p.drl}${/\/|^1$/.test(p.drl) ? ' in' : ''}, Ø${+d.toFixed(3)} mm`;
+  if (!(d > 0)) throw new Error('Diameter must be above 0'); if (p.fit && p.fit !== 'none' && !s) d += 2 * o.fit(p.fit); if (!pin) d += comp;
   if (base === 'cb' || base === 'cbore') {
     if (s && ((s.head == null && own('ocd') == null) || (s.headH == null && blank(p.cbh)))) throw new Error(`No screw head size is confirmed for ${p.std}`); const cd = (own('ocd', 'Counterbore Ø') ?? (s ? s.head + Math.max(1, d - comp - mmOf(p.std)) : num(p.cbd, 'Counterbore Ø'))) + comp, ch = (s && blank(p.cbh) ? s.headH : num(p.cbh, 'Counterbore depth')) + (blank(p.hc) ? 0 : num(p.hc, 'Head clearance')); if (!(cd > d && ch > 0)) throw new Error('Counterbore must be bigger than the hole'); if (ch >= depth) throw new Error('The counterbore is deeper than the hole');
     if (s) out.note = `Hole Ø${f2(d)}, counterbore Ø${f2(cd)} × ${f2(ch)} deep`; out.cb = { cd, ch }; const uh = blank(p.uh) ? 0 : num(p.uh, 'Countersink under the head'); if (uh && !(uh > d && uh < cd)) throw new Error('The countersink under the head must be wider than the hole and narrower than the counterbore'); if (uh && ch + (uh - d) / 2 >= depth) throw new Error('The countersink under the head is deeper than the hole'); return done(d, [...(uh ? [[d / 2, -ch - (uh - d) / 2], [uh / 2, -ch]] : [[d / 2, -ch]]), [cd / 2, -ch], [cd / 2, 0]]);

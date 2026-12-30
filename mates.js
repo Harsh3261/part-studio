@@ -53,7 +53,7 @@ export function residual(m, at, L, drv) {
     case 'slot': { const e = at(m.fix2, 'axis'), d = flatTo(sub(e.p, B.p), B.n), l = len(d) || 1, u = mul(d, 1 / l), q = sub(A.p, B.p), s1 = dot(q, u), s = m.rev ? l - s1 : s1; para(A.n, B.n, m.al); out.push(dot(q, cross(B.n, u)), D != null ? s - D : m.at === 'mid' ? s - l / 2 : m.at === 'dist' ? s - off : m.at === 'pct' ? s - l * (m.pct ?? 50) / 100 : m.wide ? 0 : between(s, [0, l])); if (m.lockR != null) out.push(L * wrap(angAbout(B.s, A.s, B.n) - m.lockR * D2R, TAU)); break; }
     case 'lock': { const r = m.rel, R = mm(B.b.R, [r[0], r[4], r[8], r[1], r[5], r[9], r[2], r[6], r[10]]), t = add(B.b.t, ap(B.b.R, [r[12], r[13], r[14]])); out.push(...sub(A.b.t, t)); for (let i = 0; i < 9; i++) out.push(L * (A.b.R[i] - R[i]) * Math.SQRT1_2); break; }
     case 'gear': { if (!(m.za > 0 && m.zb > 0)) break; const N = B.n, d = flatTo(sub(B.p, A.p), N), as = norm(flatTo(A.s, N)), st = TAU / m.za;
-      if (m.same) { const w = side(N); out.push(L * turned(m, angAbout(w, as, N), angAbout(w, B.s, N), -m.zb / m.za, -(m.c0 || 0), st)); break; }
+      if (m.same) { const w = side(N); out.push(L * turned(m, angAbout(w, as, N), angAbout(w, B.s, N), (m.rev ? 1 : -1) * m.zb / m.za, -(m.c0 || 0), st)); break; }
       if (Math.abs(dot(A.n, B.n)) < 0.996) { /* axes at an angle: bevel gears. Each turns from the line towards the other one; near the contact both rims move the same way */
         const g = sub(B.p, A.p), face = (n, o, w) => { const q = norm(flatTo(o, n)); return dot(w, q) < 0 ? mul(q, -1) : q; }, ua = face(A.n, B.n, g), ub = face(B.n, A.n, mul(g, -1)), s = Math.sign(dot(cross(A.n, ua), cross(B.n, ub))) || 1;
         out.push(L * turned(m, angAbout(ua, norm(flatTo(A.s, A.n)), A.n), angAbout(ub, B.s, B.n), -s * m.zb / m.za, st / 2 - (m.phase || 0) * D2R, st)); break; }
@@ -79,6 +79,7 @@ export function begin(m, items) {
   if (m.type === 'tan' && lineLike(A) && lineLike(B) && m.along == null) m.along = Math.abs(dot(A.n, B.n)) > 0.9; if (m.type === 'tan' && m.flip == null) m.flip = false; // outside the material
   if (m.type === 'ang' && !m.ax) { let c = cross(B.n, A.n); if (len(c) < 1e-6) { const h = m.about && at(m.about, 'axis').n; c = h && Math.abs(dot(h, B.n)) < 0.1 ? h : side(B.n); } m.ax = ap(tr(B.b.R), norm(c)); }
   if (m.type === 'face' && m.flip == null && A.n && B?.n && (A.k === 'plane') !== (B.k === 'plane') && (A.circ || B.circ) && dot(A.n, B.n) > 0) m.flip = true; // a round edge has no outside: the part keeps the way it stands
+  if (m.type === 'face' && m.flip == null && A.k === 'plane' && B?.k === 'plane' && !m.off && dot(A.n, B.n) > 0.9999 && (Math.abs(dot(sub(A.p, B.p), B.n)) < 1e-3 || /\bplane$/i.test(m.mov.a || '') && /\bplane$/i.test(m.fix.a || ''))) m.flip = true; // two faces that lie in one plane already and look the same way: the part stays as it stands. So it does with two main planes, which have no outside
   if (m.type === 'axis' && A.n && B?.n && lineLike(A) && lineLike(B)) { const now = () => +(angAbout(B.s, A.s, B.n) / D2R).toFixed(6); if (m.lock) { delete m.lock; m.lockR = m.z0 = now(); } if (m.alim && m.z0 == null) m.z0 = now(); } // angles are counted from where it stands when the limit is made
   if (m.type === 'ujoint' && m.at == null) { const c = cross(B.n, A.s); m.at = +(angAbout(B.s, norm(len(c) < 1e-6 ? side(B.n) : c), B.n) / D2R).toFixed(6); }
   if (m.type === 'link' && m.l0 == null) { m.l0 = dot(A.p, A.n); m.k0 = dot(B.p, B.n); }
@@ -86,7 +87,7 @@ export function begin(m, items) {
   if (m.type === 'hinge') { if (m.al == null) m.al = -Math.sign(dot(A.n, at(m.mov2, 'face').n) || 1) * Math.sign(dot(B.n, at(m.fix2, 'face').n) || 1); }
   if (m.type === 'rack' && m.a0 == null) { const e = flatTo(flatTo(sub(A.p, B.p), B.n), norm(flatTo(A.n, B.n))); m.dir = len(e) > 1e-6 && dot(cross(B.n, e), A.n) < 0 ? -1 : 1; m.a0 = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n); m.s0 = dot(sub(A.p, B.p), A.n); }
   if (m.type === 'gear' && Math.abs(dot(A.n, B.n)) < 0.996) delete m.same; else if (m.type === 'gear' && !m.same && len(flatTo(sub(B.p, A.p), B.n)) < 0.01) m.same = true; // on one line there is nowhere to mesh: it is a coupling
-  if (m.type === 'gear' && m.same && m.c0 == null) { const w = side(B.n); m.c0 = angAbout(w, norm(flatTo(A.s, B.n)), B.n) - angAbout(w, B.s, B.n) * m.zb / m.za; }
+  if (m.type === 'gear' && m.same && m.c0 == null) { const w = side(B.n); m.c0 = angAbout(w, norm(flatTo(A.s, B.n)), B.n) - angAbout(w, B.s, B.n) * (m.rev ? -1 : 1) * m.zb / m.za; }
   if (m.type === 'screw' && m.a0 == null) m.a0 = angAbout(B.s, A.s, B.n) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch;
   if (m.type === 'lock' && !m.rel) { const R = mm(tr(B.b.R), A.b.R), t = ap(tr(B.b.R), sub(A.b.t, B.b.t)); m.rel = [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, ...t, 1]; }
   return m;
@@ -148,8 +149,13 @@ function inLine(ids, ms) {
   if (ids.length < 4) return ids; const nb = new Map(ids.map(i => [i, new Set()])); for (const m of ms) { const q = itemsOf(m).filter(i => nb.has(i)); for (const a of q) for (const b of q) if (a !== b) nb.get(a).add(b); }
   const out = [], seen = new Set(), by = (a, b) => nb.get(a).size - nb.get(b).size; for (const s of [...ids].sort(by)) { if (seen.has(s)) continue; seen.add(s); out.push(s); for (let k = out.length - 1; k < out.length; k++) for (const x of [...nb.get(out[k])].filter(i => !seen.has(i)).sort(by)) { seen.add(x); out.push(x); } } return out.reverse();
 }
+// what every mate takes hold of, where things stand now: rows of slopes, with the mate each belongs to. For the forces in the joints
+export function grips(items, mates, drv, move) {
+  const B = bodies(items), at = placer(B), L = sizeOf(mates), free = new Set(items.filter(i => move(i) && mates.some(m => itemsOf(m).includes(i.id))).map(i => i.id)), ids = inLine([...free], mates.filter(m => itemsOf(m).some(i => free.has(i)))), col = new Map(ids.map((i, k) => [i, 6 * k])), rows = []; mates.forEach((m, i) => { if (!itemsOf(m).some(q => free.has(q))) return; const own = slopesOf([m], at, B, col, L, null, true).filter(r => r.J.length), all = drv && drv.m === m ? slopesOf([m], at, B, col, L, drv, true).filter(r => r.J.length) : own; all.forEach((r, k) => rows.push({ m: k < own.length ? i : -1, J: r.J })); });
+  return { ids, L, rows, o: ids.map(i => B.get(i).t.slice()), p: mates.map(m => { const q = at(m.mov, m.type); return q.p; }), of: mates.map(m => { const a = m.mov?.item, b = m.fix?.item; return free.has(a) ? col.get(a) / 6 : free.has(b) ? col.get(b) / 6 : -1; }) };
+}
 // N holds the lower half, row by row; from[i] is where row i begins, and nothing before it ever fills in
-function chol(N, b, lam, from) {
+export function chol(N, b, lam, from) {
   const n = b.length, A = new Array(n), x = Float64Array.from(b); for (let i = 0; i < n; i++) { const q = A[i] = N[i].slice(0, i + 1), f = from[i]; q[i] += lam * (q[i] + 1) + 1e-11; for (let j = f; j < i; j++) { const p = A[j]; let s = q[j]; for (let k = Math.max(f, from[j]); k < j; k++) s -= q[k] * p[k]; q[j] = s / p[j]; } let s = q[i], t = x[i]; for (let k = f; k < i; k++) { s -= q[k] * q[k]; t -= q[k] * x[k]; } if (!(s > 0)) return null; q[i] = Math.sqrt(s); x[i] = t / q[i]; }
   for (let i = n - 1; i >= 0; i--) { const q = A[i], v = x[i] /= q[i]; for (let k = from[i]; k < i; k++) x[k] -= q[k] * v; } return x;
 }

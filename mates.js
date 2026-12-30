@@ -28,17 +28,17 @@ let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + 
 export function residual(m, at, L, drv) {
   let A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type); const out = [], D = drv && drv.m === m ? drv.v : null, off = m.off || 0;
   const para = (a, b, s) => { if (!s) s = dot(a, b) < 0 ? -1 : 1; const d = sub(a, mul(b, s)); out.push(L * d[0], L * d[1], L * d[2]); }, onLine = (p, l) => out.push(...flatTo(sub(p, l.p), l.n)), square = (a, b) => out.push(L * dot(a, b));
-  const gap = v => out.push(D != null ? v - D : m.lim ? between(v, m.lim) : v - off), angle = v => { if (D != null) out.push(L * wrap(v - D * D2R, TAU)); else if (m.alim) out.push(L * between(v / D2R, m.alim, 360) * D2R); };
+  const rnd = o => m.type === 'dist' && m.from && o.k !== 'plane' && o.r ? (m.from === 'near' ? o.r : -o.r) : 0, gap = v => out.push(D != null ? v - D : m.lim ? between(v, m.lim) : v - off), angle = v => { if (D != null) out.push(L * wrap(v - D * D2R, TAU)); else if (m.alim) out.push(L * between(v / D2R, m.alim, 360) * D2R); };
   switch (m.type) {
     case 'face': case 'dist': {
       const d = m.type === 'dist'; A = asPlane(A, B); B = asPlane(B, A); const pl = B.k === 'plane' ? B : A.k === 'plane' ? A : null, o = pl === B ? A : B, plain = !d && !off && !m.lim && D == null;
-      if (pl) { if (o.k === 'plane') para(o.n, pl.n, d ? m.al : m.flip ? 1 : -1); else if (lineLike(o)) square(o.n, pl.n); const h = dot(sub(o.p, pl.p), pl.n); gap(d && m.flip ? -h : h); break; }
+      if (pl) { if (o.k === 'plane') para(o.n, pl.n, d ? m.al : m.flip ? 1 : -1); else if (lineLike(o)) square(o.n, pl.n); const h = dot(sub(o.p, pl.p), pl.n); gap((d && m.flip ? -h : h) - rnd(o)); break; }
       if (A.circ && B.circ && !d) { para(A.n, B.n, m.al); const v = sub(A.p, B.p), h = dot(v, B.n); out.push(...flatTo(v, B.n)); gap(h); break; }
-      if (lineLike(A) && lineLike(B)) { para(A.n, B.n, m.al); plain ? onLine(A.p, B) : gap(len(flatTo(sub(A.p, B.p), B.n))); break; }
-      if (lineLike(A) || lineLike(B)) { const l = lineLike(A) ? A : B, q = l === A ? B : A; plain ? onLine(q.p, l) : gap(len(flatTo(sub(q.p, l.p), l.n))); break; }
-      plain ? out.push(...sub(A.p, B.p)) : gap(len(sub(A.p, B.p))); break;
+      if (lineLike(A) && lineLike(B)) { para(A.n, B.n, m.al); plain ? onLine(A.p, B) : gap(len(flatTo(sub(A.p, B.p), B.n)) - rnd(A) - rnd(B)); break; }
+      if (lineLike(A) || lineLike(B)) { const l = lineLike(A) ? A : B, q = l === A ? B : A; plain ? onLine(q.p, l) : gap(len(flatTo(sub(q.p, l.p), l.n)) - rnd(q) - rnd(l)); break; }
+      plain ? out.push(...sub(A.p, B.p)) : gap(len(sub(A.p, B.p)) - rnd(A) - rnd(B)); break;
     }
-    case 'axis': { const a = !!A.n && lineLike(A), b = !!B.n && lineLike(B); if (a && b) { para(A.n, B.n, m.al); onLine(A.p, B); if (m.lockR != null) out.push(L * wrap(angAbout(B.s, A.s, B.n) - m.lockR * D2R, TAU)); } else if (a || b) onLine((a ? B : A).p, a ? A : B); else out.push(...sub(A.p, B.p)); break; }
+    case 'axis': { const a = !!A.n && lineLike(A), b = !!B.n && lineLike(B); if (a && b) { para(A.n, B.n, m.al); onLine(A.p, B); if (m.lockR != null) out.push(L * wrap(angAbout(B.s, A.s, B.n) - m.lockR * D2R, TAU)); else angle(angAbout(B.s, A.s, B.n) - (m.z0 || 0) * D2R); } else if (a || b) onLine((a ? B : A).p, a ? A : B); else out.push(...sub(A.p, B.p)); break; }
     case 'par': (A.k === 'plane') === (B.k === 'plane') ? para(A.n, B.n, m.al) : square(A.n, B.n); break;
     case 'perp': (A.k === 'plane') === (B.k === 'plane') ? square(A.n, B.n) : para(A.n, B.n, m.al); break;
     case 'ang': { const ax = m.ax && norm(ap(B.b.R, m.ax)); const cr = cross(B.n, A.n); let t = (ax && dot(cr, ax) < 0 ? -1 : 1) * Math.atan2(len(cr), dot(A.n, B.n)); if ((A.k === 'plane') !== (B.k === 'plane')) t = Math.PI / 2 - t; if (D != null || m.alim) angle(m.flip ? -t : t); else out.push(L * wrap(t - (m.flip ? -1 : 1) * (m.ang ?? 90) * D2R, TAU)); break; }
@@ -47,10 +47,10 @@ export function residual(m, at, L, drv) {
       const want = d => out.push(d - (m.flip ? Math.abs(A.r - B.r) : A.r + B.r)); if (!lineLike(A) && !lineLike(B)) { want(len(sub(A.p, B.p))); break; }
       if (A.k === 'axis' && B.k === 'axis') { para(A.n, B.n, m.al); want(len(flatTo(sub(A.p, B.p), B.n))); break; } const l = lineLike(A) ? A : B, o = l === A ? B : A, d = sub(o.p, l.p); if (!lineLike(o)) { want(len(flatTo(d, l.n))); break; } if (m.along) { para(A.n, B.n, m.al); want(len(flatTo(d, l.n))); break; } const c = cross(l.n, o.n); want(Math.abs(dot(d, c)) / Math.max(1e-6, len(c))); break;
     }
-    case 'width': { const b2 = at(m.fix2, 'face'), pb = mul(add(B.p, b2.p), 0.5); if (m.mov2) { para(A.n, B.n, m.al); A = { ...A, p: mul(add(A.p, at(m.mov2, 'face').p), 0.5) }; } else if (lineLike(A)) square(A.n, B.n); out.push(dot(sub(A.p, pb), B.n)); break; }
+    case 'width': { const b2 = at(m.fix2, 'face'), pb = mul(add(B.p, b2.p), 0.5); if (m.mov2) { para(A.n, B.n, m.al); A = { ...A, p: mul(add(A.p, at(m.mov2, 'face').p), 0.5) }; } else if (lineLike(A)) square(A.n, B.n); if (!m.at && D == null) { out.push(dot(sub(A.p, pb), B.n)); break; } { const g = dot(sub(b2.p, B.p), B.n), G = Math.abs(g), T = m.mov2 ? Math.abs(dot(sub(at(m.mov2, 'face').p, at(m.mov, 'face').p), B.n)) : 0, s0 = Math.sign(g || 1) * dot(sub(A.p, B.p), B.n), s = (m.rev ? G - s0 : s0) - T / 2; /* s: from the first side to the near side of the part */ out.push(D != null ? s - D : m.at === 'dist' ? s - off : m.at === 'pct' ? s - (G - T) * (m.pct ?? 50) / 100 : m.wide ? 0 : between(s, [0, Math.max(0, G - T)])); } break; }
     case 'sym': { const M = at(m.mid, 'face'), v = n => sub(n, mul(M.n, 2 * dot(n, M.n))), p = add(M.p, v(sub(A.p, M.p))); if (A.k === 'plane' && B.k === 'plane') { para(v(A.n), B.n, m.al); out.push(dot(sub(p, B.p), B.n)); } else if (lineLike(A) && lineLike(B)) { para(v(A.n), B.n, m.al); onLine(p, B); } else out.push(...sub(p, B.p)); break; }
-    case 'hinge': { const a = at(m.mov2, 'face'), b = at(m.fix2, 'face'); para(A.n, B.n, m.al); onLine(A.p, B); out.push(dot(sub(a.p, b.p), b.n) - off); angle(angAbout(B.s, A.s, B.n) - (m.a0 || 0) * D2R); break; }
-    case 'slot': { const e = at(m.fix2, 'axis'), d = flatTo(sub(e.p, B.p), B.n), l = len(d) || 1, u = mul(d, 1 / l), q = sub(A.p, B.p), s = dot(q, u); para(A.n, B.n, m.al); out.push(dot(q, cross(B.n, u)), D != null ? s - D : m.at === 'mid' ? s - l / 2 : m.at === 'dist' ? s - off : m.wide ? 0 : between(s, [0, l])); break; }
+    case 'hinge': { const a = at(m.mov2, 'face'), b = at(m.fix2, 'face'); para(A.n, B.n, m.al); onLine(A.p, B); out.push(dot(sub(a.p, b.p), b.n) - off); const v = angAbout(B.s, A.s, B.n) - (m.a0 || 0) * D2R; if (m.hold != null && D == null) out.push(L * wrap(v - m.hold * D2R, TAU)); else angle(v); break; }
+    case 'slot': { const e = at(m.fix2, 'axis'), d = flatTo(sub(e.p, B.p), B.n), l = len(d) || 1, u = mul(d, 1 / l), q = sub(A.p, B.p), s1 = dot(q, u), s = m.rev ? l - s1 : s1; para(A.n, B.n, m.al); out.push(dot(q, cross(B.n, u)), D != null ? s - D : m.at === 'mid' ? s - l / 2 : m.at === 'dist' ? s - off : m.at === 'pct' ? s - l * (m.pct ?? 50) / 100 : m.wide ? 0 : between(s, [0, l])); if (m.lockR != null) out.push(L * wrap(angAbout(B.s, A.s, B.n) - m.lockR * D2R, TAU)); break; }
     case 'lock': { const r = m.rel, R = mm(B.b.R, [r[0], r[4], r[8], r[1], r[5], r[9], r[2], r[6], r[10]]), t = add(B.b.t, ap(B.b.R, [r[12], r[13], r[14]])); out.push(...sub(A.b.t, t)); for (let i = 0; i < 9; i++) out.push(L * (A.b.R[i] - R[i]) * Math.SQRT1_2); break; }
     case 'gear': { if (!(m.za > 0 && m.zb > 0)) break; const N = B.n, d = flatTo(sub(B.p, A.p), N), as = norm(flatTo(A.s, N)), st = TAU / m.za;
       if (m.same) { const w = side(N); out.push(L * turned(m, angAbout(w, as, N), angAbout(w, B.s, N), -m.zb / m.za, -(m.c0 || 0), st)); break; }
@@ -58,15 +58,15 @@ export function residual(m, at, L, drv) {
         const g = sub(B.p, A.p), face = (n, o, w) => { const q = norm(flatTo(o, n)); return dot(w, q) < 0 ? mul(q, -1) : q; }, ua = face(A.n, B.n, g), ub = face(B.n, A.n, mul(g, -1)), s = Math.sign(dot(cross(A.n, ua), cross(B.n, ub))) || 1;
         out.push(L * turned(m, angAbout(ua, norm(flatTo(A.s, A.n)), A.n), angAbout(ub, B.s, B.n), -s * m.zb / m.za, st / 2 - (m.phase || 0) * D2R, st)); break; }
       if (len(d) < 1e-3) break; const u = norm(d); /* a tooth of one sits in the gap of the other on the line between their centres */ out.push(L * turned(m, angAbout(u, as, N), angAbout(u, B.s, N), m.zb / m.za, (0.5 - m.zb / 2) * st - (m.phase || 0) * D2R, st)); break; }
-    case 'screw': out.push(L * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - D); break;
+    case 'screw': out.push(L * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - (m.h0 || 0) - D); else if (m.lim) out.push(between(dot(sub(A.p, B.p), B.n) - (m.h0 || 0), m.lim)); break;
     case 'rack': { const a = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n), s = dot(sub(A.p, B.p), A.n); out.push(wrap(s - (m.s0 || 0) - (m.flip ? -1 : 1) * (m.dir || 1) * m.dia / 2 * (a - (m.a0 || 0)), Math.PI * m.dia)); if (D != null) out.push(s - (m.s0 || 0) - D); break; }
   }
   return out;
 }
 // what a mate reads now: the distance, angle or place along a slot that it could be given
 export function reading(m, items) {
-  const at = placer(bodies(items)), free = { ...m, off: 0 }; delete free.lim; delete free.alim; const r = residual(free, at, 1, { m: free, v: 0 }), n = r.length;
-  if (['face', 'dist', 'slot'].includes(m.type)) return r[n - 1]; if (m.type === 'ang' || m.type === 'hinge') return r[n - 1] / D2R; if (m.type === 'screw' || m.type === 'rack') return r[n - 1]; return 0;
+  const at = placer(bodies(items)), free = { ...m, off: 0 }; delete free.lim; delete free.alim; delete free.lockR; delete free.hold; const r = residual(free, at, 1, { m: free, v: 0 }), n = r.length;
+  if (['face', 'dist', 'slot', 'width'].includes(m.type)) return r[n - 1]; if (m.type === 'ang' || m.type === 'hinge' || (m.type === 'axis' && n > 6)) return r[n - 1] / D2R; if (m.type === 'screw' || m.type === 'rack') return r[n - 1]; return 0;
 }
 // what has to be noted when a mate is made, so that parts start from where they stand
 export function begin(m, items) {
@@ -77,6 +77,8 @@ export function begin(m, items) {
   if (m.type === 'tan' && lineLike(A) && lineLike(B) && m.along == null) m.along = Math.abs(dot(A.n, B.n)) > 0.9; if (m.type === 'tan' && m.flip == null) m.flip = false; // outside the material
   if (m.type === 'ang' && !m.ax) { let c = cross(B.n, A.n); if (len(c) < 1e-6) { const h = m.about && at(m.about, 'axis').n; c = h && Math.abs(dot(h, B.n)) < 0.1 ? h : side(B.n); } m.ax = ap(tr(B.b.R), norm(c)); }
   if (m.type === 'face' && m.flip == null && A.n && B?.n && (A.k === 'plane') !== (B.k === 'plane') && (A.circ || B.circ) && dot(A.n, B.n) > 0) m.flip = true; // a round edge has no outside: the part keeps the way it stands
+  if (m.type === 'axis' && A.n && B?.n && lineLike(A) && lineLike(B)) { const now = () => +(angAbout(B.s, A.s, B.n) / D2R).toFixed(6); if (m.lock) { delete m.lock; m.lockR = m.z0 = now(); } if (m.alim && m.z0 == null) m.z0 = now(); } // angles are counted from where it stands when the limit is made
+  if (m.type === 'screw' && m.lim && m.h0 == null) m.h0 = dot(sub(A.p, B.p), B.n);
   if (m.type === 'hinge') { if (m.al == null) m.al = -Math.sign(dot(A.n, at(m.mov2, 'face').n) || 1) * Math.sign(dot(B.n, at(m.fix2, 'face').n) || 1); }
   if (m.type === 'rack' && m.a0 == null) { const e = flatTo(flatTo(sub(A.p, B.p), B.n), norm(flatTo(A.n, B.n))); m.dir = len(e) > 1e-6 && dot(cross(B.n, e), A.n) < 0 ? -1 : 1; m.a0 = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n); m.s0 = dot(sub(A.p, B.p), A.n); }
   if (m.type === 'gear' && Math.abs(dot(A.n, B.n)) < 0.996) delete m.same; else if (m.type === 'gear' && !m.same && len(flatTo(sub(B.p, A.p), B.n)) < 0.01) m.same = true; // on one line there is nowhere to mesh: it is a coupling
@@ -192,7 +194,7 @@ function crawl(M, B, free, { L, pull, gap, held }) {
 }
 // How each component can still move: Map(id → { n, slide, turn }), and which are held
 export function freedom(items, mates) {
-  const open = v => v && (Math.abs(v[1] - v[0]) > 1e-6 ? [-1e9, 1e9] : v), M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))).map(m => m.lim || m.alim || m.type === 'slot' ? { ...m, lim: open(m.lim), alim: open(m.alim), wide: 1 } : m), /* standing at the end of a limit is still free to go back */ B = bodies(items), L = sizeOf(M), at = placer(B), out = new Map(), free = items.filter(i => !i.fixed && !i.pat).map(i => i.id), root = new Map(free.map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
+  const open = v => v && (Math.abs(v[1] - v[0]) > 1e-6 ? [-1e9, 1e9] : v), M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))).map(m => m.lim || m.alim || m.type === 'slot' || (m.type === 'width' && m.at) ? { ...m, lim: open(m.lim), alim: open(m.alim), wide: 1 } : m), /* standing at the end of a limit is still free to go back */ B = bodies(items), L = sizeOf(M), at = placer(B), out = new Map(), free = items.filter(i => !i.fixed && !i.pat).map(i => i.id), root = new Map(free.map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
   for (const m of M) { const q = itemsOf(m).filter(i => root.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); } const G = new Map(); for (const i of free) { const g = find(i); (G.get(g) || G.set(g, []).get(g)).push(i); }
   for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); out.set(i, { n, turn: t, slide: n - t }); }); } return out;
 }

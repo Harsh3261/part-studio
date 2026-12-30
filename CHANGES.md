@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 45
+- Sheet metal: Bend or Jog. A sheet is bent along a line beside any straight edge, or steps up and runs on level. The distance counts to the outside or inside of the wall, or as marked on the flat sheet, and the flat pattern gives the same sheet back
+- Edge flange: where two flanges meet, the corner can be closed with a gap, cut square for sheet or slanting for a print
+
 ## 44
 - Sketch in space: lines and smooth curves in all three directions, drawn on the model from corner to corner, along X, Y and Z or on one of the three planes, with typed lengths and a radius for every corner or for one. Points can be pulled by their arrows or typed, with variables. Sweep and Welded frame go along it, also round a closed one
 - Motion study in assemblies: turn a shaft at a speed or move a mate from end to end, and see the torque or force the motor has to give, its power, and the place, speed, acceleration and turning speed of any component, as a graph. A finger on the graph moves the model to that place, the way it goes is drawn in the picture, and the numbers save as a table. Weight, and a load on one component, count. It also looks for parts that hit each other on the way. For helpers: `motionStudy`

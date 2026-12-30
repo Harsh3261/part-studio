@@ -130,6 +130,8 @@ const pathOf = L => { L = L.map(P => P.slice()); const at = (a, b) => len(sub(a,
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + s.length.toString(36); };
 
 const box = P => [[0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), Infinity)), [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -Infinity))];
+// the closed outlines of the shapes of a sketch that is worked out already, as an extrude takes them
+const shutLoops = ents => profileLoops({ shape: 'sketch', ents: ents.map(({ eq, ...e }) => e) }, x => evalExpr(x, {}), false), outlinesOf = s => { try { return { M: s.M, loops: shutLoops(s.ents).map(l => l.circle ? { c: l.circle } : { p: l.poly.map(q => [q[0], q[1]]) }) }; } catch (e) { return {}; } };
 // the areas of a sketch that were picked: each spot stands for the piece that lies inside the same outlines as it does
 function areasOf(E, loops, picks, at) {
   const K = E.K, out = [], seen = new Set(), F = loops.map(l => l.wall && l.face ? l.face : K.makeFace(E.wire(l, at))); for (const p of picks) { const on = loops.map(l => l.circle ? Math.hypot(p[0] - l.circle[0], p[1] - l.circle[1]) < l.circle[2] : inside(p, l.poly)), key = on.map(v => v ? 1 : 0).join(''); if (!on.some(Boolean)) throw new Error('An area picked in the sketch is no longer inside an outline. Open the sketch and pick the areas again'); if (seen.has(key)) continue; seen.add(key); let f = null; F.forEach((q, i) => { if (on[i]) f = f == null ? q : K.common(f, q); }); const rest = F.filter((q, i) => !on[i]); if (rest.length) f = K.cutAll(f, rest); out.push(...(K.getSubShapes(f, 'face'))); } if (!out.length) throw new Error('The areas picked in the sketch are gone'); return out.length > 1 ? K.getSubShapes(K.unifySameDomain(K.fuseAll(out)), 'face') : out;
@@ -1420,8 +1422,22 @@ export class Exact {
     const sk = sketches.map(s => { const L = [], put = (p, q) => L.push(...xf(s.M, [p[0], p[1], 0]).map(v => v * u), ...xf(s.M, [q[0], q[1], 0]).map(v => v * u)), run = P => P.slice(1).forEach((q, i) => put(P[i], q));
       if (s.ents) for (const e of s.ents) { if (e.t === 'circle') run(Array.from({ length: 49 }, (_, i) => [e.c[0] + e.d / 2 * Math.cos(i * Math.PI / 24), e.c[1] + e.d / 2 * Math.sin(i * Math.PI / 24)])); else if (e.txt) { for (const l of wordsOf(e, undefined, s.ents)) run(l.open ? l.poly : [...l.poly, l.poly[0]]); } else if (e.t === 'dot') { const [x, y] = e.pts[0], h = 1.2 / u; put([x - h, y], [x + h, y]); put([x, y - h], [x, y + h]); } else if (e.t === 'spline') { const P = splinePts(e); run(e.open ? P : [...P, P[0]]); } else if (e.pts) run(traced(e)); }
       if (s.P3) for (const P of s.P3) P.slice(1).forEach((q, i) => L.push(...P[i].map(v => v * u), ...q.map(v => v * u)));
-      if (!L.length) for (const t of s.L) for (const e of this.analyse(t, [0.05 / u, 0.2]).edges) { const P = e.pts.map(p => ixf(s.M, p)); if (P.every(p => Math.abs(p[2]) < 1e-5)) P.slice(1).forEach((q, i) => put(P[i], q)); } return { id: s.id, name: s.name, line: new Float32Array(L) }; }).filter(s => s.line.length);
+      if (!L.length) for (const t of s.L) for (const e of this.analyse(t, [0.05 / u, 0.2]).edges) { const P = e.pts.map(p => ixf(s.M, p)); if (P.every(p => Math.abs(p[2]) < 1e-5)) P.slice(1).forEach((q, i) => put(P[i], q)); } return { id: s.id, name: s.name, line: new Float32Array(L), ...(doc.features.find(q => q.id === s.id)?.type === 'layout' ? outlinesOf(s) : {}) }; }).filter(s => s.line.length);
     this.free(mark); return { axes: new Float32Array(out), sketches: sk };
+  }); }
+  // closed areas of a sketch that stands by itself, to be pulled out by hand. picks: a spot in each one that is wanted, none for all that the sketch would make. M: the axes of the sketch; the skin and the lines round it lie in them. All in mm
+  // side: 1 when the part lies in front of these areas, -1 when it lies behind them, 0 when it is on both sides or on none
+  areasIn(doc, meshes, id, picks, fits) { return this.holding(() => {
+    const K = this.K, mark = K.checkpoint(), u = unitK(doc.units), S = [], body = this.build(doc, { meshes, fits, returnBody: true, sketches: S }).body, s = S.find(q => q.id === id), was = this.merge; if (!s?.ents) return null;
+    try {
+      const at = (x, y) => v3(x, y, 0), loops = shutLoops(s.ents); this.merge = doc.features.find(q => q.id === id)?.sk?.join === 'join'; const F = picks?.length ? areasOf(this, loops, picks, at) : this.faces(loops, at), tri = [], line = [], C = [];
+      for (const f of F) {
+        const m = K.meshShape(f, { linearDeflection: 0.04 / u, angularDeflection: 0.15 }), P = m.positions, I = m.indices, w = K.wireframe(f, { source: 'triangulation' }), G = w.edgeGroups; for (let i = 0; i < I.length; i += 3) { const T = [0, 1, 2].map(k => [P[3 * I[i + k]], P[3 * I[i + k] + 1]]), a = Math.abs((T[1][0] - T[0][0]) * (T[2][1] - T[0][1]) - (T[2][0] - T[0][0]) * (T[1][1] - T[0][1])) / 2; if (a < 1e-12) continue; for (const q of T) tri.push(q[0] * u, q[1] * u, 0); C.push([a, (T[0][0] + T[1][0] + T[2][0]) / 3, (T[0][1] + T[1][1] + T[2][1]) / 3]); }
+        for (let g = 0; g < G.length / 3; g++) { const o = G[3 * g], n = G[3 * g + 1]; for (let i = 3; i < n; i += 3) line.push(w.points[o + i - 3] * u, w.points[o + i - 2] * u, 0, w.points[o + i] * u, w.points[o + i + 1] * u, 0); }
+      }
+      let up = 0, down = 0; if (body != null) for (const [, x, y] of C.sort((a, b) => b[0] - a[0]).slice(0, 16)) { const h = z => K.containsPoint(body, v3(...xf(s.M, [x, y, z / u]))); if (h(0.02)) up++; if (h(-0.02)) down++; }
+      return { M: s.M.map((v, i) => i % 4 === 3 ? v * u : v), tri: new Float32Array(tri), line: new Float32Array(line), side: up && !down ? 1 : down && !up ? -1 : 0 };
+    } finally { this.merge = was; this.free(mark); }
   }); }
   // a step that builds on something switched off stays where it is and waits for it
   waits(doc, i, err) {

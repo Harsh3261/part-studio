@@ -46,6 +46,7 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 |---|---|
 | `origin`, `x axis`, `y axis`, `z axis`, `xy plane`, `xz plane`, `yz plane` | The part’s own axes and planes |
 | `top`, `bottom`, `left`, `right`, `front`, `back` | The outermost flat side |
+| `Mid plane plane`, `My axis axis` | A plane, axis or coordinate system of the part’s own: its name and then `plane`, `axis` or `origin` |
 | `Bore axis`, `Bore axis 2`, `Slab top`, `Slab bottom` | From a step, by its name. A number picks one of several holes |
 | `face at x, y, z`, `edge at x, y, z`, `corner at x, y, z` | What lies at that point of the part |
 

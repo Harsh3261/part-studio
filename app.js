@@ -172,6 +172,8 @@ const DB = {
   get(k) { return this.tx('readonly', s => s.get(k)); }, set(k, v) { return this.tx('readwrite', s => s.put(v, k)); }, del(k) { return this.tx('readwrite', s => s.delete(k)); }
 };
 const ENDWORD = { thru: 'all', through: 'all', 'through all': 'all', throughall: 'all', 'thru all': 'all', upto: 'to', midplane: 'mid' }; // other words for how far a cut goes
+// a card that is open belongs to the project that is closed now. While the page starts there are none yet
+function shutCards() { try { for (const c of [MU, AT, LU, SCR, EX, MK, AC, MS]) if (c?.on) (c.stop || c.close)(); AMONG = null; onFace = false; badFor = null; MSX.now = null; MF.q = ''; insMore = null; } catch (e) { if (!(e instanceof ReferenceError)) console.warn(e); } }
 function loadProject(json) {
   const o = typeof json === 'string' ? JSON.parse(json) : json;
   if (!o || !Array.isArray(o.parts) || !o.parts.length) throw new Error('This is not a Part Studio project');
@@ -185,7 +187,7 @@ function loadProject(json) {
     if (n) setTimeout(() => toast('Some steps of the exploded view could not be read, so they were left out. Each step is { ids: [components], d: [x, y, z] }'), 900); }
   { const T = tidyProject(o, uid, new Set(Object.keys(MATES))); if (T.say.length) { console.warn('Project:', T.say.join('. ')); setTimeout(() => toast(T.say.join('. ') + '.'), 1100); } }
   if (!o.parts.find(p => p.id === o.active)) o.active = o.parts[0].id;
-  P = o; asmX.reset(); SEC?.forget(); undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
+  shutCards(); P = o; asmX.reset(); SEC?.forget(); undoS = []; redoS = []; last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
 }
 
 // ---------------- kernel ----------------

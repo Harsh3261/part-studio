@@ -266,7 +266,7 @@ export function desk(A) {
   const RING = { part: ['smart', 'cut', 'meas', 'fillet', 'fit', 'sec', 'boss', 'norm'], asm: ['mate', 'std', 'meas', 'hide', 'fit', 'sec', 'ins', 'move'] }, SKR = ['dim', 'arc', 'rect', 'trim', 'circle', 'relate', 'line', 'select'];
   if (V) ring({ el: V.host, on: () => S.on && S.ring && RING[A.mode] && !$('.modal.show'), skip: e => { if (A.mode !== 'asm') return false; const h = V.raycast(e), it = h && !h.plane && P().asm.items.find(i => i.id === A.topId(h.object.userData.id)); return !!it && !it.fixed; }, items: () => RING[A.mode].map(k => ({ id: c[k], l: C[c[k]].l, svg: icon(C[c[k]].i, '') })), run: id => run(id, { x: ptr.x, y: ptr.y }), click: e => { V.onMenu?.(V.raycast(e), e); } });
   ring({ el: $('#skc').parentElement, on: () => S.on && S.ring && A.sketching(), skip: e => e.target.id !== 'skc', items: () => SKR.map(k => { const b = $(`#skTools [data-tool="${k}"]`); return b && { id: k, l: b.title.replace(/\s*\(.*$/, '') || b.textContent.trim() || k, svg: b.querySelector('svg')?.outerHTML || '' }; }), run: k => $(`#skTools [data-tool="${k}"]`)?.click() });
-  return { S, place, panel, ribbon, tabs, tree, comp, hud, triad, key, cfgTree, sbox, closeCtx, run, C };
+  return { S, store, keys, place, panel, ribbon, tabs, tree, comp, hud, triad, key, cfgTree, sbox, closeCtx, run, C };
 }
 // the boxes that lie on the model can be pulled aside by their title, so they never hide what has to be tapped. Double-click puts one back
 export function pullable(ids, opened) {

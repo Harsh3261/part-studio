@@ -668,7 +668,7 @@ function tabs() {
 // phone panel: shut, half or tall. It never moves by itself unless something needs filling in
 let sheet = '';
 function setSheet(s) { const was = narrow() && V && mode === 'part' && !s && document.body.classList.contains('shut') && V.shows(); sheet = s; document.body.classList.remove('shut', 'tall'); if (s) document.body.classList.add(s); tabs(); if (was) requestAnimationFrame(() => { V.resize(); if (V.shows() === false) V.view('fit'); }); } // a card that comes up leaves less room for the picture
-function showTab(t) { activeTab[mode] = t; if (sheet === 'shut' && narrow()) sheet = ''; setSheet(sheet); }
+function showTab(t) { if (t === 'edit' && mode === 'part' && ses && !ses.fresh && !document.body.classList.contains('propopen')) { closeSes(); syncSes(); } /* Cancel takes back what was changed in the panel, not the new name or anything else from before it opened */ activeTab[mode] = t; if (sheet === 'shut' && narrow()) sheet = ''; setSheet(sheet); }
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'grab') { setSheet(sheet === 'shut' ? '' : sheet === '' ? 'tall' : 'shut'); return; } if (narrow() && b.classList.contains('on') && sheet !== 'shut') { setSheet('shut'); return; } showTab(b.dataset.t); };
 $('#dZoom').onclick = () => { SH.zoom(SH.Z > 1.3 ? 1 : 2.6); if (SH.Z === 1) $('#sheetWrap').scrollTo(0, 0); };
 { // keep the box being typed in above the phone's keyboard

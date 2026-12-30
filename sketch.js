@@ -177,6 +177,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     const [ox, oy] = toS(0, 0);
     ctx.strokeStyle = '#e0524a'; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(W, oy); ctx.stroke();
     ctx.strokeStyle = revolve ? '#4a8fe0' : '#4cbf6e'; ctx.setLineDash(revolve ? [8, 5] : []); ctx.beginPath(); ctx.moveTo(ox, 0); ctx.lineTo(ox, H); ctx.stroke(); ctx.setLineDash([]);
+    { const a = (x, y, u, v) => { ctx.moveTo(ox, oy); ctx.lineTo(x, y); ctx.moveTo(x - u * 6 - v * 3.5, y - v * 6 - u * 3.5); ctx.lineTo(x, y); ctx.lineTo(x - u * 6 + v * 3.5, y - v * 6 + u * 3.5); }; ctx.save(); ctx.strokeStyle = '#e0524a'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath(); a(ox + 26, oy, 1, 0); a(ox, oy - 26, 0, -1); ctx.stroke(); ctx.restore(); } // the origin of the sketch, always to be seen while it is open
     ctx.fillStyle = css('--mute'); ctx.font = '12px "IBM Plex Mono",monospace'; ctx.fillText(revolve ? 'axis' : 'Y', ox + 5, 14); ctx.fillText('X', W - 14, oy - 5);
     ctx.fillText(`grid ${st} ${unit}${snap && gsnap() > snap * 1.001 ? `, points land on ${+gsnap().toFixed(3)}` : ''}`, 8, H - 8);
     if (behind?.shade && !TL.inBlock) { const [ox1, oy1] = toS(0, 0), [ux, uy] = toS(1, 1); ctx.save(); ctx.transform(ux - ox1, 0, 0, uy - oy1, ox1, oy1); ctx.globalAlpha = 0.09; ctx.fillStyle = css('--mute'); ctx.fill(behind.shade); ctx.restore(); }

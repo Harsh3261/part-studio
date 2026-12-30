@@ -15,7 +15,7 @@ const turnM = w => { const t = len(w); if (t < 1e-15) return [1, 0, 0, 0, 1, 0, 
 const WORLD = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
 export const bodies = items => new Map(items.map(i => [i.id, { R: rotOf(i.rx, i.ry, i.rz), t: [+i.x || 0, +i.y || 0, +i.z || 0] }]));
 // references of older files have no kind: the mate says what they were
-const kindOf = (r, t) => r.k || (['axis', 'screw', 'gear'].includes(t) ? 'axis' : 'plane');
+const kindOf = (r, t) => r.k || (['axis', 'screw', 'gear', 'ujoint'].includes(t) ? 'axis' : 'plane');
 export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s || side(n0)) }; };
 const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'];
 export const itemsOf = m => [...new Set(REFS.map(k => m[k]?.item).filter(Boolean))];
@@ -59,6 +59,7 @@ export function residual(m, at, L, drv) {
         out.push(L * turned(m, angAbout(ua, norm(flatTo(A.s, A.n)), A.n), angAbout(ub, B.s, B.n), -s * m.zb / m.za, st / 2 - (m.phase || 0) * D2R, st)); break; }
       if (len(d) < 1e-3) break; const u = norm(d); /* a tooth of one sits in the gap of the other on the line between their centres */ out.push(L * turned(m, angAbout(u, as, N), angAbout(u, B.s, N), m.zb / m.za, (0.5 - m.zb / 2) * st - (m.phase || 0) * D2R, st)); break; }
     case 'screw': out.push(L * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - (m.h0 || 0) - D); else if (m.lim) out.push(between(dot(sub(A.p, B.p), B.n) - (m.h0 || 0), m.lim)); break;
+    case 'ujoint': { const q = (m.at || 0) * D2R; out.push(L * dot(A.s, add(mul(B.s, Math.cos(q)), mul(cross(B.n, B.s), Math.sin(q))))); break; } // the arms of the cross, one held by each shaft, stay square
     case 'link': { const sa = dot(A.p, A.n) - (m.l0 || 0), sb = dot(B.p, B.n) - (m.k0 || 0), ra = m.ra || 1, rb = m.rb || 1; out.push((sa * rb - (m.flip ? -1 : 1) * sb * ra) / Math.max(ra, rb)); if (D != null) out.push(sa - D); break; } // two slides: ra mm of one for rb mm of the other
     case 'rack': { const a = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n), s = dot(sub(A.p, B.p), A.n); out.push(wrap(s - (m.s0 || 0) - (m.flip ? -1 : 1) * (m.dir || 1) * m.dia / 2 * (a - (m.a0 || 0)), Math.PI * m.dia)); if (D != null) out.push(s - (m.s0 || 0) - D); break; }
   }
@@ -79,6 +80,7 @@ export function begin(m, items) {
   if (m.type === 'ang' && !m.ax) { let c = cross(B.n, A.n); if (len(c) < 1e-6) { const h = m.about && at(m.about, 'axis').n; c = h && Math.abs(dot(h, B.n)) < 0.1 ? h : side(B.n); } m.ax = ap(tr(B.b.R), norm(c)); }
   if (m.type === 'face' && m.flip == null && A.n && B?.n && (A.k === 'plane') !== (B.k === 'plane') && (A.circ || B.circ) && dot(A.n, B.n) > 0) m.flip = true; // a round edge has no outside: the part keeps the way it stands
   if (m.type === 'axis' && A.n && B?.n && lineLike(A) && lineLike(B)) { const now = () => +(angAbout(B.s, A.s, B.n) / D2R).toFixed(6); if (m.lock) { delete m.lock; m.lockR = m.z0 = now(); } if (m.alim && m.z0 == null) m.z0 = now(); } // angles are counted from where it stands when the limit is made
+  if (m.type === 'ujoint' && m.at == null) { const c = cross(B.n, A.s); m.at = +(angAbout(B.s, norm(len(c) < 1e-6 ? side(B.n) : c), B.n) / D2R).toFixed(6); }
   if (m.type === 'link' && m.l0 == null) { m.l0 = dot(A.p, A.n); m.k0 = dot(B.p, B.n); }
   if (m.type === 'screw' && m.lim && m.h0 == null) m.h0 = dot(sub(A.p, B.p), B.n);
   if (m.type === 'hinge') { if (m.al == null) m.al = -Math.sign(dot(A.n, at(m.mov2, 'face').n) || 1) * Math.sign(dot(B.n, at(m.fix2, 'face').n) || 1); }

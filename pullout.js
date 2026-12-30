@@ -38,7 +38,7 @@ export function pulling(A) {
   function ruler() { const px = unitPx(g.F, g.v); if (!g.M || px / g.px > 1.5 || px / g.px < 0.67) { g.px = px; g.M = marks(px, g.touch ? 7 : 6, least()); } return g.M; }
   function down(e, q) {
     if (g || q.ok && !q.ok()) return false; const touch = e.pointerType === 'touch', F = flat(q, touch), a = local(F, e); if (!a) return false;
-    g = { q, F, touch, id: e.pointerId, x: e.clientX, y: e.clientY, v: q.v, v0: q.v, raw: q.v, off: a[0] - q.v * F.per, a: a[0], log: [], was: [], e, k: q.off }; return true;
+    g = { q, F, touch, id: e.pointerId, x: e.clientX, y: e.clientY, v: q.v, v0: q.v, raw: q.v, off: a[0] - q.v * F.per, a: a[0], log: [], was: [], e, k: q.off, held: V.controls.enabled }; V.controls.enabled = false; /* a second finger does not turn the view meanwhile */ return true;
   }
   function move(e) {
     if (!g || e.pointerId !== g.id) return; if (!g.live) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < (g.touch ? 6 : 3)) return; g.live = true; document.body.classList.add('pulling'); g.q.start?.(); }
@@ -52,14 +52,15 @@ export function pulling(A) {
     if (!g.q.neg && v < step) v = g.q.free ? 0 : near(step, step); if (!v && !g.q.free) v = g.raw < 0 || L[0] < 0 ? -step : step; if (g.q.max) v = Math.min(v, g.q.max);
     if (v !== g.v) { g.was = [e.timeStamp, g.v, e.clientX, e.clientY, g.was[0] ?? 0]; g.v = v; g.q.set(v); } draw(); V.render();
   }
+  const free = m => { V.controls.enabled = m.held; document.body.classList.remove('pulling'); };
   let resting = 0; function rest(e) { const m = g; m.rest = [e.clientX, e.clientY]; clearTimeout(resting); resting = setTimeout(() => { if (g === m && !m.slow && m.M && m.M.s < m.M.f * 0.999) { m.slow = true; m.raw = m.v; draw(); } }, 420); }
   function up(e) {
     if (!g || e && e.pointerId !== g.id) return; const m = g;
     // the little jerk of a finger that lifts off does not count: what it rested on before stays
     if (e && m.touch && m.live && m.was.length && e.timeStamp - m.was[0] < 110 && m.was[0] - m.was[4] > 250 && Math.hypot(e.clientX - m.was[2], e.clientY - m.was[3]) < 8 && m.was[4]) { m.v = m.was[1]; m.q.set(m.v); }
-    g = null; draw(); document.body.classList.remove('pulling'); if (m.live) m.q.done(m.v, m.v !== m.v0, m.e); V.render();
+    g = null; draw(); free(m); if (m.live) m.q.done(m.v, m.v !== m.v0, m.e); V.render();
   }
-  function cancel() { if (!g) return; const m = g; g = null; draw(); document.body.classList.remove('pulling'); if (m.live) { m.q.set(m.v0); m.q.done(m.v0, false, m.e); } V.render(); }
+  function cancel() { if (!g) return; const m = g; g = null; draw(); free(m); if (m.live) { m.q.set(m.v0); m.q.done(m.v0, false, m.e); } V.render(); }
   lay.addEventListener('pointerdown', e => { const b = e.target.closest('.pull'); if (!b || e.button) return; e.preventDefault(); const q = A.entry(b); if (q && down(e, q)) lay.setPointerCapture(e.pointerId); });
   lay.addEventListener('pointermove', move); lay.addEventListener('pointerup', up); lay.addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) cancel(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && g) { e.stopPropagation(); e.preventDefault(); cancel(); } }, true);
@@ -109,7 +110,7 @@ export function pulling(A) {
     if (!S || !R.length) return null; const U = usual(S), K = R.map(q => q.key); if (U && U.length === K.length && U.every(k => K.includes(k))) return null; const u = A.uk(), r6 = v => +v.toFixed(4);
     return R.map(q => { const c = q.r && q.r.at.map(v => r6(v / u)); return c && keyAt(S, c) === q.key ? c : q.q.map(r6); });
   }
-  function drop(force) { if (!st || st.wait && !force) return; const id = st.id; seq++; st = null; if (g?.q.sk) { g = null; draw(); document.body.classList.remove('pulling'); } if (ghost) { V.scene.remove(ghost); ghost.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); ghost = null; } paint(); V.render(); A.redraw(); A.gone?.(id); }
+  function drop(force) { if (!st || st.wait && !force) return; const id = st.id; seq++; st = null; if (g?.q.sk) { const m = g; g = null; draw(); free(m); } if (ghost) { V.scene.remove(ghost); ghost.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); ghost = null; } paint(); V.render(); A.redraw(); A.gone?.(id); }
   // the light picture of the solid while it is pulled: one unit high, and only stretched from then on
   function build() {
     if (ghost) { V.scene.remove(ghost); ghost.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } ghost = new THREE.Group(); ghost.visible = false; ghost.matrixAutoUpdate = false; const P = [], E = [];

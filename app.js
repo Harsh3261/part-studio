@@ -1602,8 +1602,8 @@ function openHit(hit) {
   if (mode !== 'asm') return false; const it = SB.leaf(hit.object.userData.id), pt = it && P.parts.find(p => p.id === it.part); if (!pt) return false; const cfg = it.cfg, cfA = seenAs(hit.object.userData.id, it), l = hit.object.worldToLocal(hit.point.clone());
   (async () => { let id = null; if (pt.kind !== 'mesh') try { id = (await K.call({ kind: 'probe', doc: plainOn() ? docS(pt, cfA) : docFor(pt, cfA), q: l.toArray(), tol: 1, opts: { meshes: meshesFor(pt.doc) } })).hit?.owner; } catch (e) { } if (mode !== 'asm') return; if (String(id).startsWith('ac_')) { const c = (P.asm.acuts || []).find(q => id.startsWith('ac_' + q.id)); if (c) { AC.open(c.k, c); return; } } setActive(pt.id); if (cfg && cfg !== activeCfg(pt)) setCfg(cfgs(pt).indexOf(cfg)); setMode('part'); toast(`Opened ${pt.name}. Assembly takes you back`); if (id && fOf(id)) { sel = id; renderTree(); renderProps(); buildActive(); showTab('edit'); } })(); return true;
 }
-// nothing is being edited: at most a step is lit up, and nothing in it was changed
-const lightSel = () => !ses || !ses.fresh && last === ses.before && !picking(fOf(sel)) && (D?.S.two || !document.body.classList.contains('propopen'));
+// no new step is being set up and no step waits for a pick: a tap can go on to a sketch, as it can to another face
+const lightSel = () => !ses || !ses.fresh && !picking(fOf(sel));
 // the drawn sketch under the finger
 function sketchAt(ev, tol) { const q = looksOf.get(keyOf(part())), b = V.host.getBoundingClientRect(), p = [ev.clientX - b.left, ev.clientY - b.top]; let best = tol || (ev.pointerType === 'touch' ? 20 : 10), id = null; for (const k of q?.sketches || []) { if (fOf(k.id)?.type !== 'layout') continue; const L = k.line; for (let i = 0; i + 5 < L.length; i += 6) { const a = V.toScreen([L[i], L[i + 1], L[i + 2]]), c = V.toScreen([L[i + 3], L[i + 4], L[i + 5]]), v = [c[0] - a[0], c[1] - a[1]], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * v[0] + (p[1] - a[1]) * v[1]) / (v[0] ** 2 + v[1] ** 2 || 1))), d = Math.hypot(a[0] + t * v[0] - p[0], a[1] + t * v[1] - p[1]); if (d < best) { best = d; id = k.id; } } } return id; }
 if (V) V.onPick = (hit, ev) => {
@@ -1618,7 +1618,7 @@ if (V) V.onPick = (hit, ev) => {
   if (mode === 'asm' && MO?.wants) { if (hit?.object && !hit.plane) MO.tapped(hit); return; }
   if (mode === 'asm' && BL?.on) { if (hit?.object && !hit.plane) BL.tapped(hit); return; }
   if (mode === 'asm' && EX.on) { if (!EX.busy) EX.tapped(hit?.object ? SB.topId(hit.object.userData.id) : null, ev, hit); return; }
-  if (ev) { const b = V.host.getBoundingClientRect(), t = performance.now(), l = lastTap; tapPt = [ev.clientX - b.left, ev.clientY - b.top]; lastTap = { t, p: tapPt, hit: hit && !hit.plane ? hit : null }; if (l && t - l.t < 420 && Math.hypot(l.p[0] - tapPt[0], l.p[1] - tapPt[1]) < (ev.pointerType === 'touch' ? 26 : 8) && hit && !hit.plane && !MS.on && !want && !pickFor && !MU.on && !AC.on) { lastTap = null; if (openHit(hit)) return; } }
+  if (ev) { const b = V.host.getBoundingClientRect(), t = performance.now(), l = lastTap; tapPt = [ev.clientX - b.left, ev.clientY - b.top]; lastTap = { t, p: tapPt, hit: hit && !hit.plane ? hit : null }; if (l && t - l.t < 420 && Math.hypot(l.p[0] - tapPt[0], l.p[1] - tapPt[1]) < (ev.pointerType === 'touch' ? 26 : 8) && hit && !hit.plane && !MS.on && !want && !pickFor && !MU.on && !AC.on && !areaPick(ev, hit)) { lastTap = null; if (openHit(hit)) return; } }
   closeDim();
   if (ST.on) { ST.tapped(hit); return; } if (CP.on) { CP.tapped(hit); return; }
   if (MS.on || MU.on || AT.on) under = hit && ev && !hit.plane ? { L: V.through(ev), n: 0, pose: mode === 'asm' ? poses() : null } : null;

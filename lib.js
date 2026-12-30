@@ -32,6 +32,7 @@ export function libPart(kind, size, L, uid) {
   if (EXTRA.has(kind)) return EXTRA.get(kind).make(kind, size, L, uid);
   if (!['hex', 'socket', 'csk', 'set', 'nut', 'washer'].includes(kind)) return other(kind, size, uid);
   const d = D(size), T = kindOf(kind)[3][size]; if (!T) throw new Error('That size is not in the list'); let F, at;
+  if (L / COARSE[size] > 118 && hasL(kind)) throw new Error(`${size} is at most ${Math.floor(118 * COARSE[size])} mm long here: a longer thread cannot be drawn`);
   const thread = len => feat('thread', 'Thread', 'add', { size, fam: 'mc', len: n(len), z: n(-len), chamfer: 'start' });
   if (kind === 'hex') { F = [feat('extrude', 'Head', 'add', { h: n(T[1]) }, { shape: 'polygon', n: '6', d: n(T[0]), across: 'flats' }), thread(L)]; at = [d / 2, 0, 0]; }
   else if (kind === 'socket') { F = [feat('cylinder', 'Head', 'add', { d: n(T[0]), h: n(T[1]) }), feat('extrude', 'Socket', 'cut', { h: n(T[3]), z: n(T[1] - T[3]) }, { shape: 'polygon', n: '6', d: n(T[2]), across: 'flats' }), feat('chamfer', 'Head edge', '', { r: n(Math.max(0.2, 0.04 * d)), rule: 'top', curved: true }), thread(L)]; at = [d / 2, 0, 0]; }

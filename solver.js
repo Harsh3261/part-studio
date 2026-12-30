@@ -161,16 +161,16 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
     return R;
   };
   const n = vs.length;
-  const lm = (x, full, iters) => {
-  let r = full(x); let f = r.reduce((s, v) => s + v * v, 0); let lam = 1e-3;
+  const lm = (x, full, iters, lam = 1e-3, least = 0) => { // least: the push that holds a direction nothing asks for; without it a tiny pull there becomes a giant step
+  let r = full(x); let f = r.reduce((s, v) => s + v * v, 0);
   const jac = (X, r0) => { const J = []; const h = 1e-6; for (const j of vs) { const s = X[j]; X[j] = s + h; const r1 = full(X); X[j] = s; J.push(r1.map((v, i) => (v - r0[i]) / h)); } return J; }; // column-major
   for (let it = 0; it < iters && f > 1e-20; it++) {
     const J = jac(x, r); const m = r.length;
     const A = Array.from({ length: n }, () => new Float64Array(n)), g = new Float64Array(n);
     for (let a = 0; a < n; a++) { const Ja = J[a]; let s = 0; for (let i = 0; i < m; i++) s += Ja[i] * r[i]; g[a] = s; for (let b = a; b < n; b++) { const Jb = J[b]; let t = 0; for (let i = 0; i < m; i++) t += Ja[i] * Jb[i]; A[a][b] = A[b][a] = t; } }
     let improved = false;
-    for (let tries = 0; tries < 8; tries++) {
-      const M = A.map((row, i) => { const q = Float64Array.from(row); q[i] += lam * (row[i] + 1e-6); return q; });
+    for (let tries = 0; tries < (least ? 14 : 8); tries++) {
+      const M = A.map((row, i) => { const q = Float64Array.from(row); q[i] += lam * (least ? Math.max(row[i], least) : row[i] + 1e-6); return q; });
       const d = gauss(M, Array.from(g, v => -v)); if (!d) { lam *= 10; continue; }
       const xn = x.slice(); vs.forEach((j, i) => { xn[j] += d[i]; }); const rn = full(xn); const fn = rn.reduce((s, v) => s + v * v, 0);
       if (fn < f) { x = xn; r = rn; f = fn; lam = Math.max(1e-9, lam / 5); improved = true; break; }
@@ -181,9 +181,13 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
   return x;
   };
   // Phase 1: satisfy constraints (and the drag target) while moving as little as possible; phase 2: constraints only.
-  const x0 = Float64Array.from(x);
-  x = lm(x, X => { const R = resid(X); for (const drag of drags) { if (drag.ref.k === 'circ') { R.push((D(drag.ref, X) - drag.d) * drag.w); continue; } const p = P(drag.ref, X); R.push((p[0] - drag.x) * drag.w, (p[1] - drag.y) * drag.w); } for (const i of vs) R.push((X[i] - x0[i]) * 0.02); return R; }, 40);
-  x = lm(x, resid, 60);
+  const x0 = Float64Array.from(x), off2 = X => resid(X).reduce((s, v) => s + v * v, 0), far = X => vs.reduce((s, i) => s + (X[i] - x0[i]) ** 2, 0);
+  // sides that shrink to next to nothing or turn round although nothing asks for it
+  const hurt = X => { let k = 0; ents.forEach((e, q) => { const o = L.idx[q]; if (rigid(e)) return; if (!e.pts) { if (!(X[o + 2] > 0.1 * x0[o + 2])) k++; return; } const N = e.pts.length, m = e.t === 'path' || e.open ? N - 1 : N; for (let i = 0; i < m; i++) { const j = (i + 1) % N, a = x0[o + 2 * j] - x0[o + 2 * i], b = x0[o + 2 * j + 1] - x0[o + 2 * i + 1], c = X[o + 2 * j] - X[o + 2 * i], d = X[o + 2 * j + 1] - X[o + 2 * i + 1]; if (a * c + b * d < 0.1 * (a * a + b * b)) k++; } }); return k; };
+  // straight to the nearest place that meets everything; where that is far off or does harm, the careful way is tried as well and the better of the two is taken
+  const straight = () => { const a = lm(x0.slice(), resid, 60, 1e-9, 1), ok = X => off2(X) < 1e-12, need = off2(x0); if (ok(a) && !hurt(a) && far(a) <= 9 * need + 1e-9) return a; const b = careful(), q = X => [ok(X) ? 0 : 1, ok(X) ? 0 : off2(X), hurt(X), far(X)], A = q(a), B = q(b); for (let i = 0; i < 4; i++) if (Math.abs(A[i] - B[i]) > 1e-9 * (1 + A[i])) return A[i] < B[i] ? a : b; return a; };
+  const careful = () => lm(lm(x0.slice(), X => { const R = resid(X); for (const drag of drags) { if (drag.ref.k === 'circ') { R.push((D(drag.ref, X) - drag.d) * drag.w); continue; } const p = P(drag.ref, X); R.push((p[0] - drag.x) * drag.w, (p[1] - drag.y) * drag.w); } for (const i of vs) R.push((X[i] - x0[i]) * 0.02); return R; }, 40), resid, 60);
+  x = drags.length ? careful() : straight();
   const res = Math.sqrt(resid(x).reduce((s, v) => s + v * v, 0));
   let dof = null, fix = [];
   if (opts.dof !== false) { // rank of the constraint Jacobian

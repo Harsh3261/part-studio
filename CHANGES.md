@@ -5,8 +5,15 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 ## 46
 - Gears: a ring with teeth inside, a rack, bevel wheels for shafts at any angle, teeth at an angle (one way or herringbone), a chamfer on the tips, profile shift and a body size, all as choices of the Gear shape. The Gear mate takes the teeth from the parts and knows a ring
 - Gear train: also makes a planet set (sun, planets, carrier, ring), a bevel pair and a wheel with its rack, each with what carries it, mated and ready to turn. It says the ratio, and what does not fit is refused with a number that would
+- Motion study: several loads at once, springs and dampers between two places tapped on the model (drawn as springs, with their force), and friction in all joints from their own forces and sizes
+- Sketch: centre lines without ends, guide lines that belong to a rectangle or a slot and stay with it, a corner rounded by tapping its two lines (also when they do not meet yet), mirror without the original, and mirror while drawing: one half is drawn, the other follows
+- Every cut and every join is checked by the sum of the volumes, and tried in other ways when it does not come out. What cannot be worked out is said. Found by building thousands of parts by chance and comparing them with a second engine that works another way
+- Outer sizes: a part with a cut ball could be shown larger than it is, by up to several millimetres
+- A skin with a gap is sewn or built again, and where that fails the step that tears it is named
+- Rounding many edges with some at fault takes a handful of tries instead of dozens, and more of them are rounded
+- About fifty small faults of the screen, found by four testers: keyboard over the fields, no minus key on an iPhone, OK out of sight, tools past the edge of small windows, Esc and Enter in every card, a dark model after the app was in the background, work that was no longer kept, and more
 - STEP: threads can go in as plain cylinders. An assembly with a few screws is a thirtieth of the size and opens at once
-- Opens quicker: the exact engine starts to load as soon as the page opens, is unpacked while it is still coming in, and is compiled once for all helpers. It also takes less memory
+- Opens quicker: all files of the first screen are asked for at once, and the exact engine starts to load as soon as the page opens, is unpacked while it is still coming in, and is compiled once for all helpers. It also takes less memory
 - A part saved for the printer always stands on 0
 - For helpers: `shapes()` lists every shape of a sketch with its keys, `drawing` has switches for hidden lines, centre lines, balloons and the exploded picture, `makeTrain` knows planet, bevel and rack, `addMate` rack takes the wheel's size from the part
 

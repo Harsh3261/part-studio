@@ -944,6 +944,7 @@ $('#props').addEventListener('change', e => {
 });
 $('#props').addEventListener('click', e => { if (e.target.closest('[data-tostep]')) CP.steps(); else if (e.target.closest('[data-tocmp]')) CP.compare(); });
 function renderPropsHints() {
+  { const c = activeOut?.cuts?.[sel], b = $('#cutBox'); if (c || b) { const w = document.createElement('div'); w.innerHTML = c ? cutHTML(c) : ''; const n = w.querySelector('#cutBox'); if (b) n ? b.replaceWith(n) : b.remove(); else if (n && $('#props .f')) { const at = [...$$('#props .pg')].pop() || $('#pDup')?.parentElement; for (const e of [...w.children]) at?.before(e); } } } // the cut list belongs to what was just built
   { const n = $('#pSpec'), f = fOf(sel); if (n && f) n.textContent = sizeNote(f); }
   for (const el of $$('#props [data-h]')) {
     const inp = el.previousElementSibling; if (inp && !inp.dataset.text) dressBox(inp);

@@ -20,7 +20,7 @@ const fnCache = new Map();
 
 export function evalExpr(src, scope) {
   if (typeof src === 'number') return src;
-  const s = String(src ?? '').trim();
+  const s = String(src ?? '').trim().replace(/^=\s*/, '');
   if (s === '') return NaN;
   if (/^-?\d*\.?\d+(e-?\d+)?$/i.test(s)) return parseFloat(s);
   if (s.includes(',')) { // 27,5 is written for 27.5 in much of the world. Inside brackets a comma parts two values

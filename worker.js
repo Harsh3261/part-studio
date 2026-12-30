@@ -63,6 +63,7 @@ self.onmessage = async e => {
     if (kind === 'likeHoles') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, holes: x.X.likeHoles(doc, e.data.meshes, e.data.ref, fits) }); return; }
     if (kind === 'fem') { if (!x) throw new Error('A stress check needs the exact engine, which is not there on this device'); const W = await import('./femwork.js'), r = W.work(x.X, e.data.q, fits, p => self.postMessage({ id, progress: p })); self.postMessage({ id, r }, [...new Set([r.X, r.tri, r.part, r.U, ...Object.values(r.F), ...(r.modes || [])].filter(Boolean).map(a => a.buffer))]); return; }
     if (kind === 'looks') { if (!x || need(doc)) { self.postMessage({ id, axes: new Float32Array(0), sketches: [] }); return; } self.postMessage({ id, ...x.X.looks(doc, e.data.meshes, fits) }); return; }
+    if (kind === 'areas') { self.postMessage({ id, r: x && !need(doc) ? x.X.areasIn(doc, e.data.meshes, e.data.sk, e.data.picks, fits) : null }); return; }
     if (kind === 'stepIn') { self.postMessage({ id, q: x && !need(doc) ? x.X.stepIn(doc, e.data.meshes, e.data.ring, e.data.lo, e.data.hi, fits) : null }); return; }
     if (kind === 'edgesRound') { if (!x || need(doc)) { self.postMessage({ id, edges: [] }); return; } self.postMessage({ id, edges: x.X.edgesRound(doc, e.data.meshes, e.data.q, e.data.loop, fits) }); return; }
     if (kind === 'edgesFlat') { self.postMessage({ id, edges: x && !need(doc) ? x.X.edgesFlat(doc, e.data.meshes, e.data.M, fits) : [] }); return; }

@@ -2,6 +2,24 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 48
+- On a computer a sketch lies inside the normal screen: the top bar and the tree stay, the tools stand in the tab Sketch with Exit Sketch first, tick and cross at the top right of the drawing area, the panel of a tool takes the place of the tree, and the bottom bar says where the pointer is, how far the sketch is defined and which sketch is edited. Extruded boss, cut or revolve pressed while drawing finish the sketch and go on
+- A view cube in the corner of the 3D view, on phones too: a side, an edge or a corner turns the model to that view, a drag turns it freely. The space bar shows a see-through box round the model to click on. The view turns there instead of jumping
+- Pull arrows: a closed area of a sketch gets an arrow; pulling it makes the solid, into the material it cuts. A ruler beside it gives round lengths. The end of an extrude, and the height of a block, cylinder or tube, are pulled the same way
+- Right-click menus in many more places, with the most used tools as pictures on top: steps, folders, material, variables, bodies, planes, origin, mates, patterns and the empty tree; faces, edges and the empty view; the view while a panel is open (OK, Cancel, how far); numbers (the value before, twice, half, a variable of it); lists of picks; folds; tools, tabs and bars; everything in a sketch. On a phone a finger that rests on a step opens its menu
+- Folders in the feature tree. Remarks on steps. What a step needs and what needs it. Lay a step on another plane or face. Zoom to a step
+- A strip of boxes at the right edge: library, material, appearance, properties, standard parts, the parts of the project, and pictures of the views to put on a sheet
+- While a panel is open, the tree waits folded at the top left of the view (key C). A plane or a step clicked there goes into the panel
+- Drawings and the parts list have their own right-click menus: on a view, a size, a mark, a table, a row, the sheet and the empty table. A menu names what it was opened on
+- Sketch on a phone: tick and cross on top with the state in words between them, the tools in the same order as on a computer, the panel of a tool as a sheet from below that can be folded
+- Measuring on a phone keeps the picture at its size when the second face is tapped
+- The origin has a mark of its own: a ring with three thick arrows that keeps its size on the screen. It is there from the start; the eye in the tree takes it away
+- Sketch: a new size or relation moves only what it has to, to the nearest place that meets everything. Before, a short line far from the origin could shrink to a point
+- Put right: a size or relation to the edge of the part, in a sketch on a flat face, could turn that edge into part of the outline, and a cut then took away the wrong side
+- Smart Dimension on a computer: click the line, click where the number goes, type. The box opens beside the line. A new size and its number are one step back
+- Two slow clicks on a name change it. A face picked in the view brings its step into sight in the tree. The bottom bar says what the button under the pointer does. Tools and tabs can be hidden, tools put into the S box, and the words under the pictures switched off. Shift+C folds the tree. Normal To pressed again looks from behind
+- Cancel in a panel takes back what was changed in the panel, no longer a new name given before it was opened
+
 ## 47
 - Sketch keeps a sketch. When it is done it stays in the tree and in sight, and a row offers what can be made of it: Extrude, Cut, Revolve, Loft, or nothing for now. Several steps can use the same sketch. Extruded boss, pressed first, still leads through the sketch to its panel, and also offers the sketches that wait. Cancel of an extrude no longer throws away what was drawn: it stays as a sketch. A tap on the lines of a sketch brings the row back
 - Sketch, drawing tools: words that take the part number, name, material or a variable; spread along a line, thin, slanted, turned letters, single-stroke letters to engrave, words taken apart into lines; Offset of one side or a whole chain; Convert the outline seen, the line where the part is cut, and shapes of other sketches, all following the part; Trim everything inside or outside a shape, keep what is cut as guide lines, a step in a line; ring patterns with sizes; several pictures, one colour of a picture made clear, a clean picture drawn as lines and arcs; blocks: a set of shapes held as one, put in several times, changed in one place

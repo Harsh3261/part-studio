@@ -107,7 +107,7 @@ export class Viewer {
   }
   tick = 0;
   state() { return { at: ++this.tick, p: this.camera.position.clone(), t: this.controls.target.clone(), z: this.camera.zoom, h: this.ohh, o: !this.persp }; }
-  keep() { const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
+  keep() { this.rest?.(); const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
   prev() { const s = this.hist.pop(); if (!s) return false; if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
   // go close to a spot, keeping the direction; prev() brings the earlier view back
   // a box now covers px of the window from the left: move the model aside, and back a little if it does not fit beside it
@@ -371,6 +371,13 @@ export class Viewer {
     const s = this.key.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = r * 5; s.updateProjectionMatrix();
   }
   view(name) { this.square(name); if (this.inset) this.roomFor(this.inset); }
+  // the same, but turning there in a quarter of a second, so that the eye can follow
+  glide(name) {
+    this.rest?.(); const t = this.controls.target, get = () => ({ p: this.camera.position.clone(), t: t.clone(), q: this.camera.quaternion.clone(), z: this.ocam.zoom, h: this.ohh, d: this.camera.position.distanceTo(t) }), a = get(); this.view(name); const b = get(); if (matchMedia('(prefers-reduced-motion:reduce)').matches || !a.p.toArray().every(isFinite) || a.q.angleTo(b.q) < 1e-3 && a.p.distanceTo(b.p) < 1e-6) return;
+    const T0 = performance.now(), ms = 260, back = new THREE.Vector3(), per = this.persp, half = a.h / a.z, put = k => { const w = a.q.clone().slerp(b.q, k); t.lerpVectors(a.t, b.t, k); const D = a.d + (b.d - a.d) * k; this.camera.quaternion.copy(w); this.camera.position.copy(t).add(back.set(0, 0, D).applyQuaternion(w)); if (!per) { this.ocam.zoom = b.z * b.h / (half + (b.h / b.z - half) * k); this.ocam.updateProjectionMatrix(); } this.camera.updateMatrixWorld(); }; let run = 0;
+    this.rest = () => { cancelAnimationFrame(run); this.rest = null; this.camera.position.copy(b.p); t.copy(b.t); this.camera.quaternion.copy(b.q); if (!per) { this.ocam.zoom = b.z; this.ocam.updateProjectionMatrix(); } this.controls.update(); this.render(); };
+    const step = () => { const k = Math.min(1, (performance.now() - T0) / ms), s = k * k * (3 - 2 * k); if (k >= 1) { this.rest?.(); return; } put(s); this.render(); run = requestAnimationFrame(step); }; put(0); run = requestAnimationFrame(step); this.renderer.domElement.addEventListener('pointerdown', () => this.rest?.(), { once: true, capture: true });
+  }
   // move the picture up by so many pixels, for a card that comes up from below
   lift(px) { const H = this.host.clientHeight; if (H < 20) return; const c = this.camera, t = this.controls.target, h = this.persp ? c.position.distanceTo(t) * Math.tan(this.pcam.fov * Math.PI / 360) : this.ohh / this.ocam.zoom, u = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion).multiplyScalar(-px / H * 2 * h); c.position.add(u); t.add(u); this.controls.update(); this.render(); }
   square(name) {
@@ -378,7 +385,7 @@ export class Viewer {
     const c = empty ? new THREE.Vector3(0, 0, 0) : b.getCenter(new THREE.Vector3());
     const rad = empty ? 40 : Math.max(8, b.getSize(new THREE.Vector3()).length() / 2);
     const dirs = { iso: [1, -1.15, 0.85], top: [0, -0.0001, 1], front: [0, -1, 0], right: [1, 0, 0], back: [0, 1, 0], left: [-1, 0, 0], bottom: [0, 0.0001, -1] };
-    const d = new THREE.Vector3(...(dirs[name] || dirs.iso)).normalize();
+    const d = new THREE.Vector3(...(Array.isArray(name) ? name : dirs[name] || dirs.iso)).normalize(); if (Array.isArray(name) && Math.abs(d.z) > 0.9999) d.set(...dirs[d.z > 0 ? 'top' : 'bottom']).normalize(); // a direction, as from the view cube
     if (Math.abs(this.host.clientWidth / (this.host.clientHeight || 1) - this.pcam.aspect) > 1e-3) this.resize(); /* the window may have changed shape a moment ago */
     this.keep(); const as = this.pcam.aspect, sphere = rad / Math.sin(this.pcam.fov * Math.PI / 360) * (as < 1 ? 1.25 / as : 1.1);
     if (name === 'fit') { const cur = this.camera.position.clone().sub(this.controls.target).normalize(); d.copy(cur); }
@@ -417,9 +424,9 @@ export class Viewer {
   // is a spot inside a closed mesh? Count the skins a line from it goes through
   inside(m, p, d) { const rc = new THREE.Raycaster(p, d.clone().add(new THREE.Vector3(1.37e-4, 2.11e-4, -1.73e-4)).normalize()), s = m.material.side; m.material.side = THREE.DoubleSide; let L; try { L = rc.intersectObject(m, false); } finally { m.material.side = s; } let k = 0, last = -1; for (const h of L) { if (h.distance - last > 1e-6) k++; last = h.distance; } return k % 2 === 1; }
   // every face under a spot on the screen, the nearest first, so a tap can go on to the ones that are covered
-  through(e) {
+  through(e, all) { // all: also those that look away, such as the underside
     const b = this.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera);
-    const L = []; for (const h of rc.intersectObjects(this.pickables, false)) { if (!this.kept(h.point, h.object.userData.it) || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(rc.ray.direction) > -1e-3 && !(h.object.matrixWorld.determinant() < 0)) continue; const l = L[L.length - 1]; if (l && l.object === h.object && h.distance - l.distance < 1e-3) continue; L.push(h); } return L;
+    const L = [], M = all ? this.pickables.map(m => [m.material, m.material.side]) : []; for (const [m] of M) m.side = THREE.DoubleSide; let R; try { R = rc.intersectObjects(this.pickables, false); } finally { for (const [m, k] of M.reverse()) m.side = k; } for (const h of R) { if (!this.kept(h.point, h.object.userData.it) || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (!all && n.dot(rc.ray.direction) > -1e-3 && !(h.object.matrixWorld.determinant() < 0)) continue; const l = L[L.length - 1]; if (l && l.object === h.object && h.distance - l.distance < 1e-3) continue; L.push(h); } return L;
   }
   // a tap just outside an outline lands on what is behind it: is there something clearly in front, a few pixels away?
   nearer(e, hit) {

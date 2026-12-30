@@ -1116,6 +1116,8 @@ export class Exact {
   }
   // the same for a feature that is being sketched: what the part looks like just before it
   edgesSeen(doc, meshes, id, fits) { return this.holding(() => { const o = this.build(doc, { meshes, fits, ghost: id, outline: true, returnBody: true, edges2d: true }); return o.edges2d || []; }); }
+  // the edges of another part as seen from a sketch plane M, which is given in the axes of that part. All in mm
+  edgesFlat(doc, meshes, M, fits) { return this.holding(() => { const body = this.build(doc, { meshes, fits, returnBody: true }).body, mark = this.K.checkpoint(); if (body == null) return []; const L = this.edgesOn(body, M); this.free(mark); return L; }); }
   loopsOn(body, M, only) {
     const K = this.K, n = [M[2], M[6], M[10]], o = [M[3], M[7], M[11]], out = [], r = p => p.map(v => +v.toFixed(6));
     for (const F of only ? [only] : K.getSubShapes(body, 'face')) {

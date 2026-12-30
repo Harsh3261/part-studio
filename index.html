@@ -73,7 +73,7 @@ main{height:calc(100% - 162px);display:grid;grid-template-columns:270px minmax(0
 .f .hint.bad{color:var(--cut)}.f.num>input{grid-area:1/2}.nb{position:relative;display:block}.nb .nv{position:absolute;inset:0;padding-left:8px;display:flex;align-items:center;pointer-events:none;font:15px "IBM Plex Mono",monospace;white-space:nowrap;overflow:hidden}.nb input.fxd:not(:focus){color:transparent}.nb input:focus~.nv{display:none}.f .nv{grid-area:1/2;pointer-events:none;padding-left:10px;font:16px "IBM Plex Mono",monospace;white-space:nowrap;overflow:hidden}.f input.fxd:not(:focus){color:transparent}.f input:focus~.nv,.nv:empty{display:none}.f input:not(:focus)+.hint .eq,.f input:focus+.hint .fm{display:none}.fm{font-family:"IBM Plex Mono",monospace}.lnk{border:0;background:transparent;color:var(--acct);text-decoration:underline;text-underline-offset:2px;padding:6px 2px;min-height:32px;cursor:pointer;font-size:13px}.dim i{font-style:normal;opacity:.65;margin-right:2px}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .trio input{height:38px;width:100%;border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:0 7px;font-size:16px}
-.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.cfseg{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--mute)}.cfseg .seg{flex:1}.cfseg .seg button{flex:1;min-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .seg button{flex:1 1 auto;min-width:0;min-height:36px;padding:2px 6px;line-height:1.2;border:0;background:var(--panel2);cursor:pointer;font-size:13px}
 .seg button+button{border-left:1px solid var(--line)}
 .seg button.on{background:var(--accbg);color:var(--acct);font-weight:600}
@@ -235,7 +235,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}inp
  .btn,.ib,.seg button{min-height:44px}.ib{min-width:40px}.tools .btn{backdrop-filter:none;background:var(--panel)}.tools{scrollbar-width:none;overscroll-behavior-x:contain}.tools::-webkit-scrollbar{display:none}
  .toast{bottom:auto;top:calc(112px + env(safe-area-inset-top))}.measure{bottom:52px}.secbar{top:64px}
  body.m-dwg #dZoom{display:flex;position:absolute;right:12px;bottom:12px;z-index:3}
- .status{flex-wrap:nowrap;overflow:hidden}#stBuild:not(.busy):not(.bad):not(.wrn){display:none}#stStop:not([hidden])~#stDims{display:none}#stBuild{overflow:hidden;text-overflow:ellipsis}.tapbar{bottom:50px}.tapp{min-height:36px;padding:0 14px}
+ .status{flex-wrap:nowrap;overflow:hidden}#stBuild:not(.busy):not(.bad):not(.wrn){display:none}#stStop:not([hidden])~#stDims{display:none}#stBuild{overflow:hidden;text-overflow:ellipsis}.status>.pill{flex:none}.status:has(#stBuild.bad),.status:has(#stBuild.wrn){flex-wrap:wrap}#stBuild.bad,#stBuild.wrn{flex:1 1 100%;white-space:normal;border-radius:12px}.tapbar{bottom:50px}.tapp{min-height:36px;padding:0 14px}
  .modal .card{max-height:calc(100% - env(safe-area-inset-top))}
 }
 @media(max-height:500px) and (pointer:coarse){

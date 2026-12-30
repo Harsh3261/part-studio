@@ -343,7 +343,7 @@ function setShow(k, v) { SHOW[k] = v; try { localStorage.setItem('partstudio.sho
 // one plane or one sketch can be shown or hidden by itself. That choice is kept in the project and goes before the switch for all of them
 const loftNow = () => { const f = mode === 'part' && fOf(sel); return f?.type === 'loft' && f.p.how === 'many' ? f : null; };
 const madeAxes = () => mode !== 'part' ? [] : (activeOut?.axes || []).filter(q => q.id === sel || (P.space.see?.[q.id] ?? true)).map(q => ({ ...q, sel: q.id === sel }));
-const seeOne = (id, all) => P.space.see?.[id] ?? !!all, seePl = id => seeOne(id, P.space.planes), seeSk = id => seeOne('sk:' + id, SHOW.sketches), someSk = () => Object.entries(P.space.see || {}).some(([k, v]) => v && k.startsWith('sk:'));
+const seeOne = (id, all) => P.space.see?.[id] ?? !!all, seePl = id => seeOne(id, P.space.planes), bare = () => mode === 'part' && !!P && part()?.kind !== 'mesh' && !activeOut?.stats && !!doc()?.features.some(f => f.type === 'layout'), /* sketches and no solid yet */ seeSk = id => seeOne('sk:' + id, SHOW.sketches || (fOf(id)?.type === 'layout' && bare())), someSk = () => Object.entries(P.space.see || {}).some(([k, v]) => v && k.startsWith('sk:'));
 function toggleSee(id) { const now = id === 'origin' ? SHOW.origin : id.startsWith('sk:') ? seeSk(id.slice(3)) : ['axis', 'csys'].includes(fOf(id)?.type) ? P.space.see?.[id] ?? true : seePl(id); if (id === 'origin') { setShow('origin', !now); renderTree(); return; } (P.space.see ||= {})[id] = !now; commit(); renderTree(); mode === 'asm' ? renderAsm() : renderPartView(); }
 const seeBtn = (id, name) => { const on = id === 'origin' ? !!SHOW.origin : id.startsWith('sk:') ? seeSk(id.slice(3)) : ['axis', 'csys'].includes(fOf(id)?.type) ? P.space.see?.[id] ?? true : seePl(id); return `<button class="seeb ${on ? 'on' : ''}" data-see="${esc(id)}" aria-label="${on ? 'Hide' : 'Show'} ${esc(name)}" title="${on ? 'Hide' : 'Show'}">${icon(on ? 'eye' : 'eyeOff', '')}</button>`; };
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-see]'); if (!b) return; e.stopPropagation(); e.preventDefault(); toggleSee(b.dataset.see); }, true);
@@ -353,11 +353,12 @@ async function midOf() { // where the weight is
 }
 async function addLooks() {
   hoverOff();
-  const made = madeAxes(); if (!V || !(SHOW.axes || SHOW.sketches || SHOW.origin || SHOW.mid || someSk() || loftNow() || made.length)) return; const my = ++looksN, L = mode === 'asm' ? leaves().filter(i => !i.hide).map(i => ({ id: i.id, pt: P.parts.find(p => p.id === i.part), cfg: i.cfg })) : [{ id: 'part', pt: part() }];
+  const made = madeAxes(); if (!V || !(SHOW.axes || SHOW.sketches || SHOW.origin || SHOW.mid || someSk() || loftNow() || made.length || bare())) return; const my = ++looksN, L = mode === 'asm' ? leaves().filter(i => !i.hide).map(i => ({ id: i.id, pt: P.parts.find(p => p.id === i.part), cfg: i.cfg })) : [{ id: 'part', pt: part() }];
   for (const { id, pt, cfg } of L) {
-    if (!pt) continue; let q = null; const lf = loftNow(), sk1 = someSk() || !!lf, mid = SHOW.mid && mode === 'part' ? await midOf() : null; if (SHOW.axes || SHOW.sketches || sk1) { if (pt.kind === 'mesh' || !pt.doc?.features?.length) q = { axes: null, sketches: [] }; else { const key = keyOf(pt, cfg); q = looksOf.get(key); if (!q) { try { q = await K.call({ kind: 'looks', doc: mode === 'asm' ? docS(pt, cfg) : pt.doc, meshes: meshesFor(pt.doc) }); } catch (e) { q = { axes: null, sketches: [] }; } if (looksOf.size > 80) looksOf.clear(); looksOf.set(key, q); } } }
+    if (!pt) continue; let q = null; const lf = loftNow(), sk1 = someSk() || !!lf || bare(), mid = SHOW.mid && mode === 'part' ? await midOf() : null; if (SHOW.axes || SHOW.sketches || sk1) { if (pt.kind === 'mesh' || !pt.doc?.features?.length) q = { axes: null, sketches: [] }; else { const key = keyOf(pt, cfg); q = looksOf.get(key); if (!q) { try { q = await K.call({ kind: 'looks', doc: mode === 'asm' ? docS(pt, cfg) : pt.doc, meshes: meshesFor(pt.doc) }); } catch (e) { q = { axes: null, sketches: [] }; } if (looksOf.size > 80) looksOf.clear(); looksOf.set(key, q); } } }
     if (my !== looksN) return; V.extras(id, { axes: SHOW.axes ? q?.axes : null, sketches: SHOW.sketches || sk1 ? (q?.sketches || []).filter(k => lf ? fOf(k.id)?.type === 'layout' : seeSk(k.id)).map(k => lf && !(lf.p.secs || []).includes(k.id) ? { ...k, dim: 1 } : k) : null, origin: SHOW.origin, mid, made });
   }
+  if (needFit && mode === 'part' && !activeOut?.stats && !V.bounds().isEmpty()) { needFit = false; V.view('iso'); }
 }
 // the list of things to show, the same on the PC and on the phone
 const STYLES = [['edges', 'Shaded with edges'], ['shaded', 'Shaded'], ['hidden', 'Hidden lines removed'], ['dashed', 'Hidden lines visible'], ['wire', 'Wireframe']];
@@ -727,6 +728,7 @@ function addFeature(type, init, quiet) {
   if (meshOnly()) return; if (type === 'layout' && !quiet && !init) { const pl = planeAt, f = addFeature('layout', { sk: { shape: 'sketch', ents: [] } }, true); if (pl) { setOnPlane(f, pl.plane); commit(); } buildActive().then(() => editSketch(f, true)); return f; }
   const fs = doc().features; const n = fs.filter(f => f.type === type).length + 1;
   const uu = unitK(doc().units), f = feat(type, DEFS[type].label + ' ' + n, null); if (uu > 1) convertDoc({ units: 'mm', features: [f] }, doc().units, true); Object.assign(f.p, init?.p); if (init?.sk) f.sk = { ...f.sk, ...JSON.parse(JSON.stringify(init.sk)) }; if (init?.op) f.op = init.op;
+  if (type === 'loft' && !init && !quiet) { const all = JSON.stringify(fs.filter(q => q.type !== 'layout')), L = fs.filter(q => q.type === 'layout' && !q.off && !all.includes(`"${q.id}"`)); if (L.length > 1) Object.assign(f.p, { how: 'many', secs: L.map(q => q.id) }); } // sketches that wait for a use are what it goes through
   if (type === 'mirror' && sel && DEFS[fOf(sel)?.type]?.solid) f.p.ref = sel;
   else if (type === 'mirror' && fs.length > 1) { const q = fs[fs.length - 1]; if (DEFS[q.type]?.solid && !q.off) f.p.ref = q.id; }
   if (DEFS[type].g === 'Patterns' && type !== 'mirror') { const i = sel ? fs.findIndex(x => x.id === sel) : fs.length - 1; for (let k = i; k >= 0; k--) if (DEFS[fs[k]?.type]?.solid) { f.p.ref = fs[k].id; break; } }
@@ -849,9 +851,13 @@ const planeOpts = f => { const fs = doc().features, me = fs.indexOf(f); return f
 const axisOpts = f => { const fs = doc().features, me = fs.indexOf(f); return fs.slice(0, me < 0 ? fs.length : me).filter(x => x.type === 'axis' || x.type === 'csys').map(x => ['ax:' + x.id, x.type === 'csys' ? `Z of ${x.name}` : x.name]); };
 const byFace = t => ['shell', 'fround', 'draft', 'thicken', 'moveface', 'delface', 'fpattern', 'coat'].includes(t), picking = f => f && (['flange', 'fpattern'].includes(f.type) || (f.type === 'coat' && ['pick', 'not'].includes(f.p.open)) || (f.type === 'sweep' && f.p.path === 'edges') || (f.type === 'tpattern' && f.p.by === 'edge') || (['fillet', 'chamfer'].includes(f.type) && (f.p.rule || 'pick') === 'pick') || (['shell', 'draft'].includes(f.type) && f.p.open === 'pick') || ['thicken', 'moveface', 'delface', 'fround'].includes(f.type));
 let propsOf = null; // whose settings the panel shows: another step starts at the top
+// the box that is being changed stays where it is on the screen when the card is drawn again, longer or shorter
+function holdPlace(box) {
+  const a = document.activeElement, id = a?.id && box.contains(a) ? a.id : '', y = id && a.getBoundingClientRect().top; return () => { const n = id && document.getElementById(id); if (!n) return; const d = n.getBoundingClientRect().top - y; if (Math.abs(d) < 2) return; for (let e = box; e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) { e.scrollTop += d; return; } };
+}
 function renderProps() {
   if (propsOf !== sel) { propsOf = sel; for (let e = $('#props'); e && e !== document.body; e = e.parentElement) if (e.scrollTop) e.scrollTop = 0; }
-  const box = $('#props'); const pt = part(); bodyKey = keyB();
+  const box = $('#props'); const pt = part(); bodyKey = keyB(); const hold = holdPlace(box);
   if (pt.kind === 'mesh') { box.innerHTML = '<h2>Imported body</h2><p class="note">Reference mesh from a STEP, IGES or STL file. Press Make editable in the feature tree to use it as the base of a feature-built part.</p>'; return; }
   syncSes(); const f = fOf(sel); if (!f && D?.S.on && !D.S.two && activeTab.part === 'edit') showTab('tree');
   if (!f) { box.innerHTML = `<h2>Settings</h2><p class="note">Select a feature in the tree to edit it, or start with one of these.</p><div class="addgrid" style="margin-top:10px">${['extrude', 'revolve', 'box', 'cylinder', 'hole', 'thread'].map(t => `<button data-quick="${t}">${icon(t, '')}${DEFS[t].label}</button>`).join('')}</div>`; return; }
@@ -889,7 +895,7 @@ function renderProps() {
   { const n = typeof d.note === 'function' ? d.note(p) : d.note; if (n) h += `<p class="note">${esc(n)}</p>`; } if (f.type === 'step') h += '<div class="stackb"><button class="btn pri" data-tostep>Turn it into steps</button><button class="btn" data-tocmp>Compare it with another part</button></div>';
   if (doc().configs?.length > 1 && sizesIn(f).length) h += `<button class="btn" data-cfsz style="width:100%;margin-top:10px">A size of its own per configuration…</button>`;
   h += `<div style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"><button class="btn" id="pDup">Duplicate</button><button class="btn" id="pOff">${f.off ? 'Unsuppress' : 'Suppress'}</button><button class="btn" id="pDel" style="color:var(--cut)">Delete</button></div>`;
-  box.innerHTML = h;
+  box.innerHTML = h; hold();
   tolNotes();
 }
 // every edge or face that is picked, in a list: its own size where that makes sense, and off the list with one tap

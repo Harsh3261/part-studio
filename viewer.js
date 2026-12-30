@@ -424,9 +424,9 @@ export class Viewer {
   // is a spot inside a closed mesh? Count the skins a line from it goes through
   inside(m, p, d) { const rc = new THREE.Raycaster(p, d.clone().add(new THREE.Vector3(1.37e-4, 2.11e-4, -1.73e-4)).normalize()), s = m.material.side; m.material.side = THREE.DoubleSide; let L; try { L = rc.intersectObject(m, false); } finally { m.material.side = s; } let k = 0, last = -1; for (const h of L) { if (h.distance - last > 1e-6) k++; last = h.distance; } return k % 2 === 1; }
   // every face under a spot on the screen, the nearest first, so a tap can go on to the ones that are covered
-  through(e) {
+  through(e, all) { // all: also those that look away, such as the underside
     const b = this.renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), this.camera);
-    const L = []; for (const h of rc.intersectObjects(this.pickables, false)) { if (!this.kept(h.point, h.object.userData.it) || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(rc.ray.direction) > -1e-3 && !(h.object.matrixWorld.determinant() < 0)) continue; const l = L[L.length - 1]; if (l && l.object === h.object && h.distance - l.distance < 1e-3) continue; L.push(h); } return L;
+    const L = [], M = all ? this.pickables.map(m => [m.material, m.material.side]) : []; for (const [m] of M) m.side = THREE.DoubleSide; let R; try { R = rc.intersectObjects(this.pickables, false); } finally { for (const [m, k] of M.reverse()) m.side = k; } for (const h of R) { if (!this.kept(h.point, h.object.userData.it) || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (!all && n.dot(rc.ray.direction) > -1e-3 && !(h.object.matrixWorld.determinant() < 0)) continue; const l = L[L.length - 1]; if (l && l.object === h.object && h.distance - l.distance < 1e-3) continue; L.push(h); } return L;
   }
   // a tap just outside an outline lands on what is behind it: is there something clearly in front, a few pixels away?
   nearer(e, hit) {

@@ -527,8 +527,10 @@ export function sheetSVG(sh) {
 export function clip(s, size, w, bold) { s = String(s); if (typeof document === 'undefined') { const max = Math.floor(w / (size * 0.55)); return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s; } const k = bold ? 1.06 : 1; if (tw(s, size) * k <= w) return s; let a = 1, b = s.length; while (a < b) { const m = (a + b + 1) >> 1; if (tw(s.slice(0, m) + '…', size) * k <= w) a = m; else b = m - 1; } return s.slice(0, a).trimEnd() + '…'; }
 
 export async function sheetCanvas(sh, dpi = 200) {
-  const k = dpi / 25.4; const c = document.createElement('canvas'); c.width = Math.round(sh.W * k); c.height = Math.round(sh.H * k);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.scale(k, k); x.lineCap = 'round';
+  let k = dpi / 25.4, x; const c = document.createElement('canvas'), DOTS = 16777216;
+  // an iPhone gives a picture 16.7 million dots at most, and an empty one when it is asked for more: a large sheet is made there with fewer dots to the inch
+  for (;;) { c.width = Math.round(sh.W * k); c.height = Math.round(sh.H * k); x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); const n = c.width * c.height; if (n <= DOTS) break; let ok = false; try { ok = x.getImageData(0, 0, 1, 1).data[3] > 0; } catch (e) { } if (ok) break; k *= Math.sqrt(DOTS / n) * 0.999; }
+  x.scale(k, k); x.lineCap = 'round';
   const imgs = await Promise.all(sh.ops.filter(p => p.t === 'img').map(p => new Promise(res => { const im = new Image(); im.onload = () => res([p, im]); im.src = p.src; })));
   const im = new Map(imgs);
   for (const p of sh.ops) {

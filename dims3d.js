@@ -27,7 +27,7 @@ export function dimsOf(f, ev, ents) {
     case 'sweep': if (p.path === 'helix') { const r = n(p.cd) / 2; add(p, 'cd', 'Coil diameter', [-r, 0, 0], [r, 0, 0], [0, 0, 0], 'Ø'); add(p, 'ch', 'Height', [r, 0, 0], [r, 0, n(p.ch)], [g + 4, 0, 0]); add(p, 'pitch', 'Pitch', [-r, 0, 0], [-r, 0, n(p.pitch)], [-g - 4, 0, 0]); } break;
     case 'hole': { const d = p.std === 'custom' ? n(p.d) : 4; if (p.std === 'custom' && !p.drl && !['tap', 'ttap', 'port'].includes(p.kind)) add(p, 'd', 'Diameter', [-d / 2, 0, 0], [d / 2, 0, 0], [0, 0, 0], 'Ø'); if (!blank(p.depth) && (!p.end || p.end === 'blind')) { add(p, 'depth', 'Depth', [d / 2, 0, 0], [d / 2, 0, -n(p.depth)], [g, 0, 0]); D[D.length - 1].pull = true; } if (p.std === 'custom' && p.kind === 'cbore') { add(p, 'cbd', 'Counterbore', [0, -n(p.cbd) / 2, 0], [0, n(p.cbd) / 2, 0], [0, 0, 0], 'Ø'); } if (p.std === 'custom' && p.kind === 'csink') add(p, 'csd', 'Countersink', [0, -n(p.csd) / 2, 0], [0, n(p.csd) / 2, 0], [0, 0, 0], 'Ø'); break; }
     case 'insert': { const d = n(p.d); add(p, 'd', 'Hole diameter', [-d / 2, 0, 0], [d / 2, 0, 0], [0, 0, 0], 'Ø'); add(p, 'depth', 'Depth', [d / 2, 0, 0], [d / 2, 0, -n(p.depth)], [g, 0, 0]); break; }
-    case 'thread': add(p, 'len', 'Length', [0, 0, 0], [0, 0, n(p.len)], [g + 4, 0, 0]); break;
+    case 'thread': if (p.tby !== 'n' && !(p.tf && p.ef)) add(p, 'len', 'Length', [0, 0, 0], [0, 0, n(p.len)], [g + 4, 0, 0]); break;
     case 'plane': if ((p.how || 'off') === 'off') add(p, 'off', 'Offset', [0, 0, -n(p.off)], [0, 0, 0], [0, 0, 0]); break;
     case 'rib': add(p, 't', 'Thickness', [n(p.x1), n(p.y1) - n(p.t) / 2, 0], [n(p.x1), n(p.y1) + n(p.t) / 2, 0], [-g, 0, 0]); break;
   }

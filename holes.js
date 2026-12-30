@@ -28,9 +28,11 @@ export function screwOf(k) {
   return { clr: { close: c?.[0] ?? null, normal: c?.[1] ?? s?.clr ?? null, loose: c?.[2] ?? null }, head: h?.[0] ?? s?.head ?? null, headH: h?.[1] ?? s?.headH ?? null, csk: q?.[0] ?? s?.csk ?? null, ang: q?.[0] ? q[1] : 90, sure: !!q?.[0] };
 }
 export const cbOf = (k, fc) => { const s = screwOf(k), d = s?.clr[fc || 'normal']; return s?.head != null && d != null ? s.head + Math.max(1, d - mmOf(k)) : null; }; // the counterbore for a screw head: a little wider than the head
+// Twist drills by number and letter, inches. Wikipedia "Drill bit sizes" against the charts of PennEngineering (816 Rev B), the University of Wisconsin instrument shop and Firgelli
+const DRILLS_IN = { 1: .228, 2: .221, 3: .213, 4: .209, 5: .2055, 6: .204, 7: .201, 8: .199, 9: .196, 10: .1935, 11: .191, 12: .189, 13: .185, 14: .182, 15: .18, 16: .177, 17: .173, 18: .1695, 19: .166, 20: .161, 21: .159, 22: .157, 23: .154, 24: .152, 25: .1495, 26: .147, 27: .144, 28: .1405, 29: .136, 30: .1285, 31: .12, 32: .116, 33: .113, 34: .111, 35: .11, 36: .1065, 37: .104, 38: .1015, 39: .0995, 40: .098, 41: .096, 42: .0935, 43: .089, 44: .086, 45: .082, 46: .081, 47: .0785, 48: .076, 49: .073, 50: .07, 51: .067, 52: .0635, 53: .0595, 54: .055, 55: .052, 56: .0465, 57: .043, 58: .042, 59: .041, 60: .04, A: .234, B: .238, C: .242, D: .246, E: .25, F: .257, G: .261, H: .266, I: .272, J: .277, K: .281, L: .29, M: .295, N: .302, O: .316, P: .323, Q: .332, R: .339, S: .348, T: .358, U: .368, V: .377, W: .386, X: .397, Y: .404, Z: .413 };
 // drills by name: #1 to #60, A to Z, and inch fractions in 64ths up to 1 in. In mm
 const frac = n => { let d = 64; while (n % 2 === 0 && d > 1) { n /= 2; d /= 2; } return d === 1 ? String(n) : `${n}/${d}`; };
-const DRILLS = new Map([...Object.entries(STD.DRILLS_IN || {}).map(([k, v]) => [/^\d/.test(k) ? '#' + k : k, v * 25.4]), ...Array.from({ length: 64 }, (_, i) => [frac(i + 1), (i + 1) / 64 * 25.4])].sort((a, b) => a[1] - b[1]));
+const DRILLS = new Map([...Object.entries(DRILLS_IN).map(([k, v]) => [/^\d/.test(k) ? '#' + k : k, v * 25.4]), ...Array.from({ length: 64 }, (_, i) => [frac(i + 1), (i + 1) / 64 * 25.4])].sort((a, b) => a[1] - b[1]));
 export const drillNames = () => [...DRILLS].map(([k, d]) => [k, `${/\//.test(k) || k === '1' ? k + ' in' : k}, Ø${+d.toFixed(3)} mm (${+(d / 25.4).toFixed(4)} in)`]);
 export const drillMm = k => DRILLS.get(String(k ?? '').trim()) ?? null;
 // a hole made for a dowel pin: the Ø of the pin, and the class it is reamed to

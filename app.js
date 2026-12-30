@@ -1409,6 +1409,7 @@ if (V) V.onPick = (hit, ev) => {
     if (RP.wants) { if (hit) RP.tapped(q); else toast('Tap the part'); return; }
     if (pickFor) { pickHit(hit, q); return; }
     if (hit && picking(f) && ['fillet', 'chamfer'].includes(f.type) && pickBy !== 'edge') { roundFace(f, q, pickBy === 'loop'); return; }
+    if (hit && f?.type === 'flange' && activeOut?.mine?.includes(activeOut.fid?.[hit.faceIndex]) && !(f.p.picks || []).some(p => { const [a, b] = p.eb || []; if (!b) return false; const d = b.map((v, i) => v - a[i]), t = Math.max(0, Math.min(1, d.reduce((s, v, i) => s + v * (q[i] - a[i]), 0) / (d.reduce((s, v) => s + v * v, 0) || 1))); return Math.hypot(...a.map((v, i) => v + t * d[i] - q[i])) * u < 16 * V.mmPerPx(hit.point); })) { toast('That edge belongs to this very step. Press OK, then start a new flange on it'); return; }
     if (hit && picking(f)) {
       f.p.picks = f.p.picks || []; const near = activeOut?.engine === 'exact' ? -1 : f.p.picks.findIndex(p0 => { const p = Array.isArray(p0) ? p0 : p0.mid; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 3 / u; });
       if (near >= 0) f.p.picks.splice(near, 1); else f.p.picks.push(q); commit(); renderProps(); buildActive(); return;

@@ -39,6 +39,15 @@ export function evalExpr(src, scope) {
   return v;
 }
 
+// where the copies of a ring stand, in degrees from the first, and the steps of a row: one way, or both ways from the first
+export function ringOf(p, ev) {
+  const n = Math.round(ev(p.n, 'Count')), empty = v => String(v ?? '').trim() === ''; if (!(n >= 2 && n <= 360)) throw new Error('Count must be 2 to 360'); let st, L;
+  if (p.by === 'step') { st = ev(p.sa, 'Angle between two'); if (!(Math.abs(st) > 0)) throw new Error('Type the angle between two copies'); if (Math.abs(st) * (p.sym ? 2 : 1) * (n - 1) >= 360 - 1e-6) throw new Error(`${n} at ${+st.toFixed(3)}° go once round or more. Take fewer, or a smaller angle`); }
+  else { const tot = empty(p.angle) ? 360 : ev(p.angle); st = Math.abs(tot) >= 360 ? Math.sign(tot) * 360 / n : tot / (n - 1); if (p.sym && Math.abs(tot) * 2 >= 360) throw new Error('Both ways needs a total angle below 180°'); }
+  L = Array.from({ length: n - 1 }, (_, k) => (k + 1) * st); return p.sym ? [...L, ...L.map(a => -a)] : L;
+}
+export const rowOf = (n, sym) => { const L = Array.from({ length: n }, (_, k) => k); return sym ? [...L, ...L.slice(1).map(k => -k)] : L; };
+
 export function resolveVars(vars, fits, units) {
   const scope = { ...MATHS, ...MORE }, values = {}, errors = {}, late = []; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
   for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c / unitK(units); }
@@ -469,13 +478,10 @@ export function build(W, doc, opts = {}) {
           const n = Math.round(ev(p.n, 'Count')), n2 = Math.round(String(p.n2 ?? '').trim() === '' ? 1 : ev(p.n2));
           if (!(n >= 1 && n2 >= 1 && n * n2 <= 400)) throw new Error('Count must be 1 or more (400 copies max)');
           const dx = ev(p.dx || 0), dy = ev(p.dy || 0), dz = ev(p.dz || 0), ex = ev(p.ex || 0), ey = ev(p.ey || 0);
-          for (let a = 0; a < n; a++) for (let b = 0; b < n2; b++) if (a || b) copies.push(keep(ref.m.translate([a * dx + b * ex, a * dy + b * ey, a * dz])));
+          for (const a of rowOf(n, p.sym)) for (const b of rowOf(n2, p.sym2)) if ((a || b) && !(p.seed && a && b)) copies.push(keep(ref.m.translate([a * dx + b * ex, a * dy + b * ey, a * dz])));
         } else if (f.type === 'cpattern') {
-          const n = Math.round(ev(p.n, 'Count')); const tot = String(p.angle ?? '').trim() === '' ? 360 : ev(p.angle);
-          if (!(n >= 2 && n <= 360)) throw new Error('Count must be 2 to 360');
-          const step = tot >= 360 ? 360 / n : tot / (n - 1);
           const cx = ev(p.cx || 0), cy = ev(p.cy || 0);
-          for (let k = 1; k < n; k++) copies.push(keep(ref.m.translate([-cx, -cy, 0]).rotate([0, 0, k * step]).translate([cx, cy, 0])));
+          for (const a of ringOf(p, ev)) copies.push(keep(ref.m.translate([-cx, -cy, 0]).rotate([0, 0, a]).translate([cx, cy, 0])));
         } else {
           const n = p.plane === 'XZ' ? [0, 1, 0] : p.plane === 'XY' ? [0, 0, 1] : [1, 0, 0];
           const o = ev(p.off || 0);

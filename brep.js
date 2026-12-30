@@ -51,7 +51,7 @@ const chainLoop = segs => { const S = [], poly = []; for (const s of segs) { if 
 const ellLoop = e => { let { c, a, b, w } = e.ell; if (a < b) { [a, b] = [b, a]; w += 90; } return Math.abs(a - b) < 1e-7 ? circleLoop(c[0], c[1], a) : { ell: [c[0], c[1], a, b, w * RAD], segs: null, poly: e.pts.map(p => [p[0], p[1]]) }; };
 const splineLoop = pts => ({ segs: splineBez(pts).map(z => ({ a: z[0], b: z[3], z })), poly: splineSample(pts, 12) });
 function textLoops(txt, size, align) {
-  const L = []; let x = 0; for (const ch of String(txt)) { const g = GLYPHS[ch]; if (!g) throw new Error(`The letter "${ch}" is not in the font`); for (const c of g[1]) L.push({ x, c }); x += g[0]; }
+  const L = []; let x = 0; for (const ch of String(txt).replace(/[“”„]/g, '"').replace(/[‘‚]/g, '’').replace(/…/g, '...')) { const g = GLYPHS[ch]; if (!g) throw new Error(`The letter ${ch} is not in the font here. Take it out, or draw it in a sketch`); for (const c of g[1]) L.push({ x, c }); x += g[0]; }
   const off = align === 'left' ? 0 : align === 'right' ? -x : -x / 2;
   return L.map(({ x: x0, c }) => { const f = p => [(p[0] + x0 + off) * size, p[1] * size], segs = c.map(q => q.length === 2 ? { a: f(q[0]), b: f(q[1]) } : { a: f(q[0]), b: f(q[q.length - 1]), z: q.map(f) }), poly = [];
     for (const s of segs) { poly.push(s.a); if (s.z) for (const t of [0.25, 0.5, 0.75]) { let P = s.z; while (P.length > 1) P = P.slice(1).map((p, i) => [P[i][0] * (1 - t) + p[0] * t, P[i][1] * (1 - t) + p[1] * t]); poly.push(P[0]); } } return { segs, poly }; });

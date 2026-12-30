@@ -31,7 +31,7 @@ export function mateui(A) {
   const { $, esc, icon } = A, box = $('#mateBox'), items = () => A.P.asm.items, item = id => items().find(i => i.id === id), live = () => items().filter(i => !i.sup), { fit, settle, begin, freedom, reading } = A.FX, kids = () => A.FX.kids(live());
   let st = null, seq = 0; const lid = r => r.path ? r.item + '/' + r.path : r.item;
   const nm = id => { if (!id) return 'Assembly'; const it = item(id); return it ? A.itemName(it) : '(removed)'; };
-  const usable = m => !m.sup && !m.bad && itemsOf(m).every(id => { const i = item(id); return i && !i.sup; }), others = () => (A.P.asm.mates || []).filter(m => m !== st?.edit && usable(m));
+  const usable = m => !m.sup && !m.bad && !['mov', 'fix', 'mov2', 'fix2', 'mid'].some(k => m[k]?.item && m[k].a != null && !m[k].p) && itemsOf(m).every(id => { const i = item(id); return i && !i.sup; }), others = () => (A.P.asm.mates || []).filter(m => m !== st?.edit && usable(m));
   const save = () => ({ pose: new Map([...items().map(i => [i.id, i]), ...kids()].map(([id, i]) => [id, POSE.map(k => i[k])])), al: (A.P.asm.mates || []).map(m => [m, m.al, m.flip]) }), load = b => { for (const [id, i] of [...items().map(q => [q.id, q]), ...kids()]) { const p = b.pose.get(id); if (p) POSE.forEach((k, j) => { i[k] = p[j]; }); } for (const [m, al, f] of b.al) { if (al === undefined) delete m.al; else m.al = al; m.flip = f; } };
   const len = v => +(v / A.UF()).toFixed(A.UF() > 1 ? 4 : 3);
 

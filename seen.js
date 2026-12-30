@@ -1,6 +1,6 @@
 // What a part shows on a sketch plane besides its edges: its outline seen square on (the shadow it throws), and the shapes of other sketches.
 // Everything here is flat and in the units and axes of the sketch. The engine (brep.js) hands over the edges it sees and the triangles of the skin; what comes back are lines, arcs, circles and curves that can be put into a sketch.
-import { bulgeArc, splineOpen, splineBez, bezPt, bezDir, expandFillets, expandOpen } from './curves.js';
+import { bulgeArc, bezOf, bezPt, bezDir, expandFillets, expandOpen } from './curves.js';
 import { joinOpen, carriers, along, shiftEnt, ellipse } from './skx.js';
 
 const H = Math.hypot, TAU = 2 * Math.PI, r6 = v => +v.toFixed(6), far = (p, q) => H(p[0] - q[0], p[1] - q[1]);
@@ -12,7 +12,7 @@ const spot = (s, t) => { if (!s.g) return [s.a[0] + (s.b[0] - s.a[0]) * t, s.a[1
 const PER = 16;
 function piecesOf(e) {
   if (e.t === 'circle') { const [x, y] = e.c, r = e.d / 2; return [sideOf([x + r, y], [x - r, y], 1), sideOf([x - r, y], [x + r, y], 1)]; }
-  if (e.t === 'spline') { const z = e.open ? splineOpen(e.pts, e.t0, e.t1) : splineBez(e.pts), n = z.length; if (!n) return []; const at = (f, t) => { const i = Math.min(n - 1, Math.max(0, Math.floor(t))); return f(z[i], t - i); }; return [{ z, n, at: t => at(bezPt, t), dir: t => at(bezDir, t), a: z[0][0], b: z[n - 1][3], Q: Array.from({ length: n * PER + 1 }, (_, i) => at(bezPt, i / PER)) }]; }
+  if (e.t === 'spline') { const z = bezOf(e), n = z.length; if (!n) return []; const at = (f, t) => { const i = Math.min(n - 1, Math.max(0, Math.floor(t))); return f(z[i], t - i); }; return [{ z, n, at: t => at(bezPt, t), dir: t => at(bezDir, t), a: z[0][0], b: z[n - 1][3], Q: Array.from({ length: n * PER + 1 }, (_, i) => at(bezPt, i / PER)) }]; }
   const P = e.t === 'poly' ? expandFillets(e.pts) : expandOpen(e.pts), n = P.length, L = []; for (let i = 0; i < (e.t === 'poly' ? n : n - 1); i++) if (far(P[i], P[(i + 1) % n]) > 1e-7) L.push(sideOf(P[i], P[(i + 1) % n], P[i][3])); return L;
 }
 // where a point lies along a piece, 0 to its length in steps, and how far beside it

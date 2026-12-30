@@ -199,7 +199,7 @@ export function sketchLoops(sk) {
     if (e.t === 'poly' && e.pts && (e.pts.length >= 3 || (e.pts.length === 2 && e.pts.some(p => p[3])))) loops.push(filletPoly(e.pts));
     else if (sk.all && (e.t === 'path' || e.t === 'cl') && e.pts) loops.push(e.pts.flatMap((p, i) => Math.abs(p[3] || 0) > 1e-6 && i < e.pts.length - 1 ? bulgeArc(p, e.pts[i + 1], p[3]).pts.slice(0, -1) : [[p[0], p[1]]]));
     else if (sk.all && (e.t === 'dot' || (e.t === 'spline' && e.open))) loops.push(e.t === 'dot' ? [e.pts[0].slice(0, 2)] : splinePts(e));
-    else if (e.t === 'spline' && !e.open && e.pts?.length >= 3) loops.push(splineSample(e.pts));
+    else if (e.t === 'spline' && !e.open && e.pts?.length >= 3) loops.push(splinePts(e));
     else if (e.t === 'circle' && e.d > 0) {
       const N = Math.max(24, Math.min(160, Math.round(e.d * 3))); const L = [];
       for (let i = 0; i < N; i++) { const a = i / N * 2 * Math.PI; L.push([e.c[0] + e.d / 2 * Math.cos(a), e.c[1] + e.d / 2 * Math.sin(a)]); }

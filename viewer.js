@@ -10,6 +10,7 @@ export let BED = [180, 180, 180]; export let BEDNAME = 'Bambu Lab A1 mini';
 const PLANES = { XY: { n: 'Top', c: 0x4a8fe0, r: [0, 0, 0] }, XZ: { n: 'Front', c: 0x4cbf6e, r: [Math.PI / 2, 0, 0] }, YZ: { n: 'Right', c: 0xe0524a, r: [0, Math.PI / 2, 0] } };
 
 export function geoFromMesh(m) {
+  if (m.pk) return geoPacked(m.pk);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
   if (m.tri) g.setIndex(new THREE.BufferAttribute(m.tri, 1));
@@ -17,6 +18,9 @@ export function geoFromMesh(m) {
   c.computeBoundingBox(); c.computeBoundingSphere();
   return c;
 }
+// the same from a packed shape (pack.js): corners that are shared, short numbers, normals in a byte each
+export function geoPacked(p) { const g = new THREE.BufferGeometry(), A = THREE.BufferAttribute; g.setAttribute('position', new A(p.pos, 3)); g.setAttribute('normal', new A(p.nor, 4, true)); g.setIndex(new A(p.idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }
+export function linesPacked(p, geo) { const g = new THREE.BufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setIndex(new THREE.BufferAttribute(p.li, 1)); return g; }
 export function linesFrom(a) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); return g; }
 export function edgesFrom(geo) { return new THREE.EdgesGeometry(geo, 28); }
 
@@ -139,8 +143,9 @@ export class Viewer {
   }
   // the lines of an item: smooth joins as they are, faint, or not at all
   wires(it, mat) {
-    const g = it.edges, n = it.sharp; if (!g?.attributes.position) return []; /* a result can be shown without its edges */ const all = g.attributes.position.count, part = (a, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setDrawRange(a, c); return q; }; if (n == null || n >= all || this.tangent === 'on' || !this.tangent) return [new THREE.LineSegments(g, mat)];
-    const out = [new THREE.LineSegments(part(0, n), mat)]; if (this.tangent === 'faint') { const m = mat.clone(); m.transparent = true; m.opacity = 0.22; out.push(new THREE.LineSegments(part(n, all - n), m)); } return out;
+    const g = it.edges, n = it.sharp; if (!g?.attributes.position) return []; /* a result can be shown without its edges */ const all = g.index ? g.index.count : g.attributes.position.count, part = (a, c) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); if (g.index) q.setIndex(g.index); q.setDrawRange(a, c); q.userData.lent = true; return q; }; const F = this.lod && it.far, fe = F?.edges, away = (o, a, c) => { if (!fe) return o; if (a == null) { o.userData.far = fe; return o; } const q = new THREE.BufferGeometry(); q.setAttribute('position', fe.attributes.position); q.setIndex(fe.index); q.setDrawRange(a, c); q.userData.lent = true; o.userData.far = q; return o; };
+    if (n == null || n >= all || this.tangent === 'on' || !this.tangent) return [away(new THREE.LineSegments(g, mat))];
+    const out = [away(new THREE.LineSegments(part(0, n), mat), 0, F?.sharp)]; if (this.tangent === 'faint') { const m = mat.clone(); m.transparent = true; m.opacity = 0.22; out.push(away(new THREE.LineSegments(part(n, all - n), m), F?.sharp, fe ? fe.index.count - F.sharp : 0)); } return out;
   }
   // centre lines, sketches and origins on top of the model. They hang on the part they belong to, so they move with it
   // the sketch whose closed area lies under the pointer
@@ -216,7 +221,12 @@ export class Viewer {
   }
   render() {
     if (this._raf) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.hiL?.length) { const k = this.mmPerPx(this.controls.target) / this.hiK; if (k > 1.25 || k < 0.8) this.hi(this.hiL); } this.pace(); this.renderer.render(this.scene, this.camera); if (this.used) { for (const m of this.used) m.dispose(); this.used = null; } this.onDraw && this.onDraw(); });
+    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.hiL?.length) { const k = this.mmPerPx(this.controls.target) / this.hiK; if (k > 1.25 || k < 0.8) this.hi(this.hiL); } this.turning = this.went; this.pace(); this.renderer.render(this.scene, this.camera); if (this.used) { for (const m of this.used) m.dispose(); this.used = null; } if (this.gone) this.free(); this.onDraw && this.onDraw(); });
+  }
+  // shapes that were in the last picture and are not in this one leave the graphics card. They go back to it by themselves when they are shown again
+  free() {
+    const old = this.gone, live = new Set(), att = new Set(), hold = g => { if (!g || live.has(g)) return; live.add(g); if (g.index) att.add(g.index); for (const k in g.attributes) att.add(g.attributes[k]); }; this.gone = null; for (const G of [this.content, this.many]) G.traverse(o => { hold(o.geometry); hold(o.userData.far); });
+    for (const g of old) { if (live.has(g)) continue; if (g.userData.lent) { if (att.has(g.index)) g.setIndex(null); for (const k in g.attributes) if (att.has(g.attributes[k])) g.deleteAttribute(k); } else if (att.has(g.index) || Object.values(g.attributes).some(a => att.has(a))) continue; g.dispose(); }
   }
   // When a picture takes long, the view turns with a coarser one and gets sharp again as soon as it stands still
   pace() {
@@ -236,18 +246,18 @@ export class Viewer {
   asOne(on) { this.many.visible = on; for (const b of this.bundles) for (const { parts } of b.L) for (const p of parts) p.material.visible = !on; }
   // before every picture: places that changed, the shadows if anything moved, and only those cut faces that the cut goes through
   before(cam) {
-    if (this.renderer.soft) return; const d = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()), side = !this.dirW || this.dirW.dot(d) < 0.97; if (side) (this.dirW ||= new THREE.Vector3()).copy(d); let moved = this.stale; this.stale = false;
-    for (const { L, at } of this.bundles) {
+    if (this.renderer.soft) return; if (this.lod && !this.scene.onAfterRender.on) { this.scene.onAfterRender = () => this.lod?.after(); this.scene.onAfterRender.on = true; } const d = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()), side = !this.dirW || this.dirW.dot(d) < 0.97; if (side) (this.dirW ||= new THREE.Vector3()).copy(d); let moved = this.stale; this.stale = false;
+    if (!this.lod) for (const { L, at } of this.bundles) {
       let mv = false; for (const q of L) { const e = q.g.matrixWorld.elements, w = q.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); mv = true; break; } } if (!mv && !side) continue; moved ||= mv;
       for (const q of L) q.far = q.at[12] * d.x + q.at[13] * d.y + q.at[14] * d.z; L.sort((a, b) => a.far - b.far); L.forEach((q, i) => at.array.set(q.at, 16 * i)); at.needsUpdate = true; // the nearest first: what they cover is not worked out at all
     }
     for (const m of this.pickables) { if (m.userData.one) continue; const e = m.matrixWorld.elements, w = m.userData.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); moved = true; break; } }
     for (const c of this.caps) { const v = c.pl.intersectsBox(c.box.copy(c.it.geo.boundingBox).applyMatrix4(c.g.matrixWorld)); c.q.visible = v; for (const p of c.pass) p.visible = v; }
-    if (moved) this.renderer.shadowMap.needsUpdate = true;
+    if (this.lod?.before(cam, moved)) moved = true; if (moved) this.renderer.shadowMap.needsUpdate = true;
   }
   clear() {
     for (const { objs } of this.bundles) for (const o of objs) { this.many.remove(o); o.dispatchEvent({ type: 'dispose' }); (this.used ||= []).push(o.material); } this.bundles = []; this.stale = true; this.trail(null); // the looks go after the next picture, so that their programs are not made again
-    this.content.traverse(o => { if (o.userData.cap) { o.material.dispose(); o.geometry.dispose(); } }); for (const t of this.hatchTx?.values() || []) t.dispose(); this.hatchTx = new Map();
+    for (const G of [this.content, this.many]) G.traverse(o => { if (o.geometry && !o.userData.cap && !o.userData.extra) { (this.gone ||= new Set()).add(o.geometry); if (o.userData.far) this.gone.add(o.userData.far); } }); this.content.traverse(o => { if (o.userData.cap) { o.material.dispose(); o.geometry.dispose(); } }); for (const t of this.hatchTx?.values() || []) t.dispose(); this.hatchTx = new Map();
     for (const c of [...this.content.children]) this.content.remove(c);
     this.items = []; this.pickables = []; this.caps = []; this.clearMeasure();
   }
@@ -276,7 +286,7 @@ export class Viewer {
     if (this.sec.hatch && !tx) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d'); x.fillStyle = '#' + col.getHexString(); x.fillRect(0, 0, 32, 32); x.strokeStyle = '#' + ln.getHexString(); x.lineWidth = 2; x.beginPath(); for (const o of [-32, 0, 32]) { x.moveTo(o - 2, flip ? -2 : 34); x.lineTo(o + 34, flip ? 34 : -2); } x.stroke();
       tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(gap, gap); tx.anisotropy = 4; this.hatchTx.set(tk, tx); }
     this.cuts.forEach((pl, i) => {
-      const k = 10 + 3 * this.caps.length, P = [], pass = (side, op) => { const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: [pl], stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); m.renderOrder = k; g.add(m); P.push(m); };
+      const k = 10 + 3 * this.caps.length, P = [], pass = (side, op) => { const m = new THREE.Mesh(it.geo, new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false, depthTest: false, clippingPlanes: [pl], stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op })); m.renderOrder = k; if (this.lod && it.far) m.userData.far = it.far.geo; g.add(m); P.push(m); };
       pass(THREE.BackSide, THREE.IncrementWrapStencilOp); pass(THREE.FrontSide, THREE.DecrementWrapStencilOp);
       const others = this.cuts.filter(q => q !== pl).map(q => this.sec.corner ? this.anti(q) : q), q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ ...(tx ? { map: tx } : { color: col }), side: THREE.DoubleSide, clippingPlanes: others, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
       q.renderOrder = k + 1; q.userData.cap = true; g.add(q); const e = { q, pl, g, c, it, pass: P, box: new THREE.Box3() }; this.caps.push(e); this.seat(e); });
@@ -307,13 +317,13 @@ export class Viewer {
       if (see) { mat.transparent = true; mat.opacity = this.solidity(it); mat.depthWrite = false; mat.side = THREE.DoubleSide; mat.clearcoat = 0; }
       if (it.tint) { mat.vertexColors = true; mat.color.set(0xffffff); } if (this.zebra && !it.vcol) this.stripes(mat); if (it.vcol) { mat.vertexColors = true; mat.flatShading = true; mat.clearcoat = 0; mat.roughness = 0.9; mat.metalness = 0; }
       const line = !it.vcol && !see && !this.overhang && !this.zebra && ['hidden', 'dashed', 'wire'].includes(it.look || this.style); const style = it.look || this.style; if (this.overhang) { geo = this.overhangGeo(geo, it.down || it.matrix); mat.vertexColors = true; mat.color.set(0xffffff); }
-      const mesh = new THREE.Mesh(geo, it.map ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...cb, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, ...cb, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: style !== 'wire', depthWrite: style !== 'wire' }) : mat); mesh.castShadow = mesh.receiveShadow = !see && !line && !this.noShadow; mesh.userData.id = it.id; mesh.userData.it = it; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
+      const mesh = new THREE.Mesh(geo, it.map ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, ...cb, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : line ? new THREE.MeshBasicMaterial({ color: this.dark ? 0x202328 : 0xffffff, toneMapped: false, ...cb, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, colorWrite: style !== 'wire', depthWrite: style !== 'wire' }) : mat); mesh.castShadow = mesh.receiveShadow = !see && !line && !this.noShadow; mesh.userData.id = it.id; mesh.userData.it = it; if (this.lod && it.far && geo === it.geo) mesh.userData.far = it.far.geo; mesh.userData.glass = !!it.glass; if (see) mesh.renderOrder = 3;
       g.add(mesh); this.pickables.push(mesh);
       if (cutIt && !see && this.sec.cap) this.cap(it, g, bbAll); if (cutIt && !this.sec.cap && !see) mesh.material.side = THREE.DoubleSide;
       if (line) {
         const ink = it.sel ? 0x2a6fd6 : this.dark ? 0xe6e8eb : 0x15181c;
         if (it.edges) { for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: ink, ...cb }))) g.add(w); if (style === 'dashed') for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.28, depthFunc: THREE.GreaterDepth, depthWrite: false, ...cb }))) { h.renderOrder = 2; g.add(h); } }
-        if (style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cb)); g.add(m); }
+        if (style !== 'wire') { const m = new THREE.Mesh(geo, this.rim(ink, cb)); if (mesh.userData.far) m.userData.far = mesh.userData.far; g.add(m); }
       } else if (it.sel && !it.map) { // what is chosen stands out: bright edges, a line round it, and a hint of them through whatever is in front
         const ink = 0x0a6cff; if (it.edges) { for (const w of this.wires(it, new THREE.LineBasicMaterial({ color: ink, ...cb }))) g.add(w); for (const h of this.wires(it, new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, ...cb }))) { h.renderOrder = 2; g.add(h); } } if (!see) g.add(new THREE.Mesh(geo, this.rim(ink, cb)));
       } else {

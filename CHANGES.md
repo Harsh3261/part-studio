@@ -2,6 +2,9 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 44
+- Sketch in space: lines and smooth curves in all three directions, drawn on the model from corner to corner, along X, Y and Z or on one of the three planes, with typed lengths and a radius for every corner or for one. Points can be pulled by their arrows or typed, with variables. Sweep and Welded frame go along it, also round a closed one
+
 ## 43
 - Mate what lines up: finds the mates of parts that already stand where they belong (shafts in holes, faces that touch, holes in one line, the place along a shaft), shows them in groups with ticks, and adds them in one step. What lines up with nothing is named
 - Screws in holes: every hole through parts in one line gets a screw, with size and length chosen from the holes, washers and nuts as wanted. Each group can be opened again to change size, length or kind for all of it, and a new hole gets one too

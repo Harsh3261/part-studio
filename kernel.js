@@ -7,6 +7,12 @@ const MATHS = {
   tan: d => Math.tan(d * Math.PI / 180), sqrt: Math.sqrt, abs: Math.abs, min: Math.min, max: Math.max,
   round: Math.round, floor: Math.floor, ceil: Math.ceil, pow: Math.pow, inch: 25.4
 };
+// added later, so none of these is reserved: a variable of the same name, as an older project may have, goes before it
+const D = 180 / Math.PI, MORE = {
+  asin: v => Math.asin(v) * D, acos: v => Math.acos(v) * D, atan: v => Math.atan(v) * D, atan2: (y, x) => Math.atan2(y, x) * D, exp: Math.exp, ln: Math.log, log10: Math.log10,
+  sgn: Math.sign, int: Math.trunc, mod: (a, b) => a - b * Math.floor(a / b), hypot: Math.hypot, if_: (q, a, b) => q ? a : b
+};
+const MEANT = { log: 'Write ln(x) for the natural logarithm, or log10(x)', sqr: 'Write sqrt(x) for the root, or x^2 for the square', arcsin: 'Write asin(x). It gives degrees', arccos: 'Write acos(x). It gives degrees', arctan: 'Write atan(x). It gives degrees' };
 const SAFE = /^[\w\s+\-*/().,%^<>=?:!&|]*$/;
 const fnCache = new Map();
 
@@ -24,24 +30,27 @@ export function evalExpr(src, scope) {
   const key = names.join(',') + '|' + s;
   let f = fnCache.get(key);
   if (!f) {
-    f = new Function(...names, `"use strict";return (${s.replace(/\^/g, '**')});`);
+    f = new Function(...names, `"use strict";return (${s.replace(/\^/g, '**').replace(/\bif\s*\(/g, 'if_(')});`);
     if (fnCache.size > 2000) fnCache.clear();
     fnCache.set(key, f);
   }
-  const v = f(...names.map(n => scope[n]));
+  let v; try { v = f(...names.map(n => scope[n])); } catch (e) { const w = /^(\w+) is not defined/.exec(e.message)?.[1]; throw w && Object.hasOwn(MEANT, w) ? new Error(MEANT[w]) : e; }
   if (typeof v !== 'number' || !isFinite(v)) throw new Error(`"${s}" does not give a number`);
   return v;
 }
 
 export function resolveVars(vars, fits, units) {
-  const scope = { ...MATHS }, values = {}, errors = {}; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
+  const scope = { ...MATHS, ...MORE }, values = {}, errors = {}, late = []; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
   for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c / unitK(units); }
   for (const v of [...(Array.isArray(fits?.shared) ? fits.shared : []), ...(vars || [])]) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
     if (n in MATHS) { errors[n] = 'Reserved name'; continue; }
-    try { scope[n] = values[n] = evalExpr(v.expr, scope); } catch (e) { errors[n] = e.message; }
+    try { scope[n] = values[n] = evalExpr(v.expr, scope); delete errors[n]; } catch (e) { errors[n] = e.message; late.push([n, v.expr]); }
   }
+  // one that uses a variable further down the list is worked out once that one is known
+  for (let more = true; more && late.length;) { more = false; for (const [i, [n, x]] of [...late.entries()].reverse()) { if (n in values) { late.splice(i, 1); continue; } try { scope[n] = values[n] = evalExpr(x, scope); delete errors[n]; late.splice(i, 1); more = true; } catch (e) { errors[n] = e.message; } } }
+  if (late.length > 1) { const L = late.map(q => q[0]), uses = (x, n) => new RegExp(`\\b${n}\\b`).test(String(x)); for (const [n, x] of late) { const seen = new Set(), go = y => late.some(([m, z]) => uses(y, m) && (m === n || (!seen.has(m) && seen.add(m) && go(z)))); if (L.length > 1 && go(x)) errors[n] = 'This goes round in a circle: it needs a size that needs this one'; } }
   return { scope, values, errors };
 }
 

@@ -469,7 +469,7 @@ async function probeTap(hit, q) {
 }
 let planeAt = null; // the plane picked last, while its bar is open
 function tapbar(t) { planeAt = t?.plane ? t : null;
-  const b = $('#tapbar'); if (!t) { b.classList.remove('show'); b.innerHTML = ''; tapAt = null; return; }
+  const b = $('#tapbar'); if (!t) { endWant(); /* the bar held the question for a plane: without it nothing is asked */ b.classList.remove('show'); b.innerHTML = ''; tapAt = null; return; }
   const TP = { sk: 'sketchV', sketchcut: 'cutx', look: 'normalV', plane: 'plane', fillet: 'fillet', chamfer: 'chamfer', outline: 'outline', hole: 'hole', text: 'text', edit: 'editV', dxf: 'dxfV', moveface: 'moveface', movehole: 'movebody', delface: 'delface' }, B = (k, l) => `<button class="btn" data-tap="${k}" title="${l}">${icon(TP[k], '')}<span>${l}</span></button>`; let h = `<b>${esc(t.name)}${t.plane ? ' plane' : ''}</b>`;
   if (t.plane) h += B('sk', 'Sketch') + B('sketchcut', 'Sketch a cut') + B('look', 'Look straight at') + B('plane', 'New plane from this'); else { if (t.hit.edge) h += B('fillet', 'Fillet') + B('chamfer', 'Chamfer'); if (t.hit.flat) h += B('sk', 'Sketch') + B('sketchcut', 'Sketch a cut') + B('outline', 'Use outline') + B('hole', 'Hole') + B('text', 'Text') + B('plane', 'Plane') + B('look', 'Look straight at') + B('dxf', 'Save as DXF'); else if (t.hit.round) h += B('hole', 'Hole') + B('text', 'Text') + B('plane', 'Plane') + B('movehole', 'Move or copy'); h += B('moveface', 'Move face') + B('delface', 'Delete face'); h += B('edit', 'Edit ' + esc(t.name)); }
   b.innerHTML = h; b.scrollLeft = 0; b.classList.add('show'); b.classList.remove('ask'); b.style.left = b.style.top = ''; if (D?.S.on && tapPt) { const W = V.host.clientWidth, Hh = V.host.clientHeight; b.style.left = Math.max(8, Math.min(W - b.offsetWidth - 8, tapPt[0] + 14)) + 'px'; b.style.top = Math.max(48, Math.min(Hh - b.offsetHeight - 8, tapPt[1] - b.offsetHeight - 14)) + 'px'; } b.onclick = e => { const k = e.target.closest('[data-tap]')?.dataset.tap; if (k) tapDo(k, t); };
@@ -812,7 +812,7 @@ $('#bAdd').onclick = () => {
   modal('Add feature', html, (e, close) => { const b = e.target.closest('[data-add]'); if (b) { close(); addFeature(b.dataset.add); } });
 };
 function addFeature(type, init, quiet) {
-  calm(); if (meshOnly()) return; if (type === 'layout' && !quiet && !init) { const pl = planeAt, f = addFeature('layout', { sk: { shape: 'sketch', ents: [] } }, true); if (pl) { setOnPlane(f, pl.plane); commit(); } buildActive().then(() => editSketch(f, true)); return f; }
+  calm(); if (meshOnly()) return; if (want) tapbar(null); if (type === 'layout' && !quiet && !init) { const pl = planeAt, f = addFeature('layout', { sk: { shape: 'sketch', ents: [] } }, true); if (pl) { setOnPlane(f, pl.plane); commit(); } buildActive().then(() => editSketch(f, true)); return f; }
   if (type === 'space' && !quiet && !init) { const f = addFeature('space', { p: {} }, true); commit(); buildActive().then(() => SPC?.open(f.id, 'pts', true)); return f; }
   const fs = doc().features; const n = fs.filter(f => f.type === type).length + 1;
   const uu = unitK(doc().units), f = feat(type, DEFS[type].label + ' ' + n, null); if (uu > 1) convertDoc({ units: 'mm', features: [f] }, doc().units, true); Object.assign(f.p, init?.p); if (init?.sk) f.sk = { ...f.sk, ...JSON.parse(JSON.stringify(init.sk)) }; if (init?.op) f.op = init.op;

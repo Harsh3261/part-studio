@@ -1,6 +1,7 @@
 // A strict reading of a project file: every mistake is named with the exact place in the JSON where it is. Nothing is changed here.
-import { DEFS, SKETCH_FIELDS, mustBeMore } from './defs.js';
+import { DEFS, SKETCH_FIELDS, mustBeMore, MATERIALS } from './defs.js';
 import { resolveVars, evalExpr } from './kernel.js';
+import { MATLIB } from './standards.js';
 import { MATES } from './mateui.js';
 import { read, wordy } from './anchor.js';
 import { planeOf, KNOWN } from './tidy.js';
@@ -15,7 +16,7 @@ export function lint(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.parts)) { bad('$.parts', 'There is no list of parts', '{ "parts": [ { "id": "p1", "name": "…", "doc": { "units": "mm", "vars": [], "features": [] } } ], "asm": { "items": [], "mates": [] } }'); return L; } if (!o.parts.length) bad('$.parts', 'The list of parts is empty');
   const shared = Array.isArray(o.settings?.fits?.shared) ? o.settings.fits : { ...(o.settings?.fits || {}), shared: [] }, pid = new Map();
   o.parts.forEach((p, i) => {
-    const P = `$.parts[${i}]`; if (!p || typeof p !== 'object') { bad(P, 'This is not a part'); return; } if (p.id == null) bad(P + '.id', 'The part has no id'); else if (pid.has(p.id)) bad(P + '.id', `Two parts have the id “${p.id}”`); else pid.set(p.id, p); if (!p.name) odd(P + '.name', 'The part has no name'); if (p.kind === 'mesh') return;
+    const P = `$.parts[${i}]`; if (!p || typeof p !== 'object') { bad(P, 'This is not a part'); return; } if (p.id == null) bad(P + '.id', 'The part has no id'); else if (pid.has(p.id)) bad(P + '.id', `Two parts have the id “${p.id}”`); else pid.set(p.id, p); if (!p.name) odd(P + '.name', 'The part has no name'); { /* a material nobody knows has no weight */ const m = p.material, all = [...Object.keys(MATLIB), ...Object.keys(MATERIALS), ...Object.keys(o.settings?.mats || {})]; if (m && !all.includes(m)) { const W = String(m).toLowerCase().match(/[a-z]*\d[\w-]*|[a-z]{4,}/g) || [], best = all.map(n => [W.reduce((s, w) => s + (n.toLowerCase().includes(w) ? /\d/.test(w) ? 3 : 1 : 0), 0), n]).sort((a, b) => b[0] - a[0])[0]; odd(P + '.material', `The material “${m}” is not in the list, so the part has no weight`, best?.[0] ? `“${best[1]}”` : 'A name from the material list, or your own under settings.mats'); } } if (p.kind === 'mesh') return;
     const d = p.doc; if (!d) { bad(P + '.doc', p.features ? 'The steps belong inside "doc": { "features": [...] }' : 'The part has no doc'); return; } if (d.units && !['mm', 'cm', 'm', 'in', 'ft'].includes(d.units)) bad(P + '.doc.units', `“${d.units}” is not a unit`, 'mm, cm, m, in or ft');
     const V = Array.isArray(d.vars) ? d.vars : []; if (d.vars && !Array.isArray(d.vars)) bad(P + '.doc.vars', 'Variables are a list', '[ { "name": "width", "expr": "60" } ]'); const seen = new Set(), all = new Set(V.map(v => v?.name));
     V.forEach((v, k) => { const at = `${P}.doc.vars[${k}]`; if (!v?.name) bad(at + '.name', 'The variable has no name'); else if (!/^[A-Za-z_]\w*$/.test(v.name)) bad(at + '.name', `“${v.name}” cannot be a name: use letters, digits and _`); else if (seen.has(v.name)) bad(at + '.name', `There are two variables called ${v.name}`); seen.add(v?.name); if (v?.expr === undefined) bad(at + '.expr', 'The variable has no value', v?.value !== undefined ? 'The key is "expr", not "value"' : undefined); });

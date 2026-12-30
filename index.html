@@ -232,7 +232,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}inp
  .tabs #grab{display:flex;flex:none;width:52px;align-items:center;justify-content:center;color:var(--ink)}.tabs #grab svg{width:22px;height:22px}
  .pane.vis.on{flex:none;height:46%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--panel);border-top:1px solid var(--line)}
  body.tall .pane.vis.on{height:76%}body.shut .pane.vis.on{display:none!important}
- body.kbup .ribbon,body.kbup .modebar,body.kbup header,body.kbup #view>.tools,body.kbup #view>.status{display:none}body.kbup .pane.vis.on{height:64%}
+ body.kbup .ribbon,body.kbup .modebar,body.kbup header,body.kbup #view>.tools,body.kbup #view>.status{display:none}body.kbup .pane.vis.on{height:64%} #props :is(input,textarea){scroll-margin-top:96px} /* the head with OK stays on top: a field stands in the middle of what is left, with its name */
  body.m-part.editing.propopen:not(.shut) .ribbon{display:none}body.m-part.editing.propopen:not(.shut):not(.tall):not(.kbup) .pane.vis.on{height:calc(50% + env(safe-area-inset-bottom));padding-bottom:calc(12px + env(safe-area-inset-bottom))}
  body.m-part.editing.propopen:not(.shut):has(#props .errbox) #stBuild:not(.busy){display:none}#props .errbox{position:sticky;top:96px;z-index:2;max-height:104px;overflow:auto}
  .modal:not(#mSketch){bottom:var(--kbd,0px);top:var(--kbt,0px);padding:max(12px,var(--sat)) max(12px,var(--sar)) max(12px,calc(var(--sab) - var(--kbd,0px))) max(12px,var(--sal))}

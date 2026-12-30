@@ -3,7 +3,7 @@ import { SCREWS, TAP, COARSE, UNC } from './kernel.js';
 import * as STD from './standards.js';
 const { THREADS, PORTS } = STD, DRILL = STD.DRILL || {}, CLEAR = STD.CLEAR || {}, SHCS = STD.SHCS || {}, CSK = STD.CSK || {};
 
-export const FAMILIES = [['mc', 'Metric coarse'], ['mf', 'Metric fine'], ['unc', 'UNC'], ['unf', 'UNF'], ['unef', 'UNEF'], ['un', 'UN 8, 12 and 16 series'], ['g', 'BSP parallel (G)'], ['tr', 'Trapezoidal (Tr)'], ['acme', 'Acme']];
+export const FAMILIES = [['mc', 'Metric coarse'], ['mf', 'Metric fine'], ['unc', 'UNC'], ['unf', 'UNF'], ['unef', 'UNEF'], ['un', 'UN 8, 12, 16 series'], ['g', 'BSP parallel (G)'], ['tr', 'Trapezoidal (Tr)'], ['acme', 'Acme']];
 export const TAPERED = [['npt', 'NPT'], ['rc', 'BSPT (Rc)']];
 export const famOf = k => THREADS[k]?.[0] || (k in COARSE ? 'mc' : k in UNC ? 'unc' : null);
 export const sizesOf = fam => Object.keys(THREADS).filter(k => THREADS[k][0] === fam).sort((a, b) => THREADS[a][1] - THREADS[b][1] || THREADS[b][2] - THREADS[a][2]);

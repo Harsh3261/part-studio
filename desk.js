@@ -128,7 +128,7 @@ export function desk(A) {
     if (!S.on) return; const el = under(e), tw = el.closest('[data-tw]'), n = el.closest('[data-n]'), sk = el.closest('[data-sk]'), li = el.closest('li[data-id]');
     if (e.target.id === 'tFind') { e.stopImmediatePropagation(); return; } if (tw) { e.stopImmediatePropagation(); const k = tw.dataset.tw; S.open.has(k) ? S.open.delete(k) : S.open.add(k); A.renderTree(); return; }
     if (n) { e.stopImmediatePropagation(); ({ mat: () => A.pickMaterial(), vars: () => A.showTab('vars'), mass: () => A.showTab('check'), part: () => { clearTimeout(rootT); rootT = setTimeout(() => A.partCard(), 280); } })[n.dataset.n](); return; }
-    if (sk || li) { const r = (sk || li).getBoundingClientRect(), id = sk ? sk.dataset.sk : li.dataset.id; e.stopImmediatePropagation(); if (e.detail > 1) return; if (FT.has(T) && A.tabNow() === 'edit') { A.treePick(id); return; }
+    if (sk || li) { const r = (sk || li).getBoundingClientRect(), id = sk ? sk.dataset.sk : li.dataset.id; e.stopImmediatePropagation(); if (e.detail > 1) return; if (A.treeSketch(id, !!sk)) return; if (FT.has(T) && A.tabNow() === 'edit') { A.treePick(id); return; }
       const t = performance.now(), again = li && !sk && e.pointerType !== 'touch' && slow.id === id && A.sel === id && t - slow.t > 500 && t - slow.t < 2200 && el.closest('.nm'); slow = { id, t }; if (again) { slow.id = null; closeCtx(); rename(id); return; } // two slow clicks on the name: another name
       A.select(id); ctx(e, id, !!sk, r); return; }
     const pl = el.closest('[data-plane]'); if (pl && !el.closest('button') && FT.has(T) && A.tabNow() === 'edit') { e.stopImmediatePropagation(); A.treePick(pl.dataset.plane); }

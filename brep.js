@@ -5,7 +5,7 @@ import { relink, holdLinks } from './curves.js';
 import { evalExpr, resolveVars, COARSE, UNC, sketchLoops, ringOf, rowOf } from './kernel.js';
 import { holeSpec, morePoints, threadOf, tapDepth } from './holes.js';
 import { solveSketch, CONS } from './solver.js';
-import { GLYPHS } from './glyphs.js';
+import { letters, wordsOf, plainWords, filled } from './letters.js';
 import { tree, meets as cross2, within } from './collide.js';
 import { recognise, remember } from './recog.js';
 import { flange, unfold } from './sheetmetal.js';
@@ -50,12 +50,7 @@ const curveSeg = s => ({ a: s.a, b: s.b, cu: s.z }), curveEdge = (K, z, at) => {
 const chainLoop = segs => { const S = [], poly = []; for (const s of segs) { if (Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) < 1e-7 && !s.z) continue; if (s.z) { S.push(curveSeg(s)); for (const z of s.z) for (let i = 0; i < 12; i++) poly.push(bezPt(z, i / 12)); } else if (s.k) { const g = bulgeArc(s.a, s.b, s.k); S.push({ a: s.a, b: s.b, m: g.m }); poly.push(...g.pts.slice(0, -1)); } else { S.push({ a: s.a, b: s.b }); poly.push(s.a); } } return { segs: S, poly }; };
 const ellLoop = e => { let { c, a, b, w } = e.ell; if (a < b) { [a, b] = [b, a]; w += 90; } return Math.abs(a - b) < 1e-7 ? circleLoop(c[0], c[1], a) : { ell: [c[0], c[1], a, b, w * RAD], segs: null, poly: e.pts.map(p => [p[0], p[1]]) }; };
 const splineLoop = pts => ({ segs: splineBez(pts).map(z => ({ a: z[0], b: z[3], z })), poly: splineSample(pts, 12) });
-function textLoops(txt, size, align) {
-  const L = []; let x = 0; for (const ch of String(txt).replace(/[“”„]/g, '"').replace(/[‘‚]/g, '’').replace(/…/g, '...')) { const g = GLYPHS[ch]; if (!g) throw new Error(`The letter ${ch} is not in the font here. Take it out, or draw it in a sketch`); for (const c of g[1]) L.push({ x, c }); x += g[0]; }
-  const off = align === 'left' ? 0 : align === 'right' ? -x : -x / 2;
-  return L.map(({ x: x0, c }) => { const f = p => [(p[0] + x0 + off) * size, p[1] * size], segs = c.map(q => q.length === 2 ? { a: f(q[0]), b: f(q[1]) } : { a: f(q[0]), b: f(q[q.length - 1]), z: q.map(f) }), poly = [];
-    for (const s of segs) { poly.push(s.a); if (s.z) for (const t of [0.25, 0.5, 0.75]) { let P = s.z; while (P.length > 1) P = P.slice(1).map((p, i) => [P[i][0] * (1 - t) + p[0] * t, P[i][1] * (1 - t) + p[1] * t]); poly.push(P[0]); } } return { segs, poly }; });
-}
+const textLoops = (txt, size, align, o) => letters(txt, size, { ...o, al: align || 'center' });
 const circleLoop = (x, y, r) => ({ circle: [x, y, r], poly: Array.from({ length: 48 }, (_, i) => [x + r * Math.cos(i * TAU / 48), y + r * Math.sin(i * TAU / 48)]) });
 const inside = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 const segX = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < -1e-12 && o(c, d, a) * o(c, d, b) < -1e-12; };
@@ -95,16 +90,16 @@ export function profileLoops(sk, ev, isRevolve, wall) {
       const s = solveSketch(sk.ents, holdLinks(sk.ents, sk.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!s.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = s.ents;
     }
-    if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; ev.ents = ents;
+    if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; if (ents.some(e => e.txt)) ents = ents.map(e => e.txt ? plainWords(e, x => ev(x, 'Text in the sketch')) : e); ev.ents = ents;
     { // lines that end: closed outlines where they meet, a wall where a thickness is given
       const C = chainsOf(ents); for (const c of C) { if (c.closed) { loops.push(chainLoop(c.segs)); continue; }
         if (wall) { const W = wallChain(c.segs, wall.t, wall.side, wall.t2, wall.r); if (!W) throw new Error('The wall is too thick for how tightly this line bends'); loops.push({ ...chainLoop(W), wall: true }); continue; }
         const s = c.segs[0].a, z = c.segs[c.segs.length - 1].b; if (isRevolve && Math.abs(s[0]) < 1e-6 && Math.abs(z[0]) < 1e-6) { loops.push(chainLoop([...c.segs, { a: z, b: s, k: 0 }])); continue; }
         throw new Error(isRevolve ? 'The outline is open. Close it, end it on the axis at both ends, or give it a wall thickness' : 'The outline is open. Close it in the sketch, or give it a wall thickness under Thin feature'); } }
-    for (const e of ents) { if (e.con || e.t === 'cl' || e.open) continue; if (e.ell) { loops.push(ellLoop(e)); continue; } if (e.pts && e.t === 'poly' && (e.pts.length >= 3 || e.pts.some(p => p[3]))) loops.push(polyLoop(e.pts)); else if (e.t === 'spline' && e.pts?.length >= 3) loops.push(splineLoop(e.pts)); else if (e.t === 'circle' && e.d > 0) loops.push(circleLoop(e.c[0], e.c[1], e.d / 2)); }
+    for (const e of ents) { if (e.con || e.t === 'cl' || e.open) continue; if (e.ell) { loops.push(ellLoop(e)); continue; } if (e.pts && e.t === 'poly' && (e.pts.length >= 3 || e.pts.some(p => p[3]))) loops.push(polyLoop(e.pts)); else if (e.t === 'spline' && e.pts?.length >= 3) loops.push(splineLoop(e.pts)); else if (e.t === 'circle' && e.d > 0) loops.push(circleLoop(e.c[0], e.c[1], e.d / 2)); else if (e.txt) loops.push(...wordsOf(e)); }
     loops = loops.filter(Boolean); if (!loops.length) throw new Error('Sketch has no closed outline yet');
   } else if (kind === 'text') {
-    const h = ev(sk.th, 'Letter height'); if (!(h > 0)) throw new Error('Letter height must be above 0'); if (!String(sk.text || '').trim()) throw new Error('Type the text first'); loops = textLoops(sk.text, h, sk.talign); if (!loops.length) throw new Error('Type the text first');
+    const h = ev(sk.th, 'Letter height'); if (!(h > 0)) throw new Error('Letter height must be above 0'); if (!String(sk.text || '').trim()) throw new Error('Type the text first'); loops = textLoops(filled(sk.text, x => ev(x, 'Text')), h, sk.talign, { w: blank(sk.tw) ? 100 : ev(sk.tw, 'Width of the letters'), gap: blank(sk.tgap) ? 100 : ev(sk.tgap, 'Space between letters'), line: blank(sk.tline) ? 150 : ev(sk.tline, 'From line to line'), fx: sk.tfl === 'lr' || sk.tfl === 'both', fy: sk.tfl === 'ud' || sk.tfl === 'both' }); if (!loops.length) throw new Error('Type the text first');
   } else if (kind === 'dxf') {
     loops = (sk.loops || []).filter(l => l.length >= 3).map(l => polyLoop(l.map(p => [p[0], p[1], 0]))).filter(Boolean); if (!loops.length) throw new Error('No closed outlines in this DXF');
   } else {
@@ -1005,7 +1000,7 @@ export class Exact {
     const { list } = this.faceList(body, env), r = this.match(list, [pick], bb, Math.max(0.5, 0.02 * size)); if (r.lost.length) throw new Error(gone); const g = keep(r); if (g.n) return { n: g.n[0], p: this.axisOf(body, pick, key, env).p }; const a = this.axisOf(body, pick, key, env); return { n: up(a.n), p: a.p, round: 1 };
   }
   solvedK(q, ev) { const E = q?.ents || []; if (!E.length) throw new Error('Draw the sketch first'); let ents = E; if (q.cons?.length) { for (const c of q.cons) if (CONS[c.t]?.dim && !c.off) ev(c.v, 'Sketch dimension'); const r = solveSketch(E, holdLinks(E, q.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false }); if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = r.ents; } return q.pats?.length ? [...ents, ...copiesOf(ents, q.pats, x => ev(x, 'Sketch pattern'))] : ents; }
-  dotsOf(q, ev) { return this.solvedK(q, ev).filter(e => !e.con && (e.t === 'dot' || e.t === 'circle')).map(e => e.t === 'dot' ? e.pts[0] : e.c); }
+  dotsOf(q, ev) { return this.solvedK(q, ev).filter(e => !e.con && !e.txt && (e.t === 'dot' || e.t === 'circle')).map(e => e.t === 'dot' ? e.pts[0] : e.c); }
   // turning by an angle about any line
   spinM(o, a, w) { const c = Math.cos(w), s = Math.sin(w), t = 1 - c, [x, y, z] = a, R = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; return [0, 1, 2].flatMap(i => [R[3 * i], R[3 * i + 1], R[3 * i + 2], o[i] - R[3 * i] * o[0] - R[3 * i + 1] * o[1] - R[3 * i + 2] * o[2]]); }
   // round, six-sided, square or long holes over a flat face, as many as fit
@@ -1184,7 +1179,7 @@ export class Exact {
     }
     for (const a of axes.values()) { const e = 0.08 * (a.hi - a.lo) + 1.5; out.push(...add(a.foot, mul(a.d, a.lo - e)), ...add(a.foot, mul(a.d, a.hi + e))); }
     const sk = sketches.map(s => { const L = [], put = (p, q) => L.push(...xf(s.M, [p[0], p[1], 0]).map(v => v * u), ...xf(s.M, [q[0], q[1], 0]).map(v => v * u)), run = P => P.slice(1).forEach((q, i) => put(P[i], q));
-      if (s.ents) for (const e of s.ents) { if (e.t === 'circle') run(Array.from({ length: 49 }, (_, i) => [e.c[0] + e.d / 2 * Math.cos(i * Math.PI / 24), e.c[1] + e.d / 2 * Math.sin(i * Math.PI / 24)])); else if (e.t === 'dot') { const [x, y] = e.pts[0], h = 1.2 / u; put([x - h, y], [x + h, y]); put([x, y - h], [x, y + h]); } else if (e.t === 'spline') { const P = splinePts(e); run(e.open ? P : [...P, P[0]]); } else if (e.pts) run(traced(e)); }
+      if (s.ents) for (const e of s.ents) { if (e.t === 'circle') run(Array.from({ length: 49 }, (_, i) => [e.c[0] + e.d / 2 * Math.cos(i * Math.PI / 24), e.c[1] + e.d / 2 * Math.sin(i * Math.PI / 24)])); else if (e.txt) { for (const l of wordsOf(e)) run([...l.poly, l.poly[0]]); } else if (e.t === 'dot') { const [x, y] = e.pts[0], h = 1.2 / u; put([x - h, y], [x + h, y]); put([x, y - h], [x, y + h]); } else if (e.t === 'spline') { const P = splinePts(e); run(e.open ? P : [...P, P[0]]); } else if (e.pts) run(traced(e)); }
       if (!L.length) for (const t of s.L) for (const e of this.analyse(t, [0.05 / u, 0.2]).edges) { const P = e.pts.map(p => ixf(s.M, p)); if (P.every(p => Math.abs(p[2]) < 1e-5)) P.slice(1).forEach((q, i) => put(P[i], q)); } return { id: s.id, name: s.name, line: new Float32Array(L) }; }).filter(s => s.line.length);
     this.free(mark); return { axes: new Float32Array(out), sketches: sk };
   }); }

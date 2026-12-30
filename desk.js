@@ -235,7 +235,7 @@ export function desk(A) {
     if (/^[1-8]$/.test(k)) { views(k); return true; } if (k === 'F2' && A.mode === 'part' && A.sel) { rename(A.sel); return true; }
     if (k === 'Tab' && A.mode === 'asm' && document.activeElement === document.body) { if (e.shiftKey) { const id = hid.pop(), it = P().asm.items.find(i => i.id === id) || P().asm.items.find(i => i.hide); if (it) { it.hide = false; A.commit(); A.renderAsm(); } return true; } const h = V.raycast({ clientX: ptr.x, clientY: ptr.y }), it = h && !h.plane && P().asm.items.find(i => i.id === A.topId(h.object.userData.id)); if (it) { it.hide = true; hid.push(it.id); A.commit(); A.renderAsm(); } return true; }
     if (k === 'Enter' && document.body.classList.contains('mating')) return false; // an open panel gets it: Add or OK
-    if (k === 'Enter' && !e.target.closest?.('button,a,summary,select')) { if (A.editing && document.body.classList.contains('propopen')) { A.okEdit(); return true; } if (lastCmd && C[lastCmd].m.includes(A.mode)) { run(lastCmd); return true; } }
+    if (k === 'Enter' && !e.target.closest?.('button,a,summary,select,textarea')) { if (A.editing && document.body.classList.contains('propopen')) { A.okEdit(); return true; } if (lastCmd && C[lastCmd].m.includes(A.mode)) { run(lastCmd); return true; } }
     return false;
   }
 

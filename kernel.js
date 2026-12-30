@@ -114,7 +114,7 @@ function profile2D(W, sk, ev, isRevolve) {
       ents = r.ents;
     }
     if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; if (sk.areas?.length) throw new Error('Picking areas of a sketch needs the exact engine'); if (chainsOf(ents).some(c => !c.closed)) throw new Error('The outline is open. Walls along an open line need the exact engine');
-    const loops = sketchLoops({ ents }).filter(l => l.length >= 3);
+    const loops = sketchLoops({ ents, num: x => ev(x, 'Text in the sketch') }).filter(l => l.length >= 3);
     if (!loops.length) throw new Error('Sketch has no closed outline yet');
     cs = new CrossSection(loops, 'EvenOdd');
     if (cs.isEmpty()) throw new Error('Sketch outline crosses itself or has no area');
@@ -161,6 +161,7 @@ function profile2D(W, sk, ev, isRevolve) {
 import { solveSketch, CONS } from './solver.js';
 import { bulgeArc, splineSample, splinePts, bezPt } from './curves.js';
 import { chainsOf, copiesOf } from './skx.js';
+import { wordsOf } from './letters.js';
 // Sketch entities -> closed polygons. Entities: {t:'poly', pts:[[x,y,filletR]...]}, {t:'circle', c:[x,y], d}
 export function filletPoly(pts) {
   const n = pts.length, arc = i => Math.abs(pts[(i + n) % n][3] || 0) > 1e-6; if (n < 3 && !arc(0) && !arc(1)) return pts.map(p => [p[0], p[1]]);
@@ -188,6 +189,7 @@ export function sketchLoops(sk) {
   const loops = [];
   for (const e of sk.ents || []) {
     if ((e.con || e.t === 'cl') && !sk.all) continue; // construction geometry only guides the rest
+    if (e.txt) { try { loops.push(...wordsOf(e, sk.num).map(l => l.poly)); } catch (x) { if (!sk.soft) throw x; } if (!sk.all) continue; }
     if (e.t === 'poly' && e.pts && (e.pts.length >= 3 || (e.pts.length === 2 && e.pts.some(p => p[3])))) loops.push(filletPoly(e.pts));
     else if (sk.all && (e.t === 'path' || e.t === 'cl') && e.pts) loops.push(e.pts.flatMap((p, i) => Math.abs(p[3] || 0) > 1e-6 && i < e.pts.length - 1 ? bulgeArc(p, e.pts[i + 1], p[3]).pts.slice(0, -1) : [[p[0], p[1]]]));
     else if (sk.all && (e.t === 'dot' || (e.t === 'spline' && e.open))) loops.push(e.t === 'dot' ? [e.pts[0].slice(0, 2)] : splinePts(e));

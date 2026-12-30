@@ -881,6 +881,7 @@ function fieldHTML(key, label, kind, opts, val, hint, pre = '') {
   if (kind === 'c') return `<div class="f"><label for="${id}">${label}</label><input type="checkbox" id="${id}" data-${pre ? 'sk' : 'k'}="${key}" ${val ? 'checked' : ''} style="width:22px;height:22px"></div>`;
   const ow = kind !== 't' && doc().vars.find(v => v.own && v.name === String(val ?? '').trim()); if (ow) val = ow.expr;
   const B = kind === 't' ? { hint: '', show: '' } : boxFor(val, label); if (ow) hint = `Its own in ${activeCfg(part())}`;
+  if (kind === 't' && opts === 'rows') return `<div class="f"><label for="${id}">${label}</label><textarea id="${id}" data-${pre ? 'sk' : 'k'}="${key}" data-text="1" rows="${Math.min(6, Math.max(2, String(val ?? '').split('\n').length))}" autocomplete="off" spellcheck="false">${esc(val)}</textarea>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>`;
   return `<div class="f ${kind === 't' ? '' : 'num'}"><label for="${id}">${label}</label><input id="${id}" class="ex ${B.show ? 'fxd' : ''}" data-${pre ? 'sk' : 'k'}="${key}" ${ow ? `data-ownv="${esc(ow.name)}"` : ''} value="${esc(val)}" autocomplete="off" spellcheck="false" ${kind === 't' ? 'data-text="1"' : 'inputmode="text"'}><div class="hint ${B.bad ? 'bad' : ''}" data-h="${pre}${key}" ${B.hint ? 'data-auto="1"' : ''}>${B.hint || esc(hint || '')}</div>${kind === 't' ? '' : `<span class="nv" aria-hidden="true">${B.show}</span>`}</div>`;
 }
 let pickBy = 'edge'; // what one tap takes for a fillet or chamfer: an edge, all edges of a face, or one outline of it
@@ -946,7 +947,7 @@ function renderProps() {
     if (s.shape === 'dxf') h += `<p class="note">${(s.loops || []).length} outlines from DXF.</p>`;
     if (s.areas?.length) h += `<p class="note">Uses ${s.areas.length} picked area${s.areas.length === 1 ? '' : 's'} of it.</p>`;
     if (s.shape === 'use') { const fs = doc().features, L = fs.slice(0, fs.indexOf(f)).filter(x => x.sk && x.sk.shape !== 'use'); h += fieldHTML('use', 'Which step', 's', [['', L.length ? '— pick —' : 'No step above has a sketch'], ...L.map(x => [x.id, x.name])], s.use ?? '', '', 'sk') + (s.use ? `<button class="btn" id="pAreas" style="width:100%;margin:6px 0 2px">${s.areas?.length ? 'Change the areas it takes' : 'Pick which areas it takes'}</button>` : ''); }
-    if (s.shape === 'sketch' && ((s.ents || []).filter(e => !e.con && !['cl', 'dot'].includes(e.t)).length > 1 || s.areas?.length)) h += `<button class="btn" id="pAreas" style="width:100%;margin:6px 0 2px">${s.areas?.length ? 'Change the areas it takes' : 'Pick which areas it takes'}</button>`;
+    if (s.shape === 'sketch' && ((s.ents || []).filter(e => !e.con && (e.txt || !['cl', 'dot'].includes(e.t))).length > 1 || s.areas?.length)) h += `<button class="btn" id="pAreas" style="width:100%;margin:6px 0 2px">${s.areas?.length ? 'Change the areas it takes' : 'Pick which areas it takes'}</button>`;
     if (s.shape !== 'use') h += `<button class="btn" id="pSketch" style="width:100%;margin:6px 0 2px">${s.shape === 'sketch' ? 'Edit sketch' : 'Open in sketcher (converts to custom sketch)'}</button>`;
       }
   h += cfgSeg(); h += fieldsHTML(f, fieldsOf(f)); { const c = activeOut?.cuts?.[f.id]; if (c) h += cutHTML(c); } { const n = sizeNote(f); if (n || ['hole', 'thread'].includes(f.type)) h += `<p class="spec" id="pSpec">${esc(n)}</p>`; } if (['lpattern', 'cpattern', 'fpattern', 'tpattern'].includes(f.type)) h += `<p class="spec" id="pCount">${countNote()}</p>`; if (f.type === 'hole') h += `<button class="btn ${pickFor?.k === 'more' ? 'on' : ''}" data-pickf="more" style="width:100%;margin:4px 0">${pickFor?.k === 'more' ? 'Tap the face to add holes…' : 'Add holes by tapping'}</button>`;
@@ -2682,7 +2683,7 @@ $('#stStop').onclick = stopBuild; $('#bUndo').onclick = undo; $('#bRedo').onclic
 window.addEventListener('keydown', e => {
   if (e.target !== document.activeElement && e.target.matches?.('input,textarea,select')) return; // a box that took this key itself and closed
   if ($('#mSketch').classList.contains('show')) return; const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
-  if (inField && e.key === 'Enter' && document.activeElement.closest('#props') && document.activeElement.type !== 'checkbox') { document.activeElement.blur(); e.preventDefault(); return; }
+  if (inField && e.key === 'Enter' && document.activeElement.closest('#props') && !['checkbox', 'textarea'].includes(document.activeElement.type)) { document.activeElement.blur(); e.preventDefault(); return; }
   if (D?.S.on && (!inField || ((e.ctrlKey || e.metaKey) && 'ksob'.includes(e.key.toLowerCase()))) && D.key(e)) { e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); if (!e.shiftKey && MS.on && MS.back()) return; e.shiftKey ? redo() : undo(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); redo(); }

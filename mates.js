@@ -148,8 +148,13 @@ function inLine(ids, ms) {
   if (ids.length < 4) return ids; const nb = new Map(ids.map(i => [i, new Set()])); for (const m of ms) { const q = itemsOf(m).filter(i => nb.has(i)); for (const a of q) for (const b of q) if (a !== b) nb.get(a).add(b); }
   const out = [], seen = new Set(), by = (a, b) => nb.get(a).size - nb.get(b).size; for (const s of [...ids].sort(by)) { if (seen.has(s)) continue; seen.add(s); out.push(s); for (let k = out.length - 1; k < out.length; k++) for (const x of [...nb.get(out[k])].filter(i => !seen.has(i)).sort(by)) { seen.add(x); out.push(x); } } return out.reverse();
 }
+// what every mate takes hold of, where things stand now: rows of slopes, with the mate each belongs to. For the forces in the joints
+export function grips(items, mates, drv, move) {
+  const B = bodies(items), at = placer(B), L = sizeOf(mates), free = new Set(items.filter(i => move(i) && mates.some(m => itemsOf(m).includes(i.id))).map(i => i.id)), ids = inLine([...free], mates.filter(m => itemsOf(m).some(i => free.has(i)))), col = new Map(ids.map((i, k) => [i, 6 * k])), rows = []; mates.forEach((m, i) => { if (!itemsOf(m).some(q => free.has(q))) return; const own = slopesOf([m], at, B, col, L, null, true).filter(r => r.J.length), all = drv && drv.m === m ? slopesOf([m], at, B, col, L, drv, true).filter(r => r.J.length) : own; all.forEach((r, k) => rows.push({ m: k < own.length ? i : -1, J: r.J })); });
+  return { ids, L, rows, o: ids.map(i => B.get(i).t.slice()), p: mates.map(m => { const q = at(m.mov, m.type); return q.p; }), of: mates.map(m => { const a = m.mov?.item, b = m.fix?.item; return free.has(a) ? col.get(a) / 6 : free.has(b) ? col.get(b) / 6 : -1; }) };
+}
 // N holds the lower half, row by row; from[i] is where row i begins, and nothing before it ever fills in
-function chol(N, b, lam, from) {
+export function chol(N, b, lam, from) {
   const n = b.length, A = new Array(n), x = Float64Array.from(b); for (let i = 0; i < n; i++) { const q = A[i] = N[i].slice(0, i + 1), f = from[i]; q[i] += lam * (q[i] + 1) + 1e-11; for (let j = f; j < i; j++) { const p = A[j]; let s = q[j]; for (let k = Math.max(f, from[j]); k < j; k++) s -= q[k] * p[k]; q[j] = s / p[j]; } let s = q[i], t = x[i]; for (let k = f; k < i; k++) { s -= q[k] * q[k]; t -= q[k] * x[k]; } if (!(s > 0)) return null; q[i] = Math.sqrt(s); x[i] = t / q[i]; }
   for (let i = n - 1; i >= 0; i--) { const q = A[i], v = x[i] /= q[i]; for (let k = from[i]; k < i; k++) x[k] -= q[k] * v; } return x;
 }

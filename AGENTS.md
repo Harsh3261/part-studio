@@ -31,7 +31,7 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 
 ## Shapes in a sketch, and steps that go together
 
-- `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot`, `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
+- `sk.ents` holds outlines: `poly` (closed, `[x, y, r]` with r the corner radius), `path` (open), `circle`, `spline` (`open: true` for an open one), `dot` (a point, `pts: [[x, y]]`), `cl` (centre line). Open lines need `p.thin`, or serve as a path (`p.psk`), or as ribs.
 - `sk.pats` repeats them: `{ k: 'cir', src: [1], n: '6' }` or `{ k: 'lin', src: [1], n: '4', d: '12', a: '0' }`. `sk.areas: [[x, y]]` uses only the areas that hold these points.
 - `{ type: 'layout', sk }` is a sketch by itself. Other steps take it with `sk: { shape: 'use', use: 'its id', areas }`, and a loft goes through several: `{ type: 'loft', p: { how: 'many', secs: ['s1', 's2', 's3'] } }`.
 - `p.sep: true` keeps what a step adds as a separate body. Its name is the id of the step. `p.only: ['id']` limits a later step to some bodies. Steps `combine`, `movebody` and `bodies` work on bodies. A `part` step takes one body of another part with `onlyB`.
@@ -75,7 +75,7 @@ A component can carry `name` (its own name), `nobom: true` (not in the parts lis
 
 ## Configurations in a file
 
-`doc.configs` is a list of `{ "name": "As cast", "vars": { "L": "40" }, "off": ["ids of steps that are off"] }`, and `doc.cfg` is the one that is open. `"from": "As cast"` makes one follow another; `"own": { "vars": [], "off": [] }` names what is its own. `doc.newOff: true` keeps new steps out of the others. `pr` holds material, colour and part number when the part has `perCfg: true`.
+`doc.configs` is a list of `{ "name": "As cast", "vars": { "L": "40" }, "off": ["ids of steps that are off"] }`, and `doc.cfg` is the one that is open, by its name or its number from 0. `"from": "As cast"` makes one follow another; `"own": { "vars": [], "off": [] }` names what is its own. `doc.newOff: true` keeps new steps out of the others. `pr` holds material, colour and part number when the part has `perCfg: true`.
 
 ## Holes
 
@@ -100,4 +100,4 @@ It opens the project, builds it, writes `check.json`, the files and pictures, an
 
 ## What the check cannot tell
 
-Shape only. No strength, no wear, no heat. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.
+Shape only. Strength, vibration, buckling and heat are a question of their own: `stress({ hold: [{ at: [[x, y, z]] }], load: [{ kind: 'force', v: 500, dir: '-Z', at: [[x, y, z]] }] })`, where every `at` is a spot on a face. Read its `checks`: they say whether the numbers have settled. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.

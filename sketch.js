@@ -926,7 +926,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     if (place) { if (e.key === 'Escape') { e.preventDefault(); undo(); return; } if (e.key === 'Enter' || /^[\d.]$/.test(e.key) && !e.ctrlKey && !e.metaKey) { if (e.key === 'Enter') e.preventDefault(); putDown(); return; } }
     if (document.querySelector('#mSketch .askop')) { if (e.key === 'Escape') document.querySelector('#mSketch .askop [data-ao=back]').click(); return; }
     if (e.key === 'Escape') { if (draft?.t === 'line' && draft.pts.length > 1) leaveOpen(); else if (selC || selPat >= 0 || picks.length > 1) { selC = null; selPat = -1; picks = []; sel = null; refresh(); } else if (pics) { pics = null; refresh(); } else if (draft) { draft = null; refresh(); } else setTool('select'); }
-    if (e.key === 'Enter' && !draft && !e.target.closest?.('button')) { e.preventDefault(); $('#skOk').click(); return; }
+    if (e.key === 'Enter' && !draft && !e.target.closest?.('button')) { e.preventDefault(); if (!PH) $('#skOk').click(); /* on a phone Enter belongs to the field, and never leaves the sketch */ return; }
     if (e.key === 'Delete' || e.key === 'Backspace') $('#skDel').click();
     if ((e.ctrlKey || e.metaKey) && ['b', 'q'].includes(e.key) && FR) { e.preventDefault(); close(true); return; }
     if ((e.ctrlKey || e.metaKey) && ['z', 'Z', 'y'].includes(e.key)) { e.preventDefault(); e.key === 'y' || e.shiftKey ? redo() : undo(); return; }

@@ -176,8 +176,10 @@ async function versions() {
 }
 // Work is kept in IndexedDB (room for imported solids); localStorage holds a copy without them.
 const DB = {
-  open() { return this.p ||= new Promise((res, rej) => { const r = indexedDB.open('partstudio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); setTimeout(() => rej(new Error('timeout')), 3000); }); },
-  async tx(m, f) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('kv', m), r = f(t.objectStore('kv')); t.oncomplete = () => res(r.result); t.onerror = t.onabort = () => rej(t.error); }); },
+  open() { return this.p ||= new Promise((res, rej) => { const r = indexedDB.open('partstudio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { r.result.onclose = () => { this.p = null; }; res(r.result); }; r.onerror = () => rej(r.error); setTimeout(() => rej(new Error('timeout')), 3000); }).catch(e => { setTimeout(() => { this.p = null; }, 2e4); throw e; }); }, // no store: asked again in a while
+  // a phone closes the store while the page is in the background: then it is opened again, or nothing would be kept until the page is loaded anew
+  async tx(m, f) { try { return await this.once(m, f); } catch (e) { if (!/InvalidState|Unknown/.test(e?.name)) throw e; this.p = null; return this.once(m, f); } },
+  async once(m, f) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('kv', m), r = f(t.objectStore('kv')); t.oncomplete = () => res(r.result); t.onerror = t.onabort = () => rej(t.error); }); },
   get(k) { return this.tx('readonly', s => s.get(k)); }, set(k, v) { return this.tx('readwrite', s => s.put(v, k)); }, del(k) { return this.tx('readwrite', s => s.delete(k)); }
 };
 const ENDWORD = { thru: 'all', through: 'all', 'through all': 'all', throughall: 'all', 'thru all': 'all', upto: 'to', midplane: 'mid' }; // other words for how far a cut goes

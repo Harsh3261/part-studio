@@ -5,6 +5,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 ## 42
 - Assemblies: many equal components are drawn in one go (302 components: 9 drawing calls, it was 911), shadows are worked out only when something moved, cut faces only where the cut goes, and Mate opens at once. A computer without a graphics card turns the view with a coarser picture that gets sharp when it stands still
 - Exploded view pulled apart by hand: choose a component, or several, and pull an arrow or the part itself. Every pull is a step with a name, a way and a distance, thin lines show where each part belongs, and Play goes through the steps in order. The automatic exploded view is the start
+- Turning a crank takes all rods and pistons along, whichever mate was made first, also inside flexible subassemblies. A turn no longer slides anything along its shaft, the handle turns as far as it says, and a small gear driven by a big one keeps its ratio
+- Components without mates that touch what is moved are named: “24 components are not mated, so they stay where they are”
+- “Can it be put together?” says when it is not finished, names the parts that were not tried to the end, and can go on with more time
 - Mates that hold on to a step by its name follow when it is renamed. What the mates work out by themselves is no Undo step. Enter adds the mate, Tab goes to the next box and then to Add
 - The other configurations of an assembly keep the size of a part when that part gets its first own configuration. Swapping a part says that it counts for all of them
 - Removing a component says which mates and copies went with it. At the end of a limit a component still counts as free. Neighbours in a section get different hatching

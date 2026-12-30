@@ -49,5 +49,10 @@ export const partUnit = u => ({ m: 'mm', ft: 'in' })[u] || u || 'mm';
 const LB = 453.59237;
 // a mass in grams, a volume in mm³ and an area in mm², written in the units of a system
 export const massIn = (g, u) => { if (!isFinite(g)) return '—'; const f = (v, d) => String(+v.toFixed(d)); return u === 'kg' ? `${f(g / 1000, g < 100 ? 5 : 3)} kg` : u === 'lb' ? `${f(g / LB, g < 450 ? 4 : 3)} lb` : u === 'g!' ? `${f(g, 1)} g` : g >= 2000 ? `${f(g / 1000, 3)} kg` : `${f(g, 1)} g`; };
+// a mass in a unit that was asked for, with so many decimals: null when the usual way of writing it will do
+export const MASSU = { g: 1, kg: 1000, lb: LB, oz: LB / 16 };
+export const massAs = (g, u, dc) => isFinite(g) ? `${dc === '' || dc == null ? +(g / MASSU[u]).toPrecision(6) : (g / MASSU[u]).toFixed(dc)} ${u}` : '—';
+// a moment of inertia (g·mm² inside) in kg·mm² or lb·in²
+export const inertiaAs = (v, u, dc) => { const x = ['lb', 'oz'].includes(u) ? v / (LB * 645.16) : v * 1e-3; return dc !== '' && dc != null ? x.toFixed(dc) : Math.abs(x) >= 1e6 || (x && Math.abs(x) < 1e-3) ? x.toExponential(3) : String(+x.toPrecision(5)); };
 export const volIn = (v, len) => len === 'in' ? `${+(v / 16387.064).toFixed(4)} in³` : `${+(v / 1000).toFixed(3)} cm³`, areaIn = (a, len) => len === 'in' ? `${+(a / 645.16).toFixed(3)} in²` : `${+(a / 100).toFixed(2)} cm²`;
 export const presIn = (p, u) => u === 'psi' ? `${Math.round(p * 145.03774).toLocaleString('en')} psi` : `${+p.toPrecision(3)} MPa`;

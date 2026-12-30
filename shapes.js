@@ -1,7 +1,7 @@
 // Shapes that took a while to build are kept on this device, so that a large project stands there at once the next time it is opened.
 // Nothing leaves the device. At most 200 MB are used, and what was not needed for the longest time goes first.
 const NAME = 'partstudio-shapes', MAX = 2e8; let db = null, off = false;
-const open = () => db ||= new Promise((res, rej) => { const r = indexedDB.open(NAME, 1); r.onupgradeneeded = () => { r.result.createObjectStore('out'); r.result.createObjectStore('idx'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); setTimeout(() => rej(new Error('timeout')), 3000); });
+const open = () => db ||= new Promise((res, rej) => { const r = indexedDB.open(NAME, 1); r.onupgradeneeded = () => { r.result.createObjectStore('out'); r.result.createObjectStore('idx'); }; r.onsuccess = () => { r.result.onclose = () => { db = null; }; res(r.result); }; r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); setTimeout(() => rej(new Error('timeout')), 3000); });
 const tx = async (S, m, f) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction(S, m), r = f(...S.map(s => t.objectStore(s))); t.oncomplete = () => res(r?.result); t.onerror = t.onabort = () => rej(t.error); }); };
 const weigh = (o, d = 0) => !o || typeof o !== 'object' || d > 6 ? 8 : ArrayBuffer.isView(o) ? o.byteLength : Object.values(o).reduce((s, v) => s + weigh(v, d + 1), 16);
 // two sums over the text, 106 bits together: short, and good enough to tell one part from another

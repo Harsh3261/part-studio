@@ -584,7 +584,7 @@ export function openSketch({ sk, revolve, title, unit = 'mm', show = fmt, showA 
   function openNew(c) {
     { openMod(cons.indexOf(c)); if (mod && !behind?.length && !behind?.shade && !refs.length && !faceLoops.length && cons.every(q => q === c || !CONS[q.t].dim && q.t !== 'fix') && !pats.length && !ents.some(e => e.link)) mod.fresh = true; if (mod && ['len', 'dia', 'rad'].includes(c.t)) mod.first = true; }
   }
-  function toastS(m) { const t = document.getElementById('toast'); if (t) { t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); } }
+  function toastS(m) { const t = document.getElementById('toast'); if (t) { t.textContent = m; t.classList.add('show'); clearTimeout(toastS.t); toastS.t = setTimeout(() => t.classList.remove('show'), 2600); } }
   // the relations that make sense for what is picked, the likeliest first
   const third = () => { if (picks.length !== 3) return null; const L = picks.filter(p => isLine(ents, p)), m = L.length === 1 ? L[0] : L.find(p => p.k === 'ax') || L.find(p => ents[p.e]?.t === 'cl' || ents[p.e]?.con) || (L.length === 3 ? picks[2] : null), o = picks.filter(p => p !== m); return m && (o.every(isPoint) || o.every(p => isRound(ents, p)) || o.every(p => isLine(ents, p) && p.k !== 'ax')) ? { m, a: o[0], b: o[1] } : null; };
   function relOptions() {

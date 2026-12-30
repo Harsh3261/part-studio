@@ -10,7 +10,7 @@ export function read(s, features = []) {
   const t = String(s ?? '').trim(), l = t.toLowerCase().replace(/\s+/g, ' '); let m;
   if (l === 'origin') return { d: 'origin' }; if ((m = /^([xyz])[ -]?axis$/.exec(l))) return { d: 'axis', n: AX[m[1]] }; if ((m = /^(xy|xz|yz|top|front|right) plane$/.exec(l))) return { d: 'plane', n: PL[m[1]] };
   if ((m = /^(face|edge|corner|axis) at \(?\s*(-?[\d.]+)\s*[, ]\s*(-?[\d.]+)\s*[, ]\s*(-?[\d.]+)\s*\)?$/.exec(l))) return { d: 'at', k: m[1], at: [+m[2], +m[3], +m[4]] };
-  if ((m = /^(.*\S)\s+(axis|top|bottom|origin|start|end|plane|point)(?:\s+(\d+))?$/i.exec(t))) { const f = features.find(q => q.id === m[1]) || features.find(q => same(q.name, m[1])); if (f) { const of = m[2].toLowerCase(); return { d: 'step', step: f.id, of: of === 'start' ? 'bottom' : of === 'end' ? 'top' : of, n: m[3] ? +m[3] : undefined }; } }
+  if ((m = /^(.*\S)\s+(axis|top|bottom|origin|start|end|plane|point)(?:\s+(\d+))?$/i.exec(t))) { const f = features.find(q => q.id === m[1]) || features.find(q => same(q.name, m[1])); if (f) { const of = m[2].toLowerCase(); return { d: 'step', step: f.id, of: of === 'start' ? 'bottom' : of === 'end' ? 'top' : of === 'point' ? 'origin' : of, n: m[3] ? +m[3] : undefined }; } }
   if ((m = /^(top|bottom|left|right|front|back)( side| face)?$/.exec(l))) return { d: 'side', side: m[1] }; { const f = features.find(q => q.id === t) || features.find(q => same(q.name, t)); if (f) return { d: 'step', step: f.id, of: f.type === 'plane' ? 'plane' : ['csys', 'point'].includes(f.type) ? 'origin' : 'axis' }; }
   throw Object.assign(new Error(`“${t}” is not a place on it. ${features.length ? `Its steps are: ${names(features)}. ` : ''}Use one of: ${WORDS}`), { word: t });
 }

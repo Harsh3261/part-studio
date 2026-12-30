@@ -520,7 +520,7 @@ export class Exact {
       const far = 4 * (L + e0 + e1 + reach), trim = (pt, nn) => { const F = this.frame(add(pt, [0, 0, 0]), nn, m.X), box = K.extrude(this.one(this.faces([polyLoop([[-far, -far, 0], [far, -far, 0], [far, far, 0], [-far, far, 0]])], F)), ...mul(nn, far)); q = K.cut(q, box); };
       if (m.ja && m.ja.turn > 1e-6 && !m.ka) trim(m.a, mul(m.ja.n, -1)); if (m.jb && m.jb.turn > 1e-6 && !m.kb) trim(m.b, m.jb.n); return q; };
     const hull = []; const hullOf = i => hull[i] ??= make(M[i], S.hull), onto = (pt, m) => { const L = len(sub(m.b, m.a)), t = dot(sub(pt, m.a), m.d); return t > -1e-6 && t < L + 1e-6 && len(sub(pt, add(m.a, mul(m.d, t)))) < 1e-4 * reach + 1e-7 ? { end: t < 1e-6 ? 'a' : t > L - 1e-6 ? 'b' : null } : null; };
-    const tc = blank(p.cap) ? 0 : ev(p.cap, 'End plate'), gs = blank(p.gs) ? 0 : ev(p.gs, 'Corner plate'), gt = gs ? blank(p.gt) ? 3 / env.u : ev(p.gt, 'Corner plate thickness') : 0; if (tc < 0 || gs < 0 || (gs && !(gt > 0))) throw new Error('A plate has to be thicker than 0'); const plates = [], corner = [], touch = M.map(() => ({}));
+    const tc = blank(p.cap) ? 0 : ev(p.cap, 'End plate'), gs = blank(p.gs) || ['angle', 'channel'].includes(p.prof) ? 0 : ev(p.gs, 'Corner plate'), gt = gs ? blank(p.gt) ? 3 / env.u : ev(p.gt, 'Corner plate thickness') : 0; if (tc < 0 || gs < 0 || (gs && !(gt > 0))) throw new Error('A plate has to be thicker than 0'); const plates = [], corner = [], touch = M.map(() => ({}));
     const list = [], cuts = [];
     M.forEach((m, i) => {
       let s = make(m, S.loops); const fit = { a: false, b: false }; for (const e of ['a', 'b']) if (m['k' + e]?.by != null) { s = K.cut(s, hullOf(m['k' + e].by)); fit[e] = true; }

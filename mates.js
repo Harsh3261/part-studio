@@ -13,10 +13,10 @@ const ap = (R, v) => [R[0] * v[0] + R[1] * v[1] + R[2] * v[2], R[3] * v[0] + R[4
 const mm = (A, B) => { const r = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[3 * i + j] = A[3 * i] * B[j] + A[3 * i + 1] * B[3 + j] + A[3 * i + 2] * B[6 + j]; return r; };
 const turnM = w => { const t = len(w); if (t < 1e-15) return [1, 0, 0, 0, 1, 0, 0, 0, 1]; const [x, y, z] = mul(w, 1 / t), c = Math.cos(t), s = Math.sin(t), k = 1 - c; return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k]; };
 const WORLD = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
-const bodies = items => new Map(items.map(i => [i.id, { R: rotOf(i.rx, i.ry, i.rz), t: [+i.x || 0, +i.y || 0, +i.z || 0] }]));
+export const bodies = items => new Map(items.map(i => [i.id, { R: rotOf(i.rx, i.ry, i.rz), t: [+i.x || 0, +i.y || 0, +i.z || 0] }]));
 // references of older files have no kind: the mate says what they were
 const kindOf = (r, t) => r.k || (['axis', 'screw', 'gear'].includes(t) ? 'axis' : 'plane');
-const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s || side(n0)) }; };
+export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s || side(n0)) }; };
 const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'];
 export const itemsOf = m => [...new Set(REFS.map(k => m[k]?.item).filter(Boolean))];
 const lineLike = o => o.k === 'line' || o.k === 'axis', asPlane = (o, q) => o.circ && q.k === 'plane' ? { ...o, k: 'plane' } : o;
@@ -95,7 +95,7 @@ export function fit(m, items, others, mover = m.mov.item) {
 export const spinNow = (m, items) => { const at = placer(bodies(items)), A = at(m.mov, 'axis'), B = at(m.fix, 'axis'); return angAbout(B.s, A.s, B.n) / D2R; };
 
 const POSE = ['x', 'y', 'z', 'rx', 'ry', 'rz'], TOL = 1e-3;
-const sizeOf = M => { let e = 10; for (const m of M) for (const k of REFS) if (m[k]?.p) e = Math.max(e, len(m[k].p)); return e; };
+export const sizeOf = M => { let e = 10; for (const m of M) for (const k of REFS) if (m[k]?.p) e = Math.max(e, len(m[k].p)); return e; };
 // turn a component the right way round first: the solver only finds the nearest way
 function faceUp(m, B, free, L) {
   const at = placer(B), A = at(m.mov, m.type), F = m.fix && at(m.fix, m.type); const id = free.has(m.mov.item) ? m.mov.item : free.has(m.fix?.item) ? m.fix.item : null; if (!id) return; const b = B.get(id);
@@ -134,7 +134,7 @@ function solve(M, B, free, { L = sizeOf(M), iters = 60, pull = null, drv = null,
     }
   }
 }
-function slopesOf(ms, at, B, col, L, drv, slopes) {
+export function slopesOf(ms, at, B, col, L, drv, slopes) {
   const rows = []; for (const m of ms) { const r0 = residual(m, at, L, drv), J = r0.map(() => []); if (slopes) for (const id of itemsOf(m)) { const c = col.get(id); if (c == null) continue; const b = B.get(id), R0 = b.R, t0 = b.t, h = 1e-4; for (let j = 0; j < 6; j++) { const go = s => { if (j < 3) { b.t = t0.slice(); b.t[j] += s * h; } else { const w = [0, 0, 0]; w[j - 3] = s * h / L; b.R = mm(turnM(w), R0); } const q = residual(m, at, L, drv); b.R = R0; b.t = t0; return q; }, p = go(1), q = go(-1); for (let i = 0; i < r0.length; i++) { const v = (p[i] - q[i]) / (2 * h); if (Math.abs(v) > 1e-10 && Math.abs(v) < 1e4) J[i].push([c + j, v]); } } } r0.forEach((v, i) => rows.push({ v, J: J[i], m })); } return rows;
 }
 // parts that share mates stand next to each other, so that the equations stay close to the diagonal (Cuthill and McKee, back to front)

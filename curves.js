@@ -112,7 +112,16 @@ export function relink(ents, L0, E = []) {
   });
 }
 // while solving, linked outlines are held still
-export const holdLinks = (ents, cons) => [...cons, ...ents.flatMap((e, i) => !isLinked(e) ? [] : e.pts ? e.pts.map((p, k) => ({ t: 'fix', a: { e: i, k: 'pt', i: k }, x: p[0], y: p[1], auto: 1 })) : [{ t: 'fix', a: { e: i, k: 'ctr' }, x: e.c[0], y: e.c[1], auto: 1 }, { t: 'dia', a: { e: i, k: 'circ' }, v: String(e.d), auto: 1 }])];
+// ---- a curve from a formula ----
+// e.eq: { by: 'x', y: 'x^2/20', a: '-10', b: '10' } or { by: 't', x: '10*cos(t)', y: '6*sin(t)', a: '0', b: '360' }. num works out a sum with variables. The points lie where the formula says, so the curve is not moved by hand
+export function eqCurve(q, num) {
+  const V = q.by === 't' ? 't' : 'x', re = new RegExp(`\\b${V}\\b`, 'g'), a = num(q.a), b = num(q.b); if (!isFinite(a) || !isFinite(b) || Math.abs(a - b) < 1e-9) throw new Error('A curve from a formula needs a start and an end that differ');
+  const f = (s, v) => { const r = num(String(s ?? '').replace(re, `(${+v.toFixed(9)})`)); if (!isFinite(r) || Math.abs(r) > 1e6) throw new Error(`The formula gives no number at ${V} = ${+v.toFixed(3)}`); return r; }, at = v => V === 'x' ? [v, f(q.y, v)] : [f(q.x, v), f(q.y, v)], n = Math.max(8, Math.min(200, Math.round(+q.n || 48))), P = Array.from({ length: n + 1 }, (_, i) => at(a + (b - a) * i / n)), h = (b - a) / n / 400, dir = (p, r) => { const l = Math.hypot(r[0] - p[0], r[1] - p[1]); return l > 1e-12 ? [(r[0] - p[0]) / l, (r[1] - p[1]) / l] : null; }, r6 = v => +v.toFixed(6);
+  if (Math.hypot(P[0][0] - P[n][0], P[0][1] - P[n][1]) < 1e-6 && n > 7) return { t: 'spline', pts: P.slice(0, -1).map(p => [r6(p[0]), r6(p[1]), 0]) };
+  let t0 = null, t1 = null; try { t0 = dir(P[0], at(a + h)); t1 = dir(at(b - h), P[n]); } catch (e) { } return { t: 'spline', open: true, pts: P.map(p => [r6(p[0]), r6(p[1]), 0]), ...(t0 ? { t0 } : {}), ...(t1 ? { t1 } : {}) };
+}
+export const withEq = (ents, num) => ents?.some(e => e.eq) ? ents.map(e => { if (!e.eq) return e; const { open, t0, t1, pts, ...r } = e; return { ...r, ...eqCurve(e.eq, num) }; }) : ents;
+export const holdLinks = (ents, cons) => [...cons, ...ents.flatMap((e, i) => !isLinked(e) && !e.eq ? [] : e.pts ? e.pts.map((p, k) => ({ t: 'fix', a: { e: i, k: 'pt', i: k }, x: p[0], y: p[1], auto: 1 })) : [{ t: 'fix', a: { e: i, k: 'ctr' }, x: e.c[0], y: e.c[1], auto: 1 }, { t: 'dia', a: { e: i, k: 'circ' }, v: String(e.d), auto: 1 }])];
 
 // ---- spur gear outline ----
 // Full-depth involute teeth: addendum 1 module, dedendum 1.25 modules. A tooth sits on +X. Each flank is drawn as arcs within a few microns of the true involute.

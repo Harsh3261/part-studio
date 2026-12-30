@@ -1,7 +1,7 @@
 // Exact geometry engine: turns a feature document into a boundary-representation solid with OpenCascade.
 // Same inputs and outputs as kernel.js (the mesh engine), plus exact edge lines, picked-edge references and STEP.
 import { unitK } from './units.js';
-import { relink, holdLinks } from './curves.js';
+import { relink, holdLinks, withEq } from './curves.js';
 import { evalExpr, resolveVars, COARSE, UNC, sketchLoops, ringOf, rowOf } from './kernel.js';
 import { holeSpec, morePoints, threadOf, tapDepth } from './holes.js';
 import { solveSketch, CONS } from './solver.js';
@@ -84,10 +84,10 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   } else if (kind === 'gear') {
     loops = [sk.flat ? circleLoop(0, 0, ev(sk.gm, 'Module') * (Math.round(ev(sk.gz, 'Teeth')) / 2 + 1)) : polyLoop(gearPts(ev(sk.gm, 'Module'), ev(sk.gz, 'Teeth'), blank(sk.ga) ? 20 : ev(sk.ga, 'Pressure angle'), blank(sk.gb) ? 0 : ev(sk.gb, 'Backlash')))];
   } else if (kind === 'sketch') {
-    let ents = sk.ents || [];
+    let ents = withEq(sk.ents || [], x => ev(x, 'Formula of a curve')); const drawn = ents;
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim && !c.off) ev(c.v, 'Sketch dimension');
-      const s = solveSketch(sk.ents, holdLinks(sk.ents, sk.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false });
+      const s = solveSketch(drawn, holdLinks(drawn, sk.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!s.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = s.ents;
     }
     if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; if (ents.some(e => e.txt)) ents = ents.map(e => e.txt ? plainWords(e, x => ev(x, 'Text in the sketch')) : e); ev.ents = ents;
@@ -999,7 +999,7 @@ export class Exact {
     if (edge) { const r = this.match(E, [pick], bb, Math.max(1, 0.03 * size)); if (r.lost.length) throw new Error(gone); const h = keep(r); if (h.dir) return { n: up(norm(h.dir)), p: h.mid }; const c = K.curveData(K.getSubShapes(body, 'edge')[h.e.i]); if (c.kind !== 'circle') throw new Error('Tap a straight edge, a round one, or a face'); return { n: up(norm(V3a(c.axis))), p: V3a(c.center), round: 1 }; }
     const { list } = this.faceList(body, env), r = this.match(list, [pick], bb, Math.max(0.5, 0.02 * size)); if (r.lost.length) throw new Error(gone); const g = keep(r); if (g.n) return { n: g.n[0], p: this.axisOf(body, pick, key, env).p }; const a = this.axisOf(body, pick, key, env); return { n: up(a.n), p: a.p, round: 1 };
   }
-  solvedK(q, ev) { const E = q?.ents || []; if (!E.length) throw new Error('Draw the sketch first'); let ents = E; if (q.cons?.length) { for (const c of q.cons) if (CONS[c.t]?.dim && !c.off) ev(c.v, 'Sketch dimension'); const r = solveSketch(E, holdLinks(E, q.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false }); if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = r.ents; } return q.pats?.length ? [...ents, ...copiesOf(ents, q.pats, x => ev(x, 'Sketch pattern'))] : ents; }
+  solvedK(q, ev) { const E = withEq(q?.ents || [], x => ev(x, 'Formula of a curve')); if (!E.length) throw new Error('Draw the sketch first'); let ents = E; if (q.cons?.length) { for (const c of q.cons) if (CONS[c.t]?.dim && !c.off) ev(c.v, 'Sketch dimension'); const r = solveSketch(E, holdLinks(E, q.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false }); if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = r.ents; } return q.pats?.length ? [...ents, ...copiesOf(ents, q.pats, x => ev(x, 'Sketch pattern'))] : ents; }
   dotsOf(q, ev) { return this.solvedK(q, ev).filter(e => !e.con && !e.txt && (e.t === 'dot' || e.t === 'circle')).map(e => e.t === 'dot' ? e.pts[0] : e.c); }
   // turning by an angle about any line
   spinM(o, a, w) { const c = Math.cos(w), s = Math.sin(w), t = 1 - c, [x, y, z] = a, R = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; return [0, 1, 2].flatMap(i => [R[3 * i], R[3 * i + 1], R[3 * i + 2], o[i] - R[3 * i] * o[0] - R[3 * i + 1] * o[1] - R[3 * i + 2] * o[2]]); }

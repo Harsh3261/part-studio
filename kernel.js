@@ -106,10 +106,10 @@ function profile2D(W, sk, ev, isRevolve) {
     cs = new CrossSection([pts]);
   } else if (kind === 'gear') { throw new Error('Gear teeth need the exact engine');
   } else if (kind === 'sketch') {
-    let ents = sk.ents;
+    let ents = withEq(sk.ents, x => ev(x, 'Formula of a curve')); const drawn = ents;
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim) ev(c.v, 'Sketch dimension');
-      const r = solveSketch(sk.ents, sk.cons.filter(c => !c.off), x => ev(x, 'Sketch dimension'), { dof: false });
+      const r = solveSketch(drawn, sk.cons.filter(c => !c.off), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them');
       ents = r.ents;
     }
@@ -159,7 +159,7 @@ function profile2D(W, sk, ev, isRevolve) {
 }
 
 import { solveSketch, CONS } from './solver.js';
-import { bulgeArc, splineSample, splinePts, bezPt } from './curves.js';
+import { bulgeArc, splineSample, splinePts, bezPt, withEq } from './curves.js';
 import { chainsOf, copiesOf } from './skx.js';
 import { wordsOf } from './letters.js';
 // Sketch entities -> closed polygons. Entities: {t:'poly', pts:[[x,y,filletR]...]}, {t:'circle', c:[x,y], d}

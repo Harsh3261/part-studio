@@ -113,7 +113,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     if (folds() >= n) { ents = first; stat = st; }
   }
   function closeMod(ok) {
-    if (!mod) return; const s = mod; mod = null; s.box.remove(); if (ok && s.inp && !s.tryIt(s.inp.value.trim())) ok = false; const now = JSON.stringify({ ents, cons }); if (!ok && s.c.v !== undefined) { const o = JSON.parse(s.before); ents = o.ents; cons = o.cons; solve(); } else if (now !== s.before) hist.push(s.before); refresh(); if (ok && now !== s.before) keepVisible();
+    if (!mod) return; const s = mod; mod = null; s.box.remove(); if (ok && s.inp && !s.tryIt(s.inp.value.trim())) ok = false; const now = JSON.stringify({ ents, cons }); if (!ok && s.c.v !== undefined) { const o = JSON.parse(s.before); ents = o.ents; cons = o.cons; solve(); } else if (now !== s.before && !s.born) hist.push(s.before); /* a new size and the number typed for it are one step back */ refresh(); if (ok && now !== s.before) keepVisible();
   }
 
   // ----- tools bar -----
@@ -636,7 +636,8 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
       if (once === 'mid' && h) { if (h.k !== 'seg' || !isLine(ents, h)) { toastS('Tap a straight line for its middle'); return; } once = ''; h = middleOf(h); }
       if (['chain', 'base', 'ord'].includes(kind.dim)) { rowTap(h); return; }
       if (kind.dim === 'all') { if (!h || h.e == null || h.k === 'ax') { picks = []; refresh(); return; } const e = ents[h.e]; if (e.t === 'dot' || e.t === 'circle' || e.gear) { toastS('Tap an open line, an outline or a curve'); return; } const c = { t: 'plen', a: { k: 'all', e: h.e } }; c.v = fmt(nowOf(c)); addCons(c, true, true); return; }
-      if (chain && h && cons.includes(chain) && JSON.stringify(h) !== JSON.stringify(chain.a)) { const c = chain; cons.splice(cons.indexOf(c), 1); hist.pop(); solve(); picks = [c.t === 'dia' ? { k: 'ctr', e: c.a.e } : c.t === 'rad' ? { ...c.a, k: 'actr' } : c.a]; } chain = null;
+      if (chain && h && cons.includes(chain) && JSON.stringify(h) !== JSON.stringify(chain.a)) { const c = chain; cons.splice(cons.indexOf(c), 1); hist.pop(); solve(); picks = [c.t === 'dia' ? { k: 'ctr', e: c.a.e } : c.t === 'rad' ? { ...c.a, k: 'actr' } : c.a]; }
+      if (chain && !h && !finger && cons.includes(chain)) { /* one line, then a free spot: the number goes there, and it can be typed */ const c = chain; chain = null; draw(); place = { c }; carry(px, py); place = null; openNew(c); return; } chain = null;
       if (!h) { picks = []; refresh(); return; } if (h.k === 'ent' && ents[h.e].t === 'spline' && !rigid(ents[h.e])) h = { k: 'cur', e: h.e };
       { const f = picks[0]; if (h.k === 'cur' && !f) { picks = [h]; refresh(); return; } if (h.k === 'cur' && f.k === 'cur') { picks = []; if (f.e !== h.e) { toastS('Tap a point, a line, or the same curve again for its length'); refresh(); return; } const c = { t: 'plen', a: { k: 'all', e: h.e } }; c.v = fmt(nowOf(c)); addCons(c, true, true); return; }
         const K = h.k === 'cur' ? h : f?.k === 'cur' ? f : shift && f && h.k === 'ell' ? h : null; if (K) { let o = K === h ? f : h; if (o.k === 'circ' || isRound(ents, o)) o = o.k === 'circ' ? { k: 'ctr', e: o.e } : { k: 'actr', e: o.e, i: o.i }; if (o.k === 'ell' || o.k === 'ent') o = { k: 'ctr', e: o.e }; picks = []; if (o.k === 'pt' && o.e === K.e) { toastS('That point is on the curve'); refresh(); return; } const c = { t: 'cd', a: o, b: K }; if (nowOf(c) < 1e-7) { c.cb = 'far'; toastS('They touch or cross, so the far side is measured'); } c.v = fmt(nowOf(c)); addCons(c, true); return; } }
@@ -715,7 +716,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
   }
   function openNew(c) {
     if (c.row) return; // sizes in a row are tapped one after the other, their numbers are typed afterwards
-    { openMod(cons.indexOf(c)); if (mod && !behind?.length && !behind?.shade && !refs.length && !faceLoops.length && cons.every(q => q === c || !CONS[q.t].dim && q.t !== 'fix') && !pats.length && !ents.some(e => e.link)) mod.fresh = true; if (mod && ['len', 'dia', 'rad'].includes(c.t)) mod.first = true; }
+    { openMod(cons.indexOf(c)); if (mod) mod.born = true; if (mod && !behind?.length && !behind?.shade && !refs.length && !faceLoops.length && cons.every(q => q === c || !CONS[q.t].dim && q.t !== 'fix') && !pats.length && !ents.some(e => e.link)) mod.fresh = true; if (mod && ['len', 'dia', 'rad'].includes(c.t)) { mod.first = true; if (!finger && !phone()) { /* beside the line, so that its neighbours can still be clicked */ const B = mod.box, k = B.parentNode.getBoundingClientRect(), v = cv.getBoundingClientRect(), W = B.offsetWidth, H = B.offsetHeight, l = parseFloat(B.style.left) + W / 2, t = parseFloat(B.style.top) - 18, R = v.right - k.left - W - 6; B.style.left = (l + 70 <= R ? l + 70 : Math.max(v.left - k.left + 6, l - 70 - W)) + 'px'; B.style.top = Math.max(v.top - k.top + 6, Math.min(v.bottom - k.top - H - 6, t + 18)) + 'px'; } } }
   }
   function toastS(m) { const t = document.getElementById('toast'); if (t) { t.textContent = m; t.classList.add('show'); clearTimeout(toastS.t); toastS.t = setTimeout(() => t.classList.remove('show'), 2600); } }
   // the relations that make sense for what is picked, the likeliest first

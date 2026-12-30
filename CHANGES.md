@@ -13,6 +13,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Drawings and the parts list have their own right-click menus: on a view, a size, a mark, a table, a row, the sheet and the empty table. A menu names what it was opened on
 - Sketch on a phone: tick and cross on top with the state in words between them, the tools in the same order as on a computer, the panel of a tool as a sheet from below that can be folded
 - Measuring on a phone keeps the picture at its size when the second face is tapped
+- The origin has a mark of its own: a ring with three thick arrows that keeps its size on the screen. It is there from the start; the eye in the tree takes it away
+- Sketch: a new size or relation moves only what it has to, to the nearest place that meets everything. Before, a short line far from the origin could shrink to a point
+- Put right: a size or relation to the edge of the part, in a sketch on a flat face, could turn that edge into part of the outline, and a cut then took away the wrong side
+- Smart Dimension on a computer: click the line, click where the number goes, type. The box opens beside the line. A new size and its number are one step back
 - Two slow clicks on a name change it. A face picked in the view brings its step into sight in the tree. The bottom bar says what the button under the pointer does. Tools and tabs can be hidden, tools put into the S box, and the words under the pictures switched off. Shift+C folds the tree. Normal To pressed again looks from behind
 - Cancel in a panel takes back what was changed in the panel, no longer a new name given before it was opened
 

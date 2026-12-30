@@ -20,7 +20,7 @@ function over(A, B, n, enough) {
 const boxOf = P => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const p of P) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); } return [lo, hi]; }, corners = ([a, b]) => Array.from({ length: 8 }, (_, i) => [i & 1 ? b[0] : a[0], i & 2 ? b[1] : a[1], i & 4 ? b[2] : a[2]]);
 const near = (a, b, e) => [0, 1, 2].every(i => a[0][i] <= b[1][i] + e && b[0][i] <= a[1][i] + e);
 
-// items: the components of the open assembly. leaves: the parts in them, { id, item, path?, T (where it stands), rel? (where it stands in its component), skin, lib?, name }
+// items: the components of the open assembly. leaves: the parts in them, { id, item, path?, T (where it stands), rel? (where it stands in its component), skin, part?, lib? }
 // mates: the mates that are there. of: only what touches these components. flat, begin: for flexible subassemblies
 // Gives { list: [{ kind: shaft | face | line | place | turn, m, mov, fix, on, gap?, d?, lockR? }], alone, hold }. For turn, m is the mate that gets lockR
 export function lineUp({ items, leaves, mates = [], of = null, flat = () => null, begin = begin0, spinNow = spin0, uid }) {
@@ -39,7 +39,7 @@ export function lineUp({ items, leaves, mates = [], of = null, flat = () => null
     for (const p of a.rounds) for (const q of b.rounds) {
       const c = dot(p.n, q.n); if (Math.abs(c) < 0.9999 || len(cross(p.n, q.n)) > RULE.tilt) continue; const s = Math.sign(c), base = dot(p.p, p.n), t = z => dot(add(q.p, mul(q.n, z)), p.n) - base, e = [t(q.lo), t(q.hi)], lo = Math.max(p.lo, Math.min(...e)), hi = Math.min(p.hi, Math.max(...e)), mid = (lo + hi) / 2, A = add(p.p, mul(p.n, mid)), w = sub(A, q.p), off = len(sub(w, mul(q.n, dot(w, q.n)))); if (off > RULE.off) continue;
       const key = [Math.round(p.p[0] * 5), Math.round(p.p[1] * 5), Math.round(p.p[2] * 5), Math.round(p.n[0] * 50), Math.round(p.n[1] * 50), Math.round(p.n[2] * 50)].join();
-      if (p.hole !== q.hole) { const H = p.hole ? p : q, B = H === p ? q : p, gap = H.r - B.r, both = hi - lo; if (both < Math.min(0.2, 0.1 * Math.min(p.hi - p.lo, q.hi - q.lo)) || both <= 1e-3 || gap > RULE.room(H.r) || gap < -RULE.bite(B.r)) continue; const g = Math.max(0, gap), o = best.get(key); if (!o || g < o.g - 1e-3 || (Math.abs(g - o.g) <= 1e-3 && both > o.both + 1e-3)) best.set(key, { kind: 'shaft', a: p, b: q, g, gap, both, len: Math.min(p.hi - p.lo, q.hi - q.lo) }); }
+      if (p.hole !== q.hole) { const H = p.hole ? p : q, B = H === p ? q : p, gap = H.r - B.r, both = hi - lo; if (both < Math.max(1e-3, 0.1 * Math.min(p.hi - p.lo, q.hi - q.lo)) || gap > RULE.room(H.r) || gap < -RULE.bite(B.r)) continue; const g = Math.max(0, gap), o = best.get(key); if (!o || g < o.g - 1e-3 || (Math.abs(g - o.g) <= 1e-3 && both > o.both + 1e-3)) best.set(key, { kind: 'shaft', a: p, b: q, g, gap, both, len: Math.min(p.hi - p.lo, q.hi - q.lo) }); }
       else if (p.hole && hi - lo > -0.1 && hi - lo < 0.1 && Math.max(p.r, q.r) / Math.min(p.r, q.r) < 1.7) touch.push({ kind: 'line', a: p, b: q, g: Math.abs(p.r - q.r) });
     }
     shafts.push(...best.values()); const n0 = faces.length;
@@ -48,6 +48,7 @@ export function lineUp({ items, leaves, mates = [], of = null, flat = () => null
       hit.sort((x, y) => y.w - x.w); const seen = []; for (const h of hit) { if (seen.some(o => Math.abs(dot(o.a.n, h.a.n)) > 0.9999 && Math.abs(dot(sub(o.a.o, h.a.o), h.a.n)) < 0.05)) continue; seen.push(h); faces.push(h); } }
     if (faces.length > n0) lines.push(...touch);
   }
+  { const k = o => [o.s.id, o.src.lo, o.r].join(), most = new Map(), both = c => [[c.a, c.b], [c.b, c.a]].map(([x, y]) => k(x) + '|' + (y.s.part ?? y.s.id)); for (const c of shafts) for (const q of both(c)) most.set(q, Math.max(most.get(q) || 0, c.both)); for (let i = shafts.length - 1; i >= 0; i--) if (both(shafts[i]).some(q => most.get(q) > 2 * shafts[i].both)) shafts.splice(i, 1); } // a pin that only just reaches into the next copy of the part it belongs to
   shafts.sort((x, y) => x.g - y.g || y.both - x.both); faces.sort((x, y) => y.w - x.w); lines.sort((x, y) => x.g - y.g || y.a.r - x.a.r);
   // the part that stands nearer to something fixed is the one the other is put on
   const depth = new Map(), next = new Map(), tie = (x, y) => { (next.get(x) || next.set(x, []).get(x)).push(y); (next.get(y) || next.set(y, []).get(y)).push(x); }; for (const c of [...shafts, ...faces]) tie(c.a.s.item, c.b.s.item); for (const m of mates) { const q = itemsOf(m); for (let i = 1; i < q.length; i++) tie(q[0], q[i]); } { let Q = items.filter(i => stays(i.id)).map(i => i.id); Q.forEach(i => depth.set(i, 0)); while (Q.length) { const N = []; for (const i of Q) for (const j of next.get(i) || []) if (!depth.has(j)) { depth.set(j, depth.get(i) + 1); N.push(j); } Q = N; } } const far = id => depth.get(id) ?? 1e6;

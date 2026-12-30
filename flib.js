@@ -8,7 +8,7 @@ const at = (M, p) => [0, 1, 2].map(i => M[4 * i] * p[0] + M[4 * i + 1] * p[1] + 
 const num = v => String(+(+v).toFixed(6)), plain = s => /^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$/.test(String(s ?? '0')), zero = s => plain(s) && +s === 0;
 // angles about X, then Y, then Z
 const angles = M => { const y = Math.asin(Math.max(-1, Math.min(1, -M[8]))), d = 180 / Math.PI, c = Math.cos(y); return (c > 1e-6 ? [Math.atan2(M[9], M[10]), y, Math.atan2(M[4], M[0])] : [Math.atan2(-M[6], M[5]), y, 0]).map(v => +(v * d).toFixed(6)); };
-const SKIP = new Set(['step', 'stl', 'part', 'lib', 'plane', 'axis', 'csys', 'fround', 'mirror', 'planecut', 'scale', 'moveface', 'delface', 'thicken', 'round', 'split', 'flange', 'bend', 'draft']), COUNT = new Set(['n', 'n2', 'angle', 'angle2', 'a', 'ba', 'rot', 'ang', 'a0', 'ax', 'ay', 'rx', 'ry', 'rz', 'gz', 'ga', 'csa', 'ca', 'taper', 'draft', 'sx', 'sy', 'sz']);
+const SKIP = new Set(['step', 'stl', 'part', 'lib', 'plane', 'axis', 'csys', 'fround', 'mirror', 'planecut', 'scale', 'moveface', 'delface', 'thicken', 'round', 'split', 'flange', 'bend', 'draft']), COUNT = new Set(['n', 'n2', 'angle', 'angle2', 'a', 'ba', 'rot', 'ang', 'a0', 'ax', 'ay', 'rx', 'ry', 'rz', 'gz', 'ga', 'gz2', 'gs', 'gh', 'gx', 'csa', 'ca', 'taper', 'draft', 'sx', 'sy', 'sz']);
 // F: the steps, in order; frames: id -> 12 numbers, where each stands in the part's own axes and units; doc: the part. Returns { units, vars, adds, cuts }
 // spots: id -> points that lie on the picked edges, one for each pick
 export function pieceOf(F, frames, doc, defs, shared, spots = {}) {

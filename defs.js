@@ -19,7 +19,7 @@ export const PRINTERS = {
   'Prusa MINI+': [180, 180, 180], 'Prusa MK4 / MK4S': [250, 210, 220], 'Creality Ender-3 V2': [220, 220, 250]
 };
 
-const SHAPES = [['rect', 'Rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Regular polygon'], ['gear', 'Gear or rack'], ['sketch', 'Custom sketch'], ['text', 'Text'], ['face', 'Outline of a face'], ['dxf', 'Imported DXF'], ['use', 'Sketch of another step']];
+export const SHAPES = [['rect', 'Rectangle'], ['circle', 'Circle'], ['slot', 'Slot'], ['polygon', 'Regular polygon'], ['gear', 'Gear or rack'], ['sketch', 'Custom sketch'], ['text', 'Text'], ['face', 'Outline of a face'], ['dxf', 'Imported DXF'], ['use', 'Sketch of another step']];
 const screwOpts = () => [['custom', 'Custom Ø'], ...screwSizes().map(k => [k, 'For ' + k + ' screw'])];
 // Field kinds: 'i' picture buttons, 'p' something picked on the model. A row starting with '#' opens a group: ['#', title, show, always open?]
 const openLine = f => f?.sk?.shape === 'sketch' && (f.sk.ents || []).some(e => e.t === 'path' && !e.con);

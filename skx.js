@@ -77,11 +77,19 @@ export function wallOf(pts, t, side = 'mid', t2 = t) { const l = side === 'out' 
 const solidSides = ents => ents.flatMap((e, k) => e.t === 'circle' ? [{ e: k, i: 0, circ: 1, c: e.c, r: e.d / 2 }] : Array.from({ length: nSides(e) }, (_, i) => ({ e: k, i, ...sideOf(e, i) })));
 const crossings = (S, all) => { const T = []; for (const o of all) { if (o.e === S.e && o.i === S.i) continue; const A = S.circ ? { c: S.c, r: S.r } : carrier(S), B = o.circ ? { c: o.c, r: o.r } : carrier(o); for (const p of carriers(A, B)) { if (!o.circ) { const t = along(o, p); if (t < -1e-7 || t > 1 + 1e-7) continue; } if (S.circ) T.push({ w: Math.atan2(p[1] - S.c[1], p[0] - S.c[0]), p, o }); else { const t = along(S, p); if (t > 1e-7 && t < 1 - 1e-7) T.push({ t, p, o }); } } } return T; };
 // the piece of a shape under a spot: from one crossing to the next. Null when nothing crosses it, then all of the side is the piece
-export function pieceAt(ents, e, i, q) {
-  const all = solidSides(ents), S = all.find(s => s.e === e && (s.circ || s.i === i)); if (!S) return null; const T = crossings(S, all);
+export function pieceAt(ents, e, i, q, only) { // only: which of the others count as an edge to cut at
+  const all = solidSides(ents), S = all.find(s => s.e === e && (s.circ || s.i === i)); if (!S) return null; const T = crossings(S, only ? all.filter(only) : all);
   if (S.circ) { if (T.length < 2) return { S, whole: 1 }; const w = Math.atan2(q[1] - S.c[1], q[0] - S.c[0]), f = a => ((a - w) % TAU + TAU) % TAU, L = T.map(t => ({ ...t, f: f(t.w) })).sort((a, b) => a.f - b.f).filter((t, j, A) => !j || t.f - A[j - 1].f > 1e-7); if (L.length < 2) return { S, whole: 1 }; const hi = L[0], lo = L[L.length - 1]; return { S, from: lo, to: hi }; }
   const t = Math.max(0, Math.min(1, along(S, q))), lo = T.filter(x => x.t <= t).sort((a, b) => b.t - a.t)[0], hi = T.filter(x => x.t > t).sort((a, b) => a.t - b.t)[0]; return { S, from: lo || null, to: hi || null, whole: !lo && !hi ? 1 : 0 };
 }
+// all the pieces a side falls into where shape b crosses it, each with the spot in its middle
+export function piecesBy(ents, e, i, b) {
+  const all = solidSides(ents), S = all.find(s => s.e === e && (s.circ || s.i === i)); if (!S) return []; const T = crossings(S, all.filter(o => o.e === b));
+  if (S.circ) { const L = T.map(t => ({ ...t, w: (t.w % TAU + TAU) % TAU })).sort((x, y) => x.w - y.w).filter((t, j, A) => !j || t.w - A[j - 1].w > 1e-7); if (L.length < 2) return [{ S, whole: 1, mid: [S.c[0] + S.r, S.c[1]] }]; return L.map((from, j) => { const to = L[(j + 1) % L.length], w = from.w + ((to.w - from.w) % TAU + TAU) % TAU / 2; return { S, from, to, mid: [S.c[0] + S.r * Math.cos(w), S.c[1] + S.r * Math.sin(w)] }; }); }
+  const L = T.sort((x, y) => x.t - y.t).filter((t, j, A) => !j || t.t - A[j - 1].t > 1e-7), E = [null, ...L, null]; return E.slice(1).map((to, j) => { const from = E[j]; return { S, from, to, whole: !from && !to ? 1 : 0, mid: spot(S, ((from?.t ?? 0) + (to?.t ?? 1)) / 2) }; });
+}
+// a piece as a shape of its own, for a guide line in the place of what was cut away
+export function pieceEnt(P) { const S = P.S; if (S.circ) { if (P.whole) return { t: 'circle', c: S.c.slice(0, 2).map(r6), d: r6(2 * S.r) }; const sw = ((P.to.w - P.from.w) % TAU + TAU) % TAU; return { t: 'path', pts: [[...P.from.p.map(r6), 0, +Math.tan(sw / 4).toFixed(9)], [...P.to.p.map(r6), 0]] }; } const a = P.from?.t ?? 0, b = P.to?.t ?? 1, k = bendOf(S, a, b); return { t: 'path', pts: [[...spot(S, a).map(r6), 0, ...(k ? [+k.toFixed(9)] : [])], [...spot(S, b).map(r6), 0]] }; }
 // points along a piece, to draw it
 export function pieceLine(P) { const S = P.S; if (S.circ) { const a = P.whole ? 0 : P.from.w; let s = P.whole ? TAU : ((P.to.w - a) % TAU + TAU) % TAU; const n = Math.max(6, Math.ceil(s / 0.1)); return Array.from({ length: n + 1 }, (_, j) => [S.c[0] + S.r * Math.cos(a + s * j / n), S.c[1] + S.r * Math.sin(a + s * j / n)]); } const a = P.from?.t ?? 0, b = P.to?.t ?? 1, n = S.g ? Math.max(4, Math.ceil(Math.abs(S.g.sweep) * (b - a) / 0.1)) : 1; return Array.from({ length: n + 1 }, (_, j) => spot(S, a + (b - a) * j / n)); }
 const bendOf = (S, a, b) => S.g ? Math.tan(S.g.sweep * (b - a) / 4) : 0;

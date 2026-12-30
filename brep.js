@@ -11,7 +11,8 @@ import { recognise, remember } from './recog.js';
 import { flange, bendOn, edgeLine, unfold } from './sheetmetal.js';
 import { depthIn, fillSpots } from './area.js';
 import { pieceDocs } from './flib.js';
-import { chainsOf, wallChain, copiesOf, ellipse, shiftEnt } from './skx.js';
+import { chainsOf, wallChain, ellipse, shiftEnt } from './skx.js';
+import { copiesIn } from './blocks.js';
 import { outlineOf, shadowOf, tidyOut, laidOver } from './seen.js';
 import { gearOf, splineBez, bezPt, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets } from './curves.js';
 
@@ -93,7 +94,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
       const s = solveSketch(drawn, holdLinks(drawn, sk.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false });
       if (!s.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = s.ents;
     }
-    if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; if (ents.some(e => e.txt)) ents = ents.map(e => e.txt ? plainWords(e, wordNum(ev, 'Text in the sketch')) : e); ev.ents = ents;
+    if (sk.pats?.length || sk.blocks?.length) ents = [...ents, ...copiesIn(ents, sk, wordNum(ev, 'Sketch pattern'))]; if (ents.some(e => e.txt)) ents = ents.map(e => e.txt ? plainWords(e, wordNum(ev, 'Text in the sketch')) : e); ev.ents = ents;
     { // lines that end: closed outlines where they meet, a wall where a thickness is given
       const C = [...chainsOf(ents), ...strokesOf(ents)], letterLines = ents.some(e => e.txt?.one && !e.con); for (const c of C) { if (c.closed) { loops.push(chainLoop(c.segs)); continue; }
         if (wall) { const W = wallChain(c.segs, wall.t, wall.side, wall.t2, wall.r); if (!W) throw new Error('The wall is too thick for how tightly this line bends'); loops.push({ ...chainLoop(W), wall: true }); continue; }
@@ -1065,8 +1066,8 @@ export class Exact {
     if (edge) { const r = this.match(E, [pick], bb, Math.max(1, 0.03 * size)); if (r.lost.length) throw new Error(gone); const h = keep(r); if (h.dir) return { n: up(norm(h.dir)), p: h.mid }; const c = K.curveData(K.getSubShapes(body, 'edge')[h.e.i]); if (c.kind !== 'circle') throw new Error('Tap a straight edge, a round one, or a face'); return { n: up(norm(V3a(c.axis))), p: V3a(c.center), round: 1 }; }
     const { list } = this.faceList(body, env), r = this.match(list, [pick], bb, Math.max(0.5, 0.02 * size)); if (r.lost.length) throw new Error(gone); const g = keep(r); if (g.n) return { n: g.n[0], p: this.axisOf(body, pick, key, env).p }; const a = this.axisOf(body, pick, key, env); return { n: up(a.n), p: a.p, round: 1 };
   }
-  solvedK(q, ev) { const E = withEq(q?.ents || [], x => ev(x, 'Formula of a curve')); if (!E.length) throw new Error('Draw the sketch first'); let ents = E; if (q.cons?.length) { for (const c of q.cons) if (CONS[c.t]?.dim && !c.off) ev(c.v, 'Sketch dimension'); const r = solveSketch(E, holdLinks(E, q.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false }); if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = r.ents; } if (q.pats?.length) ents = [...ents, ...copiesOf(ents, q.pats, x => ev(x, 'Sketch pattern'))]; return ents.some(e => e.txt) ? ents.map(e => e.txt ? plainWords(e, wordNum(ev, 'Text in the sketch')) : e) : ents; }
-  dotsOf(q, ev) { return this.solvedK(q, ev).filter(e => !e.con && !e.txt && (e.t === 'dot' || e.t === 'circle')).map(e => e.t === 'dot' ? e.pts[0] : e.c); }
+  solvedK(q, ev) { const E = withEq(q?.ents || [], x => ev(x, 'Formula of a curve')); if (!E.length) throw new Error('Draw the sketch first'); let ents = E; if (q.cons?.length) { for (const c of q.cons) if (CONS[c.t]?.dim && !c.off) ev(c.v, 'Sketch dimension'); const r = solveSketch(E, holdLinks(E, q.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false }); if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them'); ents = r.ents; } if (q.pats?.length || q.blocks?.length) ents = [...ents, ...copiesIn(ents, q, wordNum(ev, 'Sketch pattern'))]; return ents.some(e => e.txt) ? ents.map(e => e.txt ? plainWords(e, wordNum(ev, 'Text in the sketch')) : e) : ents; }
+  dotsOf(q, ev) { return this.solvedK(q, ev).filter(e => !e.con && !e.txt && !e.blk && (e.t === 'dot' || e.t === 'circle')).map(e => e.t === 'dot' ? e.pts[0] : e.c); }
   // turning by an angle about any line
   spinM(o, a, w) { const c = Math.cos(w), s = Math.sin(w), t = 1 - c, [x, y, z] = a, R = [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; return [0, 1, 2].flatMap(i => [R[3 * i], R[3 * i + 1], R[3 * i + 2], o[i] - R[3 * i] * o[0] - R[3 * i + 1] * o[1] - R[3 * i + 2] * o[2]]); }
   // round, six-sided, square or long holes over a flat face, as many as fit

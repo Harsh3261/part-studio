@@ -118,7 +118,7 @@ function profile2D(W, sk, ev, isRevolve) {
       if (!r.ok) throw new Error('Sketch relations cannot all be met with these values — open the sketch to fix them');
       ents = r.ents;
     }
-    if (sk.pats?.length) ents = [...ents, ...copiesOf(ents, sk.pats, x => ev(x, 'Sketch pattern'))]; if (sk.areas?.length) throw new Error('Picking areas of a sketch needs the exact engine'); if (chainsOf(ents).some(c => !c.closed)) throw new Error('The outline is open. Walls along an open line need the exact engine');
+    if (sk.pats?.length || sk.blocks?.length) ents = [...ents, ...copiesIn(ents, sk, Object.assign(x => ev(x, 'Sketch pattern'), { say: ev.say }))]; if (sk.areas?.length) throw new Error('Picking areas of a sketch needs the exact engine'); if (chainsOf(ents).some(c => !c.closed)) throw new Error('The outline is open. Walls along an open line need the exact engine');
     const loops = sketchLoops({ ents, num: Object.assign(x => ev(x, 'Text in the sketch'), { say: ev.say }) }).filter(l => l.length >= 3);
     if (!loops.length) throw new Error('Sketch has no closed outline yet');
     cs = new CrossSection(loops, 'EvenOdd');
@@ -165,7 +165,8 @@ function profile2D(W, sk, ev, isRevolve) {
 
 import { solveSketch, CONS } from './solver.js';
 import { bulgeArc, splineSample, splinePts, bezPt, withEq } from './curves.js';
-import { chainsOf, copiesOf } from './skx.js';
+import { chainsOf } from './skx.js';
+import { copiesIn } from './blocks.js';
 import { wordsOf } from './letters.js';
 // Sketch entities -> closed polygons. Entities: {t:'poly', pts:[[x,y,filletR]...]}, {t:'circle', c:[x,y], d}
 export function filletPoly(pts) {

@@ -239,7 +239,7 @@ export const uid = () => Date.now().toString(36).slice(-5) + (n++).toString(36) 
 
 export function feat(type, name, op, p = {}, sk) {
   const d = DEFS[type];
-  const f = { id: uid(), type, name, op: op || (d.fixedOp || (d.solid ? 'add' : '')), off: false, p: { ...d.def, x: '0', y: '0', z: d.def.z ?? '0', rx: '0', ry: '0', rz: '0', ...p } };
+  const f = { id: uid(), type, name, op: op || (d.fixedOp || (d.solid ? 'add' : '')), off: false, p: { ...JSON.parse(JSON.stringify(d.def || {})), x: '0', y: '0', z: d.def.z ?? '0', rx: '0', ry: '0', rz: '0', ...p } };
   if (d.sketch) f.sk = JSON.parse(JSON.stringify({ ...d.defSk, ...(sk || {}) }));
   return f;
 }

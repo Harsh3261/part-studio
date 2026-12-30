@@ -6,11 +6,15 @@ export function lineupui(A) {
   const { box, esc, icon, toast } = A, skins = new Map(); let st = null, seq = 0;
   const item = id => A.P.asm.items.find(i => i.id === id), name = id => { const i = item(id); return i ? A.itemName(i) : '(removed)'; }, partName = id => { const i = item(id); return i ? A.partName(i) : '(removed)'; }, stamp = () => JSON.stringify([A.P.open || 0, A.P.asm.items.map(i => [i.id, i.part, i.cfg, i.x, i.y, i.z, i.rx, i.ry, i.rz, i.fixed, i.sup, i.flex]), (A.P.asm.mates || []).map(m => [m.id, m.sup, m.lockR])]);
   // ---------- looking ----------
-  async function look(of, step, ok = () => true) {
+  // every part with its round and flat faces, read once for each shape. null: something else came in between
+  async function skinned(step, ok = () => true) {
     const L = A.leaves(), jobs = new Map(); for (const l of L) if (!jobs.has(l.key)) jobs.set(l.key, l); let k = 0; if (skins.size > 300) skins.clear();
     for (const [key, l] of jobs) { k++; if (l.mesh || skins.has(key)) continue; step?.(k, jobs.size); let r = null; try { r = await A.skin(l); } catch (e) { if (e.message === 'cancelled') return null; } if (!ok()) return null; skins.set(key, r); }
-    step?.(0, 0); await new Promise(r => setTimeout(r)); if (!ok()) return null;
-    return lineUp({ items: A.active(), mates: A.usable(), of, flat: A.FX.flat, begin: A.FX.begin, spinNow: A.FX.spinNow, uid: A.uid, leaves: L.map(l => ({ id: l.id, item: l.item, path: l.path, T: l.T, rel: l.rel, key: l.ref, lib: l.lib, part: l.key, moves: l.moves, skin: skins.get(l.key) })) });
+    step?.(0, 0); await new Promise(r => setTimeout(r)); return ok() ? L.map(l => ({ ...l, skin: skins.get(l.key) })) : null;
+  }
+  async function look(of, step, ok = () => true) {
+    const L = await skinned(step, ok); if (!L) return null;
+    return lineUp({ items: A.active(), mates: A.usable(), of, flat: A.FX.flat, begin: A.FX.begin, spinNow: A.FX.spinNow, uid: A.uid, leaves: L.map(l => ({ id: l.id, item: l.item, path: l.path, T: l.T, rel: l.rel, key: l.ref, lib: l.lib, part: l.key, moves: l.moves, skin: l.skin })) });
   }
   // ---------- adding ----------
   // one step for Undo. What cannot be met together with the rest is left out and told
@@ -60,5 +64,5 @@ export function lineupui(A) {
   box.addEventListener('change', e => { if (!st?.r) return; const d = e.target.dataset, v = e.target.checked, L = d.li != null ? [+d.li] : d.lg != null ? new Map(groups()).get(d.lg) : d.lk ? st.r.list.flatMap((c, i) => c.kind === d.lk ? [i] : []) : []; for (const i of L) v ? st.on.add(i) : st.on.delete(i); /* a turn needs the mate it belongs to */ for (const i of [...st.on]) { const c = st.r.list[i]; if (c.kind === 'turn') { const j = st.r.list.findIndex(q => q.kind !== 'turn' && q.m === c.m); if (j >= 0 && !st.on.has(j)) { if (v && L.includes(i)) st.on.add(j); else st.on.delete(i); } } } draw(); });
   box.addEventListener('keydown', e => { if (!st) return; if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.stopPropagation(); ok(); } });
   addEventListener('keydown', e => { if (!st || document.querySelector('.modal.show') || e.target.matches?.('input:not([type=checkbox]),select,textarea')) return; if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (st.lit) light(st.lit, []); else stop(); } else if (e.key === 'Enter' && !e.target.closest?.('button,input')) { e.stopPropagation(); e.preventDefault(); ok(); } }, true);
-  return { open, stop, look, add, refresh() { if (st && !st.busy && st.at !== stamp()) run(); }, get on() { return !!st; }, get state() { return st && { n: st.r?.list.length, on: st.on.size }; } };
+  return { open, stop, look, skinned, add, refresh() { if (st && !st.busy && st.at !== stamp()) run(); }, get on() { return !!st; }, get state() { return st && { n: st.r?.list.length, on: st.on.size }; } };
 }

@@ -6,6 +6,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Sketch in space: lines and smooth curves in all three directions, drawn on the model from corner to corner, along X, Y and Z or on one of the three planes, with typed lengths and a radius for every corner or for one. Points can be pulled by their arrows or typed, with variables. Sweep and Welded frame go along it, also round a closed one
 - Motion study in assemblies: turn a shaft at a speed or move a mate from end to end, and see the torque or force the motor has to give, its power, and the place, speed, acceleration and turning speed of any component, as a graph. A finger on the graph moves the model to that place, the way it goes is drawn in the picture, and the numbers save as a table. Weight, and a load on one component, count. It also looks for parts that hit each other on the way. For helpers: `motionStudy`
 - Mate: Universal joint, two shafts at an angle that turn each other through a cross
+- Drawings: several balloons on one leader (a screw, its washer and its nut). The leader of a radius stands square on its arc. The length from one point to the next can be typed in a sketch in space
 - Section with two arms at an angle: tap a hole, the middle and another hole, and the second arm is turned into line with the first
 - A step can have a rule, such as L > 50, and switches itself on and off by it, in every configuration
 - Threads with several starts, an undercut at the inner end, and a start further in on the shaft

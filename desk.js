@@ -199,6 +199,8 @@ export function desk(A) {
   $('#cmdFind').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); sbox({ x: r.left, y: r.bottom + 4 }); };
 
   // ---------------- keyboard ----------------
+  // a button pressed with the mouse lets go of the keyboard: Enter then accepts what is open and does not press the tool again
+  addEventListener('click', e => { const b = S.on && e.detail && e.target.closest?.('button'); if (b && !b.closest('.modal')) setTimeout(() => { if (document.activeElement === b) b.blur(); }, 0); }, true);
   const KEYS = [
     ['Everywhere', [['S', 'Shortcut box at the pointer'], ['W, Ctrl+K', 'Search commands'], ['Enter', 'OK, or repeat the last command'], ['Esc', 'Cancel, or let go'], ['D', 'Smart Dimension: click things, type the size'], ['M', 'Measure'], ['E, V, X', 'While measuring or mating: pick only edges, only corners, only faces. Again for anything'], ['Ctrl+Z, Ctrl+Y', 'Undo, redo'], ['Ctrl+S, Ctrl+O', 'Save, open'], ['Ctrl+B, Ctrl+Q', 'Rebuild'], ['Ctrl+P', 'Drawing: save the PDF'], ['Alt+1 to Alt+4', 'Part, Assembly, Drawing, parts list'], ['F9, F10', 'Hide the side panel, hide the tools. Again to bring them back'], ['?', 'This page']]],
     ['Looking', [['F', 'Zoom to fit'], ['Z, Shift+Z', 'Zoom out, zoom in'], ['G', 'Look closer at the pointer. G again goes back'], ['Space', 'View orientation'], ['1 to 8, or Ctrl+1 to Ctrl+8', 'Front, back, left, right, top, bottom, isometric, normal to'], ['N', 'Normal to the chosen face'], ['Arrows', 'Turn 15°. With Shift 90°, with Ctrl slide, with Alt roll'], ['Ctrl+Shift+Z', 'Previous view']]],
@@ -242,6 +244,7 @@ export function desk(A) {
     if (lo === 'h' && A.mode === 'asm') { if (e.shiftKey) { X.showall(); hid = []; } else if (A.asmSel) { const it = P().asm.items.find(i => i.id === A.asmSel); if (it) { it.hide = !it.hide; if (it.hide) hid.push(it.id); A.commit(); A.renderAsm(); } } else toast('Pick a component first'); return true; }
     if (/^[1-8]$/.test(k)) { views(k); return true; } if (k === 'F2' && A.mode === 'part' && A.sel) { rename(A.sel); return true; }
     if (k === 'Tab' && A.mode === 'asm' && document.activeElement === document.body) { if (e.shiftKey) { const id = hid.pop(), it = P().asm.items.find(i => i.id === id) || P().asm.items.find(i => i.hide); if (it) { it.hide = false; A.commit(); A.renderAsm(); } return true; } const h = V.raycast({ clientX: ptr.x, clientY: ptr.y }), it = h && !h.plane && P().asm.items.find(i => i.id === A.topId(h.object.userData.id)); if (it) { it.hide = true; hid.push(it.id); A.commit(); A.renderAsm(); } return true; }
+    if (k === 'Enter' && !e.target.closest?.('button,a,summary,input,select,textarea')) { const b = $$('main .mhd .ok').find(b => b.checkVisibility() && !b.closest('#mateBox') && b.parentElement.querySelector('.no')); if (b) { if (!b.disabled) b.click(); return true; } } // a card with OK and Cancel
     if (k === 'Enter' && document.body.classList.contains('mating')) return false; // an open panel gets it: Add or OK
     if (k === 'Enter' && !e.target.closest?.('button,a,summary,select,textarea')) { if (A.editing && document.body.classList.contains('propopen')) { A.okEdit(); return true; } if (lastCmd && C[lastCmd].m.includes(A.mode)) { run(lastCmd); return true; } }
     return false;

@@ -4,6 +4,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 53
 - Move Face moves only the face that was picked. Rounds beside it are made again at the same radius, a face that comes level with its neighbour leaves a closed solid, and what cannot be done is refused in words
+- Move Face on turned parts and on blocks with a rounded top: only the edges that were round are made round again. A plain hole can be made wider or narrower whatever rounds there are elsewhere
+- Configurations: a new name reaches sheets, views and parts made from it. A sheet from before the first configuration stays with it. Deleting one that is used says where first, and the one that stays keeps its material and part number
+- Hole: a hydraulic port has its passage and spotface in the window, and its picture ends where the port ends. A countersink or steps on the far side wait while the hole is blind
 - Flat pattern: rolled sheet, half pipes and pipes with a slit are laid flat along their neutral line. Bends keep their numbers when a hole is added
 - Split into Two Parts: the pins go along when the part gets thinner or thicker. Curved Sheet over a round opening lies on the right side at every height
 - Drawings: pockets, grooves, blind bores, keyways in a hub, thin rims and lengths with limits get their own size. Flange holes get count and hole circle, repeated steps one size with their number. Two numbers no longer stand on each other, tables keep clear of the views, stepped sections run in every direction

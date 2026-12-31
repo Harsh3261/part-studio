@@ -1,6 +1,6 @@
 // One box for everything that goes to the printer: what to save, how fine, which side down, and what to look out for
-import { lookOver, waysUp, WAYS } from './mesh.js';
-const cm2 = v => v >= 1000 ? (v / 100).toFixed(1) + ' cm²' : v.toFixed(0) + ' mm²', num = v => Math.round(v).toLocaleString(), size = n => n > 1e6 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+import { cm2, hangNote, lookOver, waysUp, WAYS } from './mesh.js';
+const num = v => Math.round(v).toLocaleString(), size = n => n > 1e6 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 // A: { modal, esc, toast, busy(text), parts() -> every printed part with how many, part(), plate() -> [x, y, z], printer(), build(pt), quality(pt, v), down(pt, k), obj(pt), plates(), save(name, blob), stl, threeMF, zip, file(name), L, UL, warn(pt), inf() }
 export function printbox(A) {
   const S = { what: 'part', f: '3mf' }; let my = 0, close = null; const esc = A.esc, row = (l, h) => `<div class="f"><label>${l}</label><div>${h}</div></div>`;
@@ -15,7 +15,7 @@ export function printbox(A) {
     return h + `<button class="btn pri" data-pk="save:1" ${S.what === 'part' && (!r || r.err) ? 'disabled' : ''} style="width:100%;margin-top:8px">${S.what === 'part' ? `Save ${S.f.toUpperCase()}${r?.bytes ? `, ${size(S.f === 'stl' ? r.tris * 50 + 84 : r.bytes)}` : ''}` : S.what === 'all' ? `Save ${all.length} files in a zip` : 'Save the plates'}</button><p class="note">Your slicer decides supports, infill and time. Print one small test before a big one.</p>`; };
   async function look() { const pt = A.part(), me = ++my; let r; try { const out = await A.build(pt); if (me !== my) return; if (!out?.mesh) throw new Error('No solid yet'); const w = A.warn(pt, out); if (w) throw new Error(w); const { pos, tri } = out.mesh, m = lookOver(pos, tri), ways = waysUp(pos, tri, A.plate()), at = ways.find(q => q.k === (pt.down || '')) || ways[0], N = [];
       N.push([m.closed, m.closed ? 'Closed all round, so it slices cleanly' : `The skin has ${num(m.open + m.crossed)} faulty edges. Your slicer may repair it; try Fine if not`]); if (m.shells > 1) N.push([false, `${m.shells} loose pieces: they print as separate parts`]); N.push([at.fits, at.fits ? `Fits the ${A.printer()}` : `Too big for the ${A.printer()}. Split into two parts can cut it`]);
-      if (at.over > 60) N.push([false, `${cm2(at.over)} hangs over more than 45°. Turn on Overhangs to see where`]); if (at.base < 30) N.push([false, `Only ${cm2(at.base)} touches the plate. Use a brim`]); if (at.size[2] > 6 * Math.min(at.size[0], at.size[1])) N.push([false, 'Tall and thin: use a brim, or lay it down']);
+      const H = hangNote(at.over); if (H) N.push([false, H]); if (at.base < 30) N.push([false, `Only ${cm2(at.base)} touches the plate. Use a brim`]); if (at.size[2] > 6 * Math.min(at.size[0], at.size[1])) N.push([false, 'Tall and thin: use a brim, or lay it down']);
       r = { ways, notes: N, tris: m.triangles, bytes: m.triangles * 9 + m.corners * 12 }; } catch (e) { if (me !== my) return; r = { err: e.message }; } S.r = r; draw(); }
   const draw = () => { const b = A.body(); if (b) b.innerHTML = html(S.r, A.parts()); };
   async function save() {

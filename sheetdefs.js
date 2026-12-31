@@ -17,10 +17,11 @@ export const SHEETDEFS = {
   fold: { label: 'Fold', g: 'Features', def: {}, fields: [], note: 'Bends the sheet up again as it was before Unfold, with everything cut in between. Only cuts that go straight through the sheet can be taken round a bend.' },
 };
 // a sheet from drawn lines is an extrude with a wall, seen from the side of the sheet: other words for the same sizes
-export const BASEF = [['thin', 'Thickness', 'e'], ['tr', 'Inside bend radius', 'e', null, (p, f) => (f?.sk?.shape === 'use') || (f?.sk?.ents || []).some(e => e.t === 'path' && !e.con), 'Every corner of the line becomes a bend. Blank = as set for this part'], ['thinSide', 'Sheet lies', 's', [['in', 'On one side of the line'], ['out', 'On the other side of the line'], ['mid', 'Half on each side']]], ['h', 'Width', 'e'], ['mid', 'Same width both ways', 'c'], ['flip', 'Go the other way', 'c', null, p => !p.mid], ['d2', 'Also go the other way, by a width of its own', 'c', null, p => !p.mid], ['h2', 'Width the other way', 'e', null, p => p.d2 && !p.mid]];
+const OPEN = f => f?.sk?.shape === 'use' || (f?.sk?.ents || []).some(e => e.t === 'path' && !e.con);
+export const BASEF = [['thin', 'Thickness', 'e'], ['tr', 'Inside bend radius', 'e', null, (p, f) => OPEN(f), 'Every corner of the line becomes a bend. Blank = as set for this part'], ['thinSide', 'Sheet lies', 's', [['in', 'On one side of the line'], ['out', 'On the other side of the line'], ['mid', 'Half on each side']], (p, f) => OPEN(f)], ['h', 'Width', 'e', null, (p, f) => OPEN(f)], ['mid', 'Half of the width each way', 'c', null, (p, f) => OPEN(f) && !p.d2], ['flip', 'Go the other way', 'c', null, p => !p.mid], ['d2', 'Also go the other way, by a width of its own', 'c', null, (p, f) => OPEN(f) && !p.mid], ['h2', 'Width the other way', 'e', null, (p, f) => OPEN(f) && p.d2 && !p.mid]];
 export const BASENOTE = 'Draw the sheet as it looks from the side: lines, and arcs where you want a bend of your own. Each corner becomes a bend. A closed outline becomes a flat plate.';
 export const SHEETICONS = {
   hem: 'M4 17h12a3 3 0 000-6h-7', h_closed: 'M3 15h14a2 2 0 000-4H9', h_open: 'M3 17h13a4 4 0 000-8H8', h_tear: 'M3 17h12c5 0 5-8 0-8c-3 0-5 2-8 6.500', h_rolled: 'M3 18h10a5 5 0 10-4.600-7',
   bflange: 'M3 5h4a2 2 0 012 2v6a2 2 0 002 2h6a2 2 0 002-2V7 M3 5v3h3v7a3 3 0 003 3h10a3 3 0 003-3V7h-3',
-  cornerV: 'M4 20V9l5 5v6 M4 9l7-5 5 4.500-7 5.500 M16 8.500l4 3V18l-4-2.500z M12.500 14v6',
+  cornerV: 'M4 3h4.500v10H4z M4 16.500h17V21H4z',
   mitred: 'M3 20V9l5-5h13v5H9.500L8 10.500V20z M3 9l5 1.500 M8 4l1.500 5', unfold: 'M3 20h18 M3 17h18 M6 13V8a3 3 0 013-3h3 M15 9l3 4 3-4 M18 13V5', fold: 'M3 20h9a5 5 0 005-5V9 M3 17h8a3 3 0 003-3V9h3 M20 13V4 M17 7l3-3 3 3' };

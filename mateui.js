@@ -82,7 +82,7 @@ export function mateui(A) {
       rims.sort((a, b) => b.in - a.in || (a.in ? a.deep - b.deep : b.hit - a.hit || a.far - a.e.r - b.far + b.e.r));
       for (const q0 of rims) {
         const { r, up } = q0; let e = q0.e;
-        const it = items().find(i => i.id === id), pt = A.P.parts.find(x => x.id === it.part), big = pt.lib && ['hex', 'socket', 'csk', 'set'].includes(pt.lib.k) && parseFloat(pt.lib.s.slice(1)), h0 = items().find(i => i.id === r.item), h = e.ac ? A.cutLeaf(r.item) : h0, hp = h && A.P.parts.find(x => x.id === h.part);
+        const it = items().find(i => i.id === id), pt = A.P.parts.find(x => x.id === it.part), big = pt.lib && (['hex', 'socket', 'csk', 'set'].includes(pt.lib.k) ? parseFloat(pt.lib.s.slice(1)) : !pt.lib.any && pt.lib.d), h0 = items().find(i => i.id === r.item), h = e.ac ? A.cutLeaf(r.item) : h0, hp = h && A.P.parts.find(x => x.id === h.part);
         if (big && 2 * e.r > 1.3 * big && hp?.doc && hp.kind !== 'mesh' && !r.path) try { // the rim of a counterbore: go down to its floor
           const q2 = (await A.K.call({ kind: 'stepIn', doc: A.docS(hp, h.cfg), meshes: A.meshesFor(hp.doc), ring: { p: e.p, n: e.n, r: e.r }, lo: 0.95 * big, hi: 1.3 * big })).q, d = q2 && (await A.K.call({ kind: 'mateRefs', doc: A.docS(hp, h.cfg), meshes: A.meshesFor(hp.doc), q: q2, tol: 0.4 })).refs?.edge; if (d?.circ && 2 * d.r <= 1.3 * big) e = { ...d, key: e.key }; } catch (x) { }
         const own = (await A.K.call({ kind: 'mateRefs', doc: A.docS(pt, it.cfg), meshes: A.meshesFor(pt.doc), q: Array.isArray(q[0]) ? q.reduce((a, b) => Math.abs(Math.hypot(a[0], a[1]) - e.r) <= Math.abs(Math.hypot(b[0], b[1]) - e.r) ? a : b) : q, tol: 0.6 })).refs?.edge; if (!own?.circ) return null;

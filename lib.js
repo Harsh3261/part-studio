@@ -22,13 +22,17 @@ export const LENGTHS = [4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 35, 40, 45, 50, 55, 
 export const KINDS = [['hex', 'Hex head screw', 'ISO 4017', HEX, 1], ['socket', 'Socket head screw', 'ISO 4762', SOCKET, 1], ['csk', 'Countersunk screw', 'ISO 10642', CSK, 1], ['set', 'Set screw', 'ISO 4026', SETS, 1], ['nut', 'Hex nut', 'ISO 4032', NUT, 0], ['washer', 'Plain washer', 'ISO 7089', WASHER, 0], ['bearing', 'Ball bearing', 'DIN 625-1', BEARING, 0], ['ringe', 'Shaft ring', 'DIN 471', RINGE, 0], ['ringi', 'Bore ring', 'DIN 472', RINGI, 0], ['oring', 'O-ring', 'Your own size', null, 0]];
 // long lists, a page at a time
 export const pagesOf = k => k === 'bearing' ? [['60', '60..'], ['62', '62..'], ['63', '63..'], ['68', '68.. thin'], ['69', '69.. thin'], ['s', 'Small']].map(([a, l]) => [l, Object.keys(BEARING).filter(q => a === 's' ? q.length === 3 : q.length === 4 && q.startsWith(a))]) : k === 'ringe' || k === 'ringi' ? [[0, 20], [20, 40], [40, 70], [70, 150]].map(([a, b]) => [a ? `${a} to ${b}` : `up to ${b}`, Object.keys(kindOf(k)[3]).filter(q => +q > a && +q <= b)]) : null;
-export const kindOf = k => KINDS.find(q => q[0] === k), hasL = k => !!kindOf(k)[4];
-export const libName = (k, s, L) => k === 'ringe' ? `Retaining ring, shaft ${s}` : k === 'ringi' ? `Retaining ring, bore ${s}` : `${kindOf(k)[1]} ${s}${hasL(k) ? ' × ' + L : ''}`, libNote = k => kindOf(k)[2];
+export const kindOf = k => KINDS.find(q => q[0] === k), hasL = k => !!kindOf(k)?.[4];
+// more kinds, from std2.js, once that has been loaded: make(kind, size, L, uid) builds one, name(kind, size, L) names it
+const EXTRA = new Map(); export function register(kinds, make, name, mats) { Object.assign(MATS, mats); for (const q of kinds) if (!kindOf(q[0])) { KINDS.push(q); EXTRA.set(q[0], { make, name }); } }
+export const libName = (k, s, L) => EXTRA.has(k) ? EXTRA.get(k).name(k, s, L) : k === 'ringe' ? `Retaining ring, shaft ${s}` : k === 'ringi' ? `Retaining ring, bore ${s}` : `${kindOf(k)[1]} ${s}${hasL(k) ? ' × ' + L : ''}`, libNote = k => kindOf(k)[2];
 const D = s => parseFloat(s.slice(1)), n = v => String(+(+v).toFixed(4));
 // the part as ordinary features, so it opens and changes like any other. It stands on its bearing face at zero, shank down: at = a spot on the edge that meets the hole
 export function libPart(kind, size, L, uid) {
+  if (EXTRA.has(kind)) return EXTRA.get(kind).make(kind, size, L, uid);
   if (!['hex', 'socket', 'csk', 'set', 'nut', 'washer'].includes(kind)) return other(kind, size, uid);
   const d = D(size), T = kindOf(kind)[3][size]; if (!T) throw new Error('That size is not in the list'); let F, at;
+  if (L / COARSE[size] > 118 && hasL(kind)) throw new Error(`${size} is at most ${Math.floor(118 * COARSE[size])} mm long here: a longer thread cannot be drawn`);
   const thread = len => feat('thread', 'Thread', 'add', { size, fam: 'mc', len: n(len), z: n(-len), chamfer: 'start' });
   if (kind === 'hex') { F = [feat('extrude', 'Head', 'add', { h: n(T[1]) }, { shape: 'polygon', n: '6', d: n(T[0]), across: 'flats' }), thread(L)]; at = [d / 2, 0, 0]; }
   else if (kind === 'socket') { F = [feat('cylinder', 'Head', 'add', { d: n(T[0]), h: n(T[1]) }), feat('extrude', 'Socket', 'cut', { h: n(T[3]), z: n(T[1] - T[3]) }, { shape: 'polygon', n: '6', d: n(T[2]), across: 'flats' }), feat('chamfer', 'Head edge', '', { r: n(Math.max(0.2, 0.04 * d)), rule: 'top', curved: true }), thread(L)]; at = [d / 2, 0, 0]; }
@@ -41,7 +45,7 @@ export function libPart(kind, size, L, uid) {
 const rest = (kind, size, uid, F, at, x = {}) => ({ id: uid(), name: libName(kind, size), partNo: kind === 'oring' ? '' : libNote(kind) + ' ' + size, color: '#b9bec4', material: STEEL, kind: 'solid', doc: partDoc([], F), lib: { k: kind, s: size, L: 0, at }, ...x });
 function other(kind, size, uid) {
   if (kind === 'oring') { // inside diameter × section, as typed
-    const [id, cs] = String(size).split('×').map(Number); if (!(id > 0 && cs > 0 && cs < id)) throw new Error('Type the inside diameter and the thickness'); return rest(kind, size, uid, [feat('revolve', 'Ring', 'add', { angle: '360' }, { shape: 'sketch', ents: [{ t: 'circle', c: [(id + cs) / 2, 0], d: cs }] })], null, { color: '#1d1f22', material: NBR });
+    const [id, cs] = String(size).split('×').map(Number); if (!(id > 0 && cs > 0 && cs < 3 * id)) throw new Error('Type the inside diameter and the thickness'); return rest(kind, size, uid, [feat('revolve', 'Ring', 'add', { angle: '360' }, { shape: 'sketch', ents: [{ t: 'circle', c: [(id + cs) / 2, 0], d: cs }] })], null, { color: '#1d1f22', material: NBR });
   }
   const T = kindOf(kind)[3][size]; if (!T) throw new Error('That size is not in the list');
   if (kind === 'bearing') { // outside sizes are the standard's. What is inside is drawn simply: every maker has its own
@@ -54,4 +58,6 @@ function other(kind, size, uid) {
   return rest(kind, size, uid, [feat('cylinder', 'Ring', 'add', { d: n(g), h: n(s) }), feat('cylinder', 'Inside', 'cut', { d: n(2 * q), h: n(3 * s), y: n(o), z: n(-s) }), lug, feat('box', 'Gap', 'cut', { w: n(gap), d: n(1.2 * R), h: n(3 * s), r: '0', y: n(0.75 * R), z: n(-s) }), hole('Plier hole', -1), hole('Plier hole 2', 1)].map((f, i) => { if (i > 3) f.p.y = n(+lug.p.y - 0.05 * a); return f; }), [R, 0, 0], { color: '#3c4046' });
 }
 export const STEEL = 'Steel, for fasteners', STEEL_MAT = { d: 7.85, g: 'Steel', n: 'The usual density of carbon steel, not a grade' };
-export const NBR = 'Rubber, NBR', NBR_MAT = { d: 1.2, g: 'Rubber', n: 'A usual density for NBR rubber, not a grade' };
+// what these parts are made of, for the project's own list of materials
+export const MATS = {}; export const NBR = 'Rubber, NBR', NBR_MAT = { d: 1.2, g: 'Rubber', n: 'A usual density for NBR rubber, not a grade' };
+Object.assign(MATS, { [STEEL]: STEEL_MAT, [NBR]: NBR_MAT });

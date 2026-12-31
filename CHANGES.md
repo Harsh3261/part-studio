@@ -2,6 +2,16 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 52
+- Milling, a trial: a drill starts above what still stands over its hole and is driven through the stock too; the window belongs to one part and says when that part has changed; bridges are as high as asked; round openings drawn in a sketch or taken from a photo get their drill; a slot as wide as the tool is cut
+- Auto Dimension: a keyway gets width, length, depth and place; two seats of one diameter both get it; a number pulled out over a groove stands clear of the lengths; a bore made with Hole carries its limits (Ø20 H7 THRU), on the sheet and in the inspection sheet
+- A double click on a hole note changes the hole on the model. A size of 0 is refused with a word
+- Large assemblies: leaving a drawing frees the engine for the next click; the threads of a parts list are weighed once and remembered, with a count while it runs; one mass in all places; a subassembly goes out under its own name; two parts with one name each get their own balloon
+- Sketch: only the open line becomes a wall, the closed outline stays solid; the two pieces of a cut line stay in line; the view follows a long line that is typed; a phone that is turned keeps what was in sight
+- Part from a Photo: says when the part reaches the edge of the sheet and when something else lies on it; a sheet chosen by hand stays chosen
+- A link of a part that is made from another opens the part that was meant; a part from a photo fits into a link and a code
+- A fit begins with h6 on a shaft and with H7 in a hole
+
 ## 51
 - Save with its shapes (File): the project file brings its built shapes along, so a large machine stands there at once wherever it is opened, on a phone too. Save project stays as it was
 - Machines with many slides, screws and gears move quicker: only what hangs together with the moved part is worked out

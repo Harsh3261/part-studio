@@ -42,6 +42,8 @@ export function heavy(A) {
     },
     // are hidden components left unbuilt? Yes, as soon as all of them together would be a large assembly
     spare(L) { return this.on || this.sure === A.P().name || this.large(this.weigh(L)); },
+    // on a phone the engine starts afresh now and then while hundreds of parts are built: it keeps the memory of all of them otherwise
+    due() { return this.on && phone && this.built >= (window.__due || 25); },
     // one short line, once for each project, with the way to switch it off
     line() {
       const p = A.P(), k = p.name + '|' + this.on; if (!this.on) { A.note(''); this.told = ''; return; } if (p.settings.light || this.told === k) return; this.told = k;

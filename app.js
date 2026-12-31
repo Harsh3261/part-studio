@@ -299,7 +299,7 @@ async function outFor(pt, cfg, plain, again, by = K) {
   if (cache[id]?.key === key) return cache[id].out;
   let out;
   if (pt.kind === 'mesh') { const s = blobs[pt.id]; out = s ? { mesh: { pos: s, tri: null }, stats: meshStats(s), errors: {} } : { mesh: null, stats: null, errors: { _: 'Mesh data missing' } }; }
-  else { const M = meshesFor(pt.doc), k = madeKey(key, plain, M), t0 = performance.now(); out = again ? null : small(await SHAPES.get(k)); if (!out) { out = small((await by.call({ kind: 'build', doc: plain ? docS(pt, cfg) : docFor(pt, cfg), opts: { light: true, ...(HV?.on ? { far: true } : {}), meshes: M } })).out); if (HV) { HV.built++; if (HV.on && out && !('fk' in out)) out.fk = null; } if (out?.mesh && performance.now() - t0 > (HV?.on ? 40 : 150) && !Object.keys(out.errors || {}).length) SHAPES.put(k, out); } }
+  else { const M = meshesFor(pt.doc), k = madeKey(key, plain, M), t0 = performance.now(); out = again ? null : small(await SHAPES.get(k)); if (!out) { out = small((await by.call({ kind: 'build', doc: plain ? docS(pt, cfg) : docFor(pt, cfg), opts: { light: true, ...(HV?.on ? { far: true } : {}), meshes: M } })).out); if (HV) { HV.built++; if (HV.on && out && !('fk' in out)) out.fk = null; if (HV.due() && by === K && !K.pending.size) { HV.built = 0; K.restart(); } } if (out?.mesh && performance.now() - t0 > (HV?.on ? 40 : 150) && !Object.keys(out.errors || {}).length) SHAPES.put(k, out); } }
   if (!cfg && adopt(pt, out)) { cache[id] = { key: keyOf(pt, cfg), out }; commitQuiet(); return out; }
   if (pt.kind !== 'mesh' && !again && keyOf(pt, cfg) !== key) return outFor(pt, cfg, plain, true); // the part changed while it was being built
   cache[id] = { key, out }; return out;

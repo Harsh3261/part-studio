@@ -2466,7 +2466,7 @@ function pageGo(i) { pages(); const D = P.dwg; if (!D.pages[i] || i === D.page) 
 function pageNew() { const L = pages(), D = P.dwg, used = new Set(L.map(q => q.src)), next = P.parts.find(p => p.kind !== 'mesh' && p.doc.features.length && !used.has(p.id) && !cfgs(p).some(c => used.has(p.id + '|' + c))), src = next ? (cfgs(next).length > 1 ? next.id + '|' + activeCfg(next) : next.id) : D.src; L.push({ src, sheet: D.sheet, scale: 'auto', views: { front: true, top: true, right: true, iso: true, section: false }, notes: D.notes }); D.page = L.length - 1; pageLoad(L[D.page]); commit(); renderDwg(); }
 // from a part to the drawing: its own sheet, if it has one
 const ofPart = (q, p) => String(q.src).split('|')[0] === p?.id;
-function sheetFor(p) { const D = P.dwg, L = D.pages?.length ? pages() : [D], i = L.findIndex(q => ofPart(q, p)); if (i < 0 || ofPart(D, p) || i === (D.page || 0)) return; D.page = i; pageLoad(L[i]); commitQuiet(); }
+function sheetFor(p) { const D = P.dwg, L = D.pages?.length ? pages() : [D], i = L.findIndex(q => ofPart(q, p)); if (i < 0 && L.length === 1 && isAsmSrc(D.src) && !D.title && !['dims', 'more', 'details', 'texts', 'tables', 'gdt', 'datums'].some(k => D[k]?.length) && p?.kind !== 'mesh' && p?.doc?.features?.some(f => !f.off)) { /* nobody has worked on the sheet yet: it becomes the one of the part that is open */ D.src = cfgs(p).length > 1 ? p.id + '|' + activeCfg(p) : p.id; commitQuiet(); return; } if (i < 0 || ofPart(D, p) || i === (D.page || 0)) return; D.page = i; pageLoad(L[i]); commitQuiet(); }
 function pageOf(p) { const L = pages(), D = P.dwg, c = cfgs(p).length > 1 ? p.id + '|' + activeCfg(p) : p.id; L.push({ src: c, sheet: 'auto', ...(/^ANSI/.test(D.sheet) || D.sheetF === 'ansi' ? { sheetF: 'ansi' } : {}), scale: 'auto', views: { front: true, top: true, right: true, iso: true, section: false }, notes: D.notes }); }
 function pageShow(i) { const D = P.dwg, q = D.pages[i]; D.page = i; pageLoad(q); commit(); renderDwg(); }
 function pageAll() { const L = pages(), D = P.dwg, miss = P.parts.filter(p => p.kind !== 'mesh' && p.doc?.features?.length && !L.some(q => ofPart(q, p))); if (!miss.length) { toast('Every part has a sheet already'); return; } const n = L.length; miss.forEach(pageOf); pageShow(n); toast(`${miss.length} sheet${miss.length > 1 ? 's' : ''} added. Save PDF puts them all in one file`); }
@@ -3133,7 +3133,7 @@ function makeEditable() {
 }
 
 // ---------------- global ----------------
-$('#docName').oninput = e => { P.name = e.target.title = e.target.value; const r = $('#compList .root .nm'); if (r && !P.asm.open && !P.open) r.textContent = P.name; }; $('#docName').onchange = commit;
+$('#docName').oninput = e => { P.name = e.target.title = e.target.value; const r = $('#compList .root .nm'); if (r && !P.asm.open && !P.open) r.textContent = P.name; }; $('#docName').onchange = commit; $('#docName').onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.target.blur(); } }; /* the keys belong to the view again */
 $('#stStop').onclick = stopBuild; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 window.addEventListener('keydown', e => {
   if (e.target !== document.activeElement && e.target.matches?.('input,textarea,select')) return; // a box that took this key itself and closed

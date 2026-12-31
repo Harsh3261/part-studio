@@ -17,12 +17,12 @@ export function sheetMenus(A) {
   let at = null, now = null;
   function show(make, title, up) { const me = now = { make, title, up }, L0 = make(), L = TIDY(L0); if (up) L.unshift([`‹ ${up.title}`, () => show(up.make, up.title, up.up)], null); L.bar = TIDY(L0.bar || []); L.title = title; A.menu(at, L, 'left'); return me; }
   const more = (w, make, o = {}) => [w, () => show(make, w, now), { ...o, k: '▸' }];
-  const ask = (w, v, f) => A.ask(w, v ?? '', f), lines = (w, v, f) => { A.modal(w, `<textarea id="rmT" class="dta" rows="6" aria-label="${A.esc(w)}">${A.esc(v || '')}</textarea><div class="acts"><button class="btn pri" data-rmok>OK</button></div>`, (e, close) => { if (!e.target.closest('[data-rmok]')) return; const t = $('#rmT').value; close(); f(t); }); const t = $('#rmT'); t.focus(); t.select(); };
+  const ask = (w, v, f, h) => A.ask(w, v ?? '', f, h), lines = (w, v, f) => { A.modal(w, `<textarea id="rmT" class="dta" rows="6" aria-label="${A.esc(w)}">${A.esc(v || '')}</textarea><div class="acts"><button class="btn pri" data-rmok>OK</button></div>`, (e, close) => { if (!e.target.closest('[data-rmok]')) return; const t = $('#rmT').value; close(); f(t); }); const t = $('#rmT'); t.focus(); t.select(); };
   // a list of the panel as a menu, with a tick at what holds now
   const optsOf = q => { const s = pan(q); if (!s) return []; const L = [], one = o => { if (o.value === '' && /^(Choose|Use one)/.test(o.text)) return; L.push([o.text, () => set(q, o.value), { on: o.selected && !/^Choose/.test(s.options[0]?.text || '') }]); }; for (const c of s.children) { if (c.tagName === 'OPTGROUP') { L.push(HR); [...c.children].forEach(one); } else one(c); } return L; };
   const pick = (w, q, o) => { const Q = [].concat(q).filter(x => pan(x)); return Q.length && more(w, () => Q.flatMap(x => [...optsOf(x), HR]), o); };
   const tick = (w, q, o) => pan(q) && [w, () => set(q, !pan(q).checked), { ...o, on: pan(q).checked }];
-  const type = (w, q, o = {}) => pan(q) && [w + '…', () => (pan(q).tagName === 'TEXTAREA' ? lines : ask)(o.say || w, o.v ?? pan(q).value, v => set(q, v)), { i: o.i }];
+  const type = (w, q, o = {}) => pan(q) && [w + '…', () => (pan(q).tagName === 'TEXTAREA' ? lines : ask)(o.say || w, o.v ?? pan(q).value, v => set(q, v), pan(q).placeholder), { i: o.i }];
   const btn = (w, q, o) => pan(q) && [w, () => push(q), o];
   const cmd = (k, w, o) => [w, () => A.run(k), o]; // a tool of the ribbon
   const panel = (w = 'All its settings…') => [w, () => { A.open(); setTimeout(() => { const c = card(':is(input,select,textarea)'); c?.closest('.svcard').scrollIntoView({ block: 'nearest' }); if (!A.narrow()) c?.focus(); }, 60); }, { i: 'editV' }];

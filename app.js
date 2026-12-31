@@ -1447,7 +1447,7 @@ function overhangShare(out) {
 }
 function renderCheck() {
   const pt = part(); const out = activeOut; const st = out?.stats; const S = P.settings;
-  const mq = weighed(pt, massOf(st, pt.material, S.infill)), pr = matOf(pt.material).print || pt.printChk, cen = out?.mesh ? pt.wt > 0 && pt.wc || centroid(out.mesh).c : null;
+  const mq = weighed(pt, massOf(st, pt.material, S.infill)), pr = matOf(pt.material).print || pt.printChk, cen = out?.mesh ? pt.wt > 0 && pt.wc || out.stats?.c || centroid(out.mesh).c : null;
   let h = `<h2>Part properties</h2>
   <div class="f"><label for="cName">Part name</label><input id="cName" value="${esc(pt.name)}"></div>
   <div class="f"><label for="cNo">Part number</label><input autocapitalize="off" autocorrect="off" id="cNo" value="${esc(pt.partNo || '')}"></div>
@@ -2100,7 +2100,7 @@ const out0 = pt => activeOut?.mesh && pt === part() ? centroid(activeOut.mesh).c
 // ---------- what it weighs ----------
 const MSX = { by: 'm', from: '', only: false, open: new Set(), now: null, u: '', dc: '' }; try { Object.assign(MSX, JSON.parse(localStorage.getItem('partstudio.mass') || '{}')); } catch (e) { }
 async function massParts(items) {
-  const L = [], none = new Set(); for (const i of leaves(items).filter(counts)) { const pt = P.parts.find(p => p.id === i.part); if (!pt) continue; const o = await exactly(pt, await outFor(pt, i.cfg, plainOn()), i.cfg, plainOn()); if (!o?.mesh) continue; const s0 = o.mesh.sum ||= solidOf(o.mesh), s = pt.wt > 0 && pt.wc ? { ...s0, c: pt.wc } : s0, rho = pt.wt > 0 ? pt.wt / s.v : matOf(propOf(pt, i.cfg).material).d / 1000 || 0; if (!rho) none.add(pt.name); const T = poseM(i); L.push({ id: i.id, key: ck(pt, i.cfg), name: cfgLabel(pt, i.cfg), m: s.v * rho, v: s.v, a: o.stats?.area || 0, s, R: T.R, t: T.t, t3: 0, bare: !rho, tn: (o.mesh.tri || o.mesh.pos).length / (o.mesh.tri ? 3 : 9), b: o.ms }); } return { L, none: [...none] };
+  const L = [], none = new Set(); for (const i of leaves(items).filter(counts)) { const pt = P.parts.find(p => p.id === i.part); if (!pt) continue; const o = await exactly(pt, await outFor(pt, i.cfg, plainOn()), i.cfg, plainOn()); if (!o?.mesh) continue; const s0 = o.stats?.J && o.stats.volume > 0 ? { v: o.stats.volume, c: o.stats.c, J: o.stats.J } /* from the exact shape */ : o.mesh.sum ||= solidOf(o.mesh), s = pt.wt > 0 && pt.wc ? { ...s0, c: pt.wc } : s0, rho = pt.wt > 0 ? pt.wt / s.v : matOf(propOf(pt, i.cfg).material).d / 1000 || 0; if (!rho) none.add(pt.name); const T = poseM(i); L.push({ id: i.id, key: ck(pt, i.cfg), name: cfgLabel(pt, i.cfg), m: s.v * rho, v: s.v, a: o.stats?.area || 0, s, R: T.R, t: T.t, t3: 0, bare: !rho, tn: (o.mesh.tri || o.mesh.pos).length / (o.mesh.tri ? 3 : 9), b: o.ms }); } return { L, none: [...none] };
 }
 // where a coordinate system of the open part stands, in mm
 const csysM = id => activeOut?.axes?.find(q => q.id === id && q.cs)?.m || null;

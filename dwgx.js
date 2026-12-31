@@ -1,5 +1,5 @@
 // Finer things on a drawing: a view cropped, mirrored, reduced to its cut faces or drawn as a wire frame; thread lines; sizes put in tidy rows; and a list of what a checker would point out.
-import { onSheet, anchors, rowAt, tw } from './dwg.js';
+import { onSheet, anchors, rowAt, tw, dimShift } from './dwg.js';
 import { flatsLeft, limitsLeft } from './given.js';
 const near = (a, b, e = 2e-3) => Math.abs(a - b) < e;
 // ---------- a view changed before it is laid out ----------
@@ -116,14 +116,32 @@ function holesLeft(D, sh, views) {
     for (const g of G.values()) { const k = g.r.toFixed(3) + g.n; if (seen.has(k)) continue; seen.add(k); const d = sh.num?.f1 ? sh.num.f1(2 * g.r) : +(2 * g.r).toFixed(3); out.push({ v, n: g.n, size: g.size, place: g.place, w: g.n > 1 ? `${g.n} holes Ø${d}` : `The hole Ø${d}` }); } }
   return out.map(q => q.place && !q.size ? { ...q, w: q.w.replace(/^The/, 'the') } : q);
 }
+// the numbers and words of the sizes of a sheet, each with the four corners of the room it takes, and the lines that lead to them
+function wordsOf(sh, dims) {
+  const T = [], ld = []; let id = null; const leads = s => /^hol/.test(s) || /^dim\d+$/.test(s) && ['dia', 'rad', 'note'].includes(dims[+s.slice(3)]?.t); for (const p of sh.ops || []) { if (id && p.t === 'line' && leads(id)) ld.push({ id, a: [p.x1, p.y1], b: [p.x2, p.y2] }); if (id && p.t === 'text' && /^(dim|hol)/.test(id) && String(p.txt || '').trim()) { const w = tw(String(p.txt), p.s || 3.2), x0 = p.x - (p.a === 'middle' ? w / 2 : p.a === 'end' ? w : 0), h = (p.s || 3.2) * 0.7; T.push({ id, t: String(p.txt), q: [[x0, p.y - h], [x0 + w, p.y - h], [x0 + w, p.y], [x0, p.y]] }); } if (p.t === 'gstart') id = p.id; else if (p.t === 'gend') id = null; else if (p.t === 'dimtxt' && id && /^(dim|aut|hol)/.test(id)) { const w = tw(p.main, p.s) + (p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0), x0 = p.an === 'middle' ? -w / 2 : p.an === 'end' ? -w : 0, a = (p.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); if (w > 0.5) T.push({ id, t: String(p.main || `${p.up} / ${p.lo}`), q: [[x0, -p.s * 0.7], [x0 + w, -p.s * 0.7], [x0 + w, 0], [x0, 0]].map(([x, y]) => [p.x + x * c - y * s, p.y + x * s + y * c]) }); } }
+  return { T, ld };
+}
+const apart = (P, Q) => [P, Q].some(R => [0, 1].some(i => { const n = [R[i + 1][1] - R[i][1], R[i][0] - R[i + 1][0]], l = Math.hypot(...n) || 1, f = L => L.map(p => (p[0] * n[0] + p[1] * n[1]) / l), a = f(P), b = f(Q); return Math.max(...a) < Math.min(...b) + 0.4 || Math.max(...b) < Math.min(...a) + 0.4; }));
 // numbers and words of the sizes that stand on each other
 function onEachOther(sh, dims = []) {
-  const T = [], ld = []; let id = null; const leads = s => /^hol/.test(s) || /^dim\d+$/.test(s) && ['dia', 'rad', 'note'].includes(dims[+s.slice(3)]?.t); for (const p of sh.ops || []) { if (id && p.t === 'line' && leads(id)) ld.push({ id, a: [p.x1, p.y1], b: [p.x2, p.y2] }); if (id && p.t === 'text' && /^(dim|hol)/.test(id) && String(p.txt || '').trim()) { const w = tw(String(p.txt), p.s || 3.2), x0 = p.x - (p.a === 'middle' ? w / 2 : p.a === 'end' ? w : 0), h = (p.s || 3.2) * 0.7; T.push({ id, t: String(p.txt), q: [[x0, p.y - h], [x0 + w, p.y - h], [x0 + w, p.y], [x0, p.y]] }); } if (p.t === 'gstart') id = p.id; else if (p.t === 'gend') id = null; else if (p.t === 'dimtxt' && id && /^(dim|aut|hol)/.test(id)) { const w = tw(p.main, p.s) + (p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0), x0 = p.an === 'middle' ? -w / 2 : p.an === 'end' ? -w : 0, a = (p.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); if (w > 0.5) T.push({ id, t: String(p.main || `${p.up} / ${p.lo}`), q: [[x0, -p.s * 0.7], [x0 + w, -p.s * 0.7], [x0 + w, 0], [x0, 0]].map(([x, y]) => [p.x + x * c - y * s, p.y + x * s + y * c]) }); } }
-  const apart = (P, Q) => [P, Q].some(R => [0, 1].some(i => { const n = [R[i + 1][1] - R[i][1], R[i][0] - R[i + 1][0]], l = Math.hypot(...n) || 1, f = L => L.map(p => (p[0] * n[0] + p[1] * n[1]) / l), a = f(P), b = f(Q); return Math.max(...a) < Math.min(...b) + 0.4 || Math.max(...b) < Math.min(...a) + 0.4; })), num = s => /^dim\d+$/.test(s) ? +s.slice(3) : null, out = [];
+  const { T, ld } = wordsOf(sh, dims);
+  const num = s => /^dim\d+$/.test(s) ? +s.slice(3) : null, out = [];
   for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) if (T[i].id !== T[j].id && !apart(T[i].q, T[j].q)) { if (!out.some(o => o.k === T[i].id + T[j].id)) out.push(Object.assign([num(T[i].id), num(T[j].id), T[i].t, T[j].t], { k: T[i].id + T[j].id })); }
   // a leader that runs through the words of another
   const X = (a, b, c, d) => { const f = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return f(a, b, c) * f(a, b, d) < 0 && f(c, d, a) * f(c, d, b) < 0; }; for (const l of ld) for (const t of T) if (t.id !== l.id && t.q.some((p, i) => X(l.a, l.b, p, t.q[(i + 1) % 4])) && !out.some(o => o.k === t.id + l.id || o.k === l.id + t.id)) { const w = T.find(q => q.id === l.id)?.t || 'another note'; out.push(Object.assign([num(t.id), num(l.id), w, t.t, 1], { k: l.id + t.id })); }
   return out.slice(0, 12);
+}
+// one of two that stand on each other moves aside: only sizes that Auto Dimension put there, never what somebody placed. Gives how many were moved
+export function moveApart(sh, dims) {
+  const { T, ld } = wordsOf(sh, dims), of = t => /^dim\d+$/.test(t.id) ? dims[+t.id.slice(3)] : null, done = new Set(); let n = 0; const by = (q, x, y) => q.map(p => [p[0] + x, p[1] + y]), lines = (sh.ops || []).filter(p => p.t === 'line' && p.w >= 0.35);
+  for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { if (T[i].id === T[j].id || apart(T[i].q, T[j].q)) continue; const lead = d => ['note', 'dia', 'rad', 'chf'].includes(d?.t) && Array.isArray(d.off), C = [T[j], T[i]].filter(t => of(t)?.au && !done.has(t.id)).sort((a, b) => lead(of(b)) - lead(of(a)));
+    for (const t of C) { const d = of(t), own = T.filter(q => q.id === t.id), m = sh.maps[d.v]; if (!m) continue; let L = [];
+      if (lead(d)) { const z = ld.filter(l => l.id === t.id).at(-1), s = z && z.b[0] < z.a[0] ? -1 : 1; for (const x of [0, 6, 12, 20]) for (const y of [0, 5, -5, 10, -10, 16, -16, 24, -24]) if (x || y) L.push([s * x, y]); }
+      else if (d.mv) L = [6, 12, 18].map(k => d.t === 'v' ? [0, k * Math.sign(d.mv), k * Math.sign(d.mv)] : d.t === 'h' ? [k * Math.sign(d.mv), 0, k * Math.sign(d.mv)] : null).filter(Boolean);
+      else if (d.e && ['h', 'v', 'ox', 'oy'].includes(d.t)) L = [5, 10, 15].map(k => ({ b: [0, k, null, k], t: [0, -k, null, k], r: [k, 0, null, k], l: [-k, 0, null, k] })[d.e]);
+      let best = null; for (const [x, y, mv, row] of L) { const Q = own.map(q => by(q.q, x, y)); if (Q.some(q => q.some(p => p[0] < 11 || p[1] < 11 || p[0] > sh.W - 11 || p[1] > sh.H - 11) || T.some(o => o.id !== t.id && !apart(o.q, q)))) continue; let c = Math.hypot(x, y); for (const l of lines) for (const q of Q) { const b = [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))]; if (Math.max(l.x1, l.x2) > b[0] && Math.min(l.x1, l.x2) < b[2] && Math.max(l.y1, l.y2) > b[1] && Math.min(l.y1, l.y2) < b[3]) c += 12; } if (!best || c < best.c) best = { c, x, y, mv, row }; }
+      if (!best) continue; if (best.mv != null) d.mv = +(d.mv + best.mv).toFixed(2); else if (best.row) d.off = (d.off ?? 10) + best.row; else dimShift(d, best.x, best.y, m.S); for (const q of own) q.q = by(q.q, best.x, best.y); done.add(t.id); n++; break; } }
+  return n;
 }
 // ---------- what a checker would point out ----------
 export function lookThrough(D, sh, o) {

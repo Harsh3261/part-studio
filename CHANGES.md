@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 48.3
+- Large assemblies with many mates move: the crank of an engine of 120 parts follows the mouse, and the motion study opens in about a second. What hangs together as one piece is moved as one piece; screws, rings and bushes ride along
+- A part that only others are mated to is no longer taken as standing still when that holds everything up
+
 ## 48.2
 - Right click: the browser's own menu no longer comes up beside or over the menus of the app (Windows)
 - Parts list on a computer goes down to the lower edge

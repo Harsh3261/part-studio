@@ -29,8 +29,8 @@ export function sheetMenus(A) {
 
   // ---- what a thing on the sheet belongs to ----
   const viewQ = id => (D().more || []).find(q => q.id === id), det = id => (D().details || []).find(q => q.id === id), W = id => (D().vw ||= {})[id] ||= {};
-  const srcAt = v => { v = det(v)?.v || v; for (let q = viewQ(v), i = 0; q && i < 30; q = viewQ(q.from), i++) if (q.src) return q.src; return D().src; }, isAsm = s => String(s).split('|')[0] === 'asm', partIn = s => P().parts.find(p => p.id === String(s).split('|')[0]);
-  const openLines = (src, name = '') => isAsm(src) ? [['Edit the assembly', () => A.openAsm(), { i: 'subV' }]] : partIn(src) ? [[`Edit ${name || partIn(src).name}`, () => A.openPart(...String(src).split('|')), { i: 'part' }]] : [];
+  const srcAt = v => { v = det(v)?.v || v; for (let q = viewQ(v), i = 0; q && i < 30; q = viewQ(q.from), i++) if (q.src) return q.src; return D().src; }, isAsm = s => /^asm(~|\||$)/.test(String(s)), partIn = s => P().parts.find(p => p.id === String(s).split('|')[0]);
+  const openLines = (src, name = '') => isAsm(src) ? [/^asm~/.test(src) ? ['Edit the subassembly', () => A.openAsm(String(src).slice(4)), { i: 'subV' }] : ['Edit the assembly', () => A.openAsm(), { i: 'subV' }]] : partIn(src) ? [[`Edit ${name || partIn(src).name}`, () => A.openPart(...String(src).split('|')), { i: 'part' }]] : [];
   const under = (v, p) => { const s = sh(), m = v === 'iso' ? s?.isoMap : s?.maps[v], h = p && m && isAsm(srcAt(v)) && A.eye()?.at(v, offSheet(m, p)); return h ? A.itemOf(h.c) : null; }; // the component of an assembly under a spot of a view
   const goTo = id => { const b = sh()?.box[id], s = $('#sheet'); if (!b || !s) return; const p = new DOMPoint(b.x + b.w / 2, b.y + b.h / 2).matrixTransform(s.getScreenCTM()), r = wrap.getBoundingClientRect(); wrap.scrollBy(p.x - r.left - r.width / 2, p.y - r.top - r.height / 2); };
 

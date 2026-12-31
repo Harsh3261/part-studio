@@ -7,6 +7,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Auto Dimension: a keyway gets width, length, depth and place; two seats of one diameter both get it; a number pulled out over a groove stands clear of the lengths; a bore made with Hole carries its limits (Ø20 H7 THRU), on the sheet and in the inspection sheet
 - A double click on a hole note changes the hole on the model. A size of 0 is refused with a word
 - Large assemblies: leaving a drawing frees the engine for the next click; the threads of a parts list are weighed once and remembered, with a count while it runs; one mass in all places; a subassembly goes out under its own name; two parts with one name each get their own balloon
+- Drawing of a subassembly by itself: press Drawing inside it, or choose it under Model. Its views, parts list, balloons and mass are its own; a small one fits into a link
 - Sketch: only the open line becomes a wall, the closed outline stays solid; the two pieces of a cut line stay in line; the view follows a long line that is typed; a phone that is turned keeps what was in sight
 - Part from a Photo: says when the part reaches the edge of the sheet and when something else lies on it; a sheet chosen by hand stays chosen
 - A link of a part that is made from another opens the part that was meant; a part from a photo fits into a link and a code

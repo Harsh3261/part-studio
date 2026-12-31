@@ -94,7 +94,7 @@ export function welds(X, f, body, ev, env) {
   // beads that run on smoothly from one another are one bead: round a tube with round corners it is one, not eight
   const go = beads.map((_, i) => i), of = i => go[i] === i ? i : go[i] = of(go[i]); if (!st) for (let i = 0; i < beads.length; i++) for (let j = i + 1; j < beads.length; j++) if (beads[i].ends.some(([p, d]) => beads[j].ends.some(([q, w]) => len(sub(p, q)) < eps * 10 && dot(d, w) < -0.95))) go[of(j)] = of(i); beads.forEach((b, i) => { b.run = of(i); delete b.ends; });
   const joined = [...new Set(beads.map(b => b.run))].map(r => { const Q = beads.filter(b => b.run === r), m = Q.reduce((a, b) => b.L > a.L ? b : a); return { L: Q.reduce((s, b) => s + b.L, 0), z: m.z, a: m.a, ang: m.ang }; });
-  const rows = []; for (const b of joined) { const o = rows.find(r => Math.abs(r.L - b.L) < (st || where !== 'all' ? 1e-3 : 1e-2) * (1 + b.L) && Math.abs(r.z - b.z) < 1e-3 && Math.abs(r.ang - b.ang) < 0.05); if (o) o.n++; else rows.push({ n: 1, L: b.L, z: b.z, a: b.a, ang: b.ang }); } rows.sort((a, b) => b.L - a.L);
+  const rows = []; for (const b of joined) { const o = rows.find(r => Math.abs(r.L - b.L) < (st || where !== 'all' ? 1e-3 : 1e-2) * (1 + b.L) && Math.abs(r.z - b.z) < 1e-3 && Math.abs(r.ang - b.ang) < 0.05); if (o) o.n++; else rows.push({ n: 1, L: b.L, z: b.z, a: b.a, ang: b.ang, vA: areaOf(b.z, b.ang, form, sag) }); } rows.sort((a, b) => b.L - a.L);
   return { L: solids, T: { s: s0, throat, form, sag, ...(st ? { st: { ...st, stag: !!p.stag } } : {}), rows, beads, n: joined.length, len: beads.reduce((s, b) => s + b.L, 0) } };
 }
 // the same in mm, and with what the solid really gained: where beads run into each other nothing counts twice

@@ -1,0 +1,19 @@
+// The thin side of the frame tools: app.js asks here, and the rest (frameui.js) is fetched the first time a frame is open.
+import { numberCuts, weldRows } from './defs.js';
+const OURS = new Set(['frame', 'ftrim', 'gusset', 'fcap']), PICKS = new Set(['ftrim', 'gusset', 'fcap']);
+export function frameHooks(A) {
+  let U = null, job = null; const load = () => job ||= import('./frameui.js').then(m => { U = m.frameui(A); }).catch(() => { job = null; }), get = again => { if (U) return U; load().then(() => { if (U) again?.(); }); return null; };
+  // the cut list of the frame a step belongs to
+  const frameOf = f => { const o = A.out(), C = o?.cuts || {}; if (f.type === 'frame') return C[f.id] ? f.id : ''; const g = [...(f.p.who || []), ...(f.p.at || [])].map(q => q?.f).find(id => C[id]); if (g) return g; const F = A.doc().features, k = F.indexOf(f); return F.slice(0, k < 0 ? F.length : k).filter(x => C[x.id]).at(-1)?.id || ''; };
+  const weldHTML = w => { const R = weldRows(w, A.len, A.mass()); return `<div class="grp">Welds</div><div id="cutBox"><table class="cutt"><tr><th>Beads</th><th>Size</th><th>Length</th>${A.mass() ? '<th>Mass</th>' : ''}</tr>${R.rows.map(r => `<tr><td>${r[0]}</td><td>${A.esc(r[1])}</td><td>${r[2]}</td>${A.mass() ? `<td>${r[3]}</td>` : ''}</tr>`).join('')}</table><p class="note">${A.esc(R.sum)}${A.mass() ? `, in ${A.esc(A.mat())}` : '. Choose a material to see the mass'}.</p><button class="btn" id="weldCopy" style="width:100%">Copy the weld table</button></div>`; };
+  addEventListener('click', e => { if (!e.target.closest) return; if (e.target.closest('#weldCopy')) { const w = A.out()?.welds?.[A.sel()]; if (w) { const R = weldRows(w, A.len, A.mass()); A.copy([['Beads', 'Size', `Length (${A.DU()})`, ...(A.mass() ? ['Mass'] : [])], ...R.rows, [], [R.sum]].map(r => r.join('\t')).join('\n'), 'Weld table copied. Paste it into a sheet or a message'); } return; } if (e.target.closest('#props [data-frx],#props [data-frt],#props [data-frs],#props [data-frl],#props [data-cutr]')) { e.stopImmediatePropagation(); const u = get(() => U.click(e)); u?.click(e); } }, true);
+  return {
+    field(k, label, f, hint) { const u = get(() => A.renderProps()); return u ? u.field(k, label, f, hint) : ''; },
+    lists(f) { if (!f) return ''; if (f.type === 'weld') { const w = A.out()?.welds?.[f.id]; return w ? weldHTML(w) : ''; } if (!OURS.has(f.type)) return ''; const id = frameOf(f), o = A.out(), c = o?.cuts?.[id]; if (!c) return ''; numberCuts(o.cuts); return A.cut(c).replace('id="cutBox"', `id="cutBox" data-cutf="${id}"`); },
+    tags(f, put) { if (OURS.has(f.type) && A.out()) get(() => A.drawDims())?.tags(f, put); },
+    // a tap on the model while one of these steps is open. true: it was for the step
+    tap(f, hit) { if (!f || !PICKS.has(f.type) || !hit) return false; const u = get(() => { }); if (!u) return true; const p = hit.point ? [hit.point.x, hit.point.y, hit.point.z] : null, k = A.unitK(A.doc().units), n = hit.face?.normal; return u.tap(f, hit.plane ? { plane: hit.plane } : { point: p }, p && p.map(v => +(v / k).toFixed(4)), n ? [n.x, n.y, n.z] : [0, 0, 1]); },
+    busy: f => !!f && PICKS.has(f.type), start(f) { if (PICKS.has(f?.type)) { get(() => { if (A.sel() === f.id) U.start(f); })?.start(f); if (f.type === 'ftrim') A.shut(); } },
+    // for the right mouse button: what can be done where somebody pointed. p in mm
+    async at(p) { if (!Object.values(A.out()?.cuts || {}).some(c => c.fr)) return null; await load(); return U?.near(p) || null; }, get ui() { return U; }, load };
+}

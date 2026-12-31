@@ -56,7 +56,9 @@ export function follow(D, n, V) {
     const c = O[f], [x, y] = [step(c, 0), step(c, 1)]; let to = null;
     to = move(c);
     // a size across only needs the same step: the corner itself may have been rounded or cut off
-    if (!to && ax != null) { const R = [x, y][ax], z = [x, y][1 - ax], j = 1 - ax, aim = z ? z.v : V.bb[j] + (c.p[j] - S.bb[j]) / (S.bb[j + 2] - S.bb[j] || 1) * (V.bb[j + 2] - V.bb[j]); if (R) { const G = R.c.filter(q => q.k === c.k); to = (G.length ? G : R.c.filter(q => q.k !== 'a')).filter(q => !mate?.p || Math.hypot(q.p[0] - mate.p[0], q.p[1] - mate.p[1]) > E).sort((a, b) => Math.abs(a.p[j] - aim) - Math.abs(b.p[j] - aim))[0]; } }
+    // but a hole that is gone with its step is not the next hole in the same column: its size may carry limits that were meant for it alone
+    const left = c.k === 'c' && (N => N?.length && N.every(id => !now.has(id)))(names(c)?.[0]);
+    if (!to && ax != null && !left) { const R = [x, y][ax], z = [x, y][1 - ax], j = 1 - ax, aim = z ? z.v : V.bb[j] + (c.p[j] - S.bb[j]) / (S.bb[j + 2] - S.bb[j] || 1) * (V.bb[j + 2] - V.bb[j]); if (R) { const G = R.c.filter(q => q.k === c.k); to = (G.length ? G : R.c.filter(q => q.k !== 'a')).filter(q => !mate?.p || Math.hypot(q.p[0] - mate.p[0], q.p[1] - mate.p[1]) > E).sort((a, b) => Math.abs(a.p[j] - aim) - Math.abs(b.p[j] - aim))[0]; } }
     ch++; o[k] = to ? { p: to.p, k: to.k === 'q' ? 'e' : to.k, ...(to.r != null ? { r: to.r } : r.r != null ? { r: r.r } : {}), bb: V.bb } : { ...r, gone: 1 }; }
   delete D.snap[n]; D.snap[n] = N; { const m = named(D, n, V, L, S.nm); if (m) N.nm = m; } return ch;
 }

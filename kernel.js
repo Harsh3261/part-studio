@@ -14,7 +14,10 @@ const D = 180 / Math.PI, MORE = {
 };
 const MEANT = { log: 'Write ln(x) for the natural logarithm, or log10(x)', sqr: 'Write sqrt(x) for the root, or x^2 for the square', arcsin: 'Write asin(x). It gives degrees', arccos: 'Write acos(x). It gives degrees', arctan: 'Write atan(x). It gives degrees' };
 // names a formula in a step can use besides the variables: they belong to the solid as it is just before that step
-export const ABOVE = ['size_x', 'size_y', 'size_z', 'volume', 'area']; for (const n of ABOVE) MEANT[n] = `${n} is ${{ volume: 'the volume', area: 'the surface area' }[n] || 'the size along ' + n.slice(-1).toUpperCase()} of the solid above a step. Use it in a step that has something above it, not in a variable`;
+const SOLID = ['size_x', 'size_y', 'size_z', 'volume', 'area']; for (const n of SOLID) MEANT[n] = `${n} is ${{ volume: 'the volume', area: 'the surface area' }[n] || 'the size along ' + n.slice(-1).toUpperCase()} of the solid above a step. Use it in a step that has something above it, not in a variable`;
+// and these belong to another part that is brought in by a Part step, as it lies in this one: where it ends on each side. In a mould also the height where it opens best and the spot to pour in at
+export const BROUGHT = { part_left: 'the left end', part_right: 'the right end', part_front: 'the front end', part_back: 'the back end', part_bottom: 'the lower end', part_top: 'the upper end', part_open: 'the height where the mould opens best', part_pour_x: 'the place in X where the mould is filled', part_pour_y: 'the place in Y where the mould is filled', part_pour_z: 'the place in Z where the mould is filled' }; for (const n in BROUGHT) MEANT[n] = `${n} is ${BROUGHT[n]} of the part that is brought in. Use it in a step of a part that holds another part, not in a variable`;
+export const ABOVE = [...SOLID, ...Object.keys(BROUGHT)];
 const SAFE = /^[\w\s+\-*/().,%^<>=?:!&|]*$/;
 const fnCache = new Map();
 
@@ -26,6 +29,7 @@ export function evalExpr(src, scope) {
   if (s.includes(',')) { // 27,5 is written for 27.5 in much of the world. Inside brackets a comma parts two values
     const t = s.replace(/(\d),(\d{3})(?=\.\d)/g, '$1$2'); if (t !== s) return evalExpr(t, scope); if (!s.includes('(')) { const q = s.replace(/(^|[^\d.])(\d+),(\d+)(?![\d.,])/g, '$1$2.$3'); if (q.includes(',')) throw new Error('Use a point or one comma for the decimals'); return evalExpr(q, scope); }
   }
+  { const m = s.replace(/^(\d+)-(\d+\/(?:2|4|8|16|32|64))\s*(in|"|″|”)$/, '$1 $2$3').replace(/(^|[^\w.)])(\d+)\s+(\d+)\/(\d+)/g, '$1($2+$3/$4)'); if (m !== s) return evalExpr(m, scope); } // 1 1/2 and 1-1/2" are one and a half
   if (hasUnit(s)) return evalExpr(unitize(s, scope.$unit), scope);
   if (!SAFE.test(s)) throw new Error(`"${s}" has characters that are not allowed`);
   const names = Object.keys(scope);

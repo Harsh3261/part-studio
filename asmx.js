@@ -58,12 +58,12 @@ export function asmx(A) {
   }
   let job = null;
   // works the ways out if that has not been done for what stands there now. Never fails: without an answer the plain rule stays
-  async function plan() {
-    if (!cache || steps() || !A.apart) return; const [list, boxes] = groups(), key = keyOf(list); if (list.length < 3 || list.length > 150 || asm().exa?.key === key) return; if (job?.key === key) return job.p;
+  async function plan(L0, B0) { // L0, B0: what a sheet shows, when nothing of it has been on the screen yet
+    if (!L0 && !cache || steps() || !A.apart) return; const [list, boxes] = groups(L0 ? { list: L0, boxes: B0 } : cache), key = keyOf(list); if (list.length < 3 || list.length > 150 || asm().exa?.key === key) return; if (job?.key === key) return job.p;
     const a = asm(), say = setTimeout(() => { was = A.busy?.(true); }, 400); let was = ''; job = { key }; job.p = (async () => { try { const R = await A.apart(list.length > 60 ? 9000 : 5000); if (asm() !== a || steps() || !R?.order?.length || R.late) return; const S = orderSteps(R, list, boxes); if (!S.length || S.length > 120) return; a.exa = { key, steps: S }; if (amount > 0) slide(amount); } catch (e) { console.warn('explode', e); } finally { clearTimeout(say); A.busy?.(false, was); job = null; } })(); return job.p;
   }
   // steps run one after another; one marked w moves together with the step before it
-  const groups = () => { const G = new Map(); cache.list.forEach(({ it }, i) => { const id = it.top || it.id, g = G.get(id); if (g) g.box.union(cache.boxes[i]); else G.set(id, { it: it.top ? asm().items.find(q => q.id === id) || it : it, box: cache.boxes[i].clone() }); }); const L = [...G.values()]; return [L.map(g => ({ it: g.it })), L.map(g => g.box)]; };
+  const groups = (c = cache) => { const G = new Map(); c.list.forEach(({ it }, i) => { const id = it.top || it.id, g = G.get(id); if (g) g.box.union(c.boxes[i]); else G.set(id, { it: it.top ? asm().items.find(q => q.id === id) || it : it, box: c.boxes[i].clone() }); }); const L = [...G.values()]; return [L.map(g => ({ it: g.it })), L.map(g => g.box)]; };
   const phases = S => { let n = -1; return { at: S.map((s, i) => (!i || !s.w ? ++n : n)), n: n + 1 }; };
   const steps = () => asm().ex || null, ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
   // how every component has moved after a part k of all steps, as a matrix over its place. Parts of a subassembly move together with it

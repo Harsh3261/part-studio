@@ -58,6 +58,7 @@ self.onmessage = async e => {
     if (kind === 'measure') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.measure(e.data.picks, fits) }); return; }
     if (kind === 'faceRef') { self.postMessage({ id, face: x && !need(doc) ? x.X.faceRef(doc, e.data.meshes, e.data.pick, fits) : null, unavailable: !x || need(doc) }); return; }
     if (kind === 'mateRefs') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, refs: x.X.mateRefs(doc, e.data.meshes, { q: e.data.q, tol: e.data.tol, ref: e.data.ref, show: e.data.show, any: e.data.any }, fits) }); return; }
+    if (kind === 'path') { if (!x || need(doc)) { self.postMessage({ id, r: { miss: 'A mesh has no edges to follow' } }); return; } const W = await import('./pathread.js'); self.postMessage({ id, r: W.readPath(x.X, doc, e.data.meshes, e.data.o, fits) }); return; }
     if (kind === 'skins') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } const r = x.X.skins(doc, e.data.meshes, fits); self.postMessage({ id, r }, r ? r.flats.map(f => f.T.buffer) : []); return; }
     if (kind === 'bare') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } const r = x.X.bare(doc, e.data.meshes, fits, e.data); self.postMessage({ id, r }, r ? [r.pos.buffer, r.nor.buffer, r.tri.buffer] : []); return; }
     if (kind === 'slice') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, r: x.X.slice(doc, e.data.meshes, e.data.cut, fits) }); return; }
@@ -72,7 +73,7 @@ self.onmessage = async e => {
     if (kind === 'faceFlat') { if (!x || need(doc)) throw new Error('A flat outline needs the exact engine'); self.postMessage({ id, flat: x.X.faceFlat(doc, e.data.meshes, e.data.q, fits) }); return; }
     if (kind === 'project') { if (!x || items.some(i => need(i.doc))) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.project(items, e.data.views, fits) }); return; }
     if (kind === 'exportStep') { if (!x) throw new Error('STEP needs the exact engine, which this browser cannot run'); self.postMessage({ id, text: x.X.exportStep(items, e.data.name, fits) }); return; }
-    if (kind === 'importStep') { if (!x) { self.postMessage({ id, unavailable: true }); return; } const s = x.X.importStep(e.data.buffer); self.postMessage({ id, ...s }, [...new Set(s.parts.map(q => q.bytes.buffer))]); return; }
+    if (kind === 'importStep') { if (!x) { self.postMessage({ id, unavailable: true }); return; } const s = x.X.importStep(e.data.buffer); self.postMessage({ id, ...s, heap: memory?.buffer.byteLength || 0 }, [...new Set(s.parts.map(q => q.bytes.buffer))]); return; }
     let out; if (x && !need(doc)) out = x.X.build(doc, e.data.tag === 'active' ? { ...opts, on: step => self.postMessage({ id, progress: { step } }) } : opts); else { const m = await meshEngine(); out = m.build(m.W, doc, opts); out.engine = 'mesh'; }
     out.ms = Math.round(performance.now() - t0); out.heap = memory?.buffer.byteLength || 0;
     self.postMessage({ id, out }, [...send(out.mesh) || [], ...send(out.ghost) || []]);

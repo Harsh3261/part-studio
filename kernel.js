@@ -26,6 +26,7 @@ export function evalExpr(src, scope) {
   if (s.includes(',')) { // 27,5 is written for 27.5 in much of the world. Inside brackets a comma parts two values
     const t = s.replace(/(\d),(\d{3})(?=\.\d)/g, '$1$2'); if (t !== s) return evalExpr(t, scope); if (!s.includes('(')) { const q = s.replace(/(^|[^\d.])(\d+),(\d+)(?![\d.,])/g, '$1$2.$3'); if (q.includes(',')) throw new Error('Use a point or one comma for the decimals'); return evalExpr(q, scope); }
   }
+  { const m = s.replace(/^(\d+)-(\d+\/(?:2|4|8|16|32|64))\s*(in|"|″|”)$/, '$1 $2$3').replace(/(^|[^\w.)])(\d+)\s+(\d+)\/(\d+)/g, '$1($2+$3/$4)'); if (m !== s) return evalExpr(m, scope); } // 1 1/2 and 1-1/2" are one and a half
   if (hasUnit(s)) return evalExpr(unitize(s, scope.$unit), scope);
   if (!SAFE.test(s)) throw new Error(`"${s}" has characters that are not allowed`);
   const names = Object.keys(scope);

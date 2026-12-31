@@ -12,6 +12,10 @@ Everything a person can build here can also be built with commands. In the page 
 - `fromPhoto(picture, { thick: 4, step: 0.5, name })` makes a part from a photo of something flat on a sheet of white paper (`paper: 'a4' | 'letter' | 'a3'`, or `w` and `h`; left out, the photo tells). `picture` is a data address, an image or a canvas; `'sample'` takes a made-up one. It gives the size, the shapes and `slant`: over 1 the side walls show and the outline is less sure.
 - `whichThread({ d: 7.9, pitch: 1.25 })`, `{ d: 6.7, inside: true, tpi: 20 }` and `whichGear({ teeth: 24, tips: 41.3 })` name the standard thread or gear, the best first.
 
+## To the machines
+
+- `toMachining(part)` hands a part over to Machining Studio: exact shape, holes with their threads, sizes with limits, material. It gives back the address that opens it there. What goes along is written down in HANDOVER.md.
+
 ## A whole project in one go
 
 ```js

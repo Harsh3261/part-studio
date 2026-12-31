@@ -2,6 +2,13 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 54
+- Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
+- The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves
+- Drawings: a crumb of a line no longer brings a whole circle along, and a line that leaves the model is left out
+- Motion study: on a big machine the panel opens several times sooner and says how far it is while it looks for the way things move
+- Loft: guides that its sides pass through, a centre line that the sections stay square to, ends that run smoothly into the part, and how far the sides turn. ↻ takes the next corner
+
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front
 - Move Face moves only the face that was picked. Rounds beside it are made again at the same radius, a face that comes level with its neighbour leaves a closed solid, and what cannot be done is refused in words

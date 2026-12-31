@@ -38,7 +38,7 @@ export function desk(A) {
     area: () => { toast('Drag a box around what you want to see. Esc stops'); V.area(hud); }, prev: () => { if (!V.prev()) toast('No earlier view'); }, normal: () => A.lookAtSel(),
     save: () => A.saveProject(), open: () => $('#fOpen').click(), rebuild: () => A.rebuild(), keys: () => keys()
   };
-  function run(id, at) { const q = C[id]; if (!q) return; if (!/^[vx]:(iso|front|back|left|right|top|bottom|fit|prev|area|keys|save)/.test(q.k)) { lastCmd = id; RM.done(id); } const [k, v] = q.k.split(':'); if (k === 'x') X[v](at || { x: ptr.x, y: ptr.y }); else if (k === 'w') setTimeout(() => A.more2(v, at || { x: ptr.x, y: ptr.y }), 20); else if (k === 'v') { V?.glide(v); A.drawDims(); } else A.runCmd(q.k, q.l); setTimeout(hud, 0); }
+  function run(id, at) { const q = C[id]; if (!q) return; if (!/^[vx]:(iso|front|back|left|right|top|bottom|fit|prev|area|keys|save)/.test(q.k)) { lastCmd = id; RM.done(id); } const [k, v] = q.k.split(':'); if (k === 'x' && X[v]) X[v](at || { x: ptr.x, y: ptr.y }); else if (k === 'w') setTimeout(() => A.more2(v, at || { x: ptr.x, y: ptr.y }), 20); else if (k === 'v') { V?.glide(v); A.drawDims(); } else A.runCmd(q.k, q.l); setTimeout(hud, 0); }
 
   // ---------------- tool tabs ----------------
   // L: large with words below, s: a stack of small ones, m: a large one that opens a list

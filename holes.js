@@ -2,6 +2,7 @@
 import { SCREWS, TAP, COARSE, UNC } from './kernel.js';
 import * as STD from './standards.js';
 import { fitDev } from './tol.js';
+import { HEADS } from './heads.js';
 const { THREADS, PORTS } = STD, DRILL = STD.DRILL || {}, CLEAR = STD.CLEAR || {}, SHCS = STD.SHCS || {}, CSK = STD.CSK || {};
 
 export const FAMILIES = [['mc', 'Metric coarse'], ['mf', 'Metric fine'], ['unc', 'UNC'], ['unf', 'UNF'], ['unef', 'UNEF'], ['un', 'UN 8, 12, 16 series'], ['g', 'BSP parallel (G)'], ['tr', 'Trapezoidal (Tr)'], ['acme', 'Acme']];
@@ -27,7 +28,9 @@ export function screwOf(k) {
   const s = SCREWS[k], c = CLEAR[k]; if (!s && !c) return null; const h = SHCS[k], q = CSK[k];
   return { clr: { close: c?.[0] ?? null, normal: c?.[1] ?? s?.clr ?? null, loose: c?.[2] ?? null }, head: h?.[0] ?? s?.head ?? null, headH: h?.[1] ?? s?.headH ?? null, csk: q?.[0] ?? s?.csk ?? null, ang: q?.[0] ? q[1] : 90, sure: !!q?.[0] };
 }
-export const cbOf = (k, fc) => { const s = screwOf(k), d = s?.clr[fc || 'normal']; return s?.head != null && d != null ? s.head + Math.max(1, d - mmOf(k)) : null; }; // the counterbore for a screw head: a little wider than the head
+// hd: another head than the usual socket head: [Ø, height] from heads.js
+export const headOf = (k, hd) => { const s = screwOf(k); if (!hd) return s?.head != null ? [s.head, s.headH] : null; const h = HEADS[hd]?.[1][k]; return h ? [h[0], h[1]] : null; };
+export const cbOf = (k, fc, hd) => { const s = screwOf(k), d = s?.clr[fc || 'normal'], h = headOf(k, hd); return h?.[0] != null && d != null ? h[0] + Math.max(1, d - mmOf(k)) : null; }; // the counterbore for a screw head: a little wider than the head
 // Twist drills by number and letter, inches. Wikipedia "Drill bit sizes" against the charts of PennEngineering (816 Rev B), the University of Wisconsin instrument shop and Firgelli
 const DRILLS_IN = { 1: .228, 2: .221, 3: .213, 4: .209, 5: .2055, 6: .204, 7: .201, 8: .199, 9: .196, 10: .1935, 11: .191, 12: .189, 13: .185, 14: .182, 15: .18, 16: .177, 17: .173, 18: .1695, 19: .166, 20: .161, 21: .159, 22: .157, 23: .154, 24: .152, 25: .1495, 26: .147, 27: .144, 28: .1405, 29: .136, 30: .1285, 31: .12, 32: .116, 33: .113, 34: .111, 35: .11, 36: .1065, 37: .104, 38: .1015, 39: .0995, 40: .098, 41: .096, 42: .0935, 43: .089, 44: .086, 45: .082, 46: .081, 47: .0785, 48: .076, 49: .073, 50: .07, 51: .067, 52: .0635, 53: .0595, 54: .055, 55: .052, 56: .0465, 57: .043, 58: .042, 59: .041, 60: .04, A: .234, B: .238, C: .242, D: .246, E: .25, F: .257, G: .261, H: .266, I: .272, J: .277, K: .281, L: .29, M: .295, N: .302, O: .316, P: .323, Q: .332, R: .339, S: .348, T: .358, U: .368, V: .377, W: .386, X: .397, Y: .404, Z: .413 };
 // drills by name: #1 to #60, A to Z, and inch fractions in 64ths up to 1 in. In mm
@@ -89,7 +92,7 @@ function shapeSpec(p, num, blank, o) {
   if (pin) { const c = reamedTo(p), t = fitDev(c, pin); if (!t) throw new Error(`There are no limits on file for ${c}`); out.pin = { D: pin, c, ...t }; out.note = `For a dowel pin Ø${f2(pin)}: ream to Ø${f2(pin)} ${c}, which is ${(pin + t.lo).toFixed(3)} to ${(pin + t.up).toFixed(3)} mm`; } else if (by) out.note = `Drill ${p.drl}${/\/|^1$/.test(p.drl) ? ' in' : ''}, Ø${+d.toFixed(3)} mm`;
   if (!(d > 0)) throw new Error('Diameter must be above 0'); if (p.fit && p.fit !== 'none' && !s) d += 2 * o.fit(p.fit); if (!pin) d += comp;
   if (base === 'cb' || base === 'cbore') {
-    if (s && ((s.head == null && own('ocd') == null) || (s.headH == null && blank(p.cbh)))) throw new Error(`No screw head size is confirmed for ${p.std}`); const cd = (own('ocd', 'Counterbore Ø') ?? (s ? s.head + Math.max(1, d - comp - mmOf(p.std)) : num(p.cbd, 'Counterbore Ø'))) + comp, ch = (s && blank(p.cbh) ? s.headH : num(p.cbh, 'Counterbore depth')) + (blank(p.hc) ? 0 : num(p.hc, 'Head clearance')); if (!(cd > d && ch > 0)) throw new Error('Counterbore must be bigger than the hole'); if (ch >= depth) throw new Error('The counterbore is deeper than the hole');
+    const hh = s ? headOf(p.std, p.hd) || [null, null] : null; if (s && p.hd && !HEADS[p.hd]) throw new Error(`There is no screw head “${p.hd}”. There are: ${Object.keys(HEADS).join(', ')}, or none for a socket head`); if (s && ((hh[0] == null && own('ocd') == null) || (hh[1] == null && blank(p.cbh)))) throw new Error(p.hd ? `No size of ${HEADS[p.hd][0].toLowerCase()} is confirmed for ${p.std}. Take another head, or type the counterbore yourself` : `No screw head size is confirmed for ${p.std}`); const cd = (own('ocd', 'Counterbore Ø') ?? (s ? hh[0] + Math.max(1, d - comp - mmOf(p.std)) : num(p.cbd, 'Counterbore Ø'))) + comp, ch = (s && blank(p.cbh) ? hh[1] : num(p.cbh, 'Counterbore depth')) + (blank(p.hc) ? 0 : num(p.hc, 'Head clearance')); if (!(cd > d && ch > 0)) throw new Error('Counterbore must be bigger than the hole'); if (ch >= depth) throw new Error('The counterbore is deeper than the hole');
     if (s) out.note = `Hole Ø${f2(d)}, counterbore Ø${f2(cd)} × ${f2(ch)} deep`; out.cb = { cd, ch }; const uh = blank(p.uh) ? 0 : num(p.uh, 'Countersink under the head'); if (uh && !(uh > d && uh < cd)) throw new Error('The countersink under the head must be wider than the hole and narrower than the counterbore'); if (uh && ch + (uh - d) / 2 >= depth) throw new Error('The countersink under the head is deeper than the hole'); return done(d, [...(uh ? [[d / 2, -ch - (uh - d) / 2], [uh / 2, -ch]] : [[d / 2, -ch]]), [cd / 2, -ch], [cd / 2, 0]]);
   }
   if (base === 'cs' || base === 'csink') {

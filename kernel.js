@@ -20,7 +20,7 @@ const fnCache = new Map();
 
 export function evalExpr(src, scope) {
   if (typeof src === 'number') return src;
-  const s = String(src ?? '').trim();
+  const s = String(src ?? '').trim().replace(/^=\s*/, '');
   if (s === '') return NaN;
   if (/^-?\d*\.?\d+(e-?\d+)?$/i.test(s)) return parseFloat(s);
   if (s.includes(',')) { // 27,5 is written for 27.5 in much of the world. Inside brackets a comma parts two values
@@ -287,7 +287,7 @@ function toolFor(W, f, ev, env) {
       return cs.revolve(0, ang);
     }
     case 'hole': {
-      if (!['simple', 'cbore', 'csink', 'tap'].includes(p.kind || 'simple') || ['next', 'vertex', 'to', 'offset'].includes(p.end) || (p.end === 'all' && String(p.depth ?? '').trim() !== '') || p.more || p.tip || ['od', 'ocd', 'osd', 'osa', 'tadd', 'uh', 'fsd'].some(k => String(p[k] ?? '').trim() !== '') || (p.kind === 'tap' && p.end === 'blind' && String(p.depth ?? '').trim() === '') || p.ns || p.hc || (p.fitc && p.fitc !== 'normal' && p.std !== 'custom') || (p.kind === 'csink' && p.std !== 'custom' && !SCREWS[p.std]?.csk) || (p.std !== 'custom' && !SCREWS[p.std]) || (p.kind === 'tap' && !TAP[p.tsize || 'M6'])) throw new Error('This hole needs the exact engine. It cannot be used in a part that contains an imported mesh');
+      if (!['simple', 'cbore', 'csink', 'tap'].includes(p.kind || 'simple') || ['next', 'vertex', 'to', 'offset'].includes(p.end) || (p.end === 'all' && String(p.depth ?? '').trim() !== '') || p.more || p.tip || ['od', 'ocd', 'osd', 'osa', 'tadd', 'uh', 'fsd', 'hd'].some(k => String(p[k] ?? '').trim() !== '') || (p.kind === 'tap' && p.end === 'blind' && String(p.depth ?? '').trim() === '') || p.ns || p.hc || (p.fitc && p.fitc !== 'normal' && p.std !== 'custom') || (p.kind === 'csink' && p.std !== 'custom' && !SCREWS[p.std]?.csk) || (p.std !== 'custom' && !SCREWS[p.std]) || (p.kind === 'tap' && !TAP[p.tsize || 'M6'])) throw new Error('This hole needs the exact engine. It cannot be used in a part that contains an imported mesh');
       const s0 = SCREWS[p.std]; const ku = 1 / env.u;
       const scr = s0 ? { clr: s0.clr * ku, head: s0.head * ku, headH: s0.headH * ku, csk: s0.csk * ku } : null;
       const comp = (env.holeComp || 0) * ku;
@@ -433,7 +433,7 @@ export function edgeSelect(edges, p, bb) {
   return [...sel].map(i => edges[i]);
 }
 
-const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern', 'fpattern', 'tpattern', 'flange', 'bend']);
+const BODY_OPS = new Set(['fillet', 'chamfer', 'shell', 'round', 'planecut', 'scale', 'mirror', 'lpattern', 'cpattern', 'fpattern', 'tpattern', 'flange', 'bend', 'hem', 'unfold', 'fold']);
 
 export function build(W, doc, opts = {}) {
   const { Manifold } = W;

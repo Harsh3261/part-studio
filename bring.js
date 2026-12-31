@@ -1,5 +1,5 @@
 // Bring another project into this one as a subassembly: its parts, its shared sizes and its assembly, with mates.
-const WORDS = new Set(['shape', 'rule', 'end', 'kind', 'fam', 'tsize', 'std', 'plane', 'axis', 'ref', 'across', 'text', 'pstd', 'port', 'fitc', 'picks', 'on', 'id', 'type', 'name', 'to', 'to2', 'how', 'form', 'size', 'font', 'talign']);
+const WORDS = new Set(['shape', 'rule', 'end', 'kind', 'fam', 'tsize', 'std', 'plane', 'axis', 'ref', 'across', 'text', 'pstd', 'port', 'fitc', 'hd', 'sec', 'sv', 'tat', 'picks', 'on', 'id', 'type', 'name', 'to', 'to2', 'how', 'form', 'size', 'font', 'talign']);
 const swap = (s, M) => typeof s === 'string' ? s.replace(/[A-Za-z_]\w*/g, w => Object.hasOwn(M, w) ? M[w] : w) : s;
 // give shared sizes other names, everywhere they are used
 export function renameShared(o, M) {

@@ -2,6 +2,7 @@
 // a damped least squares solver then moves as few components as it can, by as little as it can, until all of them are met.
 // A reference is a point (and direction) in the component's own axes: { item, p, n, k, r, circ }
 //   k: 'plane' | 'line' (straight edge) | 'axis' (round face or round edge, r = radius) | 'point' (corner) | 'ball'; circ: a round edge; item null: the assembly itself
+import { pathFor } from './path.js';
 const D2R = Math.PI / 180, TAU = 2 * Math.PI;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), norm = a => mul(a, 1 / (len(a) || 1));
 const flatTo = (v, n) => sub(v, mul(n, dot(v, n))), angAbout = (a, b, n) => Math.atan2(dot(cross(a, b), n), dot(a, b)), wrap = (v, T) => v - Math.round(v / T) * T;
@@ -24,9 +25,9 @@ const between = (v, lim, T) => { let [a, b] = [Math.min(...lim), Math.max(...lim
 
 // While things move, a gear remembers where it was at the start of the step. The teeth then keep the turn they are in, however fast a small gear spins
 let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + q * b + c, st); let t = TR.get(m); if (!t) TR.set(m, t = { a, b, r: wrap(a + q * b + c, st) }); return t.r + wrap(a - t.a, TAU) + q * wrap(b - t.b, TAU); };
-// How far a mate is from being met, as lengths in mm. Turns are multiplied by L, the size of the assembly, so both kinds count alike. drv: { m, v } drives one mate to a value
+// How far a mate is from being met, as lengths in mm. Turns are multiplied by L, the size of the assembly, so both kinds count alike. drv: { m, v } drives one mate to a value, { many: Map(mate → value) } several at once
 export function residual(m, at, L, drv) {
-  let A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type); const out = [], D = drv && drv.m === m ? drv.v : null, off = m.off || 0;
+  let A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type); const out = [], D = !drv ? null : drv.many ? drv.many.get(m) ?? null : drv.m === m ? drv.v : null, off = m.off || 0;
   const para = (a, b, s) => { if (!s) s = dot(a, b) < 0 ? -1 : 1; const d = sub(a, mul(b, s)); out.push(L * d[0], L * d[1], L * d[2]); }, onLine = (p, l) => { const v = flatTo(sub(p, l.p), l.n), d = m.play > 0 && m.type === 'axis' ? len(v) : 0; out.push(...(m.play > 0 && m.type === 'axis' ? mul(v, d <= m.play ? 0 : 1 - m.play / d) : v)); }, /* play: how far the two centre lines may be apart */ square = (a, b) => out.push(L * dot(a, b));
   const rnd = o => m.type === 'dist' && m.from && o.k !== 'plane' && o.r ? (m.from === 'near' ? o.r : -o.r) : 0, gap = v => out.push(D != null ? v - D : m.lim ? between(v, m.lim) : v - off), angle = v => { if (D != null) out.push(L * wrap(v - D * D2R, TAU)); else if (m.alim) out.push(L * between(v / D2R, m.alim, 360) * D2R); };
   switch (m.type) {
@@ -51,6 +52,8 @@ export function residual(m, at, L, drv) {
     case 'sym': { const M = at(m.mid, 'face'), v = n => sub(n, mul(M.n, 2 * dot(n, M.n))), p = add(M.p, v(sub(A.p, M.p))); if (A.k === 'plane' && B.k === 'plane') { para(v(A.n), B.n, m.al); out.push(dot(sub(p, B.p), B.n)); } else if (lineLike(A) && lineLike(B)) { para(v(A.n), B.n, m.al); onLine(p, B); } else out.push(...sub(p, B.p)); break; }
     case 'hinge': { const a = at(m.mov2, 'face'), b = at(m.fix2, 'face'); para(A.n, B.n, m.al); onLine(A.p, B); out.push(dot(sub(a.p, b.p), b.n) - off); const v = angAbout(B.s, A.s, B.n) - (m.a0 || 0) * D2R; if (m.hold != null && D == null) out.push(L * wrap(v - m.hold * D2R, TAU)); else angle(v); break; }
     case 'slot': { const e = at(m.fix2, 'axis'), d = flatTo(sub(e.p, B.p), B.n), l = len(d) || 1, u = mul(d, 1 / l), q = sub(A.p, B.p), s1 = dot(q, u), s = m.rev ? l - s1 : s1; para(A.n, B.n, m.al); out.push(dot(q, cross(B.n, u)), D != null ? s - D : m.at === 'mid' ? s - l / 2 : m.at === 'dist' ? s - off : m.at === 'pct' ? s - l * (m.pct ?? 50) / 100 : m.wide ? 0 : between(s, [0, l])); if (m.lockR != null) out.push(L * wrap(angAbout(B.s, A.s, B.n) - m.lockR * D2R, TAU)); break; }
+    case 'path': { const G = pathFor(m.fix); if (!G) break; const c = m.fix.on, R = c ? mm(B.b.R, c.R) : B.b.R, q = ap(tr(R), sub(A.p, c ? add(B.b.t, ap(B.b.R, c.t)) : B.b.t)), v = D != null ? D : m.at === 'dist' ? m.off || 0 : m.at === 'pct' ? G.L * (m.pct ?? 50) / 100 : null, s = v == null ? G.near(q) : m.rev ? G.L - v : v;
+      out.push(...sub(q, G.at(s).p)); if (v != null && !G.closed) out.push(between(v, [0, G.L])); if (m.turn && m.tr) { const W = m.turn === 'keep' ? m.tr : mm(G.frame(s), m.tr), Q = mm(tr(R), A.b.R); for (let i = 0; i < 9; i++) out.push(L * (Q[i] - W[i]) * Math.SQRT1_2); } break; } // a point stays on a path of the other part. The part itself is free to turn, keeps its direction, or turns with the path
     case 'lock': { const r = m.rel, R = mm(B.b.R, [r[0], r[4], r[8], r[1], r[5], r[9], r[2], r[6], r[10]]), t = add(B.b.t, ap(B.b.R, [r[12], r[13], r[14]])); out.push(...sub(A.b.t, t)); for (let i = 0; i < 9; i++) out.push(L * (A.b.R[i] - R[i]) * Math.SQRT1_2); break; }
     case 'gear': { if (!(m.za > 0 && m.zb > 0)) break; const N = B.n, d = flatTo(sub(B.p, A.p), N), as = norm(flatTo(A.s, N)), st = TAU / m.za;
       if (m.ring && len(d) > 1e-3 && Math.abs(dot(A.n, B.n)) > 0.996) { /* one runs inside the other, which has its teeth inside: both turn the same way, and they meet on the line through both middles, on the side of the smaller one */ const u = norm(d); out.push(L * turned(m, angAbout(u, as, N), angAbout(u, B.s, N), -m.zb / m.za, (m.ring === 'b' ? -Math.PI * (1 - m.zb / m.za) : 0) - (m.phase || 0) * D2R, st)); break; }
@@ -67,7 +70,10 @@ export function residual(m, at, L, drv) {
   return out;
 }
 // what a mate reads now: the distance, angle or place along a slot that it could be given
+// where on its path the point of a mate is now: the length along it, the turn of the path there, and the turn of the part, both in the axes of the path
+function onPath(m, at) { const G = pathFor(m.fix); if (!G) return null; const A = at(m.mov, m.type), B = at(m.fix, m.type), c = m.fix.on, R = c ? mm(B.b.R, c.R) : B.b.R, s = G.near(ap(tr(R), sub(A.p, c ? add(B.b.t, ap(B.b.R, c.t)) : B.b.t))); return { s: m.rev ? G.L - s : s, F: G.frame(s), Q: mm(tr(R), A.b.R) }; }
 export function reading(m, items) {
+  if (m.type === 'path') return onPath(m, placer(bodies(items)))?.s ?? 0;
   const at = placer(bodies(items)), free = { ...m, off: 0 }; delete free.lim; delete free.alim; delete free.lockR; delete free.hold; const r = residual(free, at, 1, { m: free, v: 0 }), n = r.length;
   if (['face', 'dist', 'slot', 'width'].includes(m.type)) return r[n - 1]; if (m.type === 'ang' || m.type === 'hinge' || (m.type === 'axis' && n > 6)) return r[n - 1] / D2R; if (m.type === 'screw' || m.type === 'rack' || m.type === 'link') return r[n - 1]; return 0;
 }
@@ -90,6 +96,7 @@ export function begin(m, items) {
   if (m.type === 'gear' && m.ring && len(flatTo(sub(B.p, A.p), B.n)) >= 0.01) delete m.same; else if (m.type === 'gear' && Math.abs(dot(A.n, B.n)) < 0.996) delete m.same; else if (m.type === 'gear' && !m.same && len(flatTo(sub(B.p, A.p), B.n)) < 0.01) m.same = true; // on one line there is nowhere to mesh: it is a coupling
   if (m.type === 'gear' && m.same && m.c0 == null) { const w = side(B.n); m.c0 = angAbout(w, norm(flatTo(A.s, B.n)), B.n) - angAbout(w, B.s, B.n) * (m.rev ? -1 : 1) * m.zb / m.za; }
   if (m.type === 'screw' && m.a0 == null) m.a0 = angAbout(B.s, A.s, B.n) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch;
+  if (m.type === 'path' && m.turn && !m.tr) { const q = onPath(m, at); if (q) m.tr = m.turn === 'keep' ? q.Q : mm(tr(q.F), q.Q); } // the angle it has now is the one it keeps
   if (m.type === 'lock' && !m.rel) { const R = mm(tr(B.b.R), A.b.R), t = ap(tr(B.b.R), sub(A.b.t, B.b.t)); m.rel = [R[0], R[3], R[6], 0, R[1], R[4], R[7], 0, R[2], R[5], R[8], 0, ...t, 1]; }
   return m;
 }
@@ -154,6 +161,11 @@ function inLine(ids, ms) {
 export function grips(items, mates, drv, move) {
   const B = bodies(items), at = placer(B), L = sizeOf(mates), free = new Set(items.filter(i => move(i) && mates.some(m => itemsOf(m).includes(i.id))).map(i => i.id)), ids = inLine([...free], mates.filter(m => itemsOf(m).some(i => free.has(i)))), col = new Map(ids.map((i, k) => [i, 6 * k])), rows = []; mates.forEach((m, i) => { if (!itemsOf(m).some(q => free.has(q))) return; const own = slopesOf([m], at, B, col, L, null, true).filter(r => r.J.length), all = drv && drv.m === m ? slopesOf([m], at, B, col, L, drv, true).filter(r => r.J.length) : own; all.forEach((r, k) => rows.push({ m: k < own.length ? i : -1, J: r.J })); });
   return { ids, L, rows, o: ids.map(i => B.get(i).t.slice()), p: mates.map(m => { const q = at(m.mov, m.type); return q.p; }), of: mates.map(m => { const a = m.mov?.item, b = m.fix?.item; return free.has(a) ? col.get(a) / 6 : free.has(b) ? col.get(b) / 6 : -1; }) };
+}
+// the same with several motors at once, many: Map(mate → value), and how every line of a driven mate changes when its motor goes on by 1 mm or 1 rad. next: the values a moment later or earlier, so that on a path no slope is taken across the end of a line or an arc
+export function pushes(items, mates, many, move, next) {
+  const B = bodies(items), at = placer(B), L = sizeOf(mates), free = new Set(items.filter(i => move(i) && mates.some(m => itemsOf(m).includes(i.id))).map(i => i.id)), M = mates.filter(m => itemsOf(m).some(q => free.has(q))), ids = inLine([...free], M), col = new Map(ids.map((i, k) => [i, 6 * k])), drv = { many }, rows = M.flatMap((m, i) => slopesOf([m], at, B, col, L, drv, true).filter(r => r.J.length || many.has(m)).map(r => ({ m: i, J: r.J })));
+  return { g: { ids, L, rows, mates: M, o: ids.map(i => B.get(i).t.slice()) }, D: M.filter(m => many.has(m)).map(m => { const ang = ['ang', 'hinge', 'axis'].includes(m.type), h = 1e-3, v = many.get(m), u = ang ? h / D2R : h, go = x => residual(m, at, L, { many: new Map([[m, x]]) }), p = go(v + u), q = go(v - u); if (m.type === 'path') { const w = (next?.get(m) ?? v) - v, e = Math.min(1e-3, Math.abs(w) / 2 || 1e-3) * (w ? Math.sign(w) : v > 1 ? -1 : 1), a = go(v), b = go(v + e), c = go(v + 2 * e); return { m, ang, d: a.map((x, i) => (4 * b[i] - 3 * x - c[i]) / 2 / e) }; } return { m, ang, d: p.map((x, i) => (x - q[i]) / 2 / h) }; }) };
 }
 // N holds the lower half, row by row; from[i] is where row i begins, and nothing before it ever fills in
 export function chol(N, b, lam, from) {
@@ -232,7 +244,7 @@ function settleAll(items, mates, { mover = null, hold = null, drv = null, quick 
   if (!M.length || Math.max(...errsOf(M, B, L, drv)) < 1e-7) return { ok: true, bad: new Map() };
   const used = new Set(M.flatMap(itemsOf)), movs = new Set(M.map(m => m.mov.item)), pick = f => new Set([...used].filter(i => !stay.has(i) && f(i))), stages = [mover && pick(i => i === mover), pick(i => movs.has(i)), pick(() => true)].filter((s, i, a) => s && s.size && !(i && a[i - 1] && a[i - 1].size === s.size));
   // a start that is exactly opposite has no nearest way: if the first try gets stuck, knock the parts a little and try again
-  const attempt = (M, B0, free, last = true) => { let best = null; for (let t = 0; t < (quick || hold && !last ? 1 : 4); t++) { const B = copyB(B0); if (t) [...free].forEach((i, k) => { const b = B.get(i), a = 1.7 * t + 2.3 * k; b.R = mm(turnM(mul(norm([Math.cos(a), Math.sin(a), Math.cos(3 * a)]), 0.35 * t)), b.R); }); for (const m of M) if (Math.max(...errsOf([m], B, L, drv)) > 1e-6) faceUp(m, B, free, L); nudge(M, B, free, L); solve(M, B, free, { L, drv }); const e = Math.max(0, ...errsOf(M, B, L, drv)); if (!best || e < best[1]) best = [B, e]; if (e < TOL) { if (!t) best = [nearest(M, B, free, B0, { L, drv }), e]; break; } } return best; };
+  const attempt = (M, B0, free, last = true) => { let best = null; for (let t = 0; t < (quick || hold && !last ? 1 : 4); t++) { const B = copyB(B0); if (t) [...free].forEach((i, k) => { const b = B.get(i), a = 1.7 * t + 2.3 * k; b.R = mm(turnM(mul(norm([Math.cos(a), Math.sin(a), Math.cos(3 * a)]), 0.35 * t)), b.R); }); if (!drv?.many || t) /* motors follow on from where things stand */ for (const m of M) if (Math.max(...errsOf([m], B, L, drv)) > 1e-6) faceUp(m, B, free, L); nudge(M, B, free, L); solve(M, B, free, { L, drv }); const e = Math.max(0, ...errsOf(M, B, L, drv)); if (!best || e < best[1]) best = [B, e]; if (e < TOL) { if (!t) best = [nearest(M, B, free, B0, { L, drv }), e]; break; } } return best; };
   for (const f of stages) { const [N, e] = attempt(M, B, f, f === stages[stages.length - 1]); if (e < TOL) { write(items, N, f); return { ok: true, bad: new Map() }; } }
   if (quick) { const e = errsOf(M, B, L, drv); return { ok: false, bad: new Map([[M[e.indexOf(Math.max(...e))], true]]) }; } // only whether it goes was asked
   // not all at once: take them in order and leave out those that fight the earlier ones
@@ -278,7 +290,7 @@ export function freedom(items, mates) {
   for (const m of M) { const q = itemsOf(m).filter(i => root.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); } const G = new Map(); for (const i of free) { const g = find(i); (G.get(g) || G.set(g, []).get(g)).push(i); }
   for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); out.set(i, { n, turn: t, slide: n - t }); }); } return out;
 }
-function nullspace(rows, n) {
+export function nullspace(rows, n) {
   const A = rows.map(r => { const v = new Float64Array(n); let s = 0; for (const [i, x] of r.J) { v[i] += x; s = Math.max(s, Math.abs(x)); } if (s > 1e-7) for (let i = 0; i < n; i++) v[i] /= s; else v.fill(0); return v; }), piv = []; let r = 0;
   for (; r < A.length;) { let bi = -1, bj = -1, bv = 1e-5; for (let i = r; i < A.length; i++) for (let j = 0; j < n; j++) { const x = Math.abs(A[i][j]); if (x > bv) { bv = x; bi = i; bj = j; } } if (bi < 0) break; [A[r], A[bi]] = [A[bi], A[r]]; const p = A[r], d = p[bj]; for (let j = 0; j < n; j++) p[j] /= d; for (let i = 0; i < A.length; i++) if (i !== r) { const f = A[i][bj]; if (f) for (let j = 0; j < n; j++) A[i][j] -= f * p[j]; } piv.push(bj); r++; }
   const S = new Set(piv), Z = []; for (let c = 0; c < n; c++) { if (S.has(c)) continue; const z = new Float64Array(n); z[c] = 1; piv.forEach((p, i) => { z[p] = -A[i][c]; }); Z.push(z); } return Z;

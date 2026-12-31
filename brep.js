@@ -218,6 +218,20 @@ export class Exact {
     if (!a && !b && !c && !x && !y && !z) return null; return poseMatrix([x, y, z], [a, b, c]);
   }
   // working plane of a flat face: origin is the part origin dropped onto it, X stays level, Z points out of the solid
+  // does nothing but this one face reach into the space of a dome? Walls that stand square to the face cannot: the dome keeps inside the outline
+  clearOf(S, T, face, n) {
+    const K = this.K, B = this.bb(T), e = 1e-4 * Math.max(...sub(B.max, B.min)), in3 = c => [0, 1, 2].every(i => c.max[i] > B.min[i] + e && c.min[i] < B.max[i] - e), rough = f => { const b = K.getBoundingBox(f, { precise: false }); return { min: [b.xmin, b.ymin, b.zmin], max: [b.xmax, b.ymax, b.zmax] }; };
+    return !S.some(s => K.getSubShapes(s, 'face').some(f => { if (K.isSame(f, face) || !in3(rough(f))) return false; const D = K.surfaceData(f), d = D.kind === 'plane' ? D.normal : D.kind === 'cylinder' ? D.axis : null; if (d && Math.abs(Math.abs(dot(norm(V3a(d)), n)) - (D.kind === 'plane' ? 0 : 1)) < 1e-9) return false; return in3(this.bb(f)); }));
+  }
+  // a dome cut out of a body or joined to it. Its rim lies exactly on the edges of the part, which can throw the sum: then it is tried with a looser fit and a hair further on, and every result is held against places all over. null: it touches nothing else
+  domed(b, T, cut, n, u = 1) {
+    const K = this.K, V0 = K.getVolume(b), vt = K.getVolume(T), t = 1e-6 * (V0 + vt), B = this.bb(T), N = 7, P = []; for (let i = 0; i < N ** 3; i++) { const p = [(i % N + 0.47) / N, (Math.floor(i / N) % N + 0.53) / N, (Math.floor(i / N / N) + 0.49) / N].map((v, j) => B.min[j] + v * (B.max[j] - B.min[j])), q = v3(...p), a = K.containsPoint(b, q), d = K.containsPoint(T, q); P.push({ q, in: cut ? a && !d : a || d }); }
+    let gone = false; for (const [fz, by] of [[0, 0], [1e-2, 0], [0, 1e-4], [0, 1e-3], [1e-3, 2e-4]]) try {
+      const w = mul(n, (cut ? 1 : -1) * by / u), r = this.tidy(K.booleanOp(cut ? 1 : 0, [b], [by ? K.translate(T, ...w) : T], fz ? { fuzzyValue: fz / u } : {}).result); if (r == null) { gone = cut; continue; } const v = K.getVolume(r); if (!K.isValid(r) || !(cut ? v < V0 - t && v > V0 - vt - t : v > V0 + t && v < V0 + vt + t) || P.some(p => K.containsPoint(r, p.q) !== p.in)) continue;
+      return Math.abs(Math.abs(v - V0) - vt) < 1e-3 * vt ? null : r;
+    } catch (e) { if (/memory/i.test(e.message)) throw e; }
+    if (P.every(p => K.containsPoint(b, p.q) === cut || !K.containsPoint(T, p.q))) return null; throw new Error(gone ? 'This removes the whole part' : cut ? 'A dome this deep does not fit into the part here' : 'This dome cannot be joined to the part. Try another height');
+  }
   frameFrom(n, c) { const Z = norm(n), o = mul(Z, dot(Z, c)), X = Math.abs(Z[2]) > 0.9999 ? [1, 0, 0] : norm(cross([0, 0, 1], Z)), Y = cross(Z, X); return [X[0], Y[0], Z[0], o[0], X[1], Y[1], Z[1], o[1], X[2], Y[2], Z[2], o[2]]; }
   // where a feature sits: on the part axes, on a plane feature, or on a picked flat face
   base(on, body, env, turn) {
@@ -1093,7 +1107,9 @@ export class Exact {
       case 'dome': { // every picked flat face gets its own dome, out of the part or into it
         const G = this.pickFaces(body, { ...p, open: 'pick' }, env), all = K.getSubShapes(body, 'face'), h = ev(p.h, 'Height'); if (!(h > 0)) throw new Error('The height has to be above 0'); if (G.some(g => !g.n)) throw new Error('A dome sits on a flat face. Leave out the round one'); let b = body;
         for (const g of G) { const X = this.flatOf(body, g), M = this.frameFrom(X.n, X.p), F = K.transform(all[g.i], inv34(M)), q = domeOver(K, F, h, p.kind), put = s => K.transform(p.in ? K.mirror(s, v3(0, 0, 0), ZD) : s, M); if (q.solid) { b = p.in ? K.cut(b, put(q.solid)) : K.fuse(b, put(q.solid)); continue; }
-          const S = this.solids(b), k = S.findIndex(s => K.getSubShapes(s, 'face').some(x => K.isSame(x, all[g.i]))); if (k < 0) throw new Error('Two domes meet at one edge here. Make them one after the other'); let s = K.sewAndSolidify([...K.getSubShapes(S[k], 'face').filter(x => !K.isSame(x, all[g.i])), ...q.skin.map(put)], 0.005); if (K.getVolume(s) < 0) s = K.reverseShape(s); const d = Math.abs(K.getVolume(s) - K.getVolume(S[k])), full = K.getSurfaceArea(F) * h; if (!K.isValid(s) || !(d > 0.2 * full && d < full)) throw new Error('The edges round this face do not close with a dome. Try another height'); S[k] = s; b = S.length > 1 ? K.makeCompound(S) : s; }
+          // a dome that stays clear of the rest takes the place of the flat face. One that meets something else (a dish deeper than the wall, a ceiling, the dome on the next face) is really cut out or joined on
+          const T = put(q.body), S = this.solids(b), k = S.findIndex(s => K.getSubShapes(s, 'face').some(x => K.isSame(x, all[g.i]))), r = k >= 0 && this.clearOf(S, T, all[g.i], X.n) ? null : this.domed(b, T, p.in, X.n, env.u); if (r) { b = r; continue; } if (k < 0) throw new Error('Two domes meet here and could not be joined. Make them one after the other, or change a height a little');
+          let s = K.sewAndSolidify([...K.getSubShapes(S[k], 'face').filter(x => !K.isSame(x, all[g.i])), ...q.skin.map(put)], 0.005); if (K.getVolume(s) < 0) s = K.reverseShape(s); const d = Math.abs(K.getVolume(s) - K.getVolume(S[k])), full = K.getSurfaceArea(F) * h; if (!K.isValid(s) || !(d > 0.2 * full && d < full)) throw new Error('The edges round this face do not close with a dome. Try another height'); S[k] = s; b = S.length > 1 ? K.makeCompound(S) : s; }
         return ok(b, p.in ? 'A dome this deep does not fit into the part here' : 'This dome cannot be joined to the part. Try another height');
       }
       case 'coat': { // a skin of plating or paint: every face, the picked ones, or all but the picked ones move out by its thickness, so holes get smaller

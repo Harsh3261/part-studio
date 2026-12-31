@@ -9,7 +9,7 @@ export function lockAt(tri, k) {
 }
 export function parting(tri, k) {
   const L = new Set(); let lo = Infinity, hi = -Infinity; for (let i = k; i < tri.length; i += 3) { L.add(Math.round(tri[i] * 1e3) / 1e3); lo = Math.min(lo, tri[i]); hi = Math.max(hi, tri[i]); } let Z = [...L].sort((a, b) => a - b); if (Z.length > 90) { const s = Z.length / 90; Z = Array.from({ length: 90 }, (_, i) => Z[Math.floor(i * s)]); } for (let i = 0; i <= 24; i++) Z.push(lo + (hi - lo) * i / 24);
-  const lock = lockAt(tri, k), mid = (lo + hi) / 2, all = [...Z, mid].map(z => ({ z, l: lock(z) })), least = Math.min(...all.map(q => q.l)); let best = all.filter(q => q.l <= least + 2e-7).reduce((a, b) => (b.z > a.z ? b : a)); /* where several heights are as good, the highest: the shape then lies in one half, and the other is a lid. A round thing opens exactly through its middle */ if (Math.abs(best.z - mid) < 0.01 * (hi - lo) && lock(mid) <= least + 1e-4) best = { z: mid, l: lock(mid) }; return { ...best, lo, hi, lock };
+  const lock = lockAt(tri, k), mid = (lo + hi) / 2, all = [...Z, mid].map(z => ({ z, l: lock(z) })), least = Math.min(...all.map(q => q.l)); let best = all.filter(q => q.l <= least + 2e-7).reduce((a, b) => (b.z > a.z ? b : a)); /* where several heights are as good, the highest: the shape then lies in one half, and the other is a lid. A round thing opens exactly through its middle */ if (Math.abs(best.z - mid) < 0.01 * (hi - lo) && lock(mid) <= least + 2e-3) best = { z: mid, l: lock(mid) }; return { ...best, lo, hi, lock };
 }
 // the highest spot of the part along the axis: there the filling goes in, and the air out
 export function highest(tri, k) {

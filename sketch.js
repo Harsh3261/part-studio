@@ -143,7 +143,15 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
   const sn = v => { const g = gsnap(); return g ? Math.round(v / g) * g : Math.round(v * 1000) / 1000; };
   const phone = () => matchMedia('(max-width:860px),(max-height:500px) and (pointer:coarse)').matches;
   // the drawing stays where it is when the screen area changes (keyboard, address bar)
-  let lastR = null; const resized = () => { const o = lastR, r = sz(); if (o && r.width && (o.width !== r.width || o.height !== r.height)) { V.ox += (r.width - o.width) / 2; if (r.width !== o.width) V.oy += (r.height - o.height) / 2; } lastR = r; draw(); };
+  let lastR = null, spare = null, turned = null; // spare: what the panel leaves of the window; turned: the view of before a phone was turned round
+  const room = r => { const [low, right] = PH ? PH.cover() : [0, 0]; return [r.width - right, r.height - low]; }, viewNow = () => [V.s, V.ox, V.oy].join();
+  // a phone turned round: what was in sight stays in sight. Turned back, the view is the one of before, unless it was moved meanwhile
+  function turnedTo(o, r) {
+    const was = [V.s, V.ox, V.oy], [W, H] = room(r), [w0, h0] = spare || [o.width, o.height]; if (turned && turned.w === r.width && turned.now === viewNow()) { [V.s, V.ox, V.oy] = turned.was; turned = null; return; }
+    const P = [...sketchLoops({ ents: [...ents, ...cop], all: true, num: evx, soft: true }).flat(), ...(draft?.pts || draft?.p || [])].map(p => toS(p[0], p[1])), X = P.map(p => p[0]), Y = P.map(p => p[1]), cut = (L, m) => L.length && Math.max(...L) > 0 && Math.min(...L) < m ? [Math.max(0, Math.min(...L)), Math.min(m, Math.max(...L))] : [0, m], [x0, x1] = cut(X, w0), [y0, y1] = cut(Y, h0), c = toW((x0 + x1) / 2, (y0 + y1) / 2), k = Math.min(1, W / (1.25 * Math.max(1, x1 - x0)), H / (1.25 * Math.max(1, y1 - y0)));
+    V.s *= k; V.ox = W / 2 - c[0] * V.s; V.oy = H / 2 + c[1] * V.s; turned = { w: o.width, was, now: viewNow() };
+  }
+  const resized = () => { const o = lastR, r = sz(); if (PH && o && r.width && r.width !== o.width) turnedTo(o, r); else if (o && r.width && (o.width !== r.width || o.height !== r.height)) { V.ox += (r.width - o.width) / 2; if (r.width !== o.width) V.oy += (r.height - o.height) / 2; } lastR = r; draw(); };
   let fitted = ''; // where the last fit left the view
   function fit() {
     const r = sz(); remake(); const L = [...sketchLoops({ ents: [...ents, ...cop], all: true, num: evx, soft: true }).flat()]; if (draft) L.push(...(draft.pts || draft.p || []));
@@ -176,7 +184,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     ctx.fillStyle = '#1f2a37'; ctx.fillRect(x, y - 11, w, 22); ctx.fillStyle = '#fff'; ctx.fillText(t, x + 7, y + 0.5); ctx.restore();
   }
   function draw() {
-    const r = cv.getBoundingClientRect(); const W = r.width, H = r.height;
+    const r = cv.getBoundingClientRect(); const W = r.width, H = r.height; if (PH && lastR && lastR.width === W && lastR.height === H) spare = room(r);
     ctx.clearRect(0, 0, W, H);
     for (const p of pict ? [...morePics, pict] : morePics) { const img = imgOf(p); if (!img) continue; const [cx, cy] = toS(p.x || 0, p.y || 0), w = p.w * V.s, h = w * img.height / img.width; ctx.save(); ctx.translate(cx, cy); ctx.rotate(-(p.a || 0) * Math.PI / 180); ctx.scale(p.fx ? -1 : 1, p.fy ? -1 : 1); ctx.globalAlpha = p.o ?? 0.5; ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore(); }
     const st = gridStep(); const [wx0, wy1] = toW(0, 0), [wx1, wy0] = toW(W, H);

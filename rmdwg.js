@@ -68,10 +68,16 @@ export function sheetMenus(A) {
   const style = (w, k) => { const s = card('[data-dd][data-tf="k"]'), q = s && `.svcard [data-dd="${s.dataset.dd}"][data-tf="k"]`; return s && [w, () => set(q, s.value === k ? '' : k), { on: s.value === k }]; };
   const bends = () => [btn('+ Bend in the leader', zc('bend')), btn('− Bend', zc('unbend'))], arrows = i => [btn('+ Another arrow', `.svcard [data-lead="arr${i}"]`), btn('Only one arrow', `.svcard [data-darr="${i}"]`)], DEL = w => [w, () => A.dimDel(), { i: 'delV', bad: 1, k: A.pc() ? 'Del' : undefined }];
   function place(i) { const q = D().dims[i]; for (const k of ['off', 'mv', 'jg', 'bp']) delete q[k]; if (q.t === 'h' || q.t === 'v') { const L = D().dims; D().dims = L.filter(z => z !== q); SH.free(q); D().dims = L; } else if (q.t === 'ox' || q.t === 'oy') q.off = 10; done(); }
+  // the size of the model behind a drawn one. Which one it is was tried out on a copy, so a chance match of two numbers is never offered
+  async function onModel(i) {
+    const w = String(sh()?.labels?.[i] || 'it').split('\n')[0], put = s => ask(s.name, s.get, v => A.setSize(s, v)); let t = setTimeout(() => A.toast(`Looking for what makes ${w}…`), 500); let B; try { B = await A.behind(i, () => { clearTimeout(t); t = 0; A.toast(`No single size of the model is ${w}. Looking for what makes it…`); }); } catch (e) { A.toast(e.message); return; } finally { clearTimeout(t); } if (!B) return;
+    if (B.one) return put(B.one); if (B.some?.length) return show(() => B.some.map(s => [`${s.name}…`, () => put(s)]), `Change ${w}: which one?`); if (!B.by?.length) { A.toast(`Nothing of this part's own sizes moves ${w}. Double click the view to open the part`); return; }
+    const num = String(sh().num?.f1 ? sh().num.f1(B.g.v) : w).replace(',', '.'), v = B.g.kind === 'a' ? String(+B.g.v.toFixed(3)) : num, go = m => ask(`New size on the drawing. It changes ${m.s.name}, now ${m.s.x}`, v, t => A.through(B, m, t)); show(() => B.by.slice(0, 14).map(m => [`${m.s.name}, now ${m.s.x}…`, () => go(m)]), `${w} comes from ${B.by.length > 1 ? 'these. Change which?' : 'this size'}`);
+  }
   function dim(i) {
-    const q = D().dims[i], g = sh()?.geos?.[i], M = A.sizesOf(i), w = sh()?.labels?.[i] || 'it', put = s => ask(s.name, s.get, v => A.setSize(s, v));
+    const q = D().dims[i], g = sh()?.geos?.[i], w = sh()?.labels?.[i] || 'it';
     if (NOT.has(q.t)) return mark(i, q);
-    const L = [M.length === 1 ? [`Change ${w} on the model…`, () => put(M[0]), { i: 'sketchV' }] : M.length > 1 && more(`Change ${w} on the model`, () => M.map(s => [`${s.name}…`, () => put(s)]), { i: 'sketchV' }), ...openLines(srcAt(q.v)), HR,
+    const L = [[`Change ${w} on the model…`, () => onModel(i), { i: 'sketchV' }], ...openLines(srcAt(q.v)), HR,
       card('[data-tf="k"]') && more('Tolerance', tolMenu), more('Words', () => [['pre', 'Before the number'], ['post', 'After the number'], ['ab', 'Above it'], ['be', 'Below it'], ['ov', 'Instead of the number']].map(([k, l]) => type(l, dd(k))), { i: 'textV' }), style('In brackets, for reference', 'ref'), style('In a box, exact', 'basic'), tick('Critical size', dd('crit')), HR,
       (pan(dd('t')) || pan(dd('ld'))) && more('Written as', () => [...optsOf(dd('t')), HR, ...(pan(dd('ld')) ? optsOf(dd('ld')) : []), HR, ...optsOf(dd('cs'))]), pick('Arrows', [dd('ar'), dd('ah')]), pick('Decimals', dd('dc')), pick('Unit', [dd('un'), dd('du')]), pick('Where the number stands', dd('tp')), pick('Its lines', [dd('xl'), dd('hl'), dd('gp')]), pick('Where on the circle', [dd('ca'), dd('cb')]), ...arrows(i), ...bends(), HR,
       btn(q.mv ? 'Number back in the middle' : 'Straight line again', zc('mid')), (q.off != null || q.mv || q.jg) && ['Back to its own place', () => place(i), { i: 'prevV' }], cmd('c:dTidy', 'Tidy all the sizes', { i: 'tidyV' }), HR,
@@ -155,7 +161,7 @@ export function sheetMenus(A) {
   // a double click does what stands first in the menu there: a size is changed on the model, a view opens its part at the step that was clicked, a cell or words are typed anew
   function twice(e) {
     if (A.mode() !== 'dwg' || SH.on || e.button || !e.target.closest?.('#sheet')) return false; const x = e.clientX, y = e.clientY, p = SH.pt(e), id = idAt(e.target, p, false) || inside(p); if (!id) return false; at = { x, y }; const T = thing(id, p); if (!T) return false; const view = SH.sel && !/^(dim|ben)/.test(id) && (id.startsWith('vw') || /^(det|dep|cli)/.test(id)) ? id.startsWith('vw') ? id.slice(2) : SH.sel : null;
-    if (/^dim/.test(id) && !NOT.has(D().dims[+id.slice(3)]?.t)) { const i = +id.slice(3), M = A.sizesOf(i), w = sh()?.labels?.[i] || 'it', put = s => ask(s.name, s.get, v => A.setSize(s, v)); if (!M.length) A.toast(`No single size of the model makes ${w}. Double click the view to open the part`); else if (M.length === 1) put(M[0]); else show(() => M.map(s => [`${s.name}…`, () => put(s)]), `Change ${w}: which one?`); return true; }
+    if (/^dim/.test(id) && !NOT.has(D().dims[+id.slice(3)]?.t)) { onModel(+id.slice(3)); return true; }
     if (view && sh().maps[view] || view === 'iso') { A.openSpot(view, p); return true; } const L = T[1]().find(q => Array.isArray(q) && typeof q[1] === 'function' && !q[2]?.off); if (L) L[1](); return !!L;
   }
   $('#sheetWrap').addEventListener('dblclick', e => { if (twice(e)) { e.preventDefault(); getSelection()?.removeAllRanges(); } });
@@ -195,5 +201,5 @@ export function sheetMenus(A) {
   // an open menu takes the keys first: Escape closes it, the arrows go through its lines, right and left go in and back
   addEventListener('keydown', e => { const m = $('#menu'); if (!m || e.ctrlKey || e.metaKey) return; const L = [...m.querySelectorAll('button[data-i]:not(:disabled)')], i = L.indexOf(document.activeElement), k = e.key, go = b => { b.click(); const n = $('#menu')?.querySelector('button[data-i]:not(:disabled)'); if (n && n !== b) n.focus(); }; if (k === 'Escape') { A.closeMenu(); if ($('#cubeBig')) return; /* the box round the model goes with its menu */ } else if (k === 'ArrowDown' || k === 'ArrowUp') L.at((i + (k === 'ArrowDown' ? 1 : i < 0 ? 0 : -1)) % L.length)?.focus(); else if (k === 'ArrowRight' && L[i]?.querySelector('kbd')?.textContent === '▸') go(L[i]); else if (k === 'ArrowLeft' && L[0]?.textContent[0] === '‹') go(L[0]); else return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
   hook(wrap, open); hook(page, openList); hook($('#dwgSet'), openRow);
-  return { lineUp, order, trim, cut, open, thing };
+  return { lineUp, order, trim, cut, open, thing, onModel };
 }

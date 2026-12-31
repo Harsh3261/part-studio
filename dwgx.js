@@ -1,6 +1,6 @@
 // Finer things on a drawing: a view cropped, mirrored, reduced to its cut faces or drawn as a wire frame; thread lines; sizes put in tidy rows; and a list of what a checker would point out.
 import { onSheet, anchors, rowAt, tw } from './dwg.js';
-import { flatsLeft } from './given.js';
+import { flatsLeft, limitsLeft } from './given.js';
 const near = (a, b, e = 2e-3) => Math.abs(a - b) < e;
 // ---------- a view changed before it is laid out ----------
 // w: the settings of the view. Points keep their places, so sizes hold on to them as before
@@ -136,7 +136,7 @@ export function lookThrough(D, sh, o) {
   const views = Object.keys(sh.maps || {}); if (!o.asm && !dims.some(q => q.au)) for (const v of views) if (!dims.some(q => q.v === v) && !(D.auto !== false && ['front', 'top', 'right'].includes(v)) && !(D.details || []).some(q => q.v === v) && !(D.more || []).some(q => q.from === v) && !(D.gdt || []).some(g => g.at?.v === v)) say(0, `Nothing is said on the ${o.viewName(v)} view`);
   if (!o.asm && !dims.length && D.auto === false) say(1, 'There are no sizes on this sheet'); if (!o.asm && !o.material) say(0, 'The part has no material'); if (!String(D.drawnBy || o.by || '').trim()) say(0, 'Drawn by is empty'); if (!o.asm && !dims.some(q => q.tol?.k) && !(D.gdt || []).length && !/toler|2768/i.test(`${D.notes || ''} ${o.tol || ''}`)) say(0, 'No size has a tolerance, and there is no note with general tolerances');
   if (!o.asm && o.views) holesLeft(D, sh, o.views).forEach(q => say(0, q.size && q.place ? `${q.w} on the ${o.viewName(q.v)} view ${q.n > 1 ? 'have' : 'has'} no size and no place` : q.size ? `${q.w} on the ${o.viewName(q.v)} view ${q.n > 1 ? 'have' : 'has'} no size` : `Nothing says where ${q.w} on the ${o.viewName(q.v)} view ${q.n > 1 ? 'are' : 'is'}`));
-  if (!o.asm && o.views) { const t = flatsLeft(D, sh, o.views, { base: o.base, uf: o.uf, name: o.viewName }); if (t) say(0, t); }
+  if (!o.asm && o.views) { const t = flatsLeft(D, sh, o.views, { base: o.base, uf: o.uf, name: o.viewName }); if (t) say(0, t); const l = limitsLeft(D, sh, o.lims); if (l) say(0, l); }
   for (const [i, j, a, b, x] of onEachOther(sh, dims)) say(0, x ? `The line of “${a}” runs through “${b}”` : `“${a}” and “${b}” stand on each other`, { dim: i ?? j });
   const B = Object.entries(sh.box || {}).filter(([k]) => views.includes(k) || k === 'iso'); for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i][1], b = B[j][1]; if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1) say(1, `The ${o.viewName(B[i][0])} and ${o.viewName(B[j][0])} views lie over each other`); }
   for (const [k, b] of B) if (b.x < 9 || b.y < 9 || b.x + b.w > sh.W - 9 || b.y + b.h > sh.H - 9) say(1, `The ${o.viewName(k)} view reaches past the border`);

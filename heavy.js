@@ -47,7 +47,7 @@ export function heavy(A) {
     // one short line, once for each project, with the way to switch it off
     line() {
       const p = A.P(), k = p.name + '|' + this.on; if (!this.on) { A.note(''); this.told = ''; return; } if (p.settings.light || this.told === k) return; this.told = k;
-      A.note(this.after?.name === p.name ? 'The page closed all of a sudden last time, most likely for lack of memory. So this is drawn lighter now. Sizes and files stay exact' : 'Large assembly: drawn lighter. Sizes and files stay exact', [['Switch off', () => A.set('off')]]);
+      A.note(this.after?.name === p.name ? 'The page closed all of a sudden, most likely for lack of memory. Now it is drawn lighter. Sizes and files stay exact' : 'Large assembly: drawn lighter. Sizes and files stay exact', [['Switch off', () => A.set('off')]]);
     },
     limit() { const l = store.get('partstudio.limit'), n = navigator.deviceMemory; return Math.min(l || Infinity, phone ? n && n < 4 ? 500 : 1000 : Math.max(1500, (n || 8) * 500)); },
     // may it be drawn? Asked once for a project that needs more than this device is likely to give, or that closed the page twice

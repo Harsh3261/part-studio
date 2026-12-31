@@ -5,13 +5,13 @@ export const ALONE = `This face runs on smoothly into the one beside it, so it c
 const OTHER = `That would move a face that is not picked as well. Pick it too, try a smaller distance, or choose “Go along” under ${STAY}`;
 
 // what a face lies on, so that it is known again in another solid: a plane by its normal and height, a cylinder by its axis and radius, a cone, ball or ring by its sizes and its middle
-function lies(K, h) {
+export function lies(K, h) {
   const D = K.surfaceData(h), B = K.uvBounds(h), u = (B.uMin + B.uMax) / 2, v = (B.vMin + B.vMax) / 2, p = V(K.pointOnSurface(h, u, v)), n = V(K.surfaceNormal(h, u, v)), q = { k: D.kind, p, n, h };
   if (D.kind === 'plane') q.d = dot(p, n); if (D.axis) q.a = norm(V(D.axis)); if (D.location) q.c = V(D.location);
   if (D.kind === 'cylinder') { q.o = sub(q.c, mul(q.a, dot(q.c, q.a))); q.r = D.radius; q.at = dot(q.c, q.a); q.B = B; } if (D.kind === 'torus') { q.r = D.minorRadius; q.R = D.majorRadius; } if (D.kind === 'sphere') q.r = D.radius; if (D.kind === 'cone') { q.w = D.semiAngle; q.t = add(q.c, mul(q.a, -D.refRadius / Math.tan(D.semiAngle))); } return q;
 }
-const alike = (a, b, t) => { if (a.k !== b.k) return false; const one = () => Math.abs(dot(a.a, b.a)) > 1 - 1e-7; switch (a.k) { case 'plane': return dot(a.n, b.n) > 1 - 1e-7 && near(a.d, b.d, t); case 'cylinder': return near(a.r, b.r, t) && one() && len(sub(a.o, b.o)) < t; case 'torus': return near(a.r, b.r, t) && near(a.R, b.R, t) && one() && len(sub(a.c, b.c)) < t; case 'sphere': return near(a.r, b.r, t) && len(sub(a.c, b.c)) < t; case 'cone': return near(Math.abs(a.w), Math.abs(b.w), 1e-6) && one() && len(sub(a.t, b.t)) < 10 * t; } return false; };
-const back = q => q.k === 'plane' ? { ...q, n: mul(q.n, -1), d: -q.d } : q; // the same plane, seen from the other side: a step that was passed looks the other way
+export const alike = (a, b, t) => { if (a.k !== b.k) return false; const one = () => Math.abs(dot(a.a, b.a)) > 1 - 1e-7; switch (a.k) { case 'plane': return dot(a.n, b.n) > 1 - 1e-7 && near(a.d, b.d, t); case 'cylinder': return near(a.r, b.r, t) && one() && len(sub(a.o, b.o)) < t; case 'torus': return near(a.r, b.r, t) && near(a.R, b.R, t) && one() && len(sub(a.c, b.c)) < t; case 'sphere': return near(a.r, b.r, t) && len(sub(a.c, b.c)) < t; case 'cone': return near(Math.abs(a.w), Math.abs(b.w), 1e-6) && one() && len(sub(a.t, b.t)) < 10 * t; } return false; };
+export const back = q => q.k === 'plane' ? { ...q, n: mul(q.n, -1), d: -q.d } : q; // the same plane, seen from the other side: a step that was passed looks the other way
 const moved = (q, d) => q.k === 'plane' ? { ...q, d: q.d + d, p: add(q.p, mul(q.n, d)) } : q.k === 'cylinder' ? (() => { const w = sub(q.p, q.o), out = dot(sub(w, mul(q.a, dot(w, q.a))), q.n) > 0; return { ...q, r: q.r + (out ? d : -d), p: add(q.p, mul(q.n, d)) }; })() : { ...q, p: add(q.p, mul(q.n, d)) };
 
 // a face that came level with its neighbour leaves faces of no height behind: they go, and the two become one

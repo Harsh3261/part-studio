@@ -3,7 +3,7 @@ import { ellipse } from './skx.js';
 import { WORDS, wordy } from './anchor.js';
 import { DEFS, SKETCH_FIELDS, feat, partDoc, newPart, uid } from './defs.js';
 
-const SKIP = new Set(['step', 'stl', 'fround', 'axis', 'csys', 'thicken', 'dome', 'moveface', 'delface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
+const SKIP = new Set(['step', 'stl', 'fround', 'axis', 'csys', 'thicken', 'dome', 'moveface', 'delface', 'reface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
 function fieldsOf(t) {
   const d = DEFS[t], out = []; for (const [k, label, kind, opts] of d.fields || []) {
     const more = { k: opts === 'dots' ? ' {"ents":[{"t":"dot","pts":[[x,y,0]]}, ...]}' : ' {"ents":[{"t":"path","pts":[[x,y,r], ...]}]}', B: ' [list of bodies]', B1: ' [a body]', BP: ' [list of bodies of that part]', S: ' [list of ids of "layout" steps above]' }[kind]; if (more) { out.push(`${k}: ${txt(label)}${more}`); continue; } if (k === '#' || kind === 'p' || kind === 'L' || (kind === 's' && typeof opts === 'function')) continue; const o = Array.isArray(opts) ? ' [' + opts.map(q => q[0] === '' ? '""' : q[0]).join(' | ') + ']' : kind === 'c' ? ' [true | false]' : kind === 'r' ? ' [id of a step above' + (t === 'mirror' ? ', or "body"]' : ']') : kind === 'P' ? ' [id of another part]' : '';

@@ -10,6 +10,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Loft: guides that its sides pass through, a centre line that the sections stay square to, ends that run smoothly into the part, and how far the sides turn. ↻ takes the next corner
 - Sheet metal: Lofted bend goes from one shape to another, in small bends or rolled; Formed shape makes dimples, embosses, ribs, louvres, bridges, lances and flanged holes; Tab and slot fits two sheets into each other. All with flat pattern, on drawings too
 - Assembly: a configuration that a sheet shows is asked about before it is deleted, and its neighbour takes its place
+- Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
+- Fillet has a second kind, Between faces: two faces that need not touch, such as two bosses, or a wall and a floor with a step or a groove between them. What lies between is filled in, or taken away on an outer corner
 
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front

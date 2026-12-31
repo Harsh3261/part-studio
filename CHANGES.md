@@ -9,6 +9,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Motion study: on a big machine the panel opens several times sooner and says how far it is while it looks for the way things move
 - Loft: guides that its sides pass through, a centre line that the sections stay square to, ends that run smoothly into the part, and how far the sides turn. ↻ takes the next corner
 - Sheet metal: Lofted bend goes from one shape to another, in small bends or rolled; Formed shape makes dimples, embosses, ribs, louvres, bridges, lances and flanged holes; Tab and slot fits two sheets into each other. All with flat pattern, on drawings too
+- Sketch, Offset: a side that is used up on the way goes, and its neighbours meet; sides that never cross again are joined by a round about the old corner. Before, such an outline was refused
 - Assembly: a configuration that a sheet shows is asked about before it is deleted, and its neighbour takes its place
 - Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
 - Fillet has a second kind, Between faces: two faces that need not touch, such as two bosses, or a wall and a floor with a step or a groove between them. What lies between is filled in, or taken away on an outer corner

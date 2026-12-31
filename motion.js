@@ -126,7 +126,7 @@ export function motionui(A) {
   const home = () => { if (st?.away) { st.away = false; A.toPoses(st.home); A.place(); } };
   // ---------- the places on the way ----------
   async function frames(d, o, tell) {
-    await A.ready(); const CT = A.pushes?.(), B = await A.bodies(); if (CT) { CT.seat(); A.place(); } const S0 = A.poses(), F = [], P = [], drop = [], run = job = { stop: false }; let du, stopped = null, why = '', loop = false, n = 0, fell = 0; if (st) st.away = true; const least = CT ? 1 : 3; /* what is pushed can speed up much quicker than what is mated */
+    await A.ready(); const CT = A.pushes?.(), B = await A.bodies(); if (CT) { CT.seat(); A.place(); } const S0 = A.poses(), F = [], P = [], drop = [], run = job = { stop: false }; let du, stopped = null, why = '', loop = false, n = 0, fell = CT?.fallen || 0; if (st) st.away = true; const least = CT ? 1 : 3; /* what is pushed can speed up much quicker than what is mated */
     const G = [], hold = {}, note = () => { if (CT && CT.fallen !== fell) { drop.push(F.length); fell = CT.fallen; } F.push(A.where(B)); P.push(A.poses()); if (G) { const g = A.grips?.(d, hold.pv, o.back); if (g) G.push(g); } }, most = (a, b) => Math.max(1e-9, ...a.map((q, i) => len(turnOf(q.R, b[i].R)))), rest = async k => { if (performance.now() - n > 60) { tell?.(k); A.place(); await new Promise(r => (document.hidden ? setTimeout(r, 0) : requestAnimationFrame(r))); n = performance.now(); } return !run.stop; };
     try {
       if (d.turn && o.span) { // the angles a law needs, from the least to the most. Where everything comes round after one turn, one turn is enough

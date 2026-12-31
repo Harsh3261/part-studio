@@ -43,6 +43,7 @@ export const MORE = {
   'Labels Around': 'wrap text, dial, numbers around, engraving on a cylinder, circular text, drum',
   'Smooth Body': 'freeform, free form, organic shape, sculpt, spline body, subdivision, boundary boss',
   'Curved Sheet': 'surface, extruded surface, revolved surface, lofted surface, boundary surface, filled surface, planar surface, offset surface, knit, trim surface, patch, surfacing',
+  'Mould Halves': 'mold, mould, molding, casting, cavity, core, parting line, parting surface, shut-off, tooling split, silicone, resin, draft analysis, undercut, two part mold, scale for shrinkage',
   'Dome': 'bulge, crown, button head, lens, convex, concave, dish, round top, spherical cap, half ellipsoid, end cap',
   'Thicken Face': 'thicken, offset surface, surface to solid, add thickness, pad a face',
   'Coating': 'plating, plate thickness, zinc, nickel, chrome, anodize, anodise, powder coat, paint, before plating',

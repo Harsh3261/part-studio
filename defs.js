@@ -201,9 +201,11 @@ export function cutRows(c, fmt, mass) { // mass: from a volume to words, for a c
 // the numbers of the pieces: they run on from one frame of a part to the next. no0: what stands before the first one of this frame
 export function numberCuts(cuts) { let n = 0; for (const c of Object.values(cuts || {})) { c.no0 = n; n += c.L.length + (c.P?.length || 0); } return cuts; }
 // the weld table of one step or of several together: beads, size, length, mass
-export function weldRows(W, fmt, mass) {
+// a volume as it is read in metric or in inches. v: mm³
+export const volText = (v, inch) => `${+(v / (inch ? 16387.064 : 1000)).toPrecision(3)} ${inch ? 'in³' : 'cm³'}`;
+export function weldRows(W, fmt, mass, inch) {
   const L = Array.isArray(W) ? W : [W], rows = []; let n = 0, len = 0, vol = 0; for (const w of L) { n += w.n; len += w.len; vol += w.vol; const S = w.rows.reduce((s, r) => s + r.n * r.L * (r.vA || 1), 0); for (const r of w.rows) rows.push([String(r.n), `${w.throat ? `a ${fmt(r.a)}` : `z ${fmt(r.z)}`}${w.form ? `, ${w.form}` : ''}${Math.abs(r.ang - 90) > 0.5 ? `, ${+r.ang.toFixed(0)}°` : ''}${w.st ? `, every ${fmt(w.st.p)}${w.st.stag ? ', in turns' : ''}` : ''}`, fmt(r.L), ...(mass ? [mass(w.vol * r.n * r.L * (r.vA || 1) / (S || 1))] : [])]); }
-  return { rows, n, len, vol, sum: `${n} bead${n === 1 ? '' : 's'}, ${fmt(len)} in all, ${+(vol / 1000).toPrecision(3)} cm³ of weld${mass ? `, ${mass(vol)}` : ''}` }; }
+  return { rows, n, len, vol, sum: `${n} bead${n === 1 ? '' : 's'}, ${fmt(len)} in all, ${volText(vol, inch)} of weld${mass ? `, ${mass(vol)}` : ''}` }; }
 export const GROUPS = ['Sketch', 'Primitives', 'Features', 'Patterns', 'Other'];
 
 export const ICONS = {

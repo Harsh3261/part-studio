@@ -283,9 +283,9 @@ export class Exact {
       case 'labels': return this.drumLabels(f, ev);
       case 'hole': {
         const H = this.holeDepth(p, ev, env), num = (v, l, raw) => ev(v, l) / (raw ? 1 : ku), fit = k => { const c = env.fits?.[k]; if (c == null || String(c).trim() === '' || !isFinite(+c)) throw new Error('No value set for this fit yet. Set it in Variables → Fits for my printer'); return +c; };
-        const q = holeSpec(p, num, blank, { depth: H.depth / ku, through: H.through, comp: env.holeComp || 0, fit }), pr = q.prof.map(v => [v[0] * ku, v[1] * ku]); let L = [this.turned(pr)];
+        const q = holeSpec(p, num, blank, { depth: H.depth / ku, through: H.through, comp: env.holeComp || 0, fit }), pr = q.prof.map(v => [v[0] * ku, v[1] * ku, ...v.slice(2)]); let L = [this.turned(pr)];
         if (q.slot) { // two round ends joined by the same section pushed along
-          const l = q.slot * ku, a = blank(p.sa) ? 0 : ev(p.sa) * RAD, side = pr.slice(1, -1), F = this.faces([polyLoop([[-side[0][0], side[0][1]], ...side, ...side.slice().reverse().slice(0, -1).map(v => [-v[0], v[1]])])], (x, z) => v3(0, x, z));
+          const l = q.slot * ku, a = blank(p.sa) ? 0 : ev(p.sa) * RAD, side = pr.slice(1, -1), F = this.faces([polyLoop([[-side[0][0], side[0][1], ...(pr[0][3] ? [0, 1] : [])], ...side, ...side.slice().reverse().slice(0, -1).map(v => [-v[0], v[1]])])], (x, z) => v3(0, x, z));
           const mid = F.map(s => K.translate(K.extrude(s, l, 0, 0), -l / 2, 0, 0)), all = this.join([K.translate(L[0], -l / 2, 0, 0), K.translate(L[0], l / 2, 0, 0), ...mid]), c = Math.cos(a), t = Math.sin(a); L = a ? all.map(s => K.transform(s, [c, -t, 0, 0, t, c, 0, 0, 0, 0, 1, 0])) : all;
         }
         const x0 = ev(p.x || 0), y0 = ev(p.y || 0), drawn = p.psk?.ents?.length ? this.dotsOf(p.psk, ev).map(q => [q[0] - x0, q[1] - y0]) : [], more = [...morePoints(p.more).map(m => [ev(m[0], 'Position X') - x0, ev(m[1], 'Position Y') - y0]), ...drawn]; const n0 = env.n0 || 0, spots = drawn.length ? more : [[0, 0], ...more], out = i => !!env.drop?.has(n0 + i + 1); env.spots = spots.map((q, i) => ({ n: n0 + i + 1, q, off: out(i) })); env.pts = spots.filter((_, i) => !out(i)); if (!env.pts.length) return []; let all = env.pts.map(m => m[0] || m[1] ? L.map(s => K.translate(s, m[0], m[1], 0)) : L); /* with points drawn, the holes sit on those */

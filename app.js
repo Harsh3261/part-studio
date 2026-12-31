@@ -75,7 +75,7 @@ import { takeApart } from './apart.js';
 import { agent } from './agent.js';
 import { fullcheck } from './fullcheck.js';
 import { frameHooks } from './framehook.js';
-import { thickness, lookOver as skinCheck } from './mesh.js';
+import { cm2, hangNote, thickness, waysUp, lookOver as skinCheck } from './mesh.js';
 import { reckon as mateReckon, mateui, MATES } from './mateui.js';
 import { follow as followParts, gearsOf, oddOf, take as takeTeeth, tied } from './ratios.js';
 import { asmtools, patMove, mirPose, countOf as patCount, layPat, leftOut, dirOf } from './asmtools.js';
@@ -1563,17 +1563,6 @@ function turnedOut(out, down) {
   if (!down || !out?.mesh) return out; const [rx, ry] = DOWN[down], M = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx * Math.PI / 180, ry * Math.PI / 180, 0)), p = out.mesh.pos, q = new Float32Array(p.length), v = new THREE.Vector3(), b = new THREE.Box3();
   for (let i = 0; i < p.length; i += 3) { b.expandByPoint(v.set(p[i], p[i + 1], p[i + 2]).applyMatrix4(M)); q[i] = v.x; q[i + 1] = v.y; q[i + 2] = v.z; } return { ...unpacked(out), mesh: { tri: out.mesh.tri, pos: q }, stats: { ...out.stats, bb: { min: b.min.toArray(), max: b.max.toArray() } } };
 }
-function overhangShare(out) {
-  if (!out?.mesh) return 0; const { pos, tri } = out.mesh; let tot = 0, bad = 0; const zmin = out.stats.bb.min[2];
-  const n = tri ? tri.length / 3 : pos.length / 9;
-  for (let t = 0; t < n; t++) {
-    const ia = tri ? tri[3 * t] : 3 * t, ib = tri ? tri[3 * t + 1] : 3 * t + 1, ic = tri ? tri[3 * t + 2] : 3 * t + 2;
-    const ax = pos[3 * ia], ay = pos[3 * ia + 1], az = pos[3 * ia + 2], bx = pos[3 * ib] - ax, by = pos[3 * ib + 1] - ay, bz = pos[3 * ib + 2] - az, cx = pos[3 * ic] - ax, cy = pos[3 * ic + 1] - ay, cz = pos[3 * ic + 2] - az;
-    const nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx; const A = Math.hypot(nx, ny, nz) / 2; if (!A) continue; tot += A;
-    if (nz / (2 * A) < -0.707 && Math.min(az, az + bz, az + cz) > zmin + 0.3) bad += A;
-  }
-  return tot ? bad / tot : 0;
-}
 document.addEventListener('change', e => { const k = e.target.dataset?.pm; if (!k) return; MSX[k] = e.target.value; if (k !== 'pfrom') try { localStorage.setItem('partstudio.mass', JSON.stringify({ u: MSX.u, dc: MSX.dc })); } catch (x) { } renderCheck(); $(`#check [data-pm=${k}]`)?.focus({ preventScroll: true }); });
 function renderCheck() {
   const pt = part(); const out = activeOut; const st = out?.stats; const S = P.settings;
@@ -1600,18 +1589,18 @@ function renderCheck() {
   const tn = turnedOut(out, pt.down), tb = tn.stats.bb;
   const sx = st.bb.max[0] - st.bb.min[0], sy = st.bb.max[1] - st.bb.min[1], sz = st.bb.max[2] - st.bb.min[2];
   const [BX, BY, BZ] = P.printer.dims; const [px, py, pz] = [0, 1, 2].map(i => tb.max[i] - tb.min[i]), fits = (px <= BX && py <= BY || px <= BY && py <= BX) && pz <= BZ; const fitsRot = Math.hypot(px, py) <= Math.hypot(BX, BY) && pz <= BZ && !fits && Math.min(px, py) <= Math.min(BX, BY);
-  const below = !pt.down && st.bb.min[2] < -0.01; const oh = overhangShare(tn);
+  const below = !pt.down && st.bb.min[2] < -0.01; const oh = out?.mesh ? waysUp(out.mesh.pos, out.mesh.tri, P.printer.dims, pt.down || '')[0] : { over: 0, share: 0 }, hang = hangNote(oh.over); /* the same judgement as in Save for printing */
   const issues = [];
   if (!fits) issues.push(fitsRot ? 'Too big for the plate straight on; it may fit turned diagonally.' : `Larger than the ${BX} × ${BY} × ${BZ} mm build volume. Split into two parts cuts it and adds pins that line the halves up.`);
   if (below) issues.push(`Part goes ${fx(-st.bb.min[2], 2)} mm below the plate. Slicers drop it to the plate on import, so the lowest point becomes the first layer.`);
   if (pz > 40 && pz > 6 * Math.min(px, py)) issues.push(`Tall and thin (${fx(pz, 0)} mm high on ${fx(Math.min(px, py), 0)} mm): use a brim, or lay it down.`);
   if (st.parts > 1) issues.push(`${st.parts} separate bodies — they will print as loose pieces.`);
-  if (oh > 0.04) issues.push(`${fx(oh * 100, 0)}% of the surface overhangs more than 45° and will need supports or reorienting. Turn on Overhangs to see where.`);
+  if (hang) issues.push(hang + '.');
   const pn = esc(P.printer.name); h += `<div class="verdict ${!fits ? 'bad' : issues.length ? 'mid' : 'good'}">${!fits ? `Does not fit the ${pn} as it is.` : issues.length ? `Fits the ${pn}, with notes below.` : `Fits the ${pn} and prints without supports in this orientation.`}</div>`;
   if (issues.length) h += `<ul class="note" style="padding-left:18px;margin:0 0 10px">${issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`;
   const m = mq?.print ? mq : null;
   h += `<dl class="stats">${m ? `<dt>Printed mass (est.)</dt><dd>${fx(m.g, 1)} g</dd><dt>Filament (est.)</dt><dd>${fx(m.m, 2)} m</dd><dt>Cost (est.)</dt><dd>${fx(m.g / 1000 * S.costKg, 2)} ${esc(S.currency)}</dd>` : ''}
-  <dt>Overhang area</dt><dd>${fx(oh * 100, 0)} %</dd><dt>Triangles</dt><dd>${st.tris.toLocaleString()}</dd>${st.genus != null ? `<dt>Through-holes (genus)</dt><dd>${st.genus}</dd>` : ''}</dl>
+  <dt>Overhang area</dt><dd>${oh.over < 1 ? 'none' : `${cm2(oh.over)}, ${oh.share < 0.01 ? 'under 1' : fx(oh.share * 100, 0)} %`}</dd><dt>Triangles</dt><dd>${st.tris.toLocaleString()}</dd>${st.genus != null ? `<dt>Through-holes (genus)</dt><dd>${st.genus}</dd>` : ''}</dl>
   ${m ? `<p class="note">The estimate assumes about 0.9 mm of solid walls plus ${S.infill}% infill and a typical density of ${matOf(pt.material).d} g/cm³ (check your spool). Your slicer gives the real figure. Change infill and cost in the BOM tab.</p>` : ''}`;
   h += probs();
   $('#check').innerHTML = h;

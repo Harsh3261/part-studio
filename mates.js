@@ -24,7 +24,7 @@ const lineLike = o => o.k === 'line' || o.k === 'axis', asPlane = (o, q) => o.ci
 const between = (v, lim, T) => { let [a, b] = [Math.min(...lim), Math.max(...lim)]; if (T) { const c = (a + b) / 2; v = c + wrap(v - c, T); } return v > b ? v - b : v < a ? v - a : 0; };
 
 // While things move, a gear remembers where it was at the start of the step. The teeth then keep the turn they are in, however fast a small gear spins
-let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + q * b + c, st); let t = TR.get(m); if (!t) TR.set(m, t = { a, b, r: wrap(a + q * b + c, st) }); return t.r + wrap(a - t.a, TAU) + q * wrap(b - t.b, TAU); };
+let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + q * b + c, st); let t = TR.get(m); if (!t) TR.set(m, t = { a, b, r: wrap(a + q * b + c, st) }); return wrap(t.r + wrap(a - t.a, TAU) + q * wrap(b - t.b, TAU), TAU * Math.min(1, Math.abs(q))); /* the faster of the two may go round more than once in one step: only how far the slower one has turned is beyond doubt */ };
 // How far a mate is from being met, as lengths in mm. Turns are multiplied by L, the size of the assembly, so both kinds count alike. drv: { m, v } drives one mate to a value, { many: Map(mate → value) } several at once
 export function residual(m, at, L, drv) {
   let A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type); const out = [], D = !drv ? null : drv.many ? drv.many.get(m) ?? null : drv.m === m ? drv.v : null, off = m.off || 0;
@@ -62,7 +62,7 @@ export function residual(m, at, L, drv) {
         const g = sub(B.p, A.p), face = (n, o, w) => { const q = norm(flatTo(o, n)); return dot(w, q) < 0 ? mul(q, -1) : q; }, ua = face(A.n, B.n, g), ub = face(B.n, A.n, mul(g, -1)), s = Math.sign(dot(cross(A.n, ua), cross(B.n, ub))) || 1;
         out.push(L * turned(m, angAbout(ua, norm(flatTo(A.s, A.n)), A.n), angAbout(ub, B.s, B.n), -s * m.zb / m.za, st / 2 - (m.phase || 0) * D2R, st)); break; }
       if (len(d) < 1e-3) break; const u = norm(d); /* a tooth of one sits in the gap of the other on the line between their centres */ out.push(L * turned(m, angAbout(u, as, N), angAbout(u, B.s, N), m.zb / m.za, (0.5 - m.zb / 2) * st - (m.phase || 0) * D2R, st)); break; }
-    case 'screw': out.push(L * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - (m.h0 || 0) - D); else if (m.lim) out.push(between(dot(sub(A.p, B.p), B.n) - (m.h0 || 0), m.lim)); break;
+    case 'screw': out.push(/* told in mm along the axis: with a fine thread an angle would weigh thousands of times more than the place */ m.pitch / TAU * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - (m.h0 || 0) - D); else if (m.lim) out.push(between(dot(sub(A.p, B.p), B.n) - (m.h0 || 0), m.lim)); break;
     case 'ujoint': { const q = (m.at || 0) * D2R; out.push(L * dot(A.s, add(mul(B.s, Math.cos(q)), mul(cross(B.n, B.s), Math.sin(q))))); break; } // the arms of the cross, one held by each shaft, stay square
     case 'link': { const sa = dot(A.p, A.n) - (m.l0 || 0), sb = dot(B.p, B.n) - (m.k0 || 0), ra = m.ra || 1, rb = m.rb || 1; out.push((sa * rb - (m.flip ? -1 : 1) * sb * ra) / Math.max(ra, rb)); if (D != null) out.push(sa - D); break; } // two slides: ra mm of one for rb mm of the other
     case 'rack': { const a = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n), s = dot(sub(A.p, B.p), A.n); out.push(wrap(s - (m.s0 || 0) - (m.flip ? -1 : 1) * (m.dir || 1) * m.dia / 2 * (a - (m.a0 || 0)), Math.PI * m.dia)); if (D != null) out.push(s - (m.s0 || 0) - D); break; }
@@ -250,7 +250,17 @@ function riders(items, mates, roots, L, drv) {
 }
 // Put every component where its mates want it. mover: the component a new mate should move, if it can do it alone.
 // Gives { ok, bad: Map(mate → true) }: mates that cannot be met with the ones before them are left out and named
-export function settle(items, mates, o = {}) {
+// A component whose own zero lies far from the places its mates hold, such as one that was drawn where it stands in a machine: turning it about that zero would throw it across the room at every step, and nothing would be found.
+// It is worked on with a zero in the middle of those places. Gives back the same components and mates when none is like that
+function nearer(items, mates, o) {
+  const P = new Map(), no = new Set(); for (const m of mates) for (const k of REFS) { const r = m[k]; if (!r?.item) continue; if (!r.p || r.on || r.segs || m.type === 'lock' || m.type === 'path') no.add(r.item); else (P.get(r.item) || P.set(r.item, []).get(r.item)).push(r.p); }
+  const by = new Map(items.map(i => [i.id, i])), O = new Map(); for (const [id, L] of P) { const it = by.get(id); if (!it || no.has(id) || it.fixed || it.pat) continue; const c = [0, 1, 2].map(k => L.reduce((s, p) => s + p[k], 0) / L.length), wide = Math.max(...L.map(p => len(sub(p, c)))); if (len(c) > 60 && len(c) > 2.5 * wide) O.set(id, c); } if (!O.size) return null;
+  const put = (i, s) => { const c = O.get(i.id); if (!c) return i; const v = ap(rotOf(i.rx, i.ry, i.rz), c); return { ...i, x: (+i.x || 0) + s * v[0], y: (+i.y || 0) + s * v[1], z: (+i.z || 0) + s * v[2] }; }, I = items.map(i => O.has(i.id) ? put(i, 1) : i), map = new Map(), M = mates.map(m => { let n = null; for (const k of REFS) { const c = m[k] && O.get(m[k].item); if (c) { n ||= { ...m }; n[k] = { ...m[k], p: sub(m[k].p, c) }; } } if (n) map.set(n, m); return n || m; }), to = new Map([...map].map(([n, m]) => [m, n])), sw = m => to.get(m) || m;
+  return { items: I, mates: M, drv: o?.drv && (o.drv.many ? { ...o.drv, many: new Map([...o.drv.many].map(([m, v]) => [sw(m), v])) } : { ...o.drv, m: sw(o.drv.m) }), point: (id, p) => O.has(id) ? sub(p, O.get(id)) : p, back: () => items.forEach((i, k) => { if (!O.has(i.id)) return; const j = put(I[k], -1); for (const q of POSE) if (j[q] !== undefined) i[q] = +(+j[q]).toFixed(9); }), was: m => map.get(m) || m };
+}
+export function settle(items, mates, o = {}) { const N = o.was ? null : nearer(items, mates, o); if (!N) return settleIn(items, mates, o); const r = settleIn(N.items, N.mates, { ...o, ...(N.drv ? { drv: N.drv } : {}) }); N.back(); return r.bad?.size ? { ...r, bad: new Map([...r.bad].map(([m, v]) => [N.was(m), v])) } : r; }
+export function drag(items, mates, o, hold = null) { const N = nearer(items, mates); if (!N) return dragIn(items, mates, o, hold); const r = dragIn(N.items, N.mates, { ...o, p: N.point(o.id, o.p) }, hold); N.back(); return r; }
+function settleIn(items, mates, o = {}) {
   if (!o.drv) { // one part was put to a new place by hand (was: where it stood before): what hangs on it goes along, the rest follows
     if (o.was && o.hold?.size === 1) { const [id] = o.hold, it = items.find(i => i.id === id), f = new Set(items.filter(i => !i.fixed && !i.pat).map(i => i.id)); if (it && f.has(id)) { const S = lean(items.map(i => i === it ? { ...i, ...o.was } : i), mates, f, new Set([id])), w = S?.of(id); if (w && !w.ground) {
       const n = bodies([it]).get(id), R = mm(n.R, tr(w.x.R)), t = sub(n.t, ap(R, w.x.t)), h = S.items.find(i => i.id === w.id), a = anglesOf(R); [h.x, h.y, h.z] = t; [h.rx, h.ry, h.rz] = a; const r = settleAll(S.items, S.mates, { hold: new Set([w.id]), quick: o.quick });
@@ -280,7 +290,7 @@ function settleAll(items, mates, { mover = null, hold = null, drv = null, quick 
 }
 // While a component is dragged: its mates hold, and the point under the finger follows as well as they allow
 let WIDE = null; // the part that could only be moved with everything let go
-export function drag(items, mates, o, hold = null) {
+function dragIn(items, mates, o, hold = null) {
   const far = L => { const i = L.find(q => q.id === o.id), b = bodies([i]).get(o.id); return len(sub(add(b.t, ap(b.R, o.p)), o.to)); }, g0 = far(items), movs = new Set(mates.map(m => m.mov.item)); let best = null;
   // first with what no mate ever moves standing still, such as a base that was not fixed; if that holds everything up, those may move too
   for (const all of WIDE === o.id ? [true] : [false, true]) {

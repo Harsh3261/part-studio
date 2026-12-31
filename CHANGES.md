@@ -2,6 +2,19 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 51
+- Part from a Photo: lay a flat part on a sheet of white paper, take one picture, and get a real sketch with lines, arcs, round corners and holes, and a solid. The sheet gives the scale and takes the slant out of the picture; the height of a thick part is allowed for. A4 or Letter is told apart by itself. Sizes can be rounded, one measured width scales the rest, the photo stays under the sketch. Everything happens on the device
+- What Thread or Gear Is It?: a diameter and the length over a few threads from a caliper give the standard thread, with what tells the next one apart; teeth and tip diameter give the module or DP of a gear. One press makes it
+- Drawing, double click: a size changes the model it was taken from, a view opens the part at the step that made that line. A drawn size that no single number of the model makes can be changed by what it hangs on
+- Issue and Changes: issue a drawing as a revision, and see from then on what is different, with the old and the new value and a small triangle beside each changed size. The words for the revision table are drafted, the numbers of the inspection sheet stay, and the inspection sheet can show only what changed
+- Limits typed in the model (such as h9 or ±0.05) appear on the drawing, and follow it when it changes. Where It Is Used shows for a part its assemblies, drawings and the parts made from it
+- A link and a square code on the drawing that hold the model itself: scan it, and the model opens, without any server
+- Auto Dimension: bores and narrow grooves of turned parts, chamfers as measured sizes that follow the model, overall sizes once and with Ø. The parts list page, its file and the balloons have the same numbers
+- Dome: cuts and joins where it meets something else, on long narrow faces too. Mould halves follow the part. Shell on free-form sides takes seconds where it took minutes
+- Sketch: a circle cannot turn inside out, impossible sizes say why, Ctrl+Z right after a fillet, offset or pattern, turned shapes stay square, Fully Define is many times faster and can be stopped
+- Safer files: an imported solid survives undo, closing the page and a damaged file; the newest earlier version of every project is kept; part numbers and foreign letters stay whole in STEP and zip files
+- Put right: limits when the project changes between mm and inches; a size does not slide to another hole when its own is gone; depths of holes that begin under a skin
+
 ## 50
 - Wrap: a sketch laid round a cylinder or into a bore, raised or sunk, at its true length. Exact, also in STEP. Draw it on the spot that was clicked, or choose a sketch first. Letters too wide to stand one by one go round as well
 - Dome: a round top or a dish on every flat face that is clicked. Exact over round and oval faces (part of a ball, half an ellipsoid); over any other outline it bulges like a skin with air behind it, and its height is the one typed

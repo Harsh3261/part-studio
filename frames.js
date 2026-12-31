@@ -94,8 +94,12 @@ export function framed(X, f, ev, env, H) {
   const trim = mod => {
     const q = mod.p, how = q.how || 'cope', g = blank(q.gap) ? 0 : ev(q.gap, 'Gap'), long = q.ext !== false, keep = q.keep || '', flips = new Set(q.sw || []), refs = []; if (g < 0) throw new Error('The gap cannot be below 0'); if (!mod.by.length) throw new Error('Tap what trims the pieces: another piece, a flat face or a plane');
     const tools = mod.by.map((b, j) => toolOf(b, mod, refs, j)); if (refs.length) (said[mod.id] ||= {}).refs = refs; let did = 0;
-    for (const aim of mod.T) for (const pc of pieceOf(aim, mod.k).L) {
-      const m = pc.m, c0 = axis(mine, m), use = tools.filter(t => !(t.bar && t.F === mine && t.L.includes(pc))); if (!use.length) throw new Error('A piece cannot trim itself. Tap another piece'); const vol0 = Math.abs(K.getVolume(pc.s)); let s = pc.s; const marks = [], bodies = [], planes = [];
+    const many = mod.T.length > 1, called = pc => `Piece ${M.indexOf(pc.m) + 1}${(env.doc?.features || []).filter(q => q.type === 'frame' && !q.off).length > 1 ? ` of ${f.name}` : ''}`;
+    for (const aim of mod.T) for (const pc of pieceOf(aim, mod.k).L) try {
+      const m = pc.m, c0 = axis(mine, m); let use = tools.filter(t => !(t.bar && t.F === mine && t.L.includes(pc)));
+      // of several that trim, only those count that this piece, made as long as you like, comes across
+      if (use.length > 1 && use.some(t => t.bar)) { const far = t => 6 * (pc.hi - pc.lo + reach + len(sub(t.o, c0))) + 10 * g, on = use.filter(t => !t.bar || len(sub(m.d, mul(t.d, dot(m.d, t.d)))) >= 0.05 && (s => t.L.some(x => K.distanceBetween(hullBar(t.F, x, g), s) < 1e-7))(bar(m, S.hull, pc.lo - far(t), pc.hi + far(t)))); if (on.length) use = on; }
+      if (!use.length) throw new Error('A piece cannot trim itself. Tap another piece'); const vol0 = Math.abs(K.getVolume(pc.s)); let s = pc.s; const marks = [], bodies = [], planes = [];
       for (const t of use) {
         const far = 6 * (pc.hi - pc.lo + reach + len(sub(t.o, c0))) + 10 * g; if (t.bar) { const across = sub(m.d, mul(t.d, dot(m.d, t.d))); if (len(across) < 0.05) throw new Error('A piece that runs the same way cannot trim this one'); t.v = norm(across); t.h = t.half(t.v); } else { t.v = dot(t.n, m.d) < 0 ? mul(t.n, -1) : t.n; t.h = 0; }
         const run = dot(m.d, t.v); if (run < 0.02) throw new Error(`The piece runs along ${t.nm} and never meets it`); const tm = dot(sub(t.o, c0), t.v) / run, sp = reachIn(mine, m, t.v) / run, low = tm - (t.h + g) / run, high = tm + (t.h + g) / run, up = tm > (pc.lo + pc.hi) / 2, need = up ? t.bar && how === 'cope' ? Math.max(tm, low + sp) : low + sp : t.bar && how === 'cope' ? Math.min(tm, high - sp) : high - sp;
@@ -112,7 +116,7 @@ export function framed(X, f, ev, env, H) {
       if (L.length > 1) L.forEach((b, k) => segs.push({ step: mod.id, k: `${pc.id}#${k}`, p: V3a(K.getCenterOfMass(b.b)), on: on[k] })); const kept = L.filter((_, k) => on[k]), cutAt = (t, e) => marks.some(x => x.bar && (e === 'b' ? x.t > t : x.t < t)), freed = (t, e) => marks.some(x => !x.bar && (e === 'b' ? x.t > t : x.t < t)), first = L[0], last = L[L.length - 1];
       const made = kept.map((b, k) => see({ id: kept.length > 1 ? `${pc.id}~${k + 1}` : pc.id, m, i: pc.i, s: b.b, sub: L.length > 1, trimmed: true, tch: { a: cutAt(b.t, 'a') || !freed(b.t, 'a') && (b === first ? pc.tch.a : false), b: cutAt(b.t, 'b') || !freed(b.t, 'b') && (b === last ? pc.tch.b : false) } })); P.splice(P.indexOf(pc), 1, ...made); did++;
       for (const t of use) if (t.bar && t.F === mine) for (const x of made) { const up = dot(sub(t.o, c0), t.v) / dot(m.d, t.v) > (x.lo + x.hi) / 2, e = up ? 'b' : 'a', cr = add(m.a, mul(m.d, dot(sub(t.L[0].m.a, m.a), t.v) / dot(m.d, t.v))), o = t.L[0].m, tt = dot(sub(cr, o.a), o.d); if (len(sub(cr, add(o.a, mul(o.d, tt)))) > 1e-3 * reach) continue; for (const w of [1, -1]) { const key = `${x.id}${e}>${o.id}${w > 0 ? '+' : '-'}`, room = w > 0 ? t.L[0].hi - tt : tt - t.L[0].lo; if (room > 0.5 * reach && !places.some(c => c.k === key)) corner(key, cr, m, o, mul(m.d, up ? -1 : 1), mul(o.d, w), room); } }
-    }
+    } catch (e) { if (many && !/memory/i.test(e.message)) e.message = /^(The|This) piece /.test(e.message) ? e.message.replace(/^(The|This) piece /, called(pc) + ' ') : `${called(pc)}: ${e.message}`; throw e; }
     return did; };
 
   // a plate in a corner. a: its side along the first piece, b: along the other, tip: how high it still is at its ends (five sides), cut: the corner taken off to leave room for the weld

@@ -405,6 +405,12 @@ function saidBuild(out) {
 }
 $('#stBuild').addEventListener('click', () => { if (mode !== 'part' || !atFault || !$('#stBuild').classList.contains('go')) return; if (atFault === 'vars') { showTab('vars'); return; } if (Object.values(activeOut?.lost || {}).flat().length && !RP.on) { RP.start(); return; } if (fOf(atFault)) { if (sel !== atFault) select(atFault); showTab('edit'); } });
 const PK = pickList({ toast, part: () => part() });
+// a cut that is new and meets only air goes the other way when the solid lies there, once, before anybody has seen it. Later it stays as it was set, and the step says that nothing is cut
+function turnIn(out) {
+  const f = ses?.fresh ? fOf(ses.id) : null; if (!f || f.type !== 'extrude' || f.op !== 'cut' || f.p.mid || f.p.end === 'mid' || f.p.d2 || ses.way === 'done' || f.sk?.shape === 'sketch' && !f.sk.ents?.length) return false; const none = /takes nothing away/.test(out.warns?.[f.id] || '');
+  if (ses.way === 'other') { ses.way = 'done'; if (!none && !out.errors?.[f.id]) { toast('The part lies on the other side of this plane, so the cut goes that way'); return false; } } else { ses.way = none ? 'other' : 'done'; if (!none) return false; }
+  f.p.flip = !f.p.flip; commitAuto(); return true;
+}
 async function buildActive(kept) {
   if (mode !== 'part') return; varDue = false;
   const pt = part(); const my = ++buildSeq;
@@ -417,7 +423,7 @@ async function buildActive(kept) {
     crash(0); if (my !== buildSeq) return; clearTimeout(busyT);
     activeOut = r.out; if (CAM?.on) CAM.check(); { const say = PK.late(r.out); if (say) { toast(say); commitQuiet(); if (undoS[undoS.length - 1] === last) { undoS.pop(); updUndo(); } renderProps(); return buildActive(); } } let again = false; const took = adopt(pt, r.out); if (took) commitQuiet();
     for (const id in r.out.refs || {}) { const f = fOf(id), q = r.out.refs[id]; if (!f || (f.p.picks || []).length !== q.picks.length) continue; if (q.picks.some((v, i) => !Array.isArray(v) && fresh(f.p.picks[i])) || q.drop.length || (q.on && Array.isArray(f.p.on?.face))) { if (f.p.picks) f.p.picks = q.picks.filter((v, i) => !q.drop.includes(i)); if (q.on && f.p.on?.face) f.p.on.face = q.on; for (const k in q.x || {}) if (f.p[k]) f.p[k] = q.x[k]; again = again || q.drop.length > 0; commitQuiet(); } }
-    if (again) { renderProps(); return buildActive(); }
+    if (again || turnIn(r.out)) { renderProps(); return buildActive(); }
     if (rollback0 == null && before == null) { cache[ck(pt)] = { key: keyOf(pt), out: { ...r.out, ghost: null, whole: true } }; delete geoCache[ck(pt)]; }
     if (waiting(fOf(sel))) delete r.out.errors[sel];
     saidBuild(r.out); $('#stStop').hidden = true;

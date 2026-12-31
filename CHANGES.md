@@ -2,6 +2,21 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 53
+- Move Face moves only the face that was picked. Rounds beside it are made again at the same radius, a face that comes level with its neighbour leaves a closed solid, and what cannot be done is refused in words
+- Flat pattern: rolled sheet, half pipes and pipes with a slit are laid flat along their neutral line. Bends keep their numbers when a hole is added
+- Split into Two Parts: the pins go along when the part gets thinner or thicker. Curved Sheet over a round opening lies on the right side at every height
+- Drawings: pockets, grooves, blind bores, keyways in a hub, thin rims and lengths with limits get their own size. Flange holes get count and hole circle, repeated steps one size with their number. Two numbers no longer stand on each other, tables keep clear of the views, stepped sections run in every direction
+- Sketch: Trim closes belts and levers from two circles and two lines, and works with ellipses and curves. A line across an outline parts it where areas are picked. A converted outline follows when a round changes its size
+- Millimetres and inches: every length of every shape is turned over, and the message comes after it was compared
+- Variables: a new name reaches every place where it is used. A name that is taken is refused before anything changes
+- Frames: several pieces are trimmed by several others in one step. Corner plates that overlap, welds that stand free and corners that lose their round are told
+- Print check and Save for Printing judge what hangs free in one and the same way
+- File names keep letters of every language, and 12.5 stays 12.5
+
+## 52.1
+- Save with its shapes and opening such a file work also where the browser keeps nothing (a private window, a full disk). Before, everything was built anew without a word
+
 ## 52
 - Milling, a trial: a drill starts above what still stands over its hole and is driven through the stock too; the window belongs to one part and says when that part has changed; bridges are as high as asked; round openings drawn in a sketch or taken from a photo get their drill; a slot as wide as the tool is cut
 - Auto Dimension: a keyway gets width, length, depth and place; two seats of one diameter both get it; a number pulled out over a groove stands clear of the lengths; a bore made with Hole carries its limits (Ø20 H7 THRU), on the sheet and in the inspection sheet

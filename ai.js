@@ -55,7 +55,7 @@ SEPARATE BODIES
 A step that adds, with "sep":true in "p", stays a body of its own, such as a lid on a box. Its name is the id of its step. Later steps work on the bodies they touch, or only on those in "only":["id", ...]. "combine" joins them, cuts one out of another ("how":"cut","main":"id","who":["id"],"keep":true,"gap":"0.2" for room to move), "movebody" moves or copies them, "bodies" takes some away. Another part can take one: a "part" step with "src":"id of the part","onlyB":["id"].
 
 LOFTS, PATHS AND RIBS
-- "loft" with "how":"many" goes through "layout" steps in "secs", each one closed outline at its own height.
+- "loft" with "how":"many" goes through "layout" steps in "secs", each one closed outline at its own height. "guides":["id", ...] are sketches of lines that its sides pass through (every line touches every section), "mid":"id" a line for its middle, "grow":"all" lets the whole section grow with the guides.
 - "sweep" with "path":"sketch" follows an open line in "psk"; the profile in "sk" stands square on its start. "thin" makes it a pipe.
 - "rib" with "how":"sk" grows webs from the open lines in "psk" down to the part.
 - "tpattern" puts copies where "pts" says ("x, y; x, y"), counted from the original, or from the part axes with "rel":"part".

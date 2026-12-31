@@ -2,6 +2,14 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 49.3
+- Drawing, Auto Dimension: every hole gets its place, also where two lie close together. A note with a leader points at the hole and not at the round boss about it, and round ends get their Ø. On turned parts a slot is no longer taken for a diameter, and a hole across the part is placed by its middle. When the sheet comes out smaller because of the sizes, they are set out again for that scale. It waits for the exact lines instead of asking to try again
+- Drawing opened from a part shows that part. A size that stands on the sheet already is said when it is put on a second time
+- Screws: a set screw or cap screw goes into a hole in a round face, such as the hub of a wheel. When there is no hole at the spot, that is told
+- Hole: a click on a round edge, or a hair beside it, puts the hole in its middle
+- Convert Entities: a tick takes the whole outline with one click, also of the part beside it
+- Enter leaves the box with the project name
+
 ## 49.2
 - Hole: the hole is drawn from the side at the top of its settings, cut open, with its sizes on it. Depth, thread depth, Ø and counterbore depth can be typed there. Under it: the bottom (flat, drill point, round), what the depth is measured to (the full diameter or the tip) and how far the thread goes (all the way, 2 × its Ø, a depth)
 - A round bottom for holes and slots, exact, also in STEP

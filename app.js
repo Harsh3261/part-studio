@@ -940,7 +940,7 @@ function askText(label, value, done) { const el = modal(label, `<div class="f"><
 function modal(title, html, onClick, alone) { // alone: never in the strip at the right
   const dk = !alone && DK?.take(title); if (dk) { if (!DK.quiet) { calm(); dlgEl?.classList.remove('show'); } DK.fill(title, html, onClick); return modalEl = dk; } DK?.aside(title);
   calm(); if (!dlgEl) { modalEl = dlgEl = document.createElement('div'); modalEl.className = 'modal'; modalEl.innerHTML = '<div class="card"><div class="hd"><h3></h3><button class="btn" data-close>Close</button></div><div class="bd"></div></div>'; document.body.append(modalEl); } const el = modalEl = dlgEl;
-  modalEl.querySelector('.card').classList.remove('wide'); modalEl.querySelector('h3').textContent = title; modalEl.querySelector('.bd').innerHTML = html; modalEl.classList.add('show');
+  const same = el.classList.contains('show') && el.querySelector('h3').textContent === title; /* the same window drawn anew stays where it was rolled to */ modalEl.querySelector('.card').classList.remove('wide'); modalEl.querySelector('h3').textContent = title; modalEl.querySelector('.bd').innerHTML = html; modalEl.classList.add('show'); if (!same) el.querySelector('.bd').scrollTop = 0;
   el.onclick = e => { if (e.target === el || e.target.closest('[data-close]')) { el.classList.remove('show'); return; } onClick && onClick(e, () => el.classList.remove('show')); }; return el;
 }
 $('#bAdd').onclick = () => {
@@ -1855,6 +1855,7 @@ $('#cThr').onchange = e => { P.settings.realThreads = e.target.checked; projCach
 async function renderAsm() {
   $('#cThr').checked = !!P.settings.realThreads;
   renderComp(); renderInst(); renderMates(); if (MU?.on) MU.marks();
+  { const b = $('#tapbar'), n = b.textContent, x = b.scrollLeft; if (mode === 'asm' && b.classList.contains('show') && b.querySelector('[data-ab],[data-mb]')) { asmBar(); if (b.textContent === n) b.scrollLeft = x; } } // the bar names what is chosen now, also when it was chosen in the list
   if (!V || mode !== 'asm') return; const my = ++asmSeq, tops = new Map(P.asm.items.map(i => [i.id, i])); let L0 = leaves(), light = false;
   if (seemsBig(L0)) { await hv(); if (my !== asmSeq || mode !== 'asm') return; light = HV.look(L0.filter(i => !i.hide)); const go = await HV.may(L0.filter(i => !i.hide)); if (my !== asmSeq || mode !== 'asm') return; if (!go) { V.setItems([]); renderComp(); setStatus('Not drawn yet. Hide what you do not need, or tap Assembly again'); return; } light = HV.on; if (HV.spare(leaves())) L0 = leaves().filter(i => !i.hide); } { const c = $('#cLight'); c.checked = light; c.parentNode.style.display = light || HV || P.asm.items.length > 19 ? 'flex' : 'none'; }
   const slow = setTimeout(() => { if (my === asmSeq && mode === 'asm') setStatus('Building parts…', 'busy'); }, 180);

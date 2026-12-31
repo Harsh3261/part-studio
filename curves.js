@@ -109,6 +109,12 @@ export const linkTo = (loop, L, off = 0) => { const e = off ? offsetEnt(geo(loop
 export function linkFrom(e, L, how = 'e') { const bare = ({ tr, up, nb, sk, key, of, ...q }) => { void tr; void up; void nb; void sk; void key; void of; return q; }, g = bare(e); if (e.nb) return JSON.parse(JSON.stringify(g)); /* an edge of a neighbour is copied as it is now */ const k = linkTo(g, how === 'k' || e.sk ? [g] : L.filter(q => !q.nb && !q.sk).map(q => q === e ? g : bare(q))); return JSON.parse(JSON.stringify({ ...k, ...(g.open ? { open: true } : {}), ...(how === 'k' && g.con ? { con: true } : {}), ...(g.inf ? { inf: true } : {}), link: { ...k.link, pr: { e: 1, s: 2, x: 3, k: 4, p: 5 }[how], ...(e.sk ? { sk: e.sk, key: e.key } : {}), ...(e.up ? { up: 1 } : {}) } })); }
 // still exactly as it was copied? Once edited by hand it stands on its own
 export const isLinked = e => { const g = e.link?.g; if (!g || g.t !== e.t) return false; const eq = (a, b) => Math.abs((a || 0) - (b || 0)) < 2e-5; return e.pts ? g.pts?.length === e.pts.length && e.pts.every((p, i) => [0, 1, 2, 3].every(k => eq(p[k], g.pts[i][k]))) : eq(e.c[0], g.c[0]) && eq(e.c[1], g.c[1]) && eq(e.d, g.d); };
+// the one of C (nearest first, s: how far its box is off) that is the edge that was copied. When a round gets larger or smaller, or a hole wider, the edges beside it change their length by more than a little,
+// but each still ends at, or has its middle at, the same place of the part in both directions: such a one is known again, if no other of its kind is as near
+const straight = e => !!e?.pts && e.t !== 'spline' && !e.pts.some(p => Math.abs(p[3] || 0) > 1e-6), known = (C, k, off, size, lim) => {
+  if (C.length < 2 || C.length && C[0].s <= lim * size && C[1].s - C[0].s >= 1e-7) return C[0]; const M = C.filter(c => (!k.g || straight(c.l) === straight(k.g)) && [0, 1].reduce((s, i) => { const b = box2(c.l), lo = b[0][i], hi = b[1][i], o0 = k.eb[0][i], o1 = k.eb[1][i]; return s + Math.min(off(i, lo, o0), off(i, hi, o1), off(i, (lo + hi) / 2, (o0 + o1) / 2)); }, 0) < 2e-3 * size);
+  return M.length && (M.length < 2 || M[1].s - M[0].s > 5e-3 * size) ? M[0] : null;
+};
 export function relink(ents, L0, E = []) {
   const EE = E; return ents.map(e => { let E = EE;
     if (!e.link) return e; if (!isLinked(e)) { const { link, ...r } = e; return r; }
@@ -116,8 +122,8 @@ export function relink(ents, L0, E = []) {
     const k = e.link, B = all2(e.link.pr ? E : L), sz = [0, 1].map(i => B[1][i] - B[0][i]), s0 = [0, 1].map(i => k.bb[1][i] - k.bb[0][i] || 1);
     const off = (i, x, o) => Math.min(Math.abs(x - o), Math.abs(x - B[0][i] - (o - k.bb[0][i])), Math.abs(B[1][i] - x - (k.bb[1][i] - o)), Math.abs(x - (B[0][i] + (o - k.bb[0][i]) / s0[i] * sz[i])));
     const C = (k.pr ? L : L.filter(l => depth(l, L) === k.dep)).map(l => { const b = box2(l); return { l, s: [0, 1].reduce((s, i) => s + off(i, b[0][i], k.eb[0][i]) + off(i, b[1][i], k.eb[1][i]), 0) }; }).sort((a, b) => a.s - b.s);
-    if (!C.length || (C.length > 1 && (C[0].s > 0.05 * Math.hypot(...sz) || C[1].s - C[0].s < 1e-7))) throw new Error('The outline this sketch copies has changed too much to follow. Open the sketch and convert it again');
-    const r = linkTo(C[0].l, k.pr ? [...E] : L, k.off); if (r && k.pr) { r.link.pr = 1; r.link.dep = 0; if (k.up) r.link.up = 1; } if (r) for (const q of ['con', 'open', 'id']) if (e[q]) r[q] = e[q]; /* a guide line stays one, and what hangs on it finds it by its id */ if (!r) throw new Error('The copied outline cannot be offset by that much any more'); return r;
+    const near = known(C, k, off, Math.hypot(...sz), 0.05); if (!near) throw new Error('The outline this sketch copies has changed too much to follow. Open the sketch and convert it again');
+    const r = linkTo(near.l, k.pr ? [...E] : L, k.off); if (r && k.pr) { r.link.pr = 1; r.link.dep = 0; if (k.up) r.link.up = 1; } if (r) for (const q of ['con', 'open', 'id']) if (e[q]) r[q] = e[q]; /* a guide line stays one, and what hangs on it finds it by its id */ if (!r) throw new Error('The copied outline cannot be offset by that much any more'); return r;
   });
 }
 // what follows the outline of the part (2), the line where it cuts the sketch (3) or a shape of another sketch (4)
@@ -126,7 +132,7 @@ function again(e, L) {
   if (k.pr === 5 && !k.sk) L = L.filter(q => !q.sk); if (own) { const S = L.filter(q => q.sk === k.sk); if (!S.length) throw new Error(k.pr === 5 ? 'The line that went through this sketch no longer does. Move it back, or open the sketch and choose another spot' : 'The sketch that this one copies a shape from is gone, empty, or below this in the tree'); const c = S.find(q => q.key === k.key && q.t === e.t); if (!c) throw new Error('The shape this sketch copies from another sketch is gone. Open the sketch and convert it again'); const { sk, key, of, ...g } = c; void sk; void key; void of; return end(g); }
   if (!L.length) throw new Error(what + ' is gone. Open the sketch and convert it again'); const open = q => q.t === 'path' || !!q.open, B = all2(L), sz = [0, 1].map(i => B[1][i] - B[0][i]), s0 = [0, 1].map(i => k.bb[1][i] - k.bb[0][i] || 1);
   const off = (i, x, o) => Math.min(Math.abs(x - o), Math.abs(x - B[0][i] - (o - k.bb[0][i])), Math.abs(B[1][i] - x - (k.bb[1][i] - o)), Math.abs(x - (B[0][i] + (o - k.bb[0][i]) / s0[i] * sz[i]))), P = L.filter(q => open(q) === open(e)), same = P.filter(q => depth(q, L) === k.dep), C = (same.length ? same : P).map(l => { const b = box2(l); return { l, s: [0, 1].reduce((s, i) => s + off(i, b[0][i], k.eb[0][i]) + off(i, b[1][i], k.eb[1][i]), 0) }; }).sort((a, b) => a.s - b.s);
-  if (!C.length || C.length > 1 && (C[0].s > 0.08 * Math.hypot(...sz) || C[1].s - C[0].s < 1e-7)) throw new Error(what + ' has changed too much to follow. Open the sketch and convert it again'); return end(C[0].l);
+  const near = known(C, k, off, Math.hypot(...sz), 0.08); if (!near) throw new Error(what + ' has changed too much to follow. Open the sketch and convert it again'); return end(near.l);
 }
 // while solving, linked outlines are held still
 // ---- a curve from a formula ----
@@ -145,6 +151,8 @@ export function eqCurve(q, num) {
   if (Math.hypot(P[0][0] - P[n][0], P[0][1] - P[n][1]) < 1e-6 && n > 7) return { t: 'spline', pts: P.slice(0, -1).map(p => [r6(p[0]), r6(p[1]), 0]) };
   let t0 = null, t1 = null; try { t0 = dir(P[0], at(a + h)); t1 = dir(at(b - h), P[n]); } catch (e) { } return { t: 'spline', open: true, pts: P.map(p => [r6(p[0]), r6(p[1]), 0]), ...(t0 ? { t0 } : {}), ...(t1 ? { t1 } : {}) };
 }
+// the spot such a curve has at one number of its way (x, t, an angle)
+export function eqSpot(q, num) { const G = FORMED[q.by]; if (G) { const v = {}; for (const k in q) if (k !== 'by' && k !== 'n') v[k] = num(q[k]); return G(v); } const re = new RegExp(`\\b${q.by === 't' ? 't' : 'x'}\\b`, 'g'), f = (s, v) => num(String(s ?? '').replace(re, `(${+v.toFixed(9)})`)); return q.by === 't' ? v => [f(q.x, v), f(q.y, v)] : v => [v, f(q.y, v)]; }
 export const withEq = (ents, num) => ents?.some(e => e.eq) ? ents.map(e => { if (!e.eq) return e; const { open, t0, t1, pts, ...r } = e; return { ...r, ...eqCurve(e.eq, num) }; }) : ents;
 export const holdLinks = (ents, cons) => [...cons, ...ents.flatMap((e, i) => !isLinked(e) && !e.eq ? [] : e.pts ? e.pts.map((p, k) => ({ t: 'fix', a: { e: i, k: 'pt', i: k }, x: p[0], y: p[1], auto: 1 })) : [{ t: 'fix', a: { e: i, k: 'ctr' }, x: e.c[0], y: e.c[1], auto: 1 }, { t: 'dia', a: { e: i, k: 'circ' }, v: String(e.d), auto: 1 }])];
 
@@ -182,7 +190,7 @@ export function endOf(e, i) {
   const Z = bezOf(e), z = Z[i ? Z.length - 1 : 0], [a, b, c] = i ? [z[3], z[2], z[1]] : z, s = i ? -1 : 1, d = [(b[0] - a[0]) * s, (b[1] - a[1]) * s], l = Math.hypot(...d) || 1e-9, u = [d[0] / l, d[1] / l], q = [c[0] - b[0], c[1] - b[1]], n = q[0] * u[0] + q[1] * u[1], k = 2 / 3 / l / l;
   return { p: [a[0], a[1]], u, l, w: 3 * l / (Math.hypot(z[3][0] - z[0][0], z[3][1] - z[0][1]) || 1e-9), q, v: [(q[0] - u[0] * n) * k, (q[1] - u[1] * n) * k] };
 }
-const onCurve = e => { if (e.ell) { const { c, a, b, w } = e.ell, k = Math.cos(w * Math.PI / 180), s = Math.sin(w * Math.PI / 180); return { n: 48, per: 1, shut: true, at: t => { const x = a * Math.cos(t * Math.PI / 24), y = b * Math.sin(t * Math.PI / 24); return [c[0] + x * k - y * s, c[1] + x * s + y * k]; } }; } const Z = bezOf(e), n = Z.length; return { n, per: 8, shut: !e.open, at: t => { if (!e.open) t = (t % n + n) % n; const i = Math.max(0, Math.min(n - 1, Math.floor(t))); return bezPt(Z[i], t - i); } }; };
+export const onCurve = e => { if (e.ell) { const { c, a, b, w } = e.ell, k = Math.cos(w * Math.PI / 180), s = Math.sin(w * Math.PI / 180); return { n: 48, per: 1, shut: true, at: t => { const x = a * Math.cos(t * Math.PI / 24), y = b * Math.sin(t * Math.PI / 24); return [c[0] + x * k - y * s, c[1] + x * s + y * k]; } }; } const Z = bezOf(e), n = Z.length; return { n, per: 8, shut: !e.open, at: t => { if (!e.open) t = (t % n + n) % n; const i = Math.max(0, Math.min(n - 1, Math.floor(t))); return bezPt(Z[i], t - i); } }; };
 // the spot of a curve or an ellipse nearest to a point ({ p }) or a line ({ l: [a, b] }), or the farthest one. v: how far away, below 0 where the line runs through the curve
 export function spotOn(e, from, far) {
   const C = onCurve(e), N = C.n * C.per, T = Array.from({ length: N + (C.shut ? 0 : 1) }, (_, i) => i / C.per); let f; if (from.p) f = t => { const q = C.at(t); return Math.hypot(q[0] - from.p[0], q[1] - from.p[1]); }; else { const [a, b] = from.l, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, sd = t => { const q = C.at(t); return X2([b[0] - a[0], b[1] - a[1]], [q[0] - a[0], q[1] - a[1]]) / l; }, side = T.reduce((s, t) => s + sd(t), 0) < 0 ? -1 : 1; f = t => sd(t) * side; }

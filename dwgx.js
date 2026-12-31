@@ -1,5 +1,6 @@
 // Finer things on a drawing: a view cropped, mirrored, reduced to its cut faces or drawn as a wire frame; thread lines; sizes put in tidy rows; and a list of what a checker would point out.
-import { onSheet, anchors, rowAt, tw } from './dwg.js';
+import { onSheet, anchors, rowAt, tw, dimShift } from './dwg.js';
+import { flatsLeft, limitsLeft } from './given.js';
 const near = (a, b, e = 2e-3) => Math.abs(a - b) < e;
 // ---------- a view changed before it is laid out ----------
 // w: the settings of the view. Points keep their places, so sizes hold on to them as before
@@ -115,14 +116,37 @@ function holesLeft(D, sh, views) {
     for (const g of G.values()) { const k = g.r.toFixed(3) + g.n; if (seen.has(k)) continue; seen.add(k); const d = sh.num?.f1 ? sh.num.f1(2 * g.r) : +(2 * g.r).toFixed(3); out.push({ v, n: g.n, size: g.size, place: g.place, w: g.n > 1 ? `${g.n} holes Ø${d}` : `The hole Ø${d}` }); } }
   return out.map(q => q.place && !q.size ? { ...q, w: q.w.replace(/^The/, 'the') } : q);
 }
+// the numbers and words of the sizes of a sheet, each with the four corners of the room it takes, and the lines that lead to them
+function wordsOf(sh, dims) {
+  const T = [], ld = []; let id = null; const leads = s => /^hol/.test(s) || /^dim\d+$/.test(s) && ['dia', 'rad', 'note'].includes(dims[+s.slice(3)]?.t); for (const p of sh.ops || []) { if (id && p.t === 'line' && leads(id)) ld.push({ id, a: [p.x1, p.y1], b: [p.x2, p.y2] }); if (id && p.t === 'text' && /^(dim|hol)/.test(id) && String(p.txt || '').trim()) { const w = tw(String(p.txt), p.s || 3.2), x0 = p.x - (p.a === 'middle' ? w / 2 : p.a === 'end' ? w : 0), h = (p.s || 3.2) * 0.7; T.push({ id, t: String(p.txt), q: [[x0, p.y - h], [x0 + w, p.y - h], [x0 + w, p.y], [x0, p.y]] }); } if (p.t === 'gstart') id = p.id; else if (p.t === 'gend') id = null; else if (p.t === 'dimtxt' && id && /^(dim|aut|hol)/.test(id)) { const w = tw(p.main, p.s) + (p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0), x0 = p.an === 'middle' ? -w / 2 : p.an === 'end' ? -w : 0, a = (p.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); if (w > 0.5) T.push({ id, t: String(p.main || `${p.up} / ${p.lo}`), q: [[x0, -p.s * 0.7], [x0 + w, -p.s * 0.7], [x0 + w, 0], [x0, 0]].map(([x, y]) => [p.x + x * c - y * s, p.y + x * s + y * c]) }); } }
+  return { T, ld };
+}
+const apart = (P, Q) => [P, Q].some(R => [0, 1].some(i => { const n = [R[i + 1][1] - R[i][1], R[i][0] - R[i + 1][0]], l = Math.hypot(...n) || 1, f = L => L.map(p => (p[0] * n[0] + p[1] * n[1]) / l), a = f(P), b = f(Q); return Math.max(...a) < Math.min(...b) + 0.4 || Math.max(...b) < Math.min(...a) + 0.4; }));
 // numbers and words of the sizes that stand on each other
 function onEachOther(sh, dims = []) {
-  const T = [], ld = []; let id = null; const leads = s => /^hol/.test(s) || /^dim\d+$/.test(s) && ['dia', 'rad', 'note'].includes(dims[+s.slice(3)]?.t); for (const p of sh.ops || []) { if (id && p.t === 'line' && leads(id)) ld.push({ id, a: [p.x1, p.y1], b: [p.x2, p.y2] }); if (id && p.t === 'text' && /^(dim|hol)/.test(id) && String(p.txt || '').trim()) { const w = tw(String(p.txt), p.s || 3.2), x0 = p.x - (p.a === 'middle' ? w / 2 : p.a === 'end' ? w : 0), h = (p.s || 3.2) * 0.7; T.push({ id, t: String(p.txt), q: [[x0, p.y - h], [x0 + w, p.y - h], [x0 + w, p.y], [x0, p.y]] }); } if (p.t === 'gstart') id = p.id; else if (p.t === 'gend') id = null; else if (p.t === 'dimtxt' && id && /^(dim|aut|hol)/.test(id)) { const w = tw(p.main, p.s) + (p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0), x0 = p.an === 'middle' ? -w / 2 : p.an === 'end' ? -w : 0, a = (p.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); if (w > 0.5) T.push({ id, t: String(p.main || `${p.up} / ${p.lo}`), q: [[x0, -p.s * 0.7], [x0 + w, -p.s * 0.7], [x0 + w, 0], [x0, 0]].map(([x, y]) => [p.x + x * c - y * s, p.y + x * s + y * c]) }); } }
-  const apart = (P, Q) => [P, Q].some(R => [0, 1].some(i => { const n = [R[i + 1][1] - R[i][1], R[i][0] - R[i + 1][0]], l = Math.hypot(...n) || 1, f = L => L.map(p => (p[0] * n[0] + p[1] * n[1]) / l), a = f(P), b = f(Q); return Math.max(...a) < Math.min(...b) + 0.4 || Math.max(...b) < Math.min(...a) + 0.4; })), num = s => /^dim\d+$/.test(s) ? +s.slice(3) : null, out = [];
+  const { T, ld } = wordsOf(sh, dims);
+  const num = s => /^dim\d+$/.test(s) ? +s.slice(3) : null, out = [];
   for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) if (T[i].id !== T[j].id && !apart(T[i].q, T[j].q)) { if (!out.some(o => o.k === T[i].id + T[j].id)) out.push(Object.assign([num(T[i].id), num(T[j].id), T[i].t, T[j].t], { k: T[i].id + T[j].id })); }
   // a leader that runs through the words of another
   const X = (a, b, c, d) => { const f = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return f(a, b, c) * f(a, b, d) < 0 && f(c, d, a) * f(c, d, b) < 0; }; for (const l of ld) for (const t of T) if (t.id !== l.id && t.q.some((p, i) => X(l.a, l.b, p, t.q[(i + 1) % 4])) && !out.some(o => o.k === t.id + l.id || o.k === l.id + t.id)) { const w = T.find(q => q.id === l.id)?.t || 'another note'; out.push(Object.assign([num(t.id), num(l.id), w, t.t, 1], { k: l.id + t.id })); }
   return out.slice(0, 12);
+}
+// the numbers that still stand on each other when everything has been moved that can be, in pairs
+export const stillOn = (sh, dims) => onEachOther(sh, dims).filter(o => !o[4]);
+// one of two that stand on each other moves aside, and so do words that run into another view: only sizes that Auto Dimension put there, never what somebody placed. Gives how many were moved
+export function moveApart(sh, dims) {
+  const { T, ld } = wordsOf(sh, dims), of = t => /^dim\d+$/.test(t.id) ? dims[+t.id.slice(3)] : null, done = new Set(); let n = 0; const by = (q, x, y) => q.map(p => [p[0] + x, p[1] + y]), lines = (sh.ops || []).filter(p => p.t === 'line' && p.w >= 0.35);
+  const lead = d => ['note', 'dia', 'rad', 'chf'].includes(d?.t) && Array.isArray(d.off), round = q => [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))], views = Object.entries(sh.box || {}), onView = (q, v) => { const b = round(q); return views.some(([k, z]) => k !== v && b[0] < z.x + z.w && b[2] > z.x && b[1] < z.y + z.h && b[3] > z.y); };
+  const aside = t => { const d = of(t), own = T.filter(q => q.id === t.id), m = sh.maps[d.v]; if (!m || !d.au || done.has(t.id)) return false; let L = [];
+    if (lead(d)) { const z = ld.filter(l => l.id === t.id).at(-1), s = z && z.b[0] < z.a[0] ? -1 : 1; for (const x of [0, 6, 12, 20]) for (const y of [0, 5, -5, 10, -10, 16, -16, 24, -24]) if (x || y) L.push([s * x, y]); }
+    else if (d.mv) L = [6, 12, 18].map(k => d.t === 'v' ? [0, k * Math.sign(d.mv), k * Math.sign(d.mv)] : d.t === 'h' ? [k * Math.sign(d.mv), 0, k * Math.sign(d.mv)] : null).filter(Boolean);
+    else if (d.e && ['h', 'v', 'ox', 'oy'].includes(d.t)) L = [5, 10, 15].map(k => ({ b: [0, k, null, k], t: [0, -k, null, k], r: [k, 0, null, k], l: [-k, 0, null, k] })[d.e]);
+    else if (d.m != null && (d.t === 'v' || d.t === 'h')) L = [5, -5, 10, -10, 15, -15, 20, -20, 28, -28].map(k => d.t === 'v' ? [k, 0, null, null, k] : [0, -k, null, null, k]).filter(q => { /* one that stands inside its view slides along it */ const b = sh.box?.[d.v], z = own[0] && round(own[0].q); return b && z && z[0] + q[0] > b.x && z[2] + q[0] < b.x + b.w && z[1] + q[1] > b.y && z[3] + q[1] < b.y + b.h; });
+    let best = null; for (const [x, y, mv, row, sl] of L) { const Q = own.map(q => by(q.q, x, y)); if (Q.some(q => q.some(p => p[0] < 11 || p[1] < 11 || p[0] > sh.W - 11 || p[1] > sh.H - 11) || onView(q, d.v) || T.some(o => o.id !== t.id && !apart(o.q, q)))) continue; let c = Math.hypot(x, y); for (const l of lines) for (const q of Q) { const b = round(q); if (Math.max(l.x1, l.x2) > b[0] && Math.min(l.x1, l.x2) < b[2] && Math.max(l.y1, l.y2) > b[1] && Math.min(l.y1, l.y2) < b[3]) c += 12; } if (!best || c < best.c) best = { c, x, y, mv, row, sl }; }
+    if (!best) return false; if (best.sl != null) d.m = +(d.m + best.sl / m.S).toFixed(4); else if (best.mv != null) d.mv = +(d.mv + best.mv).toFixed(2); else if (best.row) d.off = (d.off ?? 10) + best.row; else dimShift(d, best.x, best.y, m.S); for (const q of own) q.q = by(q.q, best.x, best.y); done.add(t.id); n++; return true; };
+  for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) if (T[i].id !== T[j].id && !apart(T[i].q, T[j].q)) [T[j], T[i]].filter(t => of(t)?.au).sort((a, b) => lead(of(b)) - lead(of(a))).some(aside);
+  for (const t of T) if (of(t)?.au && lead(of(t)) && onView(t.q, of(t).v)) aside(t); // words that run into the view beside theirs
+  return n;
 }
 // ---------- what a checker would point out ----------
 export function lookThrough(D, sh, o) {
@@ -135,6 +159,7 @@ export function lookThrough(D, sh, o) {
   const views = Object.keys(sh.maps || {}); if (!o.asm && !dims.some(q => q.au)) for (const v of views) if (!dims.some(q => q.v === v) && !(D.auto !== false && ['front', 'top', 'right'].includes(v)) && !(D.details || []).some(q => q.v === v) && !(D.more || []).some(q => q.from === v) && !(D.gdt || []).some(g => g.at?.v === v)) say(0, `Nothing is said on the ${o.viewName(v)} view`);
   if (!o.asm && !dims.length && D.auto === false) say(1, 'There are no sizes on this sheet'); if (!o.asm && !o.material) say(0, 'The part has no material'); if (!String(D.drawnBy || o.by || '').trim()) say(0, 'Drawn by is empty'); if (!o.asm && !dims.some(q => q.tol?.k) && !(D.gdt || []).length && !/toler|2768/i.test(`${D.notes || ''} ${o.tol || ''}`)) say(0, 'No size has a tolerance, and there is no note with general tolerances');
   if (!o.asm && o.views) holesLeft(D, sh, o.views).forEach(q => say(0, q.size && q.place ? `${q.w} on the ${o.viewName(q.v)} view ${q.n > 1 ? 'have' : 'has'} no size and no place` : q.size ? `${q.w} on the ${o.viewName(q.v)} view ${q.n > 1 ? 'have' : 'has'} no size` : `Nothing says where ${q.w} on the ${o.viewName(q.v)} view ${q.n > 1 ? 'are' : 'is'}`));
+  if (!o.asm && o.views) { const t = flatsLeft(D, sh, o.views, { base: o.base, uf: o.uf, name: o.viewName }); if (t) say(0, t); const l = limitsLeft(D, sh, o.lims); if (l) say(0, l); }
   for (const [i, j, a, b, x] of onEachOther(sh, dims)) say(0, x ? `The line of “${a}” runs through “${b}”` : `“${a}” and “${b}” stand on each other`, { dim: i ?? j });
   const B = Object.entries(sh.box || {}).filter(([k]) => views.includes(k) || k === 'iso'); for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i][1], b = B[j][1]; if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1) say(1, `The ${o.viewName(B[i][0])} and ${o.viewName(B[j][0])} views lie over each other`); }
   for (const [k, b] of B) if (b.x < 9 || b.y < 9 || b.x + b.w > sh.W - 9 || b.y + b.h > sh.H - 9) say(1, `The ${o.viewName(k)} view reaches past the border`);

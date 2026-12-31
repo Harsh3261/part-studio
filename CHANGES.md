@@ -3,6 +3,7 @@
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
 ## 53
+- Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front
 - Move Face moves only the face that was picked. Rounds beside it are made again at the same radius, a face that comes level with its neighbour leaves a closed solid, and what cannot be done is refused in words
 - Move Face on turned parts and on blocks with a rounded top: only the edges that were round are made round again. A plain hole can be made wider or narrower whatever rounds there are elsewhere
 - Configurations: a new name reaches sheets, views and parts made from it. A sheet from before the first configuration stays with it. Deleting one that is used says where first, and the one that stays keeps its material and part number

@@ -7,7 +7,7 @@ const PIC = { m: 'M4 20V4h16v5H9v11z M4 4l5 5', b1: 'M4 20V4h5v16z M9 4h11v5H9z'
 export const boxLines = L => { const out = []; for (const b of L) { const at = (i, j, k) => add(add(add(b.o, mul(b.A[0], (i - 0.5) * b.s[0])), mul(b.A[1], (j - 0.5) * b.s[1])), mul(b.A[2], (k - 0.5) * b.s[2])); for (const [p, q] of [[0, 1], [0, 2], [1, 3], [2, 3], [4, 5], [4, 6], [5, 7], [6, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) out.push(...at(p & 1, p >> 1 & 1, p >> 2), ...at(q & 1, q >> 1 & 1, q >> 2)); } return out; };
 
 export function frameui(A) {
-  const { esc, icon, toast, words } = A, doc = () => A.doc(), out = () => A.out(), u = () => A.unitK(doc().units); let row = null, side = null; // side: which list the taps go to
+  const { esc, icon, toast, words } = A, doc = () => A.doc(), out = () => A.out(), u = () => A.unitK(doc().units); let row = null, side = null, offT = 0; // side: which list the taps go to
   const cuts = () => Object.entries(out()?.cuts || {}).filter(([, c]) => c.fr), frameName = id => A.fOf(id)?.name || 'Frame', many = () => doc().features.filter(f => f.type === 'frame' && !f.off).length > 1;
   // which frames a step can work on: those above it
   const above = f => { const F = doc().features, k = F.indexOf(f); return cuts().filter(([id]) => k < 0 || F.findIndex(x => x.id === id) < k); };
@@ -31,7 +31,7 @@ export function frameui(A) {
   const now = f => side?.id === f.id ? side.to : (f.p.who || []).length ? 'by' : 'who', done = () => { A.commit(); A.renderProps(); A.build(); bar(); };
   // ---------- the line above the model that says what to tap ----------
   function bar() { const f = A.fOf(A.sel()); if (!f || f.type !== 'ftrim') return; const to = now(f), n = (f.p[to] || []).length; A.bar(`<b>${words(to === 'who' ? 'Tap the pieces to trim' : 'Tap what trims them: a piece, a flat face or a plane')}${n ? ` (${n})` : ''}</b><button class="btn ${n ? 'pri' : ''}" data-tap="go">${to === 'who' ? 'Next' : 'Done'}</button>`, () => { if (to === 'who') { if (!n) { toast(words('Tap a piece of the frame first')); return; } side = { id: f.id, to: 'by' }; A.renderProps(); bar(); } else { side = null; A.bar(null); A.openPanel(); } }); }
-  function start(f) { side = { id: f.id, to: 'who' }; if (f.type === 'ftrim') bar(); }
+  function start(f) { side = { id: f.id, to: (f.p.who || []).length ? 'by' : 'who' }; if (f.type === 'ftrim') bar(); }
   function stop() { side = null; row = null; }
 
   // ---------- the panel ----------
@@ -51,7 +51,7 @@ export function frameui(A) {
     if (b = t('[data-cutr]')) { show(b.closest('[data-cutf]')?.dataset.cutf || f.id, +b.dataset.cutr); return true; }
     return false; }
   // a row of the cut list: its pieces light up, and their outside sizes are said
-  function show(fid, no) { const c = out()?.cuts?.[fid]; if (!c?.fr) return; if (row && row[0] === fid && row[1] === no) { row = null; A.light(null); mark(); return; } row = [fid, no]; const L = c.fr.pc.filter(q => q.no === no), n = v => A.len(v); if (!L.length) return; A.light(boxLines(L.map(q => q.box))); const s = L[0].box.s, S = L[0].at ? [s[2], s[0], s[1]] : s; A.say(`No. ${no}: ${L.length > 1 ? `${L.length} pieces, each` : 'one piece,'} ${S.map(n).join(' × ')} ${doc().units || 'mm'} outside`); mark(); }
+  function show(fid, no) { const c = out()?.cuts?.[fid]; if (!c?.fr) return; if (row && row[0] === fid && row[1] === no) { row = null; A.light(null); mark(); return; } row = [fid, no]; clearTimeout(offT); offT = setTimeout(() => { row = null; A.light(null); mark(); }, 6000); const L = c.fr.pc.filter(q => q.no === no), n = v => A.len(v); if (!L.length) return; A.light(boxLines(L.map(q => q.box))); const s = L[0].box.s, S = L[0].at ? [s[2], s[0], s[1]] : s; A.toast(`No. ${no}: ${L.length > 1 ? `${L.length} pieces, each` : 'one piece,'} ${S.map(n).join(' × ')} ${doc().units || 'mm'} outside`); mark(); }
   const mark = () => document.querySelectorAll('[data-cutr]').forEach(e => e.classList.toggle('on', !!row && +e.dataset.cutr === row[1] && (e.closest('[data-cutf]')?.dataset.cutf || '') === row[0]));
 
   // ---------- dots on the model ----------

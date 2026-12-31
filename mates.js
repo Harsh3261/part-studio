@@ -209,7 +209,7 @@ export function freedom(items, mates) {
   for (const m of M) { const q = itemsOf(m).filter(i => root.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); } const G = new Map(); for (const i of free) { const g = find(i); (G.get(g) || G.set(g, []).get(g)).push(i); }
   for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); out.set(i, { n, turn: t, slide: n - t }); }); } return out;
 }
-function nullspace(rows, n) {
+export function nullspace(rows, n) {
   const A = rows.map(r => { const v = new Float64Array(n); let s = 0; for (const [i, x] of r.J) { v[i] += x; s = Math.max(s, Math.abs(x)); } if (s > 1e-7) for (let i = 0; i < n; i++) v[i] /= s; else v.fill(0); return v; }), piv = []; let r = 0;
   for (; r < A.length;) { let bi = -1, bj = -1, bv = 1e-5; for (let i = r; i < A.length; i++) for (let j = 0; j < n; j++) { const x = Math.abs(A[i][j]); if (x > bv) { bv = x; bi = i; bj = j; } } if (bi < 0) break; [A[r], A[bi]] = [A[bi], A[r]]; const p = A[r], d = p[bj]; for (let j = 0; j < n; j++) p[j] /= d; for (let i = 0; i < A.length; i++) if (i !== r) { const f = A[i][bj]; if (f) for (let j = 0; j < n; j++) A[i][j] -= f * p[j]; } piv.push(bj); r++; }
   const S = new Set(piv), Z = []; for (let c = 0; c < n; c++) { if (S.has(c)) continue; const z = new Float64Array(n); z[c] = 1; piv.forEach((p, i) => { z[p] = -A[i][c]; }); Z.push(z); } return Z;

@@ -75,11 +75,14 @@ export function solveSketch(ents, cons, ev, opts = {}) {
   if (opts.dof === false) dof = null; else { T.forEach((t, j) => { if (t === -2) fixed[j] = 1; else if (!G.has(t)) dof++; }); }
   const out = unpack(ents, L, x, moved); for (const c of cons) if (c.t === 'cr') { let v = NaN; try { v = ev ? ev(c.v) : parseFloat(c.v); } catch (e) { } const q = out[c.a.e], p = q?.pts?.[c.a.i]; if (p && isFinite(v)) { out[c.a.e] = { ...q, pts: q.pts.map((z, i) => i === c.a.i ? [z[0], z[1], Math.max(0, v), ...z.slice(3)] : z) }; } else if (p) { ok = false; bad.push(c); } }
   for (const c of cons) if (c.t === 'curv') for (const r of [c.a, c.b]) if (isEnd(r) && [0, 1].some(i => { const w = out[r.e]['t' + i]?.[2]; return w > 12 || w < 0.03; })) { ok = false; if (!bad.includes(c)) bad.push(c); } // a curve that hangs on to its end without measure is no answer
+  // a circle turned inside out is no answer, though the numbers add up (a wall wider than the circle it lies in). It is told as a conflict and keeps the size it had
+  if (moved.size) out.forEach((e, k) => { if (e.t !== 'circle' || !moved.has(k) || e.d >= -1e-6) return; ok = false; out[k] = { ...e, d: Math.abs(ents[k].d) }; for (const c of cons) if ([c.a, c.b, c.m].some(r => real(r) && r.e === k) && !bad.includes(c)) bad.push(c); });
   // what can still move: for each shape, its points and its bends or diameter
   const loose = opts.dof === false ? null : ents.map((e, k) => { const o = L.idx[k]; if (!e.pts) return { c: !(fixed[o] && fixed[o + 1]), d: !fixed[o + 2] }; if (rigid(e)) { let f = 0; for (let j = o; j < o + (e.ell ? 5 : 2); j++) f += !fixed[j]; return { c: !(fixed[o] && fixed[o + 1]), d: f > 0, pts: e.pts.map(() => f > 0) }; } return { pts: e.pts.map((_, i) => !(fixed[o + 2 * i] && fixed[o + 2 * i + 1])), arc: e.pts.map((_, i) => L.arc[k][i] >= 0 && !fixed[L.arc[k][i]]) }; });
   return { ents: out, ok, dof, res, cons: asked, bad, loose };
 }
-function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
+// every relation as numbers that are nought when it holds. all: the relations that say which corners hang together, when cons is only a part of them
+function equations(ents, cons, ev, L, all = cons) {
   // an arc from a to b that bends by k: its centre and radius
   const Arc = (r, X) => { const [a, b] = S(r, X), k = X[L.arc[r.e][r.i]] / BK || 1e-9, q = (1 - k * k) / (4 * k); return { c: [(a[0] + b[0]) / 2 - (b[1] - a[1]) * q, (a[1] + b[1]) / 2 + (b[0] - a[0]) * q], r: Math.hypot(b[0] - a[0], b[1] - a[1]) * (1 + k * k) / (4 * Math.abs(k)) }; };
   const P = (r, X) => { if (r.k === 'org') return [0, 0]; if (r.k === 'actr' || r.k === 'seg') return Arc(r, X).c; const o = L.idx[r.e]; if (r.k === 'ctr' || r.k === 'circ' || r.k === 'ell') return [X[o], X[o + 1]]; if (ents[r.e].ell) { const t = 2 * Math.PI * r.i / ents[r.e].pts.length, w = X[o + 4] / BK, u = X[o + 2] * Math.cos(t), v = X[o + 3] * Math.sin(t); return [X[o] + u * Math.cos(w) - v * Math.sin(w), X[o + 1] + u * Math.sin(w) + v * Math.cos(w)]; } return [X[o + 2 * r.i], X[o + 2 * r.i + 1]]; };
@@ -92,13 +95,13 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
   const rim = (c, X) => (c.ca && wide(c.a) ? (c.ca === 'far' ? 1 : -1) * R0(c.a, X) : 0) + (c.cb && wide(c.b) ? (c.cb === 'far' ? 1 : -1) * R0(c.b, X) : 0);
   const off = (p, [a, b]) => { const ux = b[0] - a[0], uy = b[1] - a[1]; return ((p[1] - a[1]) * ux - (p[0] - a[0]) * uy) / (Math.hypot(ux, uy) || 1e-9); }, unit = ([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   // two sides that meet at a corner: which corner
-  const tied = (a, b) => cons.some(c => c.t === 'coin' && ((same(c.a, a) && same(c.b, b)) || (same(c.a, b) && same(c.b, a)))), same = (a, b) => a.k === b.k && a.e === b.e && a.i === b.i, endsOf = r => r.k !== 'seg' ? [] : [{ k: 'pt', e: r.e, i: r.i }, { k: 'pt', e: r.e, i: next(ents[r.e], r.i) }];
+  const tied = (a, b) => all.some(c => c.t === 'coin' && ((same(c.a, a) && same(c.b, b)) || (same(c.a, b) && same(c.b, a)))), same = (a, b) => a.k === b.k && a.e === b.e && a.i === b.i, endsOf = r => r.k !== 'seg' ? [] : [{ k: 'pt', e: r.e, i: r.i }, { k: 'pt', e: r.e, i: next(ents[r.e], r.i) }];
   const joint = (a, b) => { for (const p of endsOf(a)) for (const q of endsOf(b)) if (same(p, q) || tied(p, q)) return p; return null; }, J = new Map(cons.map(c => [c, c.t === 'tan' ? joint(c.a, c.b) : null]));
   const vals = cons.map(c => { if (!CONS[c.t]?.dim) return 0; try { const v = ev ? ev(c.v) : parseFloat(c.v); return isFinite(v) ? v : NaN; } catch (e) { return NaN; } });
-  const resid = X => {
+  const resid = (X, one) => {
     const R = [];
     cons.forEach((c, k) => {
-      if (c.ref) return; const v = c.t === 'pl' && c.dbl ? vals[k] / 2 : c.t === 'dia' && c.half ? vals[k] * 2 : c.t === 'rad' && c.full ? vals[k] / 2 : vals[k]; if (CONS[c.t]?.dim && !isFinite(v)) return;
+      if (c.ref || one && one !== c) return; const v = c.t === 'pl' && c.dbl ? vals[k] / 2 : c.t === 'dia' && c.half ? vals[k] * 2 : c.t === 'rad' && c.full ? vals[k] / 2 : vals[k]; if (CONS[c.t]?.dim && !isFinite(v)) return;
       switch (c.t) {
         case 'h': { const [a, b] = S(c.a, X); R.push(b[1] - a[1]); break; }
         case 'v': { const [a, b] = S(c.a, X); R.push(b[0] - a[0]); break; }
@@ -161,6 +164,10 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
     });
     return R;
   };
+  return { resid, P, D };
+}
+function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
+  const { resid: residOf, P, D } = equations(ents, cons, ev, L), resid = X => residOf(X);
   const n = vs.length;
   const lm = (x, full, iters, lam = 1e-3, least = 0) => { // least: the push that holds a direction nothing asks for; without it a tiny pull there becomes a giant step
   let r = full(x); let f = r.reduce((s, v) => s + v * v, 0);
@@ -202,6 +209,20 @@ function solveGroup(ents, cons, ev, L, x, vs, drags, opts) {
     const r = rank(J, n, m); dof = n - r.rk; fix = r.fix;
   }
   return { x, dof, res, fix };
+}
+
+// how many freedoms the relations leave, kept up to date one relation at a time: what a relation asks for is a direction in the space of all numbers, and it is worth something only when the ones before it do not ask for it already.
+// Weighing one takes a small part of the time of solving the sketch. It holds where the relations taken hold, so a sketch that is not there yet has to be solved first
+export function weigher(ents, cons, ev) {
+  cons = cons.filter(c => valid(c.a, ents) && (!c.b || valid(c.b, ents)) && (!c.m || valid(c.m, ents)) && fits(c, ents)); const ice = new Set(); cons = cons.filter(c => { if (c.auto && (c.t === 'fix' || c.t === 'dia')) { ice.add(c.a.e); return false; } return true; });
+  const L = layout(ents, gripped(ents, cons)), X = pack(ents, L), Q = [], known = new Float64Array(L.n), h = 1e-6; let dof = 0; for (const k of L.own) if (!ice.has(k)) dof++;
+  // the directions one relation asks for, and how far it is from being met
+  const rows = c => { const eq = equations(ents, [c], ev, L, cons), r0 = eq.resid(X), at = [...new Set([c.a, c.b, c.m].filter(r => r && r.k !== 'org' && r.k !== 'ax' && !ice.has(r.e)).map(r => r.e))], G = r0.map(() => new Float64Array(L.n)); for (let j = 0; j < L.n; j++) if (at.includes(L.own[j])) { const s = X[j]; X[j] = s + h; const p = eq.resid(X); X[j] = s - h; const m = eq.resid(X); X[j] = s; for (let i = 0; i < G.length; i++) G[i][j] = (p[i] - m[i]) / (2 * h); } return { G, off: Math.max(0, ...r0.map(Math.abs)) }; };
+  const size = g => Math.sqrt(g.reduce((s, v) => s + v * v, 0)), put = g => { const l = size(g); if (!(l > 1e-9)) return false; for (let t = 0; t < 2; t++) for (const q of Q) { let d = 0; for (let j = 0; j < g.length; j++) d += g[j] * q[j]; if (d) for (let j = 0; j < g.length; j++) g[j] -= d * q[j]; } const m = size(g); if (!(m > 1e-5 * l)) return false; for (let j = 0; j < g.length; j++) { g[j] /= m; known[j] += g[j] * g[j]; } Q.push(g); dof--; return true; };
+  const take = c => { const { G, off } = rows(c), n = G.filter(put).length; if (n && !cons.includes(c)) cons.push(c); return { n, off }; }; for (const c of cons) if (!c.ref) take(c);
+  // can something of this shape still move?
+  const free = k => { const e = ents[k], o = L.idx[k]; if (ice.has(k)) return false; const J = !e.pts ? 3 : e.ell ? 5 : e.gear ? 2 : 2 * e.pts.length; for (let j = o; j < o + J; j++) if (known[j] < 1 - 1e-6) return true; return !!e.pts && !rigid(e) && L.arc[k].some(j => j >= 0 && known[j] < 1 - 1e-6); };
+  return { get dof() { return dof; }, take, free };
 }
 
 function gauss(M, b) {

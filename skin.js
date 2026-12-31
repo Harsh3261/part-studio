@@ -26,14 +26,16 @@ export function inLine(S) {
     T.forEach((t, k) => { const out = []; let s = 0; t.L.forEach((q, i) => { const e = i === t.L.length - 1 ? 1 : cuts[k][i], inn = all.filter(v => v > s + 1e-4 && v < e - 1e-4), l = long(q); let rest = q, done = 0; for (const v of inn) { /* the place at that length along the piece */ const want = (v - s) / (e - s) * l; let a = 0, z = 1; for (let n = 0; n < 40; n++) { const m = (a + z) / 2; (long(split(q, m)[0]) < want ? a = m : z = m); } const t1 = ((a + z) / 2 - done) / (1 - done), [x, y] = split(rest, t1); out.push(x); rest = y; done = (a + z) / 2; } out.push(rest); s = e; }); t.L = out; }); }
   return T.map(t => ({ n: t.n, c: t.c, Q: t.L.map(q => q.map(p => put(t.M, p))) }));
 }
-// rows of points through the sections. ends: [pull at the first, pull at the last]; 0 = as it comes. → { t: knots, R: [piece][u][v] = [x·w, y·w, z·w, w] }
+// rows of points through the sections. ends: [pull at the first, pull at the last]; 0 = as it comes, { rows, k }: a direction for every point. → { t: knots, R: [piece][u][v] = [x·w, y·w, z·w, w] }
 export function through(T, ends) {
   const n = T.length, t = [0]; for (let i = 1; i < n; i++) t.push(t[i - 1] + Math.max(1e-9, len(sub(T[i].c, T[i - 1].c)))); const h = t.slice(1).map((v, i) => v - t[i]), out = [];
   
   // how strongly each point sets off: as far as it has to go along the way out of its section, so that a bend comes close to a round one and a straight one stays even
   const reach = (Y, i) => { const o = i ? i - 1 : i + 1, s = i ? -1 : 1, p = Y[i].slice(0, 3).map(v => v / Y[i][3]), q = Y[o].slice(0, 3).map(v => v / Y[o][3]), d = mul(sub(q, p), s), a = T[i].n, b = T[o].n, cs = Math.max(-1, Math.min(1, dot(a, b))), t = sub(b, mul(a, cs)), sn = len(t), up = dot(d, a), side = sn > 1e-9 ? dot(d, mul(t, 1 / sn)) * sn : 0, w = Math.acos(cs); return Math.max(0.05 * h[Math.min(i, o)], Math.hypot(up, side)) * (w > 1e-6 && w < 3 ? 2 * Math.tan(w / 4) / Math.sin(w / 2) : 1) / h[Math.min(i, o)]; };
+  // one strength for a whole section, where the sides go on from the faces next to it
+  const evens = {}, even = i => evens[i] ??= T[0].Q.reduce((s, _, j) => s + reach(T.map(q => q.Q[j][0]), i), 0) / T[0].Q.length;
   for (let j = 0; j < T[0].Q.length; j++) out.push([0, 1, 2, 3].map(u => { const Y = T.map(s => s.Q[j][u]), D = [0, 1, 2, 3].map(c => { // the slope at every section: one smooth curve, square or free at its ends
-    const y = Y.map(p => p[c]), a = Array(n).fill(0), b = Array(n).fill(0), e = Array(n).fill(0), r = Array(n).fill(0), pull = (i, k) => { b[i] = 1; r[i] = c < 3 ? Y[i][3] * T[i].n[c] * k * reach(Y, i) : 0; };
+    const y = Y.map(p => p[c]), a = Array(n).fill(0), b = Array(n).fill(0), e = Array(n).fill(0), r = Array(n).fill(0), pull = (i, k) => { b[i] = 1; r[i] = k.rows ? k.rows[16 * j + 4 * u + c] * k.k * even(i) : c < 3 ? Y[i][3] * T[i].n[c] * k * reach(Y, i) : 0; };
     if (ends[0]) pull(0, ends[0]); else { b[0] = 2; e[0] = 1; r[0] = 3 * (y[1] - y[0]) / h[0]; } if (ends[1]) pull(n - 1, ends[1]); else { a[n - 1] = 1; b[n - 1] = 2; r[n - 1] = 3 * (y[n - 1] - y[n - 2]) / h[n - 2]; }
     for (let i = 1; i < n - 1; i++) { a[i] = h[i]; b[i] = 2 * (h[i - 1] + h[i]); e[i] = h[i - 1]; r[i] = 3 * (h[i] * (y[i] - y[i - 1]) / h[i - 1] + h[i - 1] * (y[i + 1] - y[i]) / h[i]); }
     for (let i = 1; i < n; i++) { const m = a[i] / b[i - 1]; b[i] -= m * e[i - 1]; r[i] -= m * r[i - 1]; } const m = Array(n); m[n - 1] = r[n - 1] / b[n - 1]; for (let i = n - 2; i >= 0; i--) m[i] = (r[i] - e[i] * m[i + 1]) / b[i]; return m; });

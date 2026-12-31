@@ -12,11 +12,11 @@ export function skin(P, n = 56) {
   const top = Math.max(...C.map(c => c.z)); for (const c of C) c.z /= top; return { C, d, x0, y0, x1, y1, inside };
 }
 // F: the face, lying in z = 0. Gives { solid } between it and the dome, upwards, or { skin, body }: the faces that take the place of the flat one, and the same closed by the flat face
-export function domeOver(K, F, h, kind) {
+export function domeOver(K, F, h, kind, un = 'mm') {
   const W = K.getSubShapes(F, 'wire'); if (W.length > 1) throw new Error('There is a hole in this face. Put the dome on first, and the hole after it'); const E = K.getSubShapes(W[0], 'edge'), D = E.map(e => K.curveData(e)), c0 = D[0];
   const same = q => q.kind === 'circle' && Math.abs(q.radius - c0.radius) < 1e-6 && Math.hypot(q.center.x - c0.center.x, q.center.y - c0.center.y) < 1e-6;
   if (D.every(same)) {
-    const r = c0.radius, at = s => K.translate(s, c0.center.x, c0.center.y, 0); if (kind === 'ball') { if (h > r + 1e-9) throw new Error(`Half a ball is the most: ${+r.toFixed(3)} mm here. Take Oval for a higher dome`); const R = (r * r + h * h) / (2 * h), a = K.makeLineEdge(v3(0, 0, 0), v3(r, 0, 0)), t = Math.atan2(r, R - h) / 2, m = K.makeArcEdge(v3(r, 0, 0), v3(R * Math.sin(t), 0, h - R + R * Math.cos(t)), v3(0, 0, h)), b = K.makeLineEdge(v3(0, 0, h), v3(0, 0, 0)); return { solid: at(K.revolve(K.makeFace(K.makeWire([a, m, b])), { point: v3(0, 0, 0), direction: v3(0, 0, 1) }, TAU)) }; }
+    const r = c0.radius, at = s => K.translate(s, c0.center.x, c0.center.y, 0); if (kind === 'ball') { if (h > r + 1e-9) throw new Error(`Half a ball is the most: ${+r.toFixed(3)} ${un} here. Take Oval for a higher dome`); const R = (r * r + h * h) / (2 * h), a = K.makeLineEdge(v3(0, 0, 0), v3(r, 0, 0)), t = Math.atan2(r, R - h) / 2, m = K.makeArcEdge(v3(r, 0, 0), v3(R * Math.sin(t), 0, h - R + R * Math.cos(t)), v3(0, 0, h)), b = K.makeLineEdge(v3(0, 0, h), v3(0, 0, 0)); return { solid: at(K.revolve(K.makeFace(K.makeWire([a, m, b])), { point: v3(0, 0, 0), direction: v3(0, 0, 1) }, TAU)) }; }
     return { solid: at(half(K, r, r, h)) };
   }
   if (D.length === 1 && c0.kind === 'ellipse' && c0.majorRadius) { const x = c0.majorDirection; if (x) return { solid: K.transform(half(K, c0.majorRadius, c0.minorRadius, h), [x.x, -x.y, 0, c0.center.x, x.y, x.x, 0, c0.center.y, 0, 0, 1, 0]) }; }

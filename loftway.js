@@ -50,6 +50,11 @@ const angleIn = (t, d) => Math.atan2(dot(d, t.Y), dot(d, t.X));
 const bent = (u, v) => { const ax = cross(u, v), sn = len(ax), cs = dot(u, v); if (sn < 1e-9) return d => d; const k = mul(ax, 1 / sn); return d => { const c = cross(k, d), e = dot(k, d); return d.map((x, i) => x * cs + c[i] * sn + k[i] * e * (1 - cs)); }; };
 const cutPiece = (p, t) => { const [a, b] = split(p.q, t), m = p.t0 + (p.t1 - p.t0) * t; return [{ q: a, id: p.id, t0: p.t0, t1: m }, { q: b, id: p.id, t0: m, t1: p.t1 }]; };
 const arcOn = (t, a, w) => { const c = t.c, r = t.round.r, P = (g, k) => add(c, add(mul(t.X, r * k * Math.cos(g)), mul(t.Y, r * k * Math.sin(g)))), h = Math.cos(w / 2), A = [...P(a, 1), 1], M = [...mul(P(a + w / 2, 1 / h), h), h], B = [...P(a + w, 1), 1], mix = (p, q, s) => p.map((v, j) => v * (1 - s) + q[j] * s); return [A, mix(A, M, 2 / 3), mix(M, B, 1 / 3), B]; };
+// where a new line would touch the sections: on the front plane (y 0) to the right and to the left, on the side plane (x 0) to the back and the front, and their middles
+export function touches(T) {
+  const side = (c, k, sg) => { const P = T.map(t => { if (t.tip) return Math.abs(t.tip[c]) < 1e-6 ? t.tip : null; let b = null; for (const { q } of t.L) { let f0 = at(q, 0)[c]; if (Math.abs(f0) < 1e-9) { const p = at(q, 0); if (!b || p[k] * sg > b[k] * sg) b = p; } for (let i = 0; i < 24; i++) { const f1 = at(q, (i + 1) / 24)[c]; if (f0 * f1 < 0) { let x = i / 24, y = (i + 1) / 24; for (let n = 0; n < 50; n++) { const m = (x + y) / 2; (at(q, m)[c] * f0 > 0 ? x = m : y = m); } const p = at(q, (x + y) / 2); if (!b || p[k] * sg > b[k] * sg) b = p; } f0 = f1; } } return b; }); return P.every(Boolean) ? P : null; };
+  return { right: side(1, 0, 1), left: side(1, 0, -1), back: side(0, 1, 1), front: side(0, 1, -1), rows: T.some(t => !t.tip) ? T.map(t => t.tip || at(t.L[0].q, 0)) : null, mid: T.map(t => t.c) };
+}
 // brings the outlines into line: T from sectionsOf, marks[k][i] = the point of guide k on section i (null at a tip), turn[i] = how many corners further section i starts
 export function lineUp(T, marks, turn = [], ring, tol = 1e-3) {
   const W = T.filter(t => !t.tip), K = marks.length; let order = [];

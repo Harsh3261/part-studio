@@ -8,6 +8,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A double click on a hole note changes the hole on the model. A size of 0 is refused with a word
 - Large assemblies: leaving a drawing frees the engine for the next click; the threads of a parts list are weighed once and remembered, with a count while it runs; one mass in all places; a subassembly goes out under its own name; two parts with one name each get their own balloon
 - Drawing of a subassembly by itself: press Drawing inside it, or choose it under Model. Its views, parts list, balloons and mass are its own; a small one fits into a link
+- Gear, rack and belt mates follow the teeth and the wheels when a part changes or is swapped; a belt that is removed or sleeps lets its wheels go
+- Motion timeline: a table on a long screw is ready in seconds, not minutes. Looking into a subassembly is no step to undo. A measured spot in the exploded view stands on the part that is seen
+- Parts list on the sheet: a list that is too long stays on the paper, says how many rows do not fit, and offers the larger sheet or a further one
 - Sketch: only the open line becomes a wall, the closed outline stays solid; the two pieces of a cut line stay in line; the view follows a long line that is typed; a phone that is turned keeps what was in sight
 - Part from a Photo: says when the part reaches the edge of the sheet and when something else lies on it; a sheet chosen by hand stays chosen
 - A link of a part that is made from another opens the part that was meant; a part from a photo fits into a link and a code

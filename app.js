@@ -3287,12 +3287,14 @@ function makeEditable() {
 
 // ---------------- global ----------------
 $('#docName').oninput = e => { P.name = e.target.title = e.target.value; const r = $('#compList .root .nm'); if (r && !P.asm.open && !P.open) r.textContent = P.name; }; $('#docName').onchange = commit; $('#docName').onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.target.blur(); } }; /* the keys belong to the view again */
+let fieldWas = null; document.addEventListener('focusin', e => { fieldWas = e.target.matches?.('input,textarea') ? [e.target, e.target.value] : null; });
 $('#stStop').onclick = stopBuild; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 window.addEventListener('keydown', e => {
   if (e.target !== document.activeElement && e.target.matches?.('input,textarea,select')) return; // a box that took this key itself and closed
   if ($('#mSketch').classList.contains('show')) return; const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName), inText = inField && document.activeElement.tagName !== 'SELECT' && !['checkbox', 'radio', 'range', 'color'].includes(document.activeElement.type); /* a list or a tick box has nothing of its own to undo */
   if (inField && e.key === 'Enter' && document.activeElement.closest('#props') && !['checkbox', 'textarea'].includes(document.activeElement.type)) { document.activeElement.blur(); e.preventDefault(); return; }
   if (D?.S.on && (!inField || ((e.ctrlKey || e.metaKey) && 'ksob'.includes(e.key.toLowerCase()))) && D.key(e)) { e.preventDefault(); return; }
+  if (inText && document.activeElement.closest('#dwgSet')) { const f = document.activeElement; if (e.key === 'Escape') { f.blur(); e.preventDefault(); return; } if ((e.ctrlKey || e.metaKey) && 'zy'.includes(e.key.toLowerCase()) && fieldWas?.[0] === f && fieldWas[1] === f.value) { /* nothing was typed: it is the sheet that goes one step back */ e.preventDefault(); f.blur(); e.shiftKey || e.key.toLowerCase() === 'y' ? redo() : undo(); return; } }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inText) { e.preventDefault(); if (!e.shiftKey && MS.on && MS.back()) return; e.shiftKey ? redo() : undo(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inText) { e.preventDefault(); redo(); }
   if ((e.key === 'Delete') && !inField && mode === 'part' && sel) delFeature(sel);

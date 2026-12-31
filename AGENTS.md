@@ -130,7 +130,7 @@ The open sheet is `dwg`, the others are in `dwg.pages`. Everything on it can be 
 
 ## Holes
 
-`kind` is `simple`, `cbore`, `csink`, `tap`, `ttap`, `slot`, `cbslot`, `csslot`, `port` or `stack`. A stepped hole (`stack`) takes `steps: [{ d, d2, h }]` from the face down; `d2` makes a cone, and the last step needs no `h`. For a tap: `tsize`, `dd` (own drill), `tgo` (`full`, `2d`, `typed` with `tdep`), `tcl` (class, for the drawing). `ns`, `uh` and `fsd` are countersinks at the entry, under the head and on the far side.
+`kind` is `simple`, `cbore`, `csink`, `tap`, `ttap`, `slot`, `cbslot`, `csslot`, `port` or `stack`. A stepped hole (`stack`) takes `steps: [{ d, d2, h }]` from the face down; `d2` makes a cone, and the last step needs no `h`. For a tap: `tsize`, `dd` (own drill), `tgo` (`full`, `2d`, `typed` with `tdep`), `tcl` (class, for the drawing). `ns`, `uh` and `fsd` are countersinks at the entry, under the head and on the far side. The bottom of a blind hole: `tip: false` flat, `true` a drill point (`tipa` its angle, blank = 118), `'ball'` round. `dto: 'point'` measures `depth` to the tip, left out to the full diameter.
 
 ## Tests
 

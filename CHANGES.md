@@ -2,6 +2,11 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 49.2
+- Hole: the hole is drawn from the side at the top of its settings, cut open, with its sizes on it. Depth, thread depth, Ø and counterbore depth can be typed there. Under it: the bottom (flat, drill point, round), what the depth is measured to (the full diameter or the tip) and how far the thread goes (all the way, 2 × its Ø, a depth)
+- A round bottom for holes and slots, exact, also in STEP
+- Cut the thread for real: one press adds real turns to a tapped hole, for printing
+
 ## 49.1
 - Exploded view: every part leaves the way it can really come out, none goes through another. It is worked out once, when the slider or Play is used for the first time, and kept with the project
 - Can it be put together: a screw in its own thread is no wall any more, also in a blind hole

@@ -3,7 +3,7 @@
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
 ## 50
-- Wrap: a sketch laid round a cylinder or into a bore, raised or sunk, at its true length. Exact, also in STEP. Letters too wide to stand one by one go round as well
+- Wrap: a sketch laid round a cylinder or into a bore, raised or sunk, at its true length. Exact, also in STEP. Draw it on the spot that was clicked, or choose a sketch first. Letters too wide to stand one by one go round as well
 - Dome: a round top or a dish on every flat face that is clicked. Exact over round and oval faces (part of a ball, half an ellipsoid); over any other outline it bulges like a skin with air behind it, and its height is the one typed
 - Mould Halves: two blocks with the shape of a part in them, for casting. Where the mould opens is worked out from the part, and it is told when something would lock. Pins, a pour hole, an allowance for shrinkage. Both halves follow the part
 - A part taken into another one can be made bigger by a percentage

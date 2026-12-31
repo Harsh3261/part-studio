@@ -14,7 +14,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Patterns and mirrors take ribs, flanges, fillets and chamfers. One sketch can serve several steps. Every size of a step has a name for formulas
 - Mass properties: exact mass, centre and moments of inertia from the solid, in the units and from the place wanted
 - Command search knows more words. The list of variables goes on to the next row with Enter
+- Welded frames: a piece trimmed or made longer to another piece, a face or a plane; corner plates and end plates; weld beads with a table; the kind of corner chosen by a dot; a cut list with numbers and the angles of the ends
 - Put right: a wrong volume of some solids with free curves; hems and flanges over 90°
+- Put right: the bar of a part edited in its place no longer lies over the bar with the planes; Ctrl+Z also works after a choice in a list
 
 ## 48.3
 - Large assemblies with many mates move: the crank of an engine of 120 parts follows the mouse, and the motion study opens in about a second. What hangs together as one piece is moved as one piece; screws, rings and bushes ride along

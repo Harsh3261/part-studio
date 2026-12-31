@@ -3120,11 +3120,11 @@ $('#docName').oninput = e => { P.name = e.target.title = e.target.value; const r
 $('#stStop').onclick = stopBuild; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
 window.addEventListener('keydown', e => {
   if (e.target !== document.activeElement && e.target.matches?.('input,textarea,select')) return; // a box that took this key itself and closed
-  if ($('#mSketch').classList.contains('show')) return; const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
+  if ($('#mSketch').classList.contains('show')) return; const inField = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName), inText = inField && document.activeElement.tagName !== 'SELECT' && !['checkbox', 'radio', 'range', 'color'].includes(document.activeElement.type); /* a list or a tick box has nothing of its own to undo */
   if (inField && e.key === 'Enter' && document.activeElement.closest('#props') && !['checkbox', 'textarea'].includes(document.activeElement.type)) { document.activeElement.blur(); e.preventDefault(); return; }
   if (D?.S.on && (!inField || ((e.ctrlKey || e.metaKey) && 'ksob'.includes(e.key.toLowerCase()))) && D.key(e)) { e.preventDefault(); return; }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inField) { e.preventDefault(); if (!e.shiftKey && MS.on && MS.back()) return; e.shiftKey ? redo() : undo(); }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inField) { e.preventDefault(); redo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inText) { e.preventDefault(); if (!e.shiftKey && MS.on && MS.back()) return; e.shiftKey ? redo() : undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inText) { e.preventDefault(); redo(); }
   if ((e.key === 'Delete') && !inField && mode === 'part' && sel) delFeature(sel);
   if (e.key === 'Delete' && !inField && mode === 'asm' && asmSel) { $('#iDel')?.click(); return; }
   if (e.key === 'Enter' && ses && !e.ctrlKey && e.target.closest?.('#props [data-ik], #props .ig')) { e.preventDefault(); okEdit(); return; }

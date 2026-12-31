@@ -56,11 +56,11 @@ export function asmx(A) {
     const stuck = new Set((R.stuck || []).flatMap(s => tops(s.ids || []))); if (stuck.size) for (const s of ruleSteps(list, boxes)) { const ids = s.ids.filter(id => stuck.has(at.get(id))); if (ids.length) out.push({ ids, d: s.d }); }
     return out.map(({ ids, d }) => ({ ids, d }));
   }
-  let job = null;
+  let job = null, none = ''; // none: where nothing was found in the time there is. It is not tried again
   // works the ways out if that has not been done for what stands there now. Never fails: without an answer the plain rule stays
   async function plan(L0, B0) { // L0, B0: what a sheet shows, when nothing of it has been on the screen yet
-    if (!L0 && !cache || steps() || !A.apart) return; const [list, boxes] = groups(L0 ? { list: L0, boxes: B0 } : cache), key = keyOf(list); if (list.length < 3 || list.length > 150 || asm().exa?.key === key) return; if (job?.key === key) return job.p;
-    const a = asm(), say = setTimeout(() => { was = A.busy?.(true); }, 400); let was = ''; job = { key }; job.p = (async () => { try { const R = await A.apart(list.length > 60 ? 9000 : 5000); if (asm() !== a || steps() || !R?.order?.length || R.late) return; const S = orderSteps(R, list, boxes); if (!S.length || S.length > 120) return; a.exa = { key, steps: S }; if (amount > 0) slide(amount); } catch (e) { console.warn('explode', e); } finally { clearTimeout(say); A.busy?.(false, was); job = null; } })(); return job.p;
+    if (!L0 && !cache || steps() || !A.apart) return; const [list, boxes] = groups(L0 ? { list: L0, boxes: B0 } : cache), key = keyOf(list); if (list.length < 3 || list.length > 150 || asm().exa?.key === key || none === key) return; if (job?.key === key) return job.p;
+    const a = asm(), say = setTimeout(() => { was = A.busy?.(true); }, 400); let was = ''; job = { key }; job.p = (async () => { try { const R = await A.apart(list.length > 60 ? 9000 : 5000); if (asm() !== a || steps()) return; if (!R?.order?.length || R.late) { none = key; return; } const S = orderSteps(R, list, boxes); if (!S.length || S.length > 120) return; a.exa = { key, steps: S }; if (amount > 0) slide(amount); } catch (e) { console.warn('explode', e); } finally { clearTimeout(say); A.busy?.(false, was); job = null; } })(); return job.p;
   }
   // steps run one after another; one marked w moves together with the step before it
   const groups = (c = cache) => { const G = new Map(); c.list.forEach(({ it }, i) => { const id = it.top || it.id, g = G.get(id); if (g) g.box.union(c.boxes[i]); else G.set(id, { it: it.top ? asm().items.find(q => q.id === id) || it : it, box: c.boxes[i].clone() }); }); const L = [...G.values()]; return [L.map(g => ({ it: g.it })), L.map(g => g.box)]; };
@@ -77,7 +77,7 @@ export function asmx(A) {
     return M;
   }
   // move what is on screen without building anything again
-  function slide(k) { amount = k; const c = cache; if (!c || !A.V) return; const o = moves(c.list, c.boxes, k); A.V.content.children.forEach(g => { const i = c.at.get(g.userData.id); if (i == null) return; g.matrix.copy(A.mat4(c.list[i].it)).premultiply(o[i]); g.updateMatrixWorld(true); }); trails(); A.V.render(); }
+  function slide(k) { amount = k; const c = cache; if (!c || !A.V) return; const o = moves(c.list, c.boxes, k); A.V.content.children.forEach(g => { const i = c.at.get(g.userData.id); if (i == null) return; g.matrix.copy(A.mat4(c.list[i].it)).premultiply(o[i]); g.updateMatrixWorld(true); }); trails(); A.slid?.(); A.V.render(); }
   function drawn(list, boxes) { cache = { list, boxes, at: new Map(list.map((l, i) => [l.it.id, i])) }; return moves(list, boxes, amount); }
   // thin lines from where a component belongs to where it stands now, by way of its steps
   function trails() {
@@ -87,7 +87,7 @@ export function asmx(A) {
   // the middle of some components, as they stand on the screen
   function spot(ids) { const c = cache; if (!c) return null; const S = new Set(ids), o = moves(c.list, c.boxes, amount), b = new THREE.Box3(), v = new THREE.Vector3(); c.list.forEach(({ it }, i) => { if (S.has(it.top || it.id)) b.union(c.boxes[i].clone().applyMatrix4(o[i])); }); return b.isEmpty() ? null : b.getCenter(v).toArray(); }
   const auto = () => cache ? autoSteps(...groups()) : [];
-  async function play() { if (playing) { playing.stop = true; return; } const run = playing = {}; await plan(); if (run.stop) { playing = null; panel(); return; } const S = steps() || (cache && autoSteps(...groups())) || [], from = amount, to = amount > 0.5 ? 0 : 1, T = Math.min(14000, 800 * Math.max(2, phases(S).n)) * Math.abs(to - from), t0 = performance.now(), b = $('#exPlay'); if (b) b.textContent = 'Stop'; const st = () => { const u = Math.min(1, (performance.now() - t0) / T), sl = $('#explode'); slide(from + (to - from) * u); if (sl) sl.value = amount * 100; if (u >= 1 || run.stop || A.mode !== 'asm') { playing = null; keep(); if (to && A.V) A.V.view('fit'); A.after?.(); return; } requestAnimationFrame(st); }; if (to && A.V) fitAll(); st(); }
+  async function play() { if (playing) { playing.stop = true; return; } const run = playing = {}; if (amount < 0.5) await plan(); /* back together needs nothing worked out */ if (run.stop) { playing = null; panel(); return; } const S = steps() || (cache && autoSteps(...groups())) || [], from = amount, to = amount > 0.5 ? 0 : 1, T = Math.min(14000, 800 * Math.max(2, phases(S).n)) * Math.abs(to - from), t0 = performance.now(), b = $('#exPlay'); if (b) b.textContent = 'Stop'; const st = () => { const u = Math.min(1, (performance.now() - t0) / T), sl = $('#explode'); slide(from + (to - from) * u); if (sl) sl.value = amount * 100; if (u >= 1 || run.stop || A.mode !== 'asm') { playing = null; keep(); if (to && A.V) A.V.view('fit'); A.after?.(); return; } requestAnimationFrame(st); }; if (to && A.V) fitAll(); st(); }
   function fitAll() { const k = amount; slide(1); A.V.view('fit'); slide(k); }
   function keep() { const a = asm(); if (a.configs?.length) a.configs[a.cfg || 0].k = amount; A.commit(); panel(); }
 

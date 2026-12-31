@@ -181,7 +181,8 @@ export function sketchTools(S) {
   T.tap = (tool, px, py, h, p) => {
     const say = t => { if (t) S.toast(t); S.refresh(); return true; };
     const innerAt = X => { let d = 1e-4 * Math.max(1, Math.abs(X[0]), Math.abs(X[1])), c = null; S.ents.forEach((e, k) => { if (!['poly', 'path'].includes(e.t) || rigid(e)) return; e.pts.forEach((q, i) => { if (e.t === 'path' && (!i || i === e.pts.length - 1)) return; const l = H(q[0] - X[0], q[1] - X[1]); if (l < d) { d = l; c = { k: 'pt', e: k, i }; } }); }); return c; };
-    if (tool === 'fillet') { let c = cornerAt(px, py, h), met = false;
+    const endAt = () => { let d = S.near(20), c = null; S.ents.forEach((e, k) => { if (e.t === 'path' && !rigid(e)) for (const i of [0, e.pts.length - 1]) { const s = S.toS(e.pts[i][0], e.pts[i][1]), q = H(s[0] - px, s[1] - py); if (q < d) { d = q; c = { k: 'pt', e: k, i }; } } }); return c; };
+    if (tool === 'fillet') { let c = cornerAt(px, py, h) || endAt(), met = false;
       if (c && S.ents[c.e].t === 'path' && (!c.i || c.i === S.ents[c.e].pts.length - 1)) { const X = S.ents[c.e].pts[c.i].slice(0, 2); S.push(); T.mend(); const q = innerAt(X); if (q) { c = q; met = true; } else { S.unpush(); c = null; if (!sideAt(px, py, 18)) return say('Nothing meets this end, so there is no corner here'); } } // ends that only lie on each other are joined first
       // two lines instead of the corner: tapped one after the other, on the part that should stay. Where they do not meet yet, they are brought to a corner first
       if (!c) { const sd = sideAt(px, py, 18), was = T.two; T.two = null; if (!sd || sd.k !== 'seg') return say('Tap a corner, or two lines one after the other'); const pw = S.toW(px, py); if (!was || !S.ents[was.h.e] || same(was.h, sd)) { T.two = { h: sd, p: pw }; S.picks = [sd]; return say('Now tap the second line, on the part that should stay'); }

@@ -599,7 +599,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
   cv.ontouchend = e => { if (e.cancelable) e.preventDefault(); }; cv.oncontextmenu = e => e.preventDefault(); cv.onpointercancel = e => { if (fin?.began) draft = fin.before; if (drag?.kind === 'pt') hist.pop(); dropAll(); refresh(); };
   cv.onwheel = e => { e.preventDefault(); const k = Math.exp(-e.deltaY * 0.0015); V.ox = e.offsetX - (e.offsetX - V.ox) * k; V.oy = e.offsetY - (e.offsetY - V.oy) * k; V.s *= k; draw(); };
   cv.ondblclick = () => { if (FR && tool === 'select' && !draft && !sel && !selC && selPat < 0 && !picks.length && !mod) { close(true); return; } /* a double click beside everything leaves the sketch */ if (draft?.t === 'line') { const P = draft.pts, a = P[P.length - 1], b = P[P.length - 2]; if (b && Math.hypot(a[0] - b[0], a[1] - b[1]) * V.s < 3) P.pop(); leaveOpen(); } };
-  const leaveOpen = () => { const n = ents.length; if (finishDraft()) { if (ents.length > n && ents[n]?.t !== 'poly' && !finger) toastS('Left open. “Close this outline” in its panel closes it'); } refresh(); };
+  const leaveOpen = () => { const n = ents.length; if (finishDraft()) { if (ents.length > n && ents[n]?.t !== 'poly' && !finger && solid) toastS('Left open. “Close this outline” in its panel closes it'); } refresh(); };
 
   // ----- sizes in a row: a chain, all from one edge, or numbers from nought. The first pair says which way they run -----
   let run = null, glue = false; // glue: the point put in the middle of a line belongs to the size that comes next, one undo takes both back

@@ -41,7 +41,7 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 - What a sketch copies from the part or from another sketch is best made with `copyInto('part', 'step', { what: 'outline' })` (`edges`, `outline`, `cut`, or `sketch` with `from`): it follows the original.
 - An offset is `{ k: 'off', src: ['id'], d: '2' }` in `sk.pats`; `one: 3` takes only side 3 of the shape (from 0), `chain: true` joins the lines in `src` first. A ring turns about the origin, or about `c: { k: 'ctr', id: 'id' }`.
 - Blocks: `sk.blocks: [{ id: 'b1', n: 'Lug', ents, cons }]` holds shapes drawn round their own zero, `{ t: 'dot', pts: [[x, y, 0]], blk: { b: 'b1', a: '90', s: '1.5', fl: true } }` puts them in, turned, as many times as large, turned over.
-- `{ type: 'layout', sk }` is a sketch by itself. Other steps take it with `sk: { shape: 'use', use: 'its id', areas }`, and a loft goes through several: `{ type: 'loft', p: { how: 'many', secs: ['s1', 's2', 's3'] } }`.
+- `{ type: 'layout', sk }` is a sketch by itself. Other steps take it with `sk: { shape: 'use', use: 'its id', areas }` (the id of an extrude or a turn with a sketch of its own works too: one sketch, several steps), and a loft goes through several: `{ type: 'loft', p: { how: 'many', secs: ['s1', 's2', 's3'] } }`.
 - Every step can carry `dir: 'Pins'`, the folder it stands in in the tree (neighbours with the same name share one row), and `say: 'Turned after welding'`, a remark that shows on the row. Neither changes the solid. `sk.st` ('u' or 'o') is written by the sketch window for the sign (–) or (+); leave it out.
 - `p.sep: true` keeps what a step adds as a separate body. Its name is the id of the step. `p.only: ['id']` limits a later step to some bodies. Steps `combine`, `movebody` and `bodies` work on bodies. A `part` step takes one body of another part with `onlyB`.
 - Sheet metal: `flange` bends a strip up from straight edges (`corner: 'square'` closes the corner where two meet), `bend` bends the sheet itself along a line beside an edge (`off`: distance from the edge, `kind: 'jog'` with `jog`: a step up and level again). Both take `picks: [[x, y, z]]`, a spot on each edge.
@@ -58,7 +58,9 @@ const png = await A.view({ from: 'iso', cut: { axis: 'y', at: 5 } });
 - Sheet settings of a part: `doc.sheet: { r: '1.5', rel: 'rect', rw, rd }` and `doc.kf`. A `flange` or `bend` with `r: ''` takes that radius, a flange with `rel: 'part'` that slot. A flange goes up to a corner with `meas: 'to', vtx: [x, y, z]`, and runs along or square to a face with `angby: 'par' | 'perp', ta: [x, y, z]`.
 - A loft takes `thin: '2'` for a wall (`thinSide: 'in' | 'out' | 'mid'`, open at both ends), and `sq1: 'sq'`, `sq2: 'sq'` so that its sides leave the first and reach the last section square to it (`sq1k`, `sq2k`: how strongly, 1 is usual).
 - `size_x`, `size_y`, `size_z`, `volume` and `area` in a formula of a step are those of the solid just before that step, in the unit of the part. They do not work in a variable.
-- A pattern or mirror also repeats rounds, chamfers and drafts: `p.refs: ['id of the fillet']`.
+- A pattern or mirror also repeats rounds, chamfers and drafts: `p.refs: ['id of the fillet']`. `ref` itself can be any step that puts something on or takes something off: a rib, an edge flange, a thickened face.
+- What a step lies on is `on: { plane: 'front' }` (`top`, `right`, or the id of a plane step above it) or `on: { face: [x, y, z] }`, a spot on a flat face. Anything else is refused.
+- A picked edge that is gone after a change is in `lost` of the build with its place; put a new spot in its place in `picks`.
 
 ## Places a mate can hold
 

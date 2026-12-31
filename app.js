@@ -1359,8 +1359,10 @@ async function behindThen(f) {
   const M = activeOut?.frame, d = doc(), at = d.features.indexOf(f); let o = null; if (d.features.slice(0, at).some(q => !q.off)) try { o = await K.call({ kind: 'build', doc: { ...d, features: d.features.slice(0, at) }, opts: { meshes: meshesFor(d) } }); } catch (e) { return; }
   const k = window.__sk; if (k?.of === f.id && $('#mSketch').classList.contains('show')) k.behindNow(nearBehind(f, o ? edgesBehind(f, o.out || o, M) : null));
 }
+// a project that was never changed is not in the browser yet, and a sketch that is kept would find no part to go back to. So the project as it stood before the sketch is kept first
+function keepBase() { try { if (last && !localStorage.getItem('partstudio.project')) localStorage.setItem('partstudio.project', last); } catch (e) { } }
 function editSketch(f, fresh, after, first) {
-  const s = f.sk; const sc = scope(); const ev = (x, d = 0) => { try { const v = evalExpr(x, sc); return isFinite(v) ? v : d; } catch (e) { return d; } };
+  keepBase(); const s = f.sk; const sc = scope(); const ev = (x, d = 0) => { try { const v = evalExpr(x, sc); return isFinite(v) ? v : d; } catch (e) { return d; } };
   let ents = s.ents || [];
   { const E = sel === f.id && s.shape === 'sketch' && ents.some(e => e.link) ? activeOut?.ents : null; if (E && E.length >= ents.length) ents = ents.map((e, i) => e.link && E[i]?.link ? JSON.parse(JSON.stringify(E[i])) : e); } // what is copied from the part or from another sketch, where it is now
   if (s.shape === 'face') { ents = JSON.parse(JSON.stringify(activeOut?.loops || [])); if (s.fh === 'fill') ents = ents.slice(0, 1); }

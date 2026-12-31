@@ -151,6 +151,12 @@ export function eqCurve(q, num) {
   if (Math.hypot(P[0][0] - P[n][0], P[0][1] - P[n][1]) < 1e-6 && n > 7) return { t: 'spline', pts: P.slice(0, -1).map(p => [r6(p[0]), r6(p[1]), 0]) };
   let t0 = null, t1 = null; try { t0 = dir(P[0], at(a + h)); t1 = dir(at(b - h), P[n]); } catch (e) { } return { t: 'spline', open: true, pts: P.map(p => [r6(p[0]), r6(p[1]), 0]), ...(t0 ? { t0 } : {}), ...(t1 ? { t1 } : {}) };
 }
+// How many points a curve from a formula needs: 48, or more where it bends too quickly between them, such as the outline of a cam. What a smooth line through four points says of the place between the middle two is compared with the formula, to a hundred-thousandth of its size
+export function eqNeed(q, num) {
+  const f = eqSpot(q, num), a = +num(String(q.a ?? 0)), b = +num(String(q.b ?? 1)); let n = 48;
+  for (; n < 200; n = Math.min(200, 2 * n)) { const P = Array.from({ length: 2 * n + 1 }, (_, i) => f(a + (b - a) * i / 2 / n)), X = P.map(p => p[0]), Y = P.map(p => p[1]), size = Math.hypot(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)); let off = 0; for (let i = 3; i < 2 * n - 2; i += 2) off = Math.max(off, Math.hypot(...[0, 1].map(c => P[i][c] - (9 * (P[i - 1][c] + P[i + 1][c]) - P[i - 3][c] - P[i + 3][c]) / 16))); if (!(off > 1e-5 * size)) break; }
+  return n;
+}
 // the spot such a curve has at one number of its way (x, t, an angle)
 export function eqSpot(q, num) { const G = FORMED[q.by]; if (G) { const v = {}; for (const k in q) if (k !== 'by' && k !== 'n') v[k] = num(q[k]); return G(v); } const re = new RegExp(`\\b${q.by === 't' ? 't' : 'x'}\\b`, 'g'), f = (s, v) => num(String(s ?? '').replace(re, `(${+v.toFixed(9)})`)); return q.by === 't' ? v => [f(q.x, v), f(q.y, v)] : v => [v, f(q.y, v)]; }
 export const withEq = (ents, num) => ents?.some(e => e.eq) ? ents.map(e => { if (!e.eq) return e; const { open, t0, t1, pts, ...r } = e; return { ...r, ...eqCurve(e.eq, num) }; }) : ents;

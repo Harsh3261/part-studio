@@ -30,7 +30,7 @@ import { secLet, sheetui, resolve, baseOf, rebase, nextLetter, nextRev } from '.
 import { follow, snap, plain } from './follow.js';
 import { inspectui, lineOf } from './inspect.js';
 import { issueui, marker, whatOf } from './issue.js';
-import { usesOf as partUses, usedHTML, followLine, cfgPlaces, cfgUseLine, renameSource } from './used.js';
+import { usesOf as partUses, usedHTML, followLine, cfgPlaces, cfgUseLine, renameSource, sheetsOf } from './used.js';
 import { photoui } from './photo.js';
 import { whichui } from './which.js';
 import { splitui } from './split.js';
@@ -1893,7 +1893,7 @@ if (V) V.onPick = (hit, ev) => {
 // ---------------- assembly ----------------
 // suppressed components are left out of everything: view, mates, interference, mass, parts list and exports. Hidden ones are only not drawn.
 const active = () => P.asm.items.filter(i => !i.sup), SB = subs({ get P() { return P; }, uid }), FX = flexing(SB, () => 0), { settle, begin, drag, freedom, reading, spinNow } = FX, leaves = (items = P.asm.items) => withCuts(items, SB.leaves(items)), subName = it => SB.get(it.sub)?.name || 'Subassembly', itemName = it => it.name || (it.sub ? subName(it) : cfgLabel(P.parts.find(p => p.id === it.part), it.cfg));
-const asmX = asmx({ apart: ms => API.assembly({ ms, whole: true }), busy: (on, was) => { const s = $('#stBuild'); if (on) { was = s.textContent; setStatus('Working out how it comes apart…', 'busy'); return was; } if (was && /comes apart/.test(s.textContent)) setStatus(was); }, pull: () => EX.open(), after: () => EX.refresh(), slid: () => { if (MS.on || MS.kept.length) MS.redraw(); }, itemName: it => itemName(it), main: () => SB.asmOf(null), topId: id => SB.topId(id), get P() { return P; }, get V() { return V; }, get mode() { return mode; }, esc, icon, toast, mat4: i => mat4(i), cfgLabel, commit, solveMates: () => solveMates(), lenOf: v => lenOf(v), UF, UL, renamed: (a, b) => renameSource(P, a, b) });
+const asmX = asmx({ apart: ms => API.assembly({ ms, whole: true }), busy: (on, was) => { const s = $('#stBuild'); if (on) { was = s.textContent; setStatus('Working out how it comes apart…', 'busy'); return was; } if (was && /comes apart/.test(s.textContent)) setStatus(was); }, pull: () => EX.open(), after: () => EX.refresh(), slid: () => { if (MS.on || MS.kept.length) MS.redraw(); }, itemName: it => itemName(it), main: () => SB.asmOf(null), topId: id => SB.topId(id), get P() { return P; }, get V() { return V; }, get mode() { return mode; }, esc, icon, toast, mat4: i => mat4(i), cfgLabel, commit, solveMates: () => solveMates(), lenOf: v => lenOf(v), UF, UL, renamed: (a, b) => renameSource(P, a, b), modal, shown: a => sheetsOf(P, a) });
 // a length typed into a display-unit box, in mm: accepts sums and units, e.g. 1in + 3
 const lenOf = s => { try { const v = evalExpr(s, resolveVars([], P.settings.fits, P.units).scope); return isFinite(v) ? v * UF() : NaN; } catch (e) { return NaN; } };
 const mat4 = it => new THREE.Matrix4().compose(new THREE.Vector3(+it.x || 0, +it.y || 0, +it.z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler((+it.rx || 0) * Math.PI / 180, (+it.ry || 0) * Math.PI / 180, (+it.rz || 0) * Math.PI / 180, 'ZYX')), new THREE.Vector3(1, 1, 1));

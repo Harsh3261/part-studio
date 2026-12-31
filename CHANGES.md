@@ -2,6 +2,9 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 54, faces
+- Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
+
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front
 - Move Face moves only the face that was picked. Rounds beside it are made again at the same radius, a face that comes level with its neighbour leaves a closed solid, and what cannot be done is refused in words

@@ -750,6 +750,7 @@ function measOld(hit) {
 const MODES = { part: 'part', asm: 'asm', assembly: 'asm', dwg: 'dwg', drawing: 'dwg', bom: 'bom' };
 function setMode(m) {
   if (!MODES[m]) { console.warn(`There is no screen called “${m}”. Use part, asm, dwg or bom`); return; } const was = mode; m = MODES[m]; if (was === 'asm' && m !== 'asm') { if (AT.on) AT.close(); manyOn = false; asmMore.clear(); }
+  if (m !== 'asm') $('#bigNote')?.remove(); /* it speaks of the picture of the assembly */
   if (was === 'dwg' && m !== 'dwg') { dwgSeq++; /* the lines of a sheet nobody looks at any more: the engine is needed here */ const p = K.pending.get(K.now); if (p?.msg.kind === 'project' && p.scr === 'dwg' && (performance.now() - p.t0 > 1500 || p.msg.items?.length > 40) && !/PDF|Saving/.test($('#stBuild').textContent)) setTimeout(() => { if (mode !== 'dwg' && K.pending.get(K.now) === p) K.skip(); }, 0); }
   mode = m; document.body.className = 'm-' + m + ' ' + sheet + (K.up ? ' booting' : '');
   for (const b of $('#modes').children) b.classList.toggle('on', b.dataset.m === m); if (DK) { DK.layout(); DK.sync(); }

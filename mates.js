@@ -147,7 +147,7 @@ export function spinsOf(ids, ms) {
   return new Set(ids.filter(i => { const q = on.get(top(i)) || []; return q.length > 1 && q.every(m => ['hinge', 'axis', 'gear', 'screw', 'rack'].includes(m.type)) && q.filter(m => m.type === 'hinge' || m.type === 'axis').length === 1; }));
 }
 // solve for the components in `free`; B holds every component's place and is changed. pull: { id, p, to } drags a point of one component
-function solve(M, B, free, { L = sizeOf(M), iters = 60, pull = null, drv = null, rw = 1, home = null, soft = 1e-3 } = {}) {
+function solve(M, B, free, { L = sizeOf(M), iters = 60, pull = null, drv = null, rw = 1, home = null, soft = 1e-3, enough = 1e-20 } = {}) {
   const at = placer(B), mine = M.filter(m => itemsOf(m).some(id => free.has(id))), root = new Map([...free].map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
   for (const m of mine) { const q = itemsOf(m).filter(i => free.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); }
   const G = new Map(); for (const i of free) { const g = find(i); if (!G.has(g)) G.set(g, { ids: [], ms: [] }); G.get(g).ids.push(i); } for (const m of mine) G.get(find(itemsOf(m).find(i => free.has(i)))).ms.push(m);
@@ -158,11 +158,11 @@ function solve(M, B, free, { L = sizeOf(M), iters = 60, pull = null, drv = null,
     const spins = spinsOf(ids, ms); if (TR) for (const i of ids) B.get(i).spin = spins.has(i);
     const cost = r => r.reduce((s, q) => s + q.v * q.v, 0), keep = () => ids.map(i => { const b = B.get(i); return [b.t, b.R, b.w]; }), back = s => ids.forEach((i, k) => { const b = B.get(i); [b.t, b.R, b.w] = s[k]; }), move = d => ids.forEach((i, q) => { const b = B.get(i), k = at6[q], w = [d[k + 3] * rw / L, d[k + 4] * rw / L, d[k + 5] * rw / L]; b.t = add(b.t, [d[k], d[k + 1], d[k + 2]]); b.R = mm(turnM(w), b.R); if (TR) b.w = b.w ? add(b.w, w) : w; });
     let rows = rowsAt(true), c = cost(rows), lam = pull || home ? 1e-8 : soft;
-    for (let it = 0; it < iters && c > 1e-20; it++) {
+    for (let it = 0; it < iters && c > enough; it++) {
       const N = Array.from({ length: n }, () => new Float64Array(n)), g = new Float64Array(n), from = Uint32Array.from({ length: n }, (_, i) => i); for (const r of rows) for (const [a, x] of r.J) { g[a] -= x * r.v; const q = N[a]; for (const [b, y] of r.J) if (b <= a) { q[b] += x * y; if (b < from[a]) from[a] = b; } }
       let ok = false; for (let k = 0; k < 10; k++) {
         const d = chol(N, g, lam, from); if (!d) { lam = Math.max(lam * 10, 1e-8); continue; } let big = 0; for (let i = 0; i < ids.length; i++) if (!spins.has(ids[i])) big = Math.max(big, Math.hypot(d[at6[i] + 3], d[at6[i] + 4], d[at6[i] + 5]) * rw / L); if (big > 0.7) for (let i = 0; i < n; i++) d[i] *= 0.7 / big;
-        const s = keep(); move(d); const c2 = cost(rowsAt(false)); if (c2 < c) { ok = c - c2 > (pull ? 1e-7 : 1e-10) * c; c = c2; lam = Math.max(lam / 15, 1e-9); break; } back(s); lam = Math.max(lam * 8, 1e-8); } if (!ok) break; rows = rowsAt(true);
+        const s = keep(); move(d); const c2 = cost(rowsAt(false)); if (c2 < c) { ok = c - c2 > (pull ? 1e-7 : 1e-10) * c; c = c2; lam = Math.max(lam / 15, 1e-9); break; } back(s); lam = Math.max(lam * 8, 1e-8); } if (!ok || c <= enough) break; rows = rowsAt(true);
     }
   }
 }
@@ -274,7 +274,10 @@ export function settle(items, mates, o = {}) { const N = o.was ? null : nearer(i
 export function drag(items, mates, o, hold = null) { const N = nearer(items, mates); if (!N) return dragIn(items, mates, o, hold); const r = dragIn(N.items, N.mates, { ...o, p: N.point(o.id, o.p) }, hold); N.back(); return r; }
 function settleIn(items, mates, o = {}) {
   if (!o.drv) { // one part was put to a new place by hand (was: where it stood before): what hangs on it goes along, the rest follows
-    if (o.was && o.hold?.size === 1) { const [id] = o.hold, it = items.find(i => i.id === id), f = new Set(items.filter(i => !i.fixed && !i.pat).map(i => i.id)); if (it && f.has(id)) { const S = lean(items.map(i => i === it ? { ...i, ...o.was } : i), mates, f, new Set([id])), w = S?.of(id); if (w && !w.ground) {
+    if (o.was && o.hold?.size === 1) {
+      { // only what hangs together with it over parts that can move has to be asked, the rest of the machine stays as it stands
+        const [a] = o.hold, still = new Set(items.filter(i => i.fixed || i.pat).map(i => i.id)), on = new Set([a]), near = new Map(); for (const m of mates) for (const i of itemsOf(m)) if (!still.has(i)) (near.get(i) || near.set(i, []).get(i)).push(m); const go = [a]; while (go.length) for (const m of near.get(go.pop()) || []) for (const i of itemsOf(m)) if (!still.has(i) && !on.has(i)) { on.add(i); go.push(i); }
+        if (!still.has(a) && items.some(i => !still.has(i.id) && !on.has(i.id))) { items = items.filter(i => still.has(i.id) || on.has(i.id)); mates = mates.filter(m => itemsOf(m).some(i => on.has(i))); } } const [id] = o.hold, it = items.find(i => i.id === id), f = new Set(items.filter(i => !i.fixed && !i.pat).map(i => i.id)); if (it && f.has(id)) { const S = lean(items.map(i => i === it ? { ...i, ...o.was } : i), mates, f, new Set([id])), w = S?.of(id); if (w && !w.ground) {
       const n = bodies([it]).get(id), R = mm(n.R, tr(w.x.R)), t = sub(n.t, ap(R, w.x.t)), h = S.items.find(i => i.id === w.id), a = anglesOf(R); [h.x, h.y, h.z] = t; [h.rx, h.ry, h.rz] = a; const r = settleAll(S.items, S.mates, { hold: new Set([w.id]), quick: o.quick });
       if (r.ok) { const Y = S.back(), M = mates.filter(m => itemsOf(m).every(k => Y.has(k))); Y.set(id, n); if (Math.max(0, ...errsOf(M, Y, sizeOf(M))) < 2 * TOL) { f.delete(id); write(items, Y, f); return { ok: true, bad: new Map() }; } }
       if (o.quick) { const Y = S.back(), M = mates.filter(m => itemsOf(m).every(k => Y.has(k))), e = errsOf(M, Y, sizeOf(M)); return { ok: false, bad: new Map([[M[e.indexOf(Math.max(...e))], true]]) }; } } }
@@ -287,6 +290,29 @@ function settleIn(items, mates, o = {}) {
 }
 function settleOne(items, mates, o) { const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id))); try { TR = new Map(); errsOf(M, bodies(items), 1); return settleAll(items, mates, o); } finally { TR = null; }
 }
+// While a machine runs, each step is much like the one before. Where every part would go if it kept on like that is tried first: with wheels, screws and slides that is the place already, and a rod is off by next to nothing.
+// It is only where the search begins. What comes out meets the mates just as closely as without it, and if the first look is not close, everything is worked out from the start
+let RUN = null, FREE = null; // the last step: { key, free, a: where all stood, b: where they came to, held, vals }
+const ahead = (a, b, x, w, s) => { // the way from a to b once more, s times as far, from x on. w: how far it turned, whole turns too
+  const D = mm(b.R, tr(a.R)); w ||= logOf(D); const q = len(w); if (q < 1e-12) return { R: x.R, t: add(x.t, mul(sub(b.t, a.t), s)), w: mul(w, s) };
+  const n = mul(w, 1 / q), d = sub(b.t, ap(D, a.t)), along = mul(n, dot(d, n)), per = sub(d, along), k = Math.tan(q / 2), c = Math.abs(k) < 1e-7 ? x.t : mul(add(per, mul(cross(n, per), 1 / k)), 0.5), T = turnM(mul(w, s)); return { R: mm(T, x.R), t: add(add(c, ap(T, sub(x.t, c))), mul(along, s)), w: mul(w, s) }; };
+const valsOf = (M, drv) => !drv ? null : drv.many ? M.map(m => drv.many.get(m) ?? 0) : [drv.v];
+const runKey = (M, free, stay, hold, drv) => [...free].join() + '#' + (hold ? [...hold].join() : '') + '#' + M.map(m => m.type + (drv && (drv.m === m || drv.many?.has(m)) ? 'D' : '')).join() + stay.size;
+function keepOn(M, B, L, key, hold, drv) {
+  const r = RUN; if (!r || r.key !== key) return null; for (const i of r.free) { const a = r.b.get(i), b = B.get(i); if (!b || len(sub(a.t, b.t)) > 1e-5 || a.R.some((v, k) => Math.abs(v - b.R[k]) > 1e-7)) return null; }
+  let s = 0; if (drv) { const v = valsOf(M, drv); if (!r.v0 || v.length !== r.v1.length) return null; let p = 0, q = 0; v.forEach((x, k) => { const d = r.v1[k] - r.v0[k]; p += (x - r.v1[k]) * d; q += d * d; }); s = q > 1e-18 ? p / q : 0; }
+  else { const [i] = hold, a = r.held, b = r.b.get(i), c = B.get(i); if (!a || !b || !c) return null; const w0 = logOf(mm(b.R, tr(a.R))), w1 = logOf(mm(c.R, tr(b.R))), t0 = sub(b.t, a.t), t1 = sub(c.t, b.t); s = len(w0) > 1e-7 ? dot(w1, w0) / dot(w0, w0) : len(t0) > 1e-7 ? dot(t1, t0) / dot(t0, t0) : 0; }
+  if (!s || Math.abs(s) > 4) return null; const G = new Map([...r.free].map(i => [i, ahead(r.a.get(i), r.b.get(i), B.get(i), r.b.get(i).w, s)])), fine = Math.max(1e-7, 3e-9 * L), ids = [...r.free];
+  // What nothing asks to move stays where it is: a slide that is free would creep on and on otherwise. Z: the ways in which the parts are still free, with what drives them held
+  for (let t = 0; t < 2; t++) {
+    if (t || FREE?.key !== key) { const col = new Map(ids.map((i, k) => [i, 6 * k])), Z = []; for (const z of nullspace(slopesOf(M, placer(B), B, col, L, drv, true).filter(q => q.J.length), 6 * ids.length)) { for (const q of Z) { let d = 0; for (let k = 0; k < z.length; k++) d += z[k] * q[k]; for (let k = 0; k < z.length; k++) z[k] -= d * q[k]; } const l = Math.hypot(...z); if (l > 1e-6) Z.push(z.map(v => v / l)); } FREE = { key, Z }; }
+    const N = copyB(B), Z = FREE.Z; if (!Z.length) for (const i of ids) { const g = G.get(i), b = N.get(i); b.R = g.R; b.t = g.t; if (TR) b.w = g.w; }
+    else { const d = new Float64Array(6 * ids.length); ids.forEach((i, k) => { const g = G.get(i), b = B.get(i); for (let c = 0; c < 3; c++) { d[6 * k + c] = g.t[c] - b.t[c]; d[6 * k + 3 + c] = g.w[c] * L; } }); const all = Math.hypot(...d); let own = 0; for (const z of Z) { let c = 0; for (let k = 0; k < d.length; k++) c += z[k] * d[k]; own += c * c; for (let k = 0; k < d.length; k++) d[k] -= c * z[k]; } if (Math.sqrt(own) > 0.05 * all) return null; // it needs that freedom to follow
+      ids.forEach((i, k) => { const b = N.get(i), w = [d[6 * k + 3] / L, d[6 * k + 4] / L, d[6 * k + 5] / L]; b.t = add(b.t, [d[6 * k], d[6 * k + 1], d[6 * k + 2]]); b.R = mm(turnM(w), b.R); if (TR) b.w = w; }); }
+    const e = Math.max(0, ...errsOf(M, N, L, drv)); if (Z.length && !t && !(e < 10 * fine)) continue; if (!(e < 0.3)) return null;
+    if (e >= fine) { /* finer than a place is written down (a ten-millionth of a degree) nothing is gained */ solve(M, N, r.free, { L, drv, soft: 1e-9, iters: 12, enough: (0.02 * fine) ** 2 }); if (!(Math.max(0, ...errsOf(M, N, L, drv)) < fine)) return null; } return N; }
+  return null;
+}
 function settleAll(items, mates, { mover = null, hold = null, drv = null, quick = false, movs = null }) {
   const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id)) && itemsOf(m).length), B = bodies(items), L = sizeOf(M), stay = new Set(items.filter(i => i.fixed || i.pat || hold?.has(i.id)).map(i => i.id));
   if (!M.length || Math.max(...errsOf(M, B, L, drv)) < 1e-7) return { ok: true, bad: new Map() }; movs ||= new Set(M.map(m => m.mov.item));
@@ -294,7 +320,9 @@ function settleAll(items, mates, { mover = null, hold = null, drv = null, quick 
   const used = new Set(M.flatMap(itemsOf)), pick = f => new Set([...used].filter(i => !stay.has(i) && f(i))), stages = [mover && pick(i => i === mover), pick(i => movs.has(i)), pick(() => true)].filter((s, i, a) => s && s.size && !(i && a[i - 1] && a[i - 1].size === s.size));
   // a start that is exactly opposite has no nearest way: if the first try gets stuck, knock the parts a little and try again
   const attempt = (M, B0, free, last = true) => { let best = null; for (let t = 0; t < (quick || hold && !last ? 1 : 4); t++) { const B = copyB(B0); if (t) [...free].forEach((i, k) => { const b = B.get(i), a = 1.7 * t + 2.3 * k; b.R = mm(turnM(mul(norm([Math.cos(a), Math.sin(a), Math.cos(3 * a)]), 0.35 * t)), b.R); }); if (!drv?.many || t) /* motors follow on from where things stand */ for (const m of M) if (Math.max(...errsOf([m], B, L, drv)) > 1e-6) faceUp(m, B, free, L); if (!t && !drv) { const S = shifted(M, B, B0, free, L); if (S) return [S, Math.max(0, ...errsOf(M, S, L))]; } nudge(M, B, free, L); solve(M, B, free, { L, drv }); const e = Math.max(0, ...errsOf(M, B, L, drv)); if (!best || e < best[1]) best = [B, e]; if (e < TOL) { if (!t) best = [nearest(M, B, free, B0, { L, drv }), e]; break; } } return best; };
-  for (const f of stages) { const [N, e] = attempt(M, B, f, f === stages[stages.length - 1]); if (e < TOL) { write(items, N, f); return { ok: true, bad: new Map() }; } }
+  const runs = !mover && (drv || hold?.size === 1), key = runs && runKey(M, stages[stages.length - 1] || [], stay, hold, drv), ran = (N, f) => { if (runs) { const go = RUN?.key === key ? RUN : null, [h] = hold || [], S = copyB(N); if (!TR) for (const b of S.values()) delete b.w; RUN = { key, free: f, a: B, b: S, held: h && go ? go.b.get(h) : null, v0: go && drv ? go.v1 : null, v1: valsOf(M, drv) }; } write(items, N, f); return { ok: true, bad: new Map() }; };
+  if (runs) { const N = keepOn(M, B, L, key, hold, drv); if (N) return ran(N, RUN.free); }
+  for (const f of stages) { const [N, e] = attempt(M, B, f, f === stages[stages.length - 1]); if (e < TOL) return ran(N, f); }
   if (quick) { const e = errsOf(M, B, L, drv); return { ok: false, bad: new Map([[M[e.indexOf(Math.max(...e))], true]]) }; } // only whether it goes was asked
   // not all at once: take them in order and leave out those that fight the earlier ones
   const bad = new Map(), good = []; let C = B; const all = stages[stages.length - 1] || new Set();
@@ -325,12 +353,19 @@ function dragOne(items, mates, { id, p, to }, hold, every) {
 // Follow the pull in short straight steps, each put back on the mates before the next. A gear may have to turn many times while the finger goes a little way
 function crawl(M, B, free, { L, pull, gap, held }) {
   const ids = [...free], n = 6 * ids.length, col = new Map(inLine(ids, M).map((i, k) => [i, 6 * k])), k = 0.03; let cap = 0.35, g = gap(B);
+  const step = (d, f) => { const X = copyB(B); for (const i of ids) { const q = X.get(i), j = col.get(i), w = [f * d[j + 3] / L, f * d[j + 4] / L, f * d[j + 5] / L]; q.t = add(q.t, [f * d[j], f * d[j + 1], f * d[j + 2]]); q.R = mm(turnM(w), q.R); q.w = w; } return X; };
   try { for (let it = 0; it < 60 && g > 0.01 && cap > 0.01; it++) {
-    TR = new Map(); const at = placer(B), rows = slopesOf(M, at, B, col, L, null, true), b = B.get(pull.id), a = ap(b.R, pull.p), c = col.get(pull.id);
+    TR = new Map(); for (const i of ids) B.get(i).w = null; const at = placer(B), rows = slopesOf(M, at, B, col, L, null, true), b = B.get(pull.id), a = ap(b.R, pull.p), c = col.get(pull.id);
     for (let i = 0; i < 3; i++) { const e = [0, 0, 0]; e[i] = 1; const q = cross(a, e); rows.push({ v: k * (b.t[i] + a[i] - pull.to[i]), J: [[c + i, k], [c + 3, k * q[0] / L], [c + 4, k * q[1] / L], [c + 5, k * q[2] / L]] }); }
     const N = Array.from({ length: n }, () => new Float64Array(n)), v = new Float64Array(n), from = Uint32Array.from({ length: n }, (_, i) => i); for (const r of rows) for (const [i, x] of r.J) { v[i] -= x * r.v; const q = N[i]; for (const [j, y] of r.J) if (j <= i) { q[j] += x * y; if (j < from[i]) from[i] = j; } }
     const d = chol(N, v, 1e-11, from) || chol(N, v, 1e-7, from); if (!d) break; let big = 0; for (let i = 0; i < n; i += 6) big = Math.max(big, Math.hypot(d[i + 3], d[i + 4], d[i + 5]) / L); if (!(big < 1e9)) break;
-    let took = false; while (cap > 0.01) { const f = Math.min(1, cap / (big || 1e-9)), X = copyB(B); for (const i of ids) { const q = X.get(i), j = col.get(i); q.t = add(q.t, [f * d[j], f * d[j + 1], f * d[j + 2]]); q.R = mm(turnM([f * d[j + 3] / L, f * d[j + 4] / L, f * d[j + 5] / L]), q.R); } solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < g - 1e-4 * Math.min(g, 1)) { B = X; took = g - g1 > 2e-3 * g; g = g1; if (f < 1) cap = Math.min(0.7, cap * 1.4); break; } cap /= 3; if (f === 1 && big < cap) cap = big / 3; }
+    // a screw may turn forty times on the way of a table: where everything runs straight or round one line, the whole way holds at once, and there is no need for steps. How far: where the way comes nearest to the finger
+    if (big > cap) {
+      const u = add([d[c], d[c + 1], d[c + 2]], cross([d[c + 3] / L, d[c + 4] / L, d[c + 5] / L], a)), off = q => Math.max(0, ...errsOf(M, step(d, q), L)), most = Math.max(0.02, 3e-3 * g); let s = Math.max(1, dot(u, sub(pull.to, add(b.t, a))) / (dot(u, u) || 1)), e = off(s);
+      for (let t = 0; t < 5 && s && e > most; t++) { const s2 = 0.9 * s, e2 = off(s2); s = e2 <= most ? s2 : e2 < e ? Math.min(s2, Math.max(0, s - e * (s - s2) / (e - e2))) : 0; e = off(s); } // a limit on the way: up to there
+      if (s * big > cap && e <= most) { const X = step(d, s); solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < 0.98 * g) { B = X; g = g1; continue; } }
+    }
+    let took = false; while (cap > 0.01) { const f = Math.min(1, cap / (big || 1e-9)), X = step(d, f); solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < g - 1e-4 * Math.min(g, 1)) { B = X; took = g - g1 > 2e-3 * g * f; g = g1; if (f < 1) cap = Math.min(0.7, cap * 1.4); break; } cap /= 3; if (f === 1 && big < cap) cap = big / 3; }
     if (!took) break;
   } } finally { TR = null; } return B;
 }

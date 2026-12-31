@@ -225,7 +225,7 @@ export class Viewer {
   }
   render() {
     if (this._raf) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.hiL?.length) { const k = this.mmPerPx(this.controls.target) / this.hiK; if (k > 1.25 || k < 0.8) this.hi(this.hiL); } this.turning = this.went; this.pace(); this.renderer.render(this.scene, this.camera); if (this.used) { for (const m of this.used) m.dispose(); this.used = null; } if (this.gone) this.free(); this.onDraw && this.onDraw(); });
+    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.hiL?.length) { const k = this.mmPerPx(this.controls.target) / this.hiK; if (k > 1.25 || k < 0.8) this.hi(this.hiL); } this.turning = this.went || this.runs(); this.pace(); const t0 = performance.now(); requestAnimationFrame(() => { this.cost = performance.now() - t0; }); this.renderer.render(this.scene, this.camera); if (this.used) { for (const m of this.used) m.dispose(); this.used = null; } if (this.gone) this.free(); this.onDraw && this.onDraw(); });
   }
   // shapes that were in the last picture and are not in this one leave the graphics card. They go back to it by themselves when they are shown again
   free() {
@@ -234,8 +234,8 @@ export class Viewer {
   }
   // When a picture takes long, the view turns with a coarser one and gets sharp again as soon as it stands still
   pace() {
-    const r = this.renderer; if (r.soft) return; const go = this.went; this.went = false; this.slow = go && this.gap > 80 ? (this.slow || 0) + 1 : 0; if (go && this.slow > 2 && !this.coarse) { this.coarse = r.getPixelRatio(); r.setPixelRatio(this.coarse * 0.5); this.controls.enableDamping = false; /* running on for ten more slow pictures helps nobody */ }
-    if (this.coarse) { clearTimeout(this.sharpT); this.sharpT = setTimeout(() => this.sharp(), 250); }
+    const r = this.renderer; if (r.soft) return; const go = this.went || this.runs(); this.went = false; this.slow = go && Math.max(this.gap, this.cost || 0) > 80 ? (this.slow || 0) + 1 : 0; if (go && this.slow > 2 && !this.coarse) { this.coarse = r.getPixelRatio(); r.setPixelRatio(this.coarse * 0.5); this.controls.enableDamping = false; /* running on for ten more slow pictures helps nobody */ }
+    if (this.coarse) { clearTimeout(this.sharpT); this.sharpT = setTimeout(() => this.sharp(), this.while(250)); }
   }
   sharp() { if (!this.coarse) return; this.renderer.setPixelRatio(this.coarse); this.coarse = 0; this.slow = 0; this.controls.enableDamping = true; this.render(); }
   // ---- many equal components: the graphics card gets them in one go ----
@@ -250,15 +250,21 @@ export class Viewer {
   asOne(on) { this.many.visible = on; for (const b of this.bundles) for (const { parts } of b.L) for (const p of parts) p.material.visible = !on; }
   // before every picture: places that changed, the shadows if anything moved, and only those cut faces that the cut goes through
   before(cam) {
-    if (this.renderer.soft) return; if (this.lod && !this.scene.onAfterRender.on) { this.scene.onAfterRender = () => this.lod?.after(); this.scene.onAfterRender.on = true; } const d = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()), side = !this.dirW || this.dirW.dot(d) < 0.97; if (side) (this.dirW ||= new THREE.Vector3()).copy(d); let moved = this.stale; this.stale = false;
+    if (this.renderer.soft) return; if (this.lod && !this.scene.onAfterRender.on) { this.scene.onAfterRender = () => this.lod?.after(); this.scene.onAfterRender.on = true; } const d = cam.getWorldDirection(this.dirV ||= new THREE.Vector3()), side = !this.dirW || this.dirW.dot(d) < 0.97; if (side) (this.dirW ||= new THREE.Vector3()).copy(d); const anew = this.stale; let moved = anew; this.stale = false;
     if (!this.lod) for (const { L, at, objs } of this.bundles) {
       let mv = false; for (const o of objs) if (o.count !== L.length) { o.count = L.length; mv = true; } for (const q of L) { const e = q.g.matrixWorld.elements, w = q.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); mv = true; break; } } if (!mv && !side) continue; moved ||= mv;
       for (const q of L) q.far = q.at[12] * d.x + q.at[13] * d.y + q.at[14] * d.z; L.sort((a, b) => a.far - b.far); L.forEach((q, i) => at.array.set(q.at, 16 * i)); at.needsUpdate = true; // the nearest first: what they cover is not worked out at all
     }
     for (const m of this.pickables) { if (m.userData.one && !this.lod) continue; const e = m.matrixWorld.elements, w = m.userData.at ||= new Float64Array(16); for (let k = 0; k < 16; k++) if (w[k] !== e[k]) { w.set(e); moved = true; break; } }
     for (const c of this.caps) { const v = c.pl.intersectsBox(c.box.copy(c.it.geo.boundingBox).applyMatrix4(c.g.matrixWorld)); c.q.visible = v; for (const p of c.pass) p.visible = v; }
-    if (this.lod?.before(cam, moved)) moved = true; if (moved) this.renderer.shadowMap.needsUpdate = true;
+    if (moved) { const t = performance.now(); this.run = !anew && t - (this.movedAt || 0) < this.while(400) ? (this.run || 0) + 1 : 0; this.movedAt = t; }
+    // while a large machine runs, the shadows follow twice a second and once more when it stands still: they cost as much as the picture itself
+    let dark = moved; if (moved && this.lod && this.run >= 2) { if (this.movedAt - (this.darkAt || 0) < Math.max(500, 6 * (this.cost || 0))) dark = false; clearTimeout(this.darkT); this.darkT = setTimeout(() => { this.stale = true; this.render(); }, this.while(260)); }
+    if (dark) this.darkAt = performance.now(); if (this.lod?.before(cam, dark)) dark = true; if (dark) this.renderer.shadowMap.needsUpdate = true;
   }
+  // do the parts of a large assembly move just now?
+  runs() { return !!this.lod && this.run >= 2 && performance.now() - this.movedAt < this.while(400); }
+  while(ms) { return Math.max(ms, Math.min(9000, 3 * (this.cost || 0))); } // a slow device takes longer between two pictures
   clear() {
     for (const { objs } of this.bundles) for (const o of objs) { this.many.remove(o); o.dispatchEvent({ type: 'dispose' }); (this.used ||= []).push(o.material); } this.bundles = []; this.stale = true; this.trail(null); // the looks go after the next picture, so that their programs are not made again
     for (const G of [this.content, this.many]) G.traverse(o => { if (o.geometry && !o.userData.cap && !o.userData.extra) { (this.gone ||= new Set()).add(o.geometry); if (o.userData.far) this.gone.add(o.userData.far); } }); this.content.traverse(o => { if (o.userData.cap) { o.material.dispose(); o.geometry.dispose(); } }); for (const t of this.hatchTx?.values() || []) t.dispose(); this.hatchTx = new Map();

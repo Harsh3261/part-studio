@@ -29,8 +29,8 @@ export function sizePick(A) {
     if (!el) { el = document.createElement('div'); el.id = 'szList'; el.setAttribute('role', 'listbox'); el.setAttribute('aria-label', 'Names for the formula'); document.body.append(el); el.addEventListener('mousedown', e => e.preventDefault()); el.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) take(L[+b.dataset.n]); }); }
     let k = 0; el.innerHTML = rows.map(r => r.h ? `<div class="h">${esc(r.h)}</div>` : r.v ? `<button type="button" role="option" data-n="${k++}"><b>${esc(r.v.name)}</b><i>${esc(r.v.val ?? '')}</i>${r.v.of ? `<small>${esc(r.v.of)}</small>` : ''}</button>` : `<button type="button" role="option" data-n="${k++}"><b>${esc(r.z.l)}</b><i>${esc(r.z.val)}</i></button>`).join('') + (p.word ? '' : `<p>${words(A.pc() ? 'Click a size here or on the model. It gets a name for the formula' : 'Tap a size. It gets a name for the formula')}</p>`); el.scrollTop = 0; place();
   }
-  function put(name) {
-    if (!box) return; const p = P || { from: box.selectionStart ?? box.value.length }, end = box.selectionStart ?? box.value.length, t = box.value.slice(0, p.from).replace(/^\s*=\s*/, '') + name, v = t + box.value.slice(end); box.value = v; box.focus({ preventScroll: true }); try { box.setSelectionRange(t.length, t.length); } catch (e) { } shut = v; close(); box.dispatchEvent(new Event('input', { bubbles: true }));
+  let took = -1e9; function put(name) {
+    if (!box) return; took = performance.now(); const p = P || { from: box.selectionStart ?? box.value.length }, end = box.selectionStart ?? box.value.length, t = box.value.slice(0, p.from).replace(/^\s*=\s*/, '') + name, v = t + box.value.slice(end); box.value = v; box.focus({ preventScroll: true }); try { box.setSelectionRange(t.length, t.length); } catch (e) { } shut = v; close(); box.dispatchEvent(new Event('input', { bubbles: true }));
   }
   const take = r => { if (!r) return; if (r.v) return put(r.v.name); const n = A.nameOf(r.s.id, r.z.i); if (n) put(n); };
   // a size on the model, clicked while a name is wanted
@@ -47,6 +47,6 @@ export function sizePick(A) {
   window.visualViewport?.addEventListener('resize', place); document.addEventListener('scroll', e => { if (el && !el.contains(e.target)) place(); }, true);
   // a step clicked in the tree meanwhile: only its sizes
   document.addEventListener('pointerdown', e => { const li = wants() && e.target.closest?.('#tree li[data-id],#flyT li[data-id]'); if (!li) return; e.stopImmediatePropagation(); const id = li.dataset.id; if (A.steps(box).find(s => s.id === id)?.sizes.length) { only = id; show(true); } const eat = v => { v.preventDefault(); v.stopImmediatePropagation(); }; document.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', eat, true), 500); }, true);
-  document.addEventListener('mousedown', e => { if (el && e.target.closest?.('#tree li[data-id],#flyT li[data-id],#dimLay .dim')) e.preventDefault(); }, true); // the box keeps the keyboard
+  document.addEventListener('mousedown', e => { if ((el || performance.now() - took < 400) && e.target.closest?.('#tree li[data-id],#flyT,#dimLay .dim')) e.preventDefault(); }, true); // the box keeps the keyboard
   return { close, wants, put, name: (id, i) => A.nameOf(id, i), open: i => { if (!ours(i)) return; box = i; shut = ''; i.focus({ preventScroll: true }); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { } show(true); } };
 }

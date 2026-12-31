@@ -18,7 +18,7 @@ import { outline as barShape, mirrored as otherHand, secName } from './profiles.
 import { copiesIn } from './blocks.js';
 import { framed, frameOut, editsOf, EDITS } from './frames.js';
 import { domeOver } from './dome.js'; import { parting, highest } from './mould.js';
-import { welds, weldOut, beadFaces, softLines } from './weld.js'; import { moveAlone, shut, wentAlong } from './moveface.js'; import { refaced, wide } from './reface.js';
+import { welds, weldOut, beadFaces, softLines } from './weld.js'; import { moveAlone, shut, wentAlong } from './moveface.js'; import { refaced, wide } from './reface.js'; import { betweenFaces } from './betweenf.js';
 import { outlineOf, shadowOf, tidyOut, laidOver } from './seen.js';
 import { gearOf, splineBez, bezPt, bezDir, bezOf, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets, expandOpen } from './curves.js';
 
@@ -1082,6 +1082,11 @@ export class Exact {
     const ok = (s, what) => { const t = this.tidy(s); if (t == null || !(K.getVolume(t) > 1e-9) || !K.isValid(t)) throw new Error(what); return t; };
     switch (f.type) {
       case 'fillet': case 'chamfer': case 'round': {
+        if (f.type === 'fillet' && p.kind === 'faces') { // a round between faces that need not touch
+          const r = ev(p.r, 'Radius'); if (!(r > 0)) throw new Error('The radius has to be above 0'); if (!(p.picks || []).length) throw new Error('Tap the face on one side of the round'); const G = this.pickFaces(body, { ...p, open: 'pick' }, env), B = (p.bf || []).filter(Boolean); if (!B.length) throw new Error('Tap the face on the other side: press the button under The other side, then tap it');
+          const { list, bb } = this.faceList(body, env), m = this.match(list, B, bb, Math.max(1, 0.02 * len(sub(bb.max, bb.min)))); if (m.lost.length) throw new Error(this.solids(env.whole ?? body).length > 1 ? 'The other side is not on the same body, or no longer matches the model. Join the bodies first, or tap it again' : 'A face on the other side no longer matches the model after a change. Take it off the list and tap it again'); (env.more ||= {}).bf = m.refs; const all = K.getSubShapes(body, 'face'), one = this.solids(body).length === 1, ia = [...new Set(G.map(g => g.i))], ib = [...new Set(m.hit.map(g => g.i))];
+          return per(s => { const own = one ? null : new Set(K.subShapesIndexed(body, s, 'face')), on = L => L.filter(i => !own || own.has(i)).map(i => all[i]), a = on(ia), b = on(ib); if (!a.length && !b.length) return s; if (!a.length || !b.length) throw new Error('Both sides have to be on the same body. Join the bodies first'); return betweenFaces(this, s, a, b, r, env.q); });
+        }
         const r = ev(p.r, f.type === 'chamfer' ? 'Size' : 'Radius'); if (!(r > 0)) throw new Error('Size must be above 0');
         const { list, own: own0 } = this.pickEdges(body, f.type === 'round' ? { rule: 'outside', curved: true } : p, env), own = new Map([...(own0 || [])].map(([i, x]) => { const v = ev(x, 'Size of an edge'); if (!(v > 0)) throw new Error('The size of an edge must be above 0'); return [i, v]; })); if (list.length > 600) throw new Error('Too many edges (' + list.length + '); use a narrower rule');
         const all = K.getSubShapes(body, 'edge'), want = new Set(list.map(e => e.i)); env.hl = list.flatMap(e => e.pts.slice(1).flatMap((q, i) => [...e.pts[i], ...q]));

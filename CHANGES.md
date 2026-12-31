@@ -4,6 +4,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 54, faces
 - Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
+- Fillet has a second kind, Between faces: two faces that need not touch, such as two bosses, or a wall and a floor with a step or a groove between them. What lies between is filled in, or taken away on an outer corner
 
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front

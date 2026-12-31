@@ -2,6 +2,16 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 50
+- Wrap: a sketch laid round a cylinder or into a bore, raised or sunk, at its true length. Exact, also in STEP. Draw it on the spot that was clicked, or choose a sketch first. Letters too wide to stand one by one go round as well
+- Dome: a round top or a dish on every flat face that is clicked. Exact over round and oval faces (part of a ball, half an ellipsoid); over any other outline it bulges like a skin with air behind it, and its height is the one typed
+- Mould Halves: two blocks with the shape of a part in them, for casting. Where the mould opens is worked out from the part, and it is told when something would lock. Pins, a pour hole, an allowance for shrinkage. Both halves follow the part
+- A part taken into another one can be made bigger by a percentage
+- Auto Dimension on turned parts: chamfers are given by one note (4× 0.68 × 45°), measured is to the shoulder and not to where a chamfer begins; wrench flats get their width and place; the rim of a chamfer gets no Ø; the same Ø is not repeated in the next view. Notes of holes no longer lie on each other
+- Look It Over no longer calls circles round one middle "given twice"
+- Screws in Holes: a hundredth of a millimetre no longer asks for the next longer screw
+- Put right: the overall size of a part with free curves could read too small (11.91 for 12)
+
 ## 49.3
 - Drawing, Auto Dimension: every hole gets its place, also where two lie close together. A note with a leader points at the hole and not at the round boss about it, and round ends get their Ø. On turned parts a slot is no longer taken for a diameter, and a hole across the part is placed by its middle. When the sheet comes out smaller because of the sizes, they are set out again for that scale. It waits for the exact lines instead of asking to try again
 - Drawing opened from a part shows that part. A size that stands on the sheet already is said when it is put on a second time

@@ -24,7 +24,7 @@ const lineLike = o => o.k === 'line' || o.k === 'axis', asPlane = (o, q) => o.ci
 const between = (v, lim, T) => { let [a, b] = [Math.min(...lim), Math.max(...lim)]; if (T) { const c = (a + b) / 2; v = c + wrap(v - c, T); } return v > b ? v - b : v < a ? v - a : 0; };
 
 // While things move, a gear remembers where it was at the start of the step. The teeth then keep the turn they are in, however fast a small gear spins
-let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + q * b + c, st); let t = TR.get(m); if (!t) TR.set(m, t = { a, b, r: wrap(a + q * b + c, st) }); return t.r + wrap(a - t.a, TAU) + q * wrap(b - t.b, TAU); };
+let TR = null; const turned = (m, a, b, q, c, st) => { if (!TR) return wrap(a + q * b + c, st); let t = TR.get(m); if (!t) TR.set(m, t = { a, b, r: wrap(a + q * b + c, st) }); return wrap(t.r + wrap(a - t.a, TAU) + q * wrap(b - t.b, TAU), TAU * Math.min(1, Math.abs(q))); /* the faster of the two may go round more than once in one step: only how far the slower one has turned is beyond doubt */ };
 // How far a mate is from being met, as lengths in mm. Turns are multiplied by L, the size of the assembly, so both kinds count alike. drv: { m, v } drives one mate to a value, { many: Map(mate → value) } several at once
 export function residual(m, at, L, drv) {
   let A = at(m.mov, m.type), B = m.fix && at(m.fix, m.type); const out = [], D = !drv ? null : drv.many ? drv.many.get(m) ?? null : drv.m === m ? drv.v : null, off = m.off || 0;
@@ -62,7 +62,7 @@ export function residual(m, at, L, drv) {
         const g = sub(B.p, A.p), face = (n, o, w) => { const q = norm(flatTo(o, n)); return dot(w, q) < 0 ? mul(q, -1) : q; }, ua = face(A.n, B.n, g), ub = face(B.n, A.n, mul(g, -1)), s = Math.sign(dot(cross(A.n, ua), cross(B.n, ub))) || 1;
         out.push(L * turned(m, angAbout(ua, norm(flatTo(A.s, A.n)), A.n), angAbout(ub, B.s, B.n), -s * m.zb / m.za, st / 2 - (m.phase || 0) * D2R, st)); break; }
       if (len(d) < 1e-3) break; const u = norm(d); /* a tooth of one sits in the gap of the other on the line between their centres */ out.push(L * turned(m, angAbout(u, as, N), angAbout(u, B.s, N), m.zb / m.za, (0.5 - m.zb / 2) * st - (m.phase || 0) * D2R, st)); break; }
-    case 'screw': out.push(L * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - (m.h0 || 0) - D); else if (m.lim) out.push(between(dot(sub(A.p, B.p), B.n) - (m.h0 || 0), m.lim)); break;
+    case 'screw': out.push(/* told in mm along the axis: with a fine thread an angle would weigh thousands of times more than the place */ m.pitch / TAU * wrap(angAbout(B.s, A.s, B.n) - (m.a0 || 0) - (m.flip ? -1 : 1) * TAU * dot(sub(A.p, B.p), B.n) / m.pitch, TAU)); if (D != null) out.push(dot(sub(A.p, B.p), B.n) - (m.h0 || 0) - D); else if (m.lim) out.push(between(dot(sub(A.p, B.p), B.n) - (m.h0 || 0), m.lim)); break;
     case 'ujoint': { const q = (m.at || 0) * D2R; out.push(L * dot(A.s, add(mul(B.s, Math.cos(q)), mul(cross(B.n, B.s), Math.sin(q))))); break; } // the arms of the cross, one held by each shaft, stay square
     case 'link': { const sa = dot(A.p, A.n) - (m.l0 || 0), sb = dot(B.p, B.n) - (m.k0 || 0), ra = m.ra || 1, rb = m.rb || 1; out.push((sa * rb - (m.flip ? -1 : 1) * sb * ra) / Math.max(ra, rb)); if (D != null) out.push(sa - D); break; } // two slides: ra mm of one for rb mm of the other
     case 'rack': { const a = angAbout(norm(flatTo(A.n, B.n)), B.s, B.n), s = dot(sub(A.p, B.p), A.n); out.push(wrap(s - (m.s0 || 0) - (m.flip ? -1 : 1) * (m.dir || 1) * m.dia / 2 * (a - (m.a0 || 0)), Math.PI * m.dia)); if (D != null) out.push(s - (m.s0 || 0) - D); break; }
@@ -131,6 +131,11 @@ const logOf = R => { const w = [(R[7] - R[5]) / 2, (R[2] - R[6]) / 2, (R[3] - R[
 function nearest(M, B, free, B0, { L, drv }) {
   const far = Math.max(...[...free].map(i => len(logOf(mm(B.get(i).R, tr(B0.get(i).R)))))); if (!(far < 0.6)) return B; const N = copyB(B); solve(M, N, free, { L, drv, home: B0, iters: 8 }); solve(M, N, free, { L, drv, home: new Map([...free].map(i => [i, { t: B0.get(i).t, R: N.get(i).R }])), iters: 4 }); solve(M, N, free, { L, drv, iters: 6, soft: 1e-9 }); return Math.max(0, ...errsOf(M, N, L, drv)) < TOL / 10 ? N : B;
 }
+// When a shift alone is enough, nothing is turned: a cover that stands square stays square when one of its holes is put on a hole. null when somebody has to turn
+function shifted(M, B, B0, free, L) {
+  if ([...free].some(i => B.get(i).R !== B0.get(i).R)) return null; /* one had to be turned over first */ const col = new Map([...free].map((i, k) => [i, 6 * k])); if (slopesOf(M, placer(B), B, col, L, null, true).some(r => Math.abs(r.v) > TOL / 20 && !r.J.some(([c]) => c % 6 < 3))) return null;
+  const S = copyB(B); solve(M, S, free, { L, rw: 0, soft: 1e-8, iters: 20 }); return Math.max(0, ...errsOf(M, S, L)) < TOL / 20 ? S : null;
+}
 // solve for the components in `free`; B holds every component's place and is changed. pull: { id, p, to } drags a point of one component
 function solve(M, B, free, { L = sizeOf(M), iters = 60, pull = null, drv = null, rw = 1, home = null, soft = 1e-3 } = {}) {
   const at = placer(B), mine = M.filter(m => itemsOf(m).some(id => free.has(id))), root = new Map([...free].map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
@@ -139,12 +144,14 @@ function solve(M, B, free, { L = sizeOf(M), iters = 60, pull = null, drv = null,
   for (const { ids, ms } of G.values()) {
     if (!ms.length && !(pull && ids.includes(pull.id))) continue; const n = 6 * ids.length, col = new Map(inLine(ids, ms).map((i, k) => [i, 6 * k])), at6 = ids.map(i => col.get(i));
     const rowsAt = slopes => { const rows = slopesOf(ms, at, B, col, L, drv, slopes); if (pull && col.has(pull.id)) { const b = B.get(pull.id), a = ap(b.R, pull.p), c = col.get(pull.id), k = 0.03; for (let i = 0; i < 3; i++) { const e = [0, 0, 0]; e[i] = 1; const g = cross(a, e); rows.push({ v: k * (b.t[i] + a[i] - pull.to[i]), J: [[c + i, k], [c + 3, k * g[0] / L], [c + 4, k * g[1] / L], [c + 5, k * g[2] / L]] }); } } if (home) for (const id of ids) { const b = B.get(id), h = home.get(id), c = col.get(id), k = 1e-3, w = logOf(mm(b.R, tr(h.R))); for (let i = 0; i < 3; i++) { rows.push({ v: k * (b.t[i] - h.t[i]), J: [[c + i, k]] }); rows.push({ v: k * L * w[i], J: [[c + 3 + i, k]] }); } } if (rw !== 1) for (const r of rows) for (const e of r.J) if (e[0] % 6 > 2) e[1] *= rw; return rows; };
+    // what only spins on one bearing and is held by teeth, a belt or a thread beside that, such as the worm of a feed: it may go round many times in one step, that is no less exact
+    const spins = new Set(ids.filter(i => { const q = ms.filter(m => itemsOf(m).includes(i)); return q.length > 1 && q.every(m => ['hinge', 'axis', 'gear', 'screw', 'rack'].includes(m.type)) && q.filter(m => m.type === 'hinge' || m.type === 'axis').length === 1; }));
     const cost = r => r.reduce((s, q) => s + q.v * q.v, 0), keep = () => ids.map(i => { const b = B.get(i); return [b.t, b.R]; }), back = s => ids.forEach((i, k) => { const b = B.get(i); [b.t, b.R] = s[k]; }), move = d => ids.forEach((i, q) => { const b = B.get(i), k = at6[q]; b.t = add(b.t, [d[k], d[k + 1], d[k + 2]]); b.R = mm(turnM([d[k + 3] * rw / L, d[k + 4] * rw / L, d[k + 5] * rw / L]), b.R); });
     let rows = rowsAt(true), c = cost(rows), lam = pull || home ? 1e-8 : soft;
     for (let it = 0; it < iters && c > 1e-20; it++) {
       const N = Array.from({ length: n }, () => new Float64Array(n)), g = new Float64Array(n), from = Uint32Array.from({ length: n }, (_, i) => i); for (const r of rows) for (const [a, x] of r.J) { g[a] -= x * r.v; const q = N[a]; for (const [b, y] of r.J) if (b <= a) { q[b] += x * y; if (b < from[a]) from[a] = b; } }
       let ok = false; for (let k = 0; k < 10; k++) {
-        const d = chol(N, g, lam, from); if (!d) { lam = Math.max(lam * 10, 1e-8); continue; } let big = 0; for (let i = 0; i < ids.length; i++) big = Math.max(big, Math.hypot(d[6 * i + 3], d[6 * i + 4], d[6 * i + 5]) * rw / L); if (big > 0.7) for (let i = 0; i < n; i++) d[i] *= 0.7 / big;
+        const d = chol(N, g, lam, from); if (!d) { lam = Math.max(lam * 10, 1e-8); continue; } let big = 0; for (let i = 0; i < ids.length; i++) if (!spins.has(ids[i])) big = Math.max(big, Math.hypot(d[at6[i] + 3], d[at6[i] + 4], d[at6[i] + 5]) * rw / L); if (big > 0.7) for (let i = 0; i < n; i++) d[i] *= 0.7 / big;
         const s = keep(); move(d); const c2 = cost(rowsAt(false)); if (c2 < c) { ok = c - c2 > (pull ? 1e-7 : 1e-10) * c; c = c2; lam = Math.max(lam / 15, 1e-9); break; } back(s); lam = Math.max(lam * 8, 1e-8); } if (!ok) break; rows = rowsAt(true);
     }
   }
@@ -225,26 +232,58 @@ function plan(items, mates, free, keep, drv) {
   const fits = S => { for (const [i, g] of own) { const w = X.get(i), b = S.get(i); if (!b) return false; if (g.ids.size < 2 && !g.ground) continue; const x = g.ground ? b : relTo(S.get(g.ref), b); if (len(sub(x.t, w.t)) > 1e-5 || w.R.some((v, k) => Math.abs(v - x.R[k]) > 1e-7)) return false; } return true; };
   return { own, X, live, last, N, idx, L, fits, tail: tail.map(q => ({ ...q, ms: q.ms.map(turned2) })) };
 }
+// What hangs on one other part alone and can slide on it, such as a set screw in a hub or a bush on its pin, goes along with that part as if it were one piece with it. The solver only knows
+// places, not what belongs together: a screw that can slide in its hole would creep outwards or inwards a little with every step the hub turns. What can only turn, such as a wheel or a
+// hook on its pin, stays with the solver, which leaves it the way it hangs. roots: the parts that something is asked of by themselves. Gives what is left to solve, and back(), which puts the
+// rest where it belongs once that is done. Only what fits its mates now rides along
+const RIDE = new Set(['face', 'dist', 'axis', 'par', 'perp', 'ang', 'tan', 'width', 'sym', 'hinge', 'slot', 'lock']);
+function riders(items, mates, roots, L, drv) {
+  if (items.length < 2) return null; const B = bodies(items), top = '*', nb = new Map(items.map(i => [i.id, new Set()])), root = new Set([...roots].filter(i => nb.has(i))), at = placer(B), T = mates.map(m => new Set(REFS.filter(k => m[k]).map(k => nb.has(m[k].item) ? m[k].item : top)));
+  mates.forEach((m, k) => { const t = T[k]; if (m === drv?.m || drv?.many?.has(m) || !RIDE.has(m.type) || Math.max(0, ...residual(m, at, L).map(Math.abs)) > 1e-5) for (const i of t) if (i !== top) root.add(i); for (const i of t) for (const j of t) if (i !== j && i !== top) nb.get(i).add(j); });
+  // what is still reached from the parts that stand still or are asked for when `no` is taken away. What is not, hangs on it
+  const from = [...new Set([...root, ...items.filter(i => nb.get(i.id).has(top)).map(i => i.id)])], reach = no => { const S = new Set(from.filter(i => i !== no)), Q = [...S]; while (Q.length) for (const j of nb.get(Q.pop())) if (j !== top && j !== no && !S.has(j)) { S.add(j); Q.push(j); } return S; };
+  const all = reach(null); if (all.size === from.length) return null; const over = new Map([...all].map(i => [i, []])); for (const h of all) { const S = reach(h); for (const i of all) if (i !== h && !S.has(i)) over.get(i).push(h); }
+  const deep = i => over.get(i).length, on = i => over.get(i).find(h => deep(h) === deep(i) - 1), host = new Map(), done = new Set();
+  for (const i of [...all].filter(deep).sort((a, b) => deep(a) - deep(b))) { if (done.has(i)) continue; const h = on(i), C = new Set([i]), Q = [i]; while (Q.length) for (const j of nb.get(Q.pop())) if (j !== top && !C.has(j) && deep(j) === deep(i) && on(j) === h) { C.add(j); Q.push(j); } C.forEach(j => done.add(j));
+    if (!host.has(h)) { const col = new Map([...C].map((j, k) => [j, 6 * k])), ms = mates.filter((m, k) => [...T[k]].some(j => C.has(j)) && [...T[k]].every(j => j === h || C.has(j))), V = slopesOf(ms, at, B, col, L, null, true).map(r => { const v = new Array(3 * C.size).fill(0); for (const [c, x] of r.J) if (c % 6 < 3) v[3 * (c - c % 6) / 6 + c % 6] += x; return v; }); if (rank(V) >= 3 * C.size) continue; }
+    for (const j of C) host.set(j, h); }
+  if (!host.size) return null; const X = new Map([...host].map(([i, h]) => [i, relTo(B.get(h), B.get(i))]));
+  return { items: items.filter(i => !host.has(i.id)), mates: mates.filter((m, k) => ![...T[k]].some(i => host.has(i))), back: (now = items) => { const N = bodies(now), ids = new Set(); for (const [i, h] of host) { const a = B.get(h), b = N.get(h); if (len(sub(a.t, b.t)) < 1e-9 && a.R.every((v, k) => Math.abs(v - b.R[k]) < 1e-12)) continue; ids.add(i); N.set(i, onto(b, X.get(i))); } if (ids.size) write(now, N, ids); } };
+}
 // Put every component where its mates want it. mover: the component a new mate should move, if it can do it alone.
 // Gives { ok, bad: Map(mate → true) }: mates that cannot be met with the ones before them are left out and named
-export function settle(items, mates, o = {}) {
+// A component whose own zero lies far from the places its mates hold, such as one that was drawn where it stands in a machine: turning it about that zero would throw it across the room at every step, and nothing would be found.
+// It is worked on with a zero in the middle of those places. Gives back the same components and mates when none is like that
+function nearer(items, mates, o) {
+  const P = new Map(), no = new Set(); for (const m of mates) for (const k of REFS) { const r = m[k]; if (!r?.item) continue; if (!r.p || r.on || r.segs || m.type === 'lock' || m.type === 'path') no.add(r.item); else (P.get(r.item) || P.set(r.item, []).get(r.item)).push(r.p); }
+  const by = new Map(items.map(i => [i.id, i])), O = new Map(); for (const [id, L] of P) { const it = by.get(id); if (!it || no.has(id) || it.fixed || it.pat) continue; const c = [0, 1, 2].map(k => L.reduce((s, p) => s + p[k], 0) / L.length), wide = Math.max(...L.map(p => len(sub(p, c)))); if (len(c) > 60 && len(c) > 2.5 * wide) O.set(id, c); } if (!O.size) return null;
+  const put = (i, s) => { const c = O.get(i.id); if (!c) return i; const v = ap(rotOf(i.rx, i.ry, i.rz), c); return { ...i, x: (+i.x || 0) + s * v[0], y: (+i.y || 0) + s * v[1], z: (+i.z || 0) + s * v[2] }; }, I = items.map(i => O.has(i.id) ? put(i, 1) : i), map = new Map(), M = mates.map(m => { let n = null; for (const k of REFS) { const c = m[k] && O.get(m[k].item); if (c) { n ||= { ...m }; n[k] = { ...m[k], p: sub(m[k].p, c) }; } } if (n) map.set(n, m); return n || m; }), to = new Map([...map].map(([n, m]) => [m, n])), sw = m => to.get(m) || m;
+  return { items: I, mates: M, drv: o?.drv && (o.drv.many ? { ...o.drv, many: new Map([...o.drv.many].map(([m, v]) => [sw(m), v])) } : { ...o.drv, m: sw(o.drv.m) }), point: (id, p) => O.has(id) ? sub(p, O.get(id)) : p, back: () => items.forEach((i, k) => { if (!O.has(i.id)) return; const j = put(I[k], -1); for (const q of POSE) if (j[q] !== undefined) i[q] = +(+j[q]).toFixed(9); }), was: m => map.get(m) || m };
+}
+export function settle(items, mates, o = {}) { const N = o.was ? null : nearer(items, mates, o); if (!N) return settleIn(items, mates, o); const r = settleIn(N.items, N.mates, { ...o, ...(N.drv ? { drv: N.drv } : {}) }); N.back(); return r.bad?.size ? { ...r, bad: new Map([...r.bad].map(([m, v]) => [N.was(m), v])) } : r; }
+export function drag(items, mates, o, hold = null) { const N = nearer(items, mates); if (!N) return dragIn(items, mates, o, hold); const r = dragIn(N.items, N.mates, { ...o, p: N.point(o.id, o.p) }, hold); N.back(); return r; }
+function settleIn(items, mates, o = {}) {
   if (!o.drv) { // one part was put to a new place by hand (was: where it stood before): what hangs on it goes along, the rest follows
     if (o.was && o.hold?.size === 1) { const [id] = o.hold, it = items.find(i => i.id === id), f = new Set(items.filter(i => !i.fixed && !i.pat).map(i => i.id)); if (it && f.has(id)) { const S = lean(items.map(i => i === it ? { ...i, ...o.was } : i), mates, f, new Set([id])), w = S?.of(id); if (w && !w.ground) {
       const n = bodies([it]).get(id), R = mm(n.R, tr(w.x.R)), t = sub(n.t, ap(R, w.x.t)), h = S.items.find(i => i.id === w.id), a = anglesOf(R); [h.x, h.y, h.z] = t; [h.rx, h.ry, h.rz] = a; const r = settleAll(S.items, S.mates, { hold: new Set([w.id]), quick: o.quick });
       if (r.ok) { const Y = S.back(), M = mates.filter(m => itemsOf(m).every(k => Y.has(k))); Y.set(id, n); if (Math.max(0, ...errsOf(M, Y, sizeOf(M))) < 2 * TOL) { f.delete(id); write(items, Y, f); return { ok: true, bad: new Map() }; } }
-      if (o.quick) { const Y = S.back(), M = mates.filter(m => itemsOf(m).every(k => Y.has(k))), e = errsOf(M, Y, sizeOf(M)); return { ok: false, bad: new Map([[M[e.indexOf(Math.max(...e))], true]]) }; } } } }
+      if (o.quick) { const Y = S.back(), M = mates.filter(m => itemsOf(m).every(k => Y.has(k))), e = errsOf(M, Y, sizeOf(M)); return { ok: false, bad: new Map([[M[e.indexOf(Math.max(...e))], true]]) }; } } }
+      // the same for a small assembly: what hangs on the moved part goes along first
+      const M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k)) && itemsOf(m).length), W = it && riders(items.map(i => i === it ? { ...i, ...o.was } : i), M, new Set([...items.filter(i => i.fixed || i.pat).map(i => i.id), id]), sizeOf(M), null); W?.back(items); }
     return settleAll(items, mates, o); }
+  { /* only what hangs together with the driven mates, over parts that can move, has to be asked: the rest of the machine stays as it stands */ const K0 = o.drv.many ? [...o.drv.many.keys()] : [o.drv.m], still = new Set(items.filter(i => i.fixed || i.pat || o.hold?.has(i.id)).map(i => i.id)), on = new Set(K0.flatMap(itemsOf).filter(i => !still.has(i))); for (let n = -1; n !== on.size;) { n = on.size; for (const m of mates) { const q = itemsOf(m).filter(i => !still.has(i)); if (q.some(i => on.has(i))) q.forEach(i => on.add(i)); } } if (on.size && items.some(i => !still.has(i.id) && !on.has(i.id))) { items = items.filter(i => still.has(i.id) || on.has(i.id)); mates = mates.filter(m => itemsOf(m).some(i => on.has(i))); } }
   { const K = o.drv.many ? [...o.drv.many.keys()] : [o.drv.m], f = new Set(items.filter(i => !i.fixed && !i.pat && !o.hold?.has(i.id)).map(i => i.id)), S = lean(items, mates, f, new Set(K.flatMap(itemsOf)), o.drv); if (S && settleOne(S.items, S.mates, { ...o, mover: null, drv: S.drv }).ok) { const Y = S.back(), M = mates.filter(m => itemsOf(m).every(id => Y.has(id))); if (Math.max(0, ...errsOf(M, Y, sizeOf(M), o.drv.many ? null : null).map((e, i) => K.includes(M[i]) ? 0 : e)) < TOL) { write(items, Y, f); return { ok: true, bad: new Map() }; } } }
   return settleOne(items, mates, o);
 }
 function settleOne(items, mates, o) { const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id))); try { TR = new Map(); errsOf(M, bodies(items), 1); return settleAll(items, mates, o); } finally { TR = null; }
 }
-function settleAll(items, mates, { mover = null, hold = null, drv = null, quick = false }) {
+function settleAll(items, mates, { mover = null, hold = null, drv = null, quick = false, movs = null }) {
   const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id)) && itemsOf(m).length), B = bodies(items), L = sizeOf(M), stay = new Set(items.filter(i => i.fixed || i.pat || hold?.has(i.id)).map(i => i.id));
-  if (!M.length || Math.max(...errsOf(M, B, L, drv)) < 1e-7) return { ok: true, bad: new Map() };
-  const used = new Set(M.flatMap(itemsOf)), movs = new Set(M.map(m => m.mov.item)), pick = f => new Set([...used].filter(i => !stay.has(i) && f(i))), stages = [mover && pick(i => i === mover), pick(i => movs.has(i)), pick(() => true)].filter((s, i, a) => s && s.size && !(i && a[i - 1] && a[i - 1].size === s.size));
+  if (!M.length || Math.max(...errsOf(M, B, L, drv)) < 1e-7) return { ok: true, bad: new Map() }; movs ||= new Set(M.map(m => m.mov.item));
+  { const W = riders(items, M, new Set([...stay, mover]), L, drv); if (W) { const r = settleAll(W.items, W.mates, { mover, hold, drv, quick, movs }); W.back(); return r; } }
+  const used = new Set(M.flatMap(itemsOf)), pick = f => new Set([...used].filter(i => !stay.has(i) && f(i))), stages = [mover && pick(i => i === mover), pick(i => movs.has(i)), pick(() => true)].filter((s, i, a) => s && s.size && !(i && a[i - 1] && a[i - 1].size === s.size));
   // a start that is exactly opposite has no nearest way: if the first try gets stuck, knock the parts a little and try again
-  const attempt = (M, B0, free, last = true) => { let best = null; for (let t = 0; t < (quick || hold && !last ? 1 : 4); t++) { const B = copyB(B0); if (t) [...free].forEach((i, k) => { const b = B.get(i), a = 1.7 * t + 2.3 * k; b.R = mm(turnM(mul(norm([Math.cos(a), Math.sin(a), Math.cos(3 * a)]), 0.35 * t)), b.R); }); if (!drv?.many || t) /* motors follow on from where things stand */ for (const m of M) if (Math.max(...errsOf([m], B, L, drv)) > 1e-6) faceUp(m, B, free, L); nudge(M, B, free, L); solve(M, B, free, { L, drv }); const e = Math.max(0, ...errsOf(M, B, L, drv)); if (!best || e < best[1]) best = [B, e]; if (e < TOL) { if (!t) best = [nearest(M, B, free, B0, { L, drv }), e]; break; } } return best; };
+  const attempt = (M, B0, free, last = true) => { let best = null; for (let t = 0; t < (quick || hold && !last ? 1 : 4); t++) { const B = copyB(B0); if (t) [...free].forEach((i, k) => { const b = B.get(i), a = 1.7 * t + 2.3 * k; b.R = mm(turnM(mul(norm([Math.cos(a), Math.sin(a), Math.cos(3 * a)]), 0.35 * t)), b.R); }); if (!drv?.many || t) /* motors follow on from where things stand */ for (const m of M) if (Math.max(...errsOf([m], B, L, drv)) > 1e-6) faceUp(m, B, free, L); if (!t && !drv) { const S = shifted(M, B, B0, free, L); if (S) return [S, Math.max(0, ...errsOf(M, S, L))]; } nudge(M, B, free, L); solve(M, B, free, { L, drv }); const e = Math.max(0, ...errsOf(M, B, L, drv)); if (!best || e < best[1]) best = [B, e]; if (e < TOL) { if (!t) best = [nearest(M, B, free, B0, { L, drv }), e]; break; } } return best; };
   for (const f of stages) { const [N, e] = attempt(M, B, f, f === stages[stages.length - 1]); if (e < TOL) { write(items, N, f); return { ok: true, bad: new Map() }; } }
   if (quick) { const e = errsOf(M, B, L, drv); return { ok: false, bad: new Map([[M[e.indexOf(Math.max(...e))], true]]) }; } // only whether it goes was asked
   // not all at once: take them in order and leave out those that fight the earlier ones
@@ -254,7 +293,7 @@ function settleAll(items, mates, { mover = null, hold = null, drv = null, quick 
 }
 // While a component is dragged: its mates hold, and the point under the finger follows as well as they allow
 let WIDE = null; // the part that could only be moved with everything let go
-export function drag(items, mates, o, hold = null) {
+function dragIn(items, mates, o, hold = null) {
   const far = L => { const i = L.find(q => q.id === o.id), b = bodies([i]).get(o.id); return len(sub(add(b.t, ap(b.R, o.p)), o.to)); }, g0 = far(items), movs = new Set(mates.map(m => m.mov.item)); let best = null;
   // first with what no mate ever moves standing still, such as a base that was not fixed; if that holds everything up, those may move too
   for (const all of WIDE === o.id ? [true] : [false, true]) {
@@ -266,6 +305,7 @@ export function drag(items, mates, o, hold = null) {
 }
 function dragOne(items, mates, { id, p, to }, hold, every) {
   const all = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))), B0 = bodies(items), L = sizeOf(all), movs = new Set(all.map(m => m.mov.item)), loose = new Set(items.filter(i => !i.fixed && !i.pat && !hold?.has(i.id) && (every || i.id === id || movs.has(i.id))).map(i => i.id)); if (!loose.has(id)) return false;
+  { const W = riders(items, all, new Set([id, ...items.filter(i => !loose.has(i.id)).map(i => i.id)]), L, null); if (W) { if (!dragOne(W.items, W.mates, { id, p, to }, new Set(W.items.filter(i => !loose.has(i.id)).map(i => i.id)), true)) return false; W.back(); return true; } } // what only hangs on one part goes along with it
   // only what hangs together with it can move
   const free = new Set([id]); for (let n = 0; n !== free.size;) { n = free.size; for (const m of all) { const q = itemsOf(m).filter(i => loose.has(i)); if (q.some(i => free.has(i))) q.forEach(i => free.add(i)); } }
   const M = all.filter(m => itemsOf(m).some(i => free.has(i))), pull = { id, p, to }, gap = N => { const b = N.get(id); return len(sub(add(b.t, ap(b.R, p)), to)); }, held = N => Math.max(0, ...errsOf(M, N, L)) <= TOL;

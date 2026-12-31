@@ -134,6 +134,8 @@ export const MORE = {
   'New Part': 'create part, add part, start a part, blank part, new component, new file',
   'Detail View': 'magnify, zoom detail, enlarged view, scale up a spot, circle detail',
   'Sizes from One Point': 'ordinate dimension, baseline dimension, datum dimension, running dimensions, from zero, stacked, coordinate dimensions',
+  'Where It Is Used': 'where used, find references, parent child, dependencies, impact, what uses this part',
+  'Issue and Changes': 'revision, release, track dimension changes, what changed, change notice, ecn, eco, revision table, revision triangle, delta, compare drawings, approve, freeze',
   'Inspection Sheet': 'inspection report, first article, fai, balloon dimensions, control plan, measurement report, ppap, quality control',
   'Auxiliary View': 'aux view, true view, slanted view, perpendicular view, true length',
   'Geometric Tolerance': 'gd&t, gdt, geometrical tolerance, position, flatness, runout, feature control frame, parallelism, profile, tolerance frame, concentricity',

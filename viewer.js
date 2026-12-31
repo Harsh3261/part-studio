@@ -203,13 +203,17 @@ export class Viewer {
     this.bed.add(ax(0xe0524a, [25, 0, 0.05]), ax(0x4cbf6e, [0, 25, 0.05]), ax(0x4a8fe0, [0, 0, 25]));
   }
   // a panel that opens or closes on a phone changes the height a lot. The part keeps its size on the screen, and is made smaller only if it would no longer fit. Going back gives the old view again
+  // on a phone the row of tools lies over the top of the window: a part that was all in sight is not pushed behind it when the window gets smaller, or a hole just put on its top could not be seen
   stay(w, h) {
-    const [w0, h0] = this.was || [0, 0]; this.was = [w, h]; if (!(w0 > 40 && h0 > 40 && w > 40 && h > 40) || (w === w0 && h === h0)) return; const t = this.controls.target, tv = Math.tan(this.pcam.fov * Math.PI / 360), P = this.persp, size = () => P ? this.pcam.position.distanceTo(t) : this.ohh / this.ocam.zoom, was = size(), M = this.seen ||= new Map(), key = w + 'x' + h, same = this.stood && Math.abs(this.stood - was) < 1e-6 * was; if (!same) M.clear(); M.set(w0 + 'x' + h0, was);
-    let to = M.get(key); if (!to) {
-      to = was * h / h0 * (w === w0 ? 1 : Math.min(w0, h0) / Math.min(w, h)); let Q = []; try { Q = this.outline(); } catch (e) { } if (Q.length) { const e = this.camera.matrixWorld.elements, X = new THREE.Vector3(e[0], e[1], e[2]), Y = new THREE.Vector3(e[4], e[5], e[6]), Z = new THREE.Vector3(e[8], e[9], e[10]), L = Q.map(q => { const v = q.clone().sub(t); return [v.dot(X), v.dot(Y), v.dot(Z)]; }), over = (d, W, H) => { let m = 0; for (const [x, y, z] of L) { const s = P ? Math.max(1e-6, d - z) * tv : d; m = Math.max(m, Math.abs(x) / (s * W / H), Math.abs(y) / s); } return m; };
-        if (over(was, w0, h0) < 1.03) for (let i = 0; i < 6; i++) { const m = over(to, w, h); if (m <= 0.96) break; to *= m / 0.95; } }
-    }
+    const [w0, h0] = this.was || [0, 0]; this.was = [w, h]; if (!(w0 > 40 && h0 > 40 && w > 40 && h > 40) || (w === w0 && h === h0)) return; const t = this.controls.target, d0 = this.slid; this.slid = null; if (d0 && d0.t.distanceTo(t) < 1e-9 + 1e-9 * t.length()) { t.sub(d0.v); this.camera.position.sub(d0.v); }
+    const tv = Math.tan(this.pcam.fov * Math.PI / 360), P = this.persp, size = () => P ? this.pcam.position.distanceTo(t) : this.ohh / this.ocam.zoom, was = size(), M = this.seen ||= new Map(), key = w + 'x' + h, same = this.stood && Math.abs(this.stood - was) < 1e-6 * was; if (!same) M.clear(); M.set(w0 + 'x' + h0, was);
+    const tp = h < h0 - 40 && !document.documentElement.classList.contains('pc') && !document.body.classList.contains('m-asm') ? Math.min(this.top?.() || 0, h * 0.4) : 0, e = this.camera.matrixWorld.elements, Y = new THREE.Vector3(e[4], e[5], e[6]);
+    let to = M.get(key), Q = [], down = 0; if (!to || tp) try { Q = this.outline(); } catch (e) { }
+    const X = new THREE.Vector3(e[0], e[1], e[2]), Z = new THREE.Vector3(e[8], e[9], e[10]), L = Q.map(q => { const v = q.clone().sub(t); return [v.dot(X), v.dot(Y), v.dot(Z)]; }), at = (d, z) => P ? Math.max(1e-6, d - z) * tv : d, over = (d, W, H) => { let m = 0; for (const [x, y, z] of L) { const s = at(d, z); m = Math.max(m, Math.abs(x) / (s * W / H), Math.abs(y) / s); } return m; }, whole = L.length > 0 && over(was, w0, h0) < 1.03;
+    if (!to) { to = was * h / h0 * (w === w0 ? 1 : Math.min(w0, h0) / Math.min(w, h)); if (whole) for (let i = 0; i < 6; i++) { const m = over(to, w, h); if (m <= 0.96) break; to *= m / 0.95; } }
+    if (tp && whole) { const lo = this.low?.() || 0, room = h - tp - 8 - Math.max(8, lo > 110 ? 0 : lo - 4) /* the size and the unit stand along the foot */, ends = () => { let a = -Infinity, b = Infinity; for (const [, y, z] of L) { const k = y / at(to, z); a = Math.max(a, k); b = Math.min(b, k); } return [a, b]; }; let [a, b] = ends(); for (let i = 0; i < 6 && (a - b) * h / 2 > room; i++) { to *= (a - b) * h / 2 / room * 1.01; [a, b] = ends(); } down = Math.max(0, tp + 8 - h / 2 * (1 - a)); }
     if (P) this.pcam.position.sub(t).multiplyScalar(to / was).add(t); else this.ocam.zoom = this.ohh / to; this.stood = size();
+    if (down) { const v = Y.normalize().multiplyScalar(down / h * 2 * (P ? to * tv : to)); this.camera.position.add(v); t.add(v); this.slid = { v, t: t.clone() }; }
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;

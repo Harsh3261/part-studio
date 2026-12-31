@@ -7,15 +7,15 @@ const enc = new TextEncoder();
 
 export function zip(files) { // files: [{name, data: Uint8Array|string}]
   const now = new Date(), tm = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, dt = Math.max(0, now.getFullYear() - 1980) << 9 | now.getMonth() + 1 << 5 | now.getDate(); // the date the way zip files write it
-  const parts = [], central = []; let off = 0;
+  const parts = [], central = [], used = new Set(), own = n => { let q = n, k = 2; while (used.has(q.toLowerCase())) { q = n.replace(/(\.[^.\/]*)?$/, e => ` (${k})${e}`); k++; } used.add(q.toLowerCase()); return q; }; let off = 0; // two files of one name would lie over each other
   for (const f of files) {
-    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const name = enc.encode(own(f.name)), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
     const h = new DataView(new ArrayBuffer(30));
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true); h.setUint16(10, tm, true); h.setUint16(12, dt, true); h.setUint32(14, crc, true);
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); /* names are UTF-8 */ h.setUint16(8, 0, true); h.setUint16(10, tm, true); h.setUint16(12, dt, true); h.setUint32(14, crc, true);
     h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
     parts.push(new Uint8Array(h.buffer), name, data);
     const c = new DataView(new ArrayBuffer(46));
-    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(12, tm, true); c.setUint16(14, dt, true); c.setUint32(16, crc, true);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(12, tm, true); c.setUint16(14, dt, true); c.setUint32(16, crc, true);
     c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
     central.push(new Uint8Array(c.buffer), name);
     off += 30 + name.length + data.length;

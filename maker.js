@@ -1,0 +1,8 @@
+// Good workshops put their mark on the underside, where only somebody who turns the piece over will find it.
+const S = 'http://www.w3.org/2000/svg';
+export function makersMark({ modal, version, year = 2026 }) {
+  const L = (x1, y1, x2, y2, w = 0.35) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke-width="${w}"/>`, T = (x, y, s, t, o = '') => `<text x="${x}" y="${y}" font-size="${s}" ${o}>${t}</text>`, cell = (x, y, h, v, s = 3.4) => T(x + 1.4, y + 3, 1.75, h, 'class="k"') + T(x + 1.4, y + 7.6, s, v);
+  // the two letters as a drawing: construction lines, centre line, one size
+  const mono = `<g transform="translate(20 6)">${L(0, 0, 0, 30, 1.5)}${L(16, 0, 16, 30, 1.5)}${L(0, 15, 16, 15, 1.5)}<path d="M28 30V0h9a8 8 0 0 1 0 16h-9" stroke-width="1.5"/><path d="M-6 15h60" stroke-width=".18" stroke-dasharray="5 1 1 1"/><path d="M0 32v6M37 32v6M0 36.500h37" stroke-width=".2"/><path d="M0 36.500l2.400-.7v1.400zM37 36.500l-2.400-.7v1.400z" fill="currentColor" stroke="none"/>${T(18.5, 35.5, 2.8, '1 OF 1', 'text-anchor="middle"')}</g>`;
+  modal('', `<svg xmlns="${S}" viewBox="0 0 90 84" class="mkr" role="img" aria-label="Designed by Harsh Patel, drawn by Claude"><rect x=".5" y=".5" width="89" height="83" fill="none" stroke-width=".5"/>${mono}<g><path d="M.5 48.500h89M.5 60.300h89M.5 72h89M45 48.500v23.500M30 72v11.500M60 72v11.500" stroke-width=".25"/>${cell(0.5, 49, 'DESIGNED BY', 'Harsh Patel', 4)}${cell(45, 49, 'DRAWN BY', 'Claude', 4)}${cell(0.5, 60.8, 'TITLE', 'Part Studio')}${cell(45, 60.8, 'MATERIAL', 'Late nights')}${cell(0.5, 72.4, 'REV', String(version))}${cell(30, 72.4, 'QUANTITY', '1')}${cell(60, 72.4, 'DATE', String(year))}</g></svg>`, () => { });
+}

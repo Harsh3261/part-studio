@@ -62,7 +62,7 @@ export function rackPlan(o) {
       { name: `Wheel ${z}`, color: COL[0], features: [teeth(g, { gz: String(z) }, W), cyl('Bore', 'cut', B, `${W}+${u(2)}`, { z: u(-1) })] },
       { name: `Rack ${n}`, color: COL[1], features: [teeth(g, { gk: 'rack', gz: String(n), gy: `2*${M}` }, `${W}+${u(up)}`)] }];
     const items = [{ k: 0, x: 0, y: 0, z: 0 }, { k: 1, x: 0, y: m * z / 2, z: T + up, rz: wrap(270 + (n % 2 ? 180 / z : 0)) }, { k: 2, x: 0, y: 0, z: T }];
-    const mates = [['concentric', 1, 'z axis', 0, 'Pin axis'], ['coincident', 1, 'bottom', 0, 'Shoulder top'], ['coincident', 2, 'bottom', 0, 'Plate top'], ['coincident', 2, 'xz plane', 0, 'xz plane'], ['rack', 2, 'x axis', 1, 'z axis', { dia: `${z}*${M}` }]];
+    const mates = [['concentric', 1, 'z axis', 0, 'Pin axis'], ['coincident', 1, 'bottom', 0, 'Shoulder top'], ['coincident', 2, 'bottom', 0, 'Plate top'], ['coincident', 2, 'xz plane', 0, 'xz plane'], ['rack', 2, 'x axis', 1, 'z axis', {} /* the size comes from the wheel, and follows it */]];
     return { shared: g.list, parts, items, mates };
   } };
 }

@@ -83,6 +83,18 @@ When the components already stand where they belong, `await A.mateByPlace()` fin
 
 `await A.standardParts('lock nut')` lists standard parts by a word or a size, `await A.addStandard('button', 'M6', 20, { x: 10 })` puts one in: screws, nuts, washers, pins, keys, rings, bearings and lengths of standard sections (`'sec_ipe', 'IPE 100', 500`). A welded frame takes its section by name: `{ type: 'frame', p: { kind: 'table', sec: 'square tube 40x40x3' } }`; its sizes then stand in `p` like any others. A counterbored hole takes `hd: 'low' | 'button' | 'pan'` for another screw head. Where each size comes from: `tools/sizes/parts.json`.
 
+## Welded frames, plates and welds
+
+`await A.frames('stand')` says what a frame is made of: `corners`, `pieces`, `places` (where a corner plate can go), `ends` (open ends), `offcuts`, the `cutList`, and all `welds`. Its keys go into these steps, written `'step:key'`, or only the key for the frame just above:
+
+- `jn: { '0:1': 'b1' }` in `p` of a `frame` sets one corner by itself: `m` mitred, `b1` the first piece runs past, `b2` the second, `o` open. `join` is for all square corners, `gap` keeps the pieces that far apart.
+- `{ type: 'ftrim', p: { who: ['brace:0.0'], by: ['posts:0.0', 'XY'], how: 'cope' | 'flat', gap: '2', ext: true, keep: '' | 'all' | 'a' | 'b' } }` cuts pieces at another piece, a plane (`XY`, `XZ`, `YZ`, `pl:ID`) or a flat face made above the frame (`{ at: [x, y, z] }`), or makes them longer up to it. `{ pc: 'posts:0.0', n: [1, 0] }` takes one side of a piece only, in the axes of its section. `sw: ['0.0#1']` turns one part round: kept or gone (the keys are in `offcuts`). A frame that trims has to stand above the one that is trimmed.
+- `{ type: 'gusset', p: { at: ['fr:0:1'], shape: 'tri' | 'five', a, b, t, tip, cut, gap, pos: 'mid' | 'near' | 'far', off } }`, or `all: true`.
+- `{ type: 'fcap', p: { at: ['fr:0.0b'], t, how: 'out' | 'in' | 'set', o, w, h, r, gap, deep } }`, or `all: true`.
+- `{ type: 'weld', p: { where: 'edges' | 'faces' | 'all', picks: [[x, y, z]], s: '4', by: 'z' | 'a', form: '' | 'hollow' | 'raised', sag, wrap: true, st: true, l: '30', p: '80', stag: true } }` is a fillet weld as a solid: along inner edges, between faces, or in every joint of the frames above. `s` is the leg (`z`) or the throat (`a`). It works on any solid, not only on frames.
+
+On a drawing `cutn: true` puts the numbers of the pieces on the views, `weldl: false` leaves the weld table out.
+
 `await A.fillScrews()` puts a screw into every hole that goes through parts in one line, with nuts where nothing is threaded; `{ dry: true }` only says which size and length it would take, `{ washers: "both" }` adds washers, `{ kind: "csk" }` takes countersunk ones. Each group is one pattern that follows its holes.
 
 ## Components: patterns, mirror, settings

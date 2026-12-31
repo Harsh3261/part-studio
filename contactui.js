@@ -25,12 +25,12 @@ export function contactui(A) {
   }
   // ---------- while things move ----------
   function engineOf(C, drive) {
-    const ms = A.usable(), k = JSON.stringify([C, ms, asm().items.map(i => [i.id, i.fixed, i.sup, i.pat, i.part, i.cfg, i.sub]), S.key]); if (k !== base) { eng.clear(); base = k; } const d = drive?.m ? 'm' + ms.indexOf(drive.m) : drive?.id ? 'i' + drive.id : '-'; let E = eng.get(d);
+    const ms = A.usable(), k = JSON.stringify([C, ms, asm().items.map(i => [i.id, i.fixed, i.sup, i.pat, i.part, i.cfg, i.sub]), S.key]); if (k !== base) { eng.clear(); base = k; } const d = drive?.many ? 'M' + [...drive.many.keys()].map(m => ms.indexOf(m)).join() : drive?.m ? 'm' + ms.indexOf(drive.m) : drive?.id ? 'i' + drive.id : '-'; let E = eng.get(d);
     if (!E) { E = engine({ items: A.active(), mates: ms, contacts: C, skins: S.skins, drive }); eng.set(d, E); } return E; }
   const setX = (E, S0) => { for (const id of E.X.keys()) { const i = item(id), p = S0?.get(id) || POSE.map(k => i[k]); E.X.set(id, poseOf(p)); } };
   const put = (i, M) => { const v = [...M.t, ...anglesOf(M.R)]; const w = rotOf(i.rx, i.ry, i.rz), same = w.every((q, j) => Math.abs(q - M.R[j]) < 1e-10); POSE.forEach((k, j) => { if (j > 2 ? !same : Math.abs(v[j] - (+i[k] || 0)) > 2e-8) i[k] = r8(v[j]); }); };
   // what hangs on a pushed part comes along
-  function tail(E, drive) { if (!E.units.length) return null; const hold = new Set([...E.X.keys(), ...(drive?.id ? [drive.id] : [])]), ms = A.usable(); E.tailed ??= ms.some(m => { const q = A.itemsOf(m); return q.some(i => E.unit(i)) && q.some(i => !hold.has(i) && !item(i)?.fixed); }); if (!E.tailed) return null; const r = A.settle(A.active(), ms, { hold }); return r.bad.size ? [...r.bad.keys()][0] : null; }
+  function tail(E, drive) { if (!E.units.length) return null; const hold = new Set([...E.X.keys(), ...(drive?.id ? [drive.id] : [])]), ms = A.usable(); E.tailed ??= ms.some(m => { const q = A.itemsOf(m); return q.some(i => E.unit(i)) && q.some(i => !hold.has(i) && !item(i)?.fixed); }); if (!E.tailed) return null; const r = A.settle(A.active(), ms, { hold, ...(drive?.many ? { drv: { many: drive.many } } : {}) }); return r.bad.size ? [...r.bad.keys()][0] : null; }
   // S0: where everything stood before the move. The mates have been solved since. Gives { ok, f: how much of the way it got, stuck: { a, b } }
   function follow(S0, drive) {
     const t0 = performance.now(), C = liveOf(asm()); if (!C.length) return null; if (!S.skins) { ready(); return null; } const E = engineOf(C, drive); if (!E.X.size) return null; setX(E, S0); const P1 = new Map([...E.X.keys()].map(i => { const q = item(i); return [i, poseOf(POSE.map(k => q[k]))]; })), r = E.step(P1); api.falls = E.falls; api.fallen += E.drops; E.drops = 0; if (E.falls && api.told !== E.falls) toast(`Nothing is in the way of ${name(E.falls)} any more, so it stays where it is. A limit in its mate says how far it can go`); api.told = E.falls;

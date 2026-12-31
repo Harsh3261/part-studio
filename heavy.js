@@ -43,7 +43,7 @@ export function heavy(A) {
     // are hidden components left unbuilt? Yes, as soon as all of them together would be a large assembly
     spare(L) { return this.on || this.sure === A.P().name || this.large(this.weigh(L)); },
     // on a phone the engine starts afresh now and then while hundreds of parts are built: it keeps the memory of all of them otherwise
-    due() { return this.on && phone && this.built >= (window.__due || 25); },
+    due() { return this.on && phone && this.built >= 60; },
     // one short line, once for each project, with the way to switch it off
     line() {
       const p = A.P(), k = p.name + '|' + this.on; if (!this.on) { A.note(''); this.told = ''; return; } if (p.settings.light || this.told === k) return; this.told = k;
@@ -64,7 +64,7 @@ export function heavy(A) {
     // after the shapes are there and nothing else is going on: the engine starts afresh, which gives back what it took for a few hundred parts, and parts that have no far shape yet get one
     rest(L) {
       clearTimeout(this.rt); if (!this.on) return; const my = this.my = {}; this.calm(); this.rt = setTimeout(async () => {
-        if (this.built > 30 && !A.busy()) { this.built = 0; A.fresh(); } A.tidy(L);
+        if (this.built > 5 && !A.busy()) { this.built = 0; A.fresh(); } A.tidy(L);
         const todo = L.filter(i => A.lacks(i)); let n = 0; for (const i of todo) { if (my !== this.my || !this.on || !A.here()) return; if (A.busy()) { await new Promise(r => setTimeout(r, 600)); if (my !== this.my) return; } if (await A.far(i)) n++; if (n && n % 25 === 0) A.redraw(); } if (n % 25) A.redraw();
       }, 2500); },
   };

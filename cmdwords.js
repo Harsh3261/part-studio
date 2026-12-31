@@ -35,6 +35,7 @@ export const MORE = {
   'Edge Flange': 'flange, base flange, miter flange, mitred flange, tab, sheet metal wall, bend up, lip, return',
   'Hem': 'folded edge, closed hem, open hem, safe edge, curl',
   'Lofted Bend': 'sheet metal transition, square to round, round to square, duct, hopper, funnel, reducer, cone, chute, press brake transition, bump bend',
+  'Tab and Slot': 'tabs, slots, tab-and-slot, mortise, tenon, finger joint, self fixturing, self locating, laser cut joint, plug weld, interlock',
   'Formed Shape': 'forming tool, louvre, louver, vent, dimple, emboss, embossing, lance, bridge, extruded hole, flanged hole, collar, burring, card guide, bead, stiffener, punch',
   'Flat Pattern': 'unfold, unbend, flatten, develop, development, blank, k-factor, bend allowance, bend deduction, bend table, bend lines, sheet metal flat',
   'Split into two parts': 'split, save bodies, divide, separate, cut in two, parting, body to part, split line',

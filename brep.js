@@ -14,6 +14,7 @@ import { depthIn, fillSpots } from './area.js';
 import { pieceDocs } from './flib.js';
 import { chainsOf, wallChain, ellipse, shiftEnt, sideOf, nSides } from './skx.js';
 import { inLine, through } from './skin.js';
+import { outline as barShape, mirrored as otherHand, secName } from './profiles.js';
 import { copiesIn } from './blocks.js';
 import { outlineOf, shadowOf, tidyOut, laidOver } from './seen.js';
 import { gearOf, splineBez, bezPt, bezOf, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets, expandOpen } from './curves.js';
@@ -549,17 +550,17 @@ export class Exact {
     const H = P('fh', 'Height'); if (H <= (p.kind === 'box' ? 2 : 1) * h) throw new Error('The frame is lower than its own tube'); const top = H - h / 2, low = p.kind === 'box' ? h / 2 : 0;
     return [ring(top), ...(p.kind === 'box' ? [ring(low)] : []), ...ring(0).slice(0, 4).map(q => [[q[0], q[1], low], [q[0], q[1], top]])];
   }
-  frameSection(p, ev) {
-    const P = (x, l) => { const v = ev(p[x], l); if (!(v > 0)) throw new Error(`${l} must be above 0`); return v; }, k = p.prof, w = P('w', k === 'pipe' || k === 'round' ? 'Outside Ø' : 'Width'), round = k === 'pipe' || k === 'round', h = round || k === 'square' ? w : P('h', 'Height'), solid = k === 'round' || k === 'flat', t = solid ? 0 : P('t', 'Wall'), r = !round && (k === 'square' || k === 'rect') ? ev(p.r || 0, 'Corner radius') : 0;
+  frameSection(p, ev, u = 1) {
+    const P = (x, l) => { const v = ev(p[x], l); if (!(v > 0)) throw new Error(`${l} must be above 0`); return v; }, k = p.prof, w = P('w', k === 'pipe' || k === 'round' ? 'Outside Ø' : 'Width'), round = k === 'pipe' || k === 'round', h = round || k === 'square' || k === 'tslot' ? w : P('h', 'Height'), solid = ['round', 'flat', 'tslot'].includes(k), t = solid ? 0 : P('t', 'Wall'), r = !round && (k === 'square' || k === 'rect') ? ev(p.r || 0, 'Corner radius') : 0;
     if (!solid && 2 * t >= Math.min(w, h)) throw new Error('The wall is too thick for this section'); if (r < 0 || 2 * r >= Math.min(w, h)) throw new Error('Corner radius too large');
     const R = (a, c, q = 0) => polyLoop([[-a, -c, q], [a, -c, q], [a, c, q], [-a, c, q]]), x = w / 2, y = h / 2, pl = L => polyLoop(L.map(q => [...q, 0]));
-    const loops = k === 'pipe' ? [circleLoop(0, 0, x), circleLoop(0, 0, x - t)] : k === 'round' ? [circleLoop(0, 0, x)] : k === 'flat' ? [R(x, y)] : k === 'angle' ? [pl([[-x, -y], [x, -y], [x, -y + t], [-x + t, -y + t], [-x + t, y], [-x, y]])] : k === 'channel' ? [pl([[-x, -y], [x, -y], [x, -y + t], [-x + t, -y + t], [-x + t, y - t], [x, y - t], [x, y], [-x, y]])] : [R(x, y, r), R(x - t, y - t, Math.max(0, r - t))];
-    if (p.mir) for (const l of loops) if (l.poly && ['angle', 'channel'].includes(k)) { const q = polyLoop(l.poly.map(v => [-v[0], v[1], 0]).reverse()); Object.keys(l).forEach(x => delete l[x]); Object.assign(l, q); } // the other hand of an angle or a channel
+    const more = x => { const v = blank(p[x]) ? 0 : ev(p[x]); if (!(v >= 0)) throw new Error('A radius, a thickness or a slope cannot be below 0'); return v; }, shaped = k === 'ibeam' || k === 'tslot' || ['angle', 'channel'].includes(k) && ['tf', 'ri', 'r2', 'sl'].some(x => !blank(p[x])), O = shaped && barShape(k, { w, h, t, tf: more('tf'), ri: more('ri'), r2: more('r2'), sl: more('sl'), tat: p.tat }, u), loops = O ? (p.mir ? otherHand(O) : O).map(l => l.c ? circleLoop(l.c[0], l.c[1], l.r) : polyLoop(l)) : k === 'pipe' ? [circleLoop(0, 0, x), circleLoop(0, 0, x - t)] : k === 'round' ? [circleLoop(0, 0, x)] : k === 'flat' ? [R(x, y)] : k === 'angle' ? [pl([[-x, -y], [x, -y], [x, -y + t], [-x + t, -y + t], [-x + t, y], [-x, y]])] : k === 'channel' ? [pl([[-x, -y], [x, -y], [x, -y + t], [-x + t, -y + t], [-x + t, y - t], [x, y - t], [x, y], [-x, y]])] : [R(x, y, r), R(x - t, y - t, Math.max(0, r - t))];
+    if (p.mir && !O) for (const l of loops) if (l.poly && ['angle', 'channel'].includes(k)) { const q = polyLoop(l.poly.map(v => [-v[0], v[1], 0]).reverse()); Object.keys(l).forEach(x => delete l[x]); Object.assign(l, q); } // the other hand of an angle or a channel
     const at = ['points', 'drawn'].includes(p.kind) && p.loc ? p.loc : 'mm', dx = { l: x, m: 0, r: -x }[at[0]] ?? 0, dy = { b: y, m: 0, t: -y }[at[1]] ?? 0; // the line of the frame can run along a side or a corner of the section
     return { loops, hull: round ? [circleLoop(0, 0, x)] : [R(x, y, r)], w, h, t, r, dx, dy };
   }
   weldFrame(f, ev, env) {
-    const K = this.K, p = f.p, S = this.frameSection(p, ev), turn = ev(p.rot || 0, 'Turn') * RAD, runs = this.frameRuns(p, ev, S.w, S.h), M = [], reach = Math.hypot(S.w + 2 * Math.abs(S.dx), S.h + 2 * Math.abs(S.dy)), butt = p.join === 'b1' || p.join === 'b2' ? p.join : '';
+    const K = this.K, p = f.p, S = this.frameSection(p, ev, env.u), turn = ev(p.rot || 0, 'Turn') * RAD, runs = this.frameRuns(p, ev, S.w, S.h), M = [], reach = Math.hypot(S.w + 2 * Math.abs(S.dx), S.h + 2 * Math.abs(S.dy)), butt = p.join === 'b1' || p.join === 'b2' ? p.join : '';
     if (!runs.length) throw new Error('A frame needs at least 2 points');
     const spin = (v, a, c, s) => add(add(mul(v, c), mul(cross(a, v), s)), mul(a, dot(a, v) * (1 - c)));
     runs.forEach((R, run) => {
@@ -583,7 +584,7 @@ export class Exact {
       const far = 4 * (L + e0 + e1 + reach), trim = (pt, nn) => { const F = this.frame(add(pt, [0, 0, 0]), nn, m.X), box = K.extrude(this.one(this.faces([polyLoop([[-far, -far, 0], [far, -far, 0], [far, far, 0], [-far, far, 0]])], F)), ...mul(nn, far)); q = K.cut(q, box); };
       if (m.ja && m.ja.turn > 1e-6 && !m.ka) trim(m.a, mul(m.ja.n, -1)); if (m.jb && m.jb.turn > 1e-6 && !m.kb) trim(m.b, m.jb.n); return q; };
     const hull = []; const hullOf = i => hull[i] ??= make(M[i], S.hull), onto = (pt, m) => { const L = len(sub(m.b, m.a)), t = dot(sub(pt, m.a), m.d); return t > -1e-6 && t < L + 1e-6 && len(sub(pt, add(m.a, mul(m.d, t)))) < 1e-4 * reach + 1e-7 ? { end: t < 1e-6 ? 'a' : t > L - 1e-6 ? 'b' : null } : null; };
-    const tc = blank(p.cap) ? 0 : ev(p.cap, 'End plate'), gs = blank(p.gs) || ['angle', 'channel'].includes(p.prof) ? 0 : ev(p.gs, 'Corner plate'), gt = gs ? blank(p.gt) ? 3 / env.u : ev(p.gt, 'Corner plate thickness') : 0; if (tc < 0 || gs < 0 || (gs && !(gt > 0))) throw new Error('A plate has to be thicker than 0'); const plates = [], corner = [], touch = M.map(() => ({}));
+    const tc = blank(p.cap) ? 0 : ev(p.cap, 'End plate'), gs = blank(p.gs) || ['angle', 'channel', 'ibeam', 'tslot'].includes(p.prof) ? 0 : ev(p.gs, 'Corner plate'), gt = gs ? blank(p.gt) ? 3 / env.u : ev(p.gt, 'Corner plate thickness') : 0; if (tc < 0 || gs < 0 || (gs && !(gt > 0))) throw new Error('A plate has to be thicker than 0'); const plates = [], corner = [], touch = M.map(() => ({}));
     const list = [], cuts = [];
     M.forEach((m, i) => {
       let s = make(m, S.loops); const fit = { a: false, b: false }; for (const e of ['a', 'b']) if (m['k' + e]?.by != null) { s = K.cut(s, hullOf(m['k' + e].by)); fit[e] = true; }
@@ -602,7 +603,7 @@ export class Exact {
       list.push(q); plates.push({ k: 'corner', w: gs, h: gs, t: gt, v: Math.abs(K.getVolume(q)), ang: +(Math.acos(cs) / RAD).toFixed(1) }); }
     const B2 = []; for (const q of plates) { const o = B2.find(o => o.k === q.k && o.ang === q.ang); if (o) { o.n++; o.v += q.v; } else B2.push({ n: 1, ...q }); }
     const N = []; for (const c of cuts) { const e = [...c.ends].sort((a, q) => String(a).localeCompare(String(q))), k = N.find(q => Math.abs(q.len - c.len) < 1e-3 && q.ends.join() === e.join()); if (k) { k.n++; k.v += c.v; } else N.push({ n: 1, len: c.len, ends: e, v: c.v }); } /* v: of all the pieces in the row together */
-    env.cut = { prof: p.prof, w: S.w, h: S.h, t: S.t, L: N.sort((a, q) => q.len - a.len), P: B2 }; return list;
+    env.cut = { prof: p.prof, sec: secName(p) || (p.prof === 'tslot' ? `T-slot bar ${+(S.w * env.u).toFixed(3)}` : ''), w: S.w, h: S.h, t: S.t, L: N.sort((a, q) => q.len - a.len), P: B2 }; return list;
   }
   // ---- a list of labels round a drum, one to each flat or evenly round a cylinder, or round a dial
   drumLabels(f, ev) {

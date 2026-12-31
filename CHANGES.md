@@ -3,6 +3,8 @@
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
 ## 51
+- Save with its shapes (File): the project file brings its built shapes along, so a large machine stands there at once wherever it is opened, on a phone too. Save project stays as it was
+- Machines with many slides, screws and gears move quicker: only what hangs together with the moved part is worked out
 - Part from a Photo: lay a flat part on a sheet of white paper, take one picture, and get a real sketch with lines, arcs, round corners and holes, and a solid. The sheet gives the scale and takes the slant out of the picture; the height of a thick part is allowed for. A4 or Letter is told apart by itself. Sizes can be rounded, one measured width scales the rest, the photo stays under the sketch. Everything happens on the device
 - What Thread or Gear Is It?: a diameter and the length over a few threads from a caliper give the standard thread, with what tells the next one apart; teeth and tip diameter give the module or DP of a gear. One press makes it
 - Milling, a trial: from above with one flat tool, layer by layer, with bridges that hold the part, then drills for the holes. The stock is shown as it is cut away. The file for the machine (GRBL, LinuxCNC, Mach, Fanuc type, Haas) is read back and driven through the stock before it can be saved; speeds and feeds are typed, never made up. Not run on a real machine yet

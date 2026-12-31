@@ -117,6 +117,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   } else {
     const pts = (sk.pts || []).map(p => [Number(p[0]), Number(p[1]), r]).filter(p => isFinite(p[0]) && isFinite(p[1])); const l = pts.length >= 3 && polyLoop(pts); if (!l) throw new Error('Sketch needs at least 3 points'); loops = [l];
   }
+  if (loops.some(l => !l)) throw new Error('This outline is so thin that nothing is left of it. Give it a larger size');
   for (const l of loops) if (l.segs && l.poly.length < 400 && selfX(l.poly)) throw new Error('Sketch outline crosses itself');
   for (const part of String(sk.cutouts || '').split(';')) {
     if (!part.trim()) continue; const q = part.split(',').map(t => ev(t.trim(), 'Cut-out'));

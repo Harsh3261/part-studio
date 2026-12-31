@@ -13,6 +13,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Sketch: Trim closes belts and levers from two circles and two lines, and works with ellipses and curves. A line across an outline parts it where areas are picked. A converted outline follows when a round changes its size
 - Millimetres and inches: every length of every shape is turned over, and the message comes after it was compared
 - Variables: a new name reaches every place where it is used. A name that is taken is refused before anything changes
+- Machines that run: a table on a long screw follows the finger over its whole way, up to its limit. A motion study is worked out several times quicker, as every place begins where the one before points to and is then checked against every mate. The label at the hand shows what really moved, and names the mate that holds a part
+- Large assemblies in motion are drawn lighter and get sharp again as soon as they stand still
+- The first sketch of a new project comes back after the page was closed. The red cross takes back the open step only
+- Save for Printing names the part it saves, and in an assembly that is the one that is chosen. A new cut that would meet only air goes the other way
 - Frames: several pieces are trimmed by several others in one step. Corner plates that overlap, welds that stand free and corners that lose their round are told
 - Print check and Save for Printing judge what hangs free in one and the same way
 - File names keep letters of every language, and 12.5 stays 12.5

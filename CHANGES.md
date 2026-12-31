@@ -15,6 +15,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Part from a Photo: says when the part reaches the edge of the sheet and when something else lies on it; a sheet chosen by hand stays chosen
 - A link of a part that is made from another opens the part that was meant; a part from a photo fits into a link and a code
 - A fit begins with h6 on a shaft and with H7 in a hole
+- Tangent on two circles, one inside the other, is no longer refused now and then
 
 ## 51
 - Save with its shapes (File): the project file brings its built shapes along, so a large machine stands there at once wherever it is opened, on a phone too. Save project stays as it was

@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 48.1
+- The mark of the origin lies under the sizes, so that a number at the origin can be read
+- A formula that is half typed no longer loses the cursor
+
 ## 48
 - On a computer a sketch lies inside the normal screen: the top bar and the tree stay, the tools stand in the tab Sketch with Exit Sketch first, tick and cross at the top right of the drawing area, the panel of a tool takes the place of the tree, and the bottom bar says where the pointer is, how far the sketch is defined and which sketch is edited. Extruded boss, cut or revolve pressed while drawing finish the sketch and go on
 - A view cube in the corner of the 3D view, on phones too: a side, an edge or a corner turns the model to that view, a drag turns it freely. The space bar shows a see-through box round the model to click on. The view turns there instead of jumping

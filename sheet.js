@@ -29,10 +29,10 @@ export function resolve(q, base, at, turn) {
   // the line runs right across the view it is drawn on; a slanting one is clipped to it
   const reach = lvl => { const K = []; for (let i = 0; i < 4; i++) { const a = B[i], b = B[(i + 1) % 4], ta = t(a) - lvl, tb = t(b) - lvl; if (Math.abs(ta - tb) < 1e-9) { if (Math.abs(ta) < 1e-6) K.push(s(a), s(b)); continue; } const k = ta / (ta - tb); if (k > -1e-9 && k < 1 + 1e-9) K.push(s(a) + (s(b) - s(a)) * k); } return K.length ? [Math.min(...K), Math.max(...K)] : null; }, first = run[0][1], last = run[run.length - 1][1], g0 = reach(first), g1 = reach(last), clean = []; if (!g0 || !g1) return { ...q, lost: 1 };
   const Z = T[T.length - 1], short = q.part && pts.length > 1, all = short ? (run.length > 1 ? run : [run[0], [s(Z), t(T[0])]]) : [[Math.min(g0[0], run[0][0]), first], ...run, [Math.max(g1[1], run[run.length - 1][0]), last]]; for (const p of all) { const a = clean[clean.length - 1], b = clean[clean.length - 2]; if (a && Math.hypot(a[0] - p[0], a[1] - p[1]) < 1e-9) continue; if (a && b && Math.abs(a[1] - b[1]) < 1e-9 && Math.abs(p[1] - a[1]) < 1e-9) { clean[clean.length - 1] = p; continue; } clean.push(p); }
-  // for the engine: how far along the paper's right, and how near the eye
-  const sg = dot3(O.xv, e3) >= 0 ? 1 : -1, steps = clean.length > 2 && Math.abs(Math.abs(dot3(O.xv, e3)) - 1) < 1e-9 ? clean.map(([a, b]) => [a * sg, b]).sort((a, b) => a[0] - b[0] || 0) : null; if (steps && sg < 0) { const L = clean.map(([a, b]) => [-a, b]).reverse(); steps.splice(0, steps.length, ...L); }
+  // for the engine: how far along the line, and how near the eye. The line can run any way on the paper, so its direction goes along
+  const steps = clean.length > 2 ? clean.map(q => [...q]) : null;
   const kx = dot3(O.xv, e3), ky = dot3(O.up, e3), sp = short && [all[0][0], all[all.length - 1][0]], span = sp && (Math.abs(kx) > 0.9999 ? { i: 0, v: sp.map(v => v * kx).sort((a, b) => a - b) } : Math.abs(ky) > 0.9999 ? { i: 1, v: sp.map(v => v * ky).sort((a, b) => a - b) } : null);
-  return { ...O, n, ...(span ? { span } : {}), line: clean.map(([a, b]) => back2(a, b)), at: W(...back2(clean[0][0], clean[0][1])), steps, slant: Math.abs(e[0]) > 1e-9 && Math.abs(e[1]) > 1e-9 };
+  return { ...O, n, ...(span ? { span } : {}), line: clean.map(([a, b]) => back2(a, b)), at: W(...back2(clean[0][0], clean[0][1])), steps, ...(steps ? { along: e3 } : {}), slant: Math.abs(e[0]) > 1e-9 && Math.abs(e[1]) > 1e-9 };
 }
 export const baseOf = (D, done) => id => { const L = LOOK[id === 'section' ? SECLIKE[D.secAxis || 'Y'] : id]; if (L) return { d: L[0], x: rotAbout(L[1], L[0], -(D.vw?.[id]?.rot || 0) * Math.PI / 180) }; const q = done.get(id); return q ? { d: q.d, x: q.xv } : null; };
 

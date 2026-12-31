@@ -1,5 +1,5 @@
 // 2D drawings: third- or first-angle orthographic views with visible edges and silhouettes, overall dimensions, title block, BOM table.
-import { tolParts, tolLine, tolUnit, UNIT } from './tol.js';
+import { tolParts, tolLine, tolUnit, UNIT, fitOf } from './tol.js';
 import { cutRows, weldRows } from './defs.js';
 import { inCrop, fill, bendName } from './dwgx.js';
 import * as THREE from 'three';
@@ -609,6 +609,12 @@ export async function sheetCanvas(sh, dpi = 200) {
 }
 export async function sheetPNG(sh, dpi = 200) { const c = await sheetCanvas(sh, dpi); return new Promise(res => c.toBlob(res, 'image/png')); }
 
+// the class a fit on this size starts with: H7 in a hole, h6 on a shaft. The view knows which rounds are hollow
+export function fitClass(d, V) {
+  const near = (a, b) => Math.abs(a - b) < 0.02, A = V?.ax || [], p = d.a?.p, q = d.b?.p; if (!p) return 'H7';
+  if (d.t === 'dia' || d.t === 'rad') { const X = A.filter(c => c.k === 'x' && Math.hypot(c.c[0] - p[0], c.c[1] - p[1]) < 0.02), r = d.a.r, on = k => X.some(c => (c[k] || []).some(v => near(v, r))); return fitOf(!on('bs') || on('hs')); }
+  if (!q || !/Ø$/.test(d.pre || '')) return 'H7'; const i = d.t === 'v' ? 1 : 0, m = (p[i] + q[i]) / 2, r = Math.abs(p[i] - q[i]) / 2, Z = A.filter(c => c.k === 'l' && near(c.a[i], m) && near(c.b[i], m)).flatMap(c => c.q || []).filter(z => near(z[0], r)); return fitOf(Z.length > 0 && Z.every(z => z[3]));
+}
 // ---------- sizes placed by the program ----------
 // A first set of dimensions from what the views show: steps and lengths of a turned part, or edges, hole centres, diameters and radii of a block. Each size goes on one view only.
 export const rowAt = (cutOn, n, e) => cutOn?.includes(n + e) ? 16 : 10; // where the first row of sizes beside a view stands

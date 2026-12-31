@@ -63,7 +63,7 @@ export function dcards(A) {
   // ---- what the controls do ----
   function put(q, i, k, t) {
     const v = t.type === 'checkbox' ? (t.checked ? 1 : 0) : t.value.trim();
-    if (k === 'tol') { const from = sh()?.geos?.[i]?.mt, was = q.style ? { k: q.style } : q.tol || from, n = tolSet(was, t.dataset.tf, t.value); delete q.style; delete q.tol; if (!n) { if (from) q.tol = { k: 'none' }; } else if (n.k === 'basic' || n.k === 'ref') q.style = n.k; else q.tol = n; return; }
+    if (k === 'tol') { const from = sh()?.geos?.[i]?.mt, was = q.style ? { k: q.style } : q.tol || from, n = tolSet(was, t.dataset.tf, t.value, A.fitOf?.(i)); delete q.style; delete q.tol; if (!n) { if (from) q.tol = { k: 'none' }; } else if (n.k === 'basic' || n.k === 'ref') q.style = n.k; else q.tol = n; return; }
     if (k === 'dr') { const x = parseFloat(String(v).replace(',', '.').replace('−', '-')); if (isFinite(x)) q.dr = ((x % 180) + 180) % 180; else delete q.dr; delete q.off; delete q.mv; return; }
     if (k === 'un') { const a = UNIT[q.un] || A.UF(), b = UNIT[v] || A.UF(); if (v) q.un = v; else delete q.un; if (a !== b) { if (q.tol) q.tol = tolUnit(q.tol, a, b); if (q.dc != null) delete q.dc; } return; }
     if (k === 'dp') { const x = v ? A.len(v) : 0; if (x > 0 && isFinite(x)) q.dp = x; else { delete q.dp; if (v) toast('Type a length'); } return; }

@@ -10,7 +10,7 @@ import { sketchTools } from './sktools.js';
 import { sketchPanel, refName as refN, nameOf } from './skpanel.js';
 
 import { unitK } from './units.js';
-import { tolHTML, tolSet, tolLine } from './tol.js';
+import { tolHTML, tolSet, tolLine, fitOf, holeIn } from './tol.js';
 import { wordsOf, wordShapes, filled } from './letters.js';
 import { folds } from './folds.js';
 import { copiesIn } from './blocks.js';
@@ -22,7 +22,7 @@ let fdig = 3; const fmt = v => String(+(+v).toFixed(fdig));
 
 // the pictures of the tools, for the ribbon as well
 export const SKPIC = { text: 'M5 6h14 M12 6v13 M9 19h6', select: 'M6 3l12 9-6 1 3 7-3 1-3-7-3 4z', line: 'M5 19L19 5 M3.500 19a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0 M17.500 5a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0', arc: 'M4 18C5 9 12 5 20 6', cline: 'M4 20l3-3 M9.500 14.500l.5-.5 M12.500 11.500l3-3 M18 6l2-2', rect: 'M4 6h16v12H4z', crect: 'M4 6h16v12H4z M12 10v4 M10 12h4', circle: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 11v2 M11 12h2', slot: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z', polygon: 'M12 3l8 4.600v8.800L12 21l-8-4.600V7.600z', gear: 'M12 8.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7 M10.500 3h3l.6 2.600 2 .9 2.300-1.400 2.100 2.100-1.400 2.300.9 2 2.600.6v3', spline: 'M3 17C7 3 11 21 15 11s5-5 6-6', ellipse: 'M12 6.500c5 0 9 2.500 9 5.500s-4 5.500-9 5.500-9-2.500-9-5.500 4-5.500 9-5.500z M12 11v2 M11 12h2', point: 'M12 5v14 M5 12h14 M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4', fillet: 'M4 20V12a8 8 0 0 1 8-8h8', trim: 'M4 4l16 16 M20 4l-6.500 6.500 M10.500 13.500L4 20 M4 12h4 M16 12h4', offset: 'M8 8h8v8H8z M4 4h16v16H4z', mirror: 'M12 3v3 M12 9v3 M12 15v3 M12 21v0 M9 7L3 17h6z M15 7l6 10h-6z', pattern: 'M4 5h5v5H4z M15 5h5v5h-5z M4 14h5v5H4z M15 14h5v5h-5z', move: 'M12 3v18 M3 12h18 M12 3l-3 3 M12 3l3 3 M12 21l-3-3 M12 21l3-3 M3 12l3-3 M3 12l3 3 M21 12l-3-3 M21 12l-3 3', areas: 'M4 6h11v12H4z M9 9h11v9H9z M11 12l3 3 M11 15l1 1', dim: 'M4 6v12 M20 6v12 M4 12h16 M7 9.500L4 12l3 2.500 M17 9.500l3 2.500-3 2.500', relate: 'M7 4v16 M4 20h16 M7 14h6v6', convert: 'M4 8l8-4 8 4-8 4z M4 15l8 4 8-4 M12 12v7', undo: 'M9 7L4 12l5 5 M4 12h10a6 6 0 0 1 0 8' };
-export function openSketch({ sk, revolve, title, id = '', name = '', frame = null, unit = 'mm', show = fmt, showA = fmt, behind = null, onDone, onCancel, onDraft, ev, refs, loops: faceLoops, project = null, vars = null, onVar = null, wall = null, solid = false, first: start = null, say = null }) {
+export function openSketch({ sk, revolve, title, id = '', name = '', frame = null, unit = 'mm', show = fmt, showA = fmt, behind = null, onDone, onCancel, onDraft, ev, refs, loops: faceLoops, project = null, vars = null, onVar = null, wall = null, cuts = false, solid = false, first: start = null, say = null }) {
   faceLoops = faceLoops || [];
   refs = (refs || []).filter(l => l.length > 1); const refPts = refs.flatMap(l => [l[0], l[l.length - 1]]); let polyN = 6, live = null, gearV = { m: unit === 'in' ? 0.1 : 2 / unitK(unit), z: 20, a: 20, b: 0 }, loupeC = null;
   const flat = (pts, open) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; if (open && i === pts.length - 1) return [[p[0], p[1]]]; return Math.abs(p[3] || 0) > 1e-6 ? bulgeArc(p, q, p[3]).pts.slice(0, -1) : [[p[0], p[1]]]; });
@@ -81,7 +81,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     if (c.t !== 'cd') { const q = ellRef(c), e = c[q].e, o = q === 'a' ? c.b : c.a; delete c.ca; delete c.dbl; delete c.o; delete c.row; delete c.rk; Object.assign(c, { t: 'cd', a: o, b: { k: 'ell', e } }); } if (k === 'cfar') c.cb = 'far'; else delete c.cb;
   }
   const spotFor = c => spotOn(ents[c.b.e], isPoint(c.a) ? { p: Pref(c.a) } : { l: Lref(c.a) }, c.cb === 'far');
-  function setTol(c, f, v) { const t = tolSet(c.tol?.v, f, v); if (t) c.tol = { v: t }; else delete c.tol; draw(); }
+  function setTol(c, f, v) { const t = tolSet(c.tol?.v, f, v, c.t === 'dia' ? fitOf(cuts !== holeIn(ents, c.a.e)) : undefined); if (t) c.tol = { v: t }; else delete c.tol; draw(); }
   // a size that follows, and one that leads again
   function follow(c) { delete c.tol; c.ref = true; c.v = fmt(nowOf(c)); solve(); }
   function lead(c) { const keep = JSON.stringify([ents, c]); delete c.ref; c.v = fmt(nowOf(c)); const f0 = stat.dof; solve(); if (!stat.ok || stat.dof === f0) { const o = JSON.parse(keep); ents = o[0]; Object.assign(c, o[1]); solve(); toastS('Delete one of the sizes or relations that set it first, then make this one drive'); return false; } return true; }

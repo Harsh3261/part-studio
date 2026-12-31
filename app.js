@@ -1005,7 +1005,7 @@ function fieldHTML(key, label, kind, opts, val, hint, pre = '') {
 }
 let pickBy = 'edge'; // what one tap takes for a fillet or chamfer: an edge, all edges of a face, or one outline of it
 async function roundFace(f, q, loop) {
-  const i = doc().features.indexOf(f), id = f.id; let L; try { L = (await K.call({ kind: 'edgesRound', doc: { ...doc(), features: doc().features.slice(0, i) }, meshes: meshesFor(doc()), q, loop })).edges; } catch (e) { if (e.message !== 'cancelled') toast(e.message); return; } if (fOf(sel)?.id !== id) return; if (!L.length) { toast('That face has no sharp edges'); return; }
+  const i = doc().features.indexOf(f), id = f.id; let L; try { L = (await K.call({ kind: 'edgesRound', doc: { ...doc(), features: doc().features.slice(0, i) }, meshes: meshesFor(doc()), q, loop, wide: ['flange', 'hem'].includes(f.type) })).edges; } catch (e) { if (e.message !== 'cancelled') toast(e.message); return; } if (fOf(sel)?.id !== id) return; if (!L.length) { toast('That face has no sharp edges'); return; }
   const at = p => Array.isArray(p) ? p : p.mid, same = (a, b) => a && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-3, P = f.p.picks ||= [], miss = L.filter(m => !P.some(p => same(at(p), m))); if (miss.length) P.push(...miss); else f.p.picks = P.filter(p => !L.some(m => same(at(p), m))); commit(); renderProps(); buildActive(); toast(miss.length ? `${miss.length} edge${miss.length > 1 ? 's' : ''} added` : `${L.length} edge${L.length > 1 ? 's' : ''} taken off`);
 }
 let pickFor = null, needPlane = false;

@@ -13,7 +13,7 @@ export const MORE = {
   'Swept Cut': 'cut sweep, groove along a path, channel',
   'Lofted Cut': 'cut loft',
   'Thread': 'cosmetic thread, modeled thread, helix, helical, screw thread, metric thread, pipe thread, tap, die, bolt thread, chasing',
-  'Insert hole': 'threaded insert, heat set insert, brass insert, melt-in nut, nut pocket',
+  'Hole for insert': 'insert hole, threaded insert, heat set insert, brass insert, melt-in nut, nut pocket',
   'Fillet': 'variable fillet, variable size fillet, variable radius, constant radius, face fillet, round, rounding, edge round, blend edge, radius, multiple radius, setback fillet, conic fillet',
   'Chamfer': 'bevel, break edge, broken edge, edge break, distance distance, angle distance, 45 degrees',
   'Full Round': 'full round fillet, half round end, round off a wall, bullnose',

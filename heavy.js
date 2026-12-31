@@ -28,7 +28,7 @@ const BASE = 260, PER = 24, LINE = 45e3, GUESS = 9000; // MB the page takes with
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 export function heavy(A) {
   const phone = A.phone(), V = A.V, H = {
-    on: false, built: 0, heap: phone ? 3e8 : 6e8, mb: 0, told: '', sure: '', no: '', // no: not now, until the tab is opened again
+    on: false, built: 0, heap: phone ? 3e8 : 6e8, mb: 0, told: null, sure: '', no: '', // no: not now, until the tab is opened again
     // what this assembly takes: parts that differ, pieces, triangles in the picture, MB for the whole page. Parts that were built before are known, the others are guessed from their size in the file
     weigh(L) {
       const seen = new Map(); let tris = 0, own = 0, sure = 0; for (const i of L) { const k = i.part + '|' + (i.cfg || ''); let t = seen.get(k); if (t === undefined) { const n = A.tris(i); if (n) sure++; t = n || Math.max(GUESS, A.bytes(i) / 12); seen.set(k, t); own += PER * t + LINE + 2 * A.bytes(i); if (!n) t = 0; } tris += t; }
@@ -46,7 +46,7 @@ export function heavy(A) {
     due() { return this.on && phone && this.built >= 60; },
     // one short line, once for each project, with the way to switch it off
     line() {
-      const p = A.P(), k = p.name + '|' + this.on; if (!this.on) { A.note(''); this.told = ''; return; } if (p.settings.light || this.told === k) return; this.told = k;
+      const p = A.P(), k = p.name + '|' + this.on; if (!this.on) { A.note(''); return; } if (p.settings.light || this.told?.has(k)) return; (this.told ||= new Set()).add(k); // once for a project, not after every look into a subassembly
       A.note(this.after?.name === p.name ? 'The page closed all of a sudden, most likely for lack of memory. Now it is drawn lighter. Sizes and files stay exact' : 'Large assembly: drawn lighter. Sizes and files stay exact', [['Switch off', () => A.set('off')]]);
     },
     limit() { const l = store.get('partstudio.limit'), n = navigator.deviceMemory; return Math.min(l || Infinity, phone ? n && n < 4 ? 500 : 1000 : Math.max(1500, (n || 8) * 500)); },

@@ -1,7 +1,9 @@
 // What changed since the drawing last went out. Issuing keeps every size, note, frame and parts-list line as it was written that day; from then on the sheet says what is different, marks it with the letter of the coming revision,
 // writes the line for the revision table and keeps the number of every checked size for good.
+// the same words in another unit: only the numbers differ, all of them by the step from one unit to the other, as far as they are rounded
+const alike = (a, b) => { const N = /\d+(?:[.,]\d+)?/g, of = s => (String(s ?? '').match(N) || []).map(t => ({ v: +t.replace(',', '.'), e: 0.6 * 10 ** -((t.split(/[.,]/)[1] || '').length) })), A = of(a), B = of(b); if (String(a ?? '').replace(N, '#') !== String(b ?? '').replace(N, '#') || A.length !== B.length) return false; return [25.4, 1 / 25.4, 10, 0.1, 2.54, 1 / 2.54].some(k => A.every((x, i) => x.v === B[i].v || Math.abs(x.v * k - B[i].v) <= B[i].e + x.e * k)); };
 const flat = s => String(s ?? '').replace(/\s*\n\s*/g, ', ').trim(), many = s => (String(s).match(/^(\d+)\s*[×x]/) || [])[1] || '';
-export const same = (a, b, sig) => { if (!!a.bad !== !!b.bad) return false; if (sig || a.v == null || b.v == null) return a.l === b.l; return Math.abs(a.v - b.v) <= 1e-4 && (a.t || '') === (b.t || '') && many(a.l) === many(b.l); };
+export const same = (a, b, sig) => { if (!!a.bad !== !!b.bad) return false; if (sig || a.v == null || b.v == null) return a.l === b.l || !sig && alike(a.l, b.l); return Math.abs(a.v - b.v) <= 1e-4 && (a.t || '') === (b.t || '') && many(a.l) === many(b.l); };
 const KIND = { dia: 'Diameter', rad: 'Radius', arc: 'Length along an arc', ang: 'Angle', chf: 'Chamfer', note: 'Note', surf: 'Surface finish', weld: 'Weld', ox: 'Size from zero', oy: 'Size from zero' };
 export const whatOf = (D, r) => r.g != null ? 'Tolerance frame' : r.key[0] === 'h' ? 'Hole' : r.key[0] === 'a' ? 'Overall size' : (d => d?.t === 'note' && d.hn ? 'Hole' : KIND[d?.t] || (d?.dbl || /Ø/.test(d?.pre || '') ? 'Diameter' : 'Size'))(D.dims?.[r.i]);
 // the lines that are different, as { key, how, what, a, b, s }: a is how it read, b how it reads now

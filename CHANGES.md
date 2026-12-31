@@ -2,6 +2,17 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 49.1
+- Exploded view: every part leaves the way it can really come out, none goes through another. It is worked out once, when the slider or Play is used for the first time, and kept with the project
+- Can it be put together: a screw in its own thread is no wall any more, also in a blind hole
+- A pattern of threaded holes that is mirrored keeps the mark of every thread
+- Screws in Holes looks at all parts when the chosen one has no free hole
+- Linear pattern: the second direction can go upwards too (Dir. 2 spacing Z)
+- Sketch: after a typed half number the next line stays level with it; a slot begun on the origin is tied to it; the name of a variable can be typed while a shape is drawn; the hint at the bottom goes with the chosen tool
+- Pattern along an edge: a blank spacing is told at once
+- The app has an icon of its own: in the tab, for bookmarks and on the home screen. A letter P made as a machined part, with a bore
+- The bar of a part edited in its place no longer lies over the bar with the planes; Ctrl+Z also works after a choice in a list
+
 ## 49
 - Parts that push each other: a cam lifts its follower, a ratchet, a Geneva wheel, a stop. A pushed part is brought back by its weight or a spring; the study gives place, speed, the force of the spring and the torque of the motor
 - Motion timeline: several motors on one ruler, one after the other or together, dragged with the mouse or a finger. Graphs, a table, a check for collisions at every moment, and a film of it
@@ -16,7 +27,6 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Command search knows more words. The list of variables goes on to the next row with Enter
 - Welded frames: a piece trimmed or made longer to another piece, a face or a plane; corner plates and end plates; weld beads with a table; the kind of corner chosen by a dot; a cut list with numbers and the angles of the ends
 - Put right: a wrong volume of some solids with free curves; hems and flanges over 90°
-- Put right: the bar of a part edited in its place no longer lies over the bar with the planes; Ctrl+Z also works after a choice in a list
 
 ## 48.3
 - Large assemblies with many mates move: the crank of an engine of 120 parts follows the mouse, and the motion study opens in about a second. What hangs together as one piece is moved as one piece; screws, rings and bushes ride along

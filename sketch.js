@@ -425,7 +425,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
       const pool = [[0, 0], ...(draft?.pts || draft?.p || []).slice(0, -1), ...ents.flatMap(e => rigid(e) || e.t === 'circle' ? [ctrOf(e)] : e.pts.length < 60 ? e.pts : [])], nearest = j => { let b = null, d = near(5); for (const p of pool) { const q = Math.abs((p[j] - raw[j]) * V.s); if (q < d - 1e-9) { d = q; b = p; } } return b; }, X = nearest(0), Y = nearest(1); if (X && Math.abs(X[0] - x) > 1e-9 * mk || X && Math.hypot(...X) > 1e-9) { x = X[0]; guides.push([X, [x, 0]]); } if (Y && Math.abs(Y[1] - y) > 1e-9 * mk || Y && Math.hypot(...Y) > 1e-9) { y = Y[1]; guides.push([Y, [0, y]]); } for (const g of guides) g[1] = [x, y]; if (guides.length) hint = 'level'; }
     const last = draft?.t === 'line' ? draft.pts[draft.pts.length - 1] : null; // horizontal/vertical inference
     if (draft?.t === 'cl') { if (Math.abs((y - draft.a[1]) * V.s) < 7) y = draft.a[1]; if (Math.abs((x - draft.a[0]) * V.s) < 7) x = draft.a[0]; }
-    if (last) { const near4 = snap && !finger ? 4 : 7; /* the grid has already taken out the shake of the hand: one step up is meant */ if (Math.abs((y - last[1]) * V.s) < near4) y = last[1]; if (Math.abs((x - last[0]) * V.s) < near4) x = last[0]; }
+    if (last) { const near4 = snap && !finger ? 4 : 7; /* the grid has already taken out the shake of the hand: one step up is meant */ const odd = k => { const g = gsnap(); /* a point between the dots of the grid (a typed 7.5): level with it counts as much as a dot does */ return g && Math.abs(sn(last[k]) - last[k]) > 1e-6 && Math.abs(raw[k] - last[k]) < Math.min(0.35 * g, 8 / V.s); }; if (Math.abs((y - last[1]) * V.s) < near4 || odd(1)) y = last[1]; if (Math.abs((x - last[0]) * V.s) < near4 || odd(0)) x = last[0]; }
     if (revolve) x = Math.max(0, x);
     return [x, y];
   }
@@ -460,7 +460,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     en.pts.slice(0, ns).forEach((p, i) => { const q = en.pts[(i + 1) % en.pts.length], dx = Math.abs(p[0] - q[0]), dy = Math.abs(p[1] - q[1]); if (Math.abs(p[3] || 0) > 1e-6) return; if (dy < 1e-7 && dx > 1e-6) add({ t: 'h', a: { k: 'seg', e, i } }); else if (dx < 1e-7 && dy > 1e-6) add({ t: 'v', a: { k: 'seg', e, i } }); });
     for (let i = 0; i < ns; i++) { const j = (i + 1) % en.pts.length; if (j >= ns) continue; const a = { k: 'seg', e, i }, b = { k: 'seg', e, i: j }; if ((isArc(ents, a) || isArc(ents, b)) && Math.abs(turnAt(a, b)) < 0.07) add({ t: 'tan', a, b }); }
     if (alone) return; touch(e, add);
-    if (org) { const i = en.pts.findIndex(z); if (i >= 0) add({ t: 'coin', a: { k: 'pt', e, i }, b: { k: 'org' } }); }
+    if (org) { const i = en.pts.findIndex(z), o = i >= 0 ? { k: 'pt', e, i } : (k => k >= 0 && { k: 'actr', e, i: k })([...Array(ns).keys()].findIndex(k => isArc(ents, { k: 'seg', e, i: k }) && z(Aref({ k: 'seg', e, i: k }).c.map(v => Math.abs(v) < 1e-6 ? 0 : v)))); /* a slot begun on the origin has the middle of its end there */ if (o) add({ t: 'coin', a: o, b: { k: 'org' } }); }
   }
   // the turn from the end of one side to the start of the next, in radians
   function turnAt(a, b) { const dir = (r, end) => { const [m, n] = Lref(r); if (!isArc(ents, r)) return Math.atan2(n[1] - m[1], n[0] - m[0]); const g = Aref(r), o = end ? n : m; return Math.atan2(o[1] - g.c[1], o[0] - g.c[0]) + Math.sign(g.sweep) * Math.PI / 2; }, d = dir(a, true) - dir(b, false); return Math.atan2(Math.sin(d), Math.cos(d)); }
@@ -935,6 +935,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
   const key = e => {
     if (e.target.tagName === 'TEXTAREA') return; if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') e.target.blur(); return; }
     if (draft && !numBox && /^[\d.-]$/.test(e.key) && !e.ctrlKey && !e.metaKey && openNum(e.key === '-' ? '-' : e.key)) { e.preventDefault(); return; }
+    /* the first letter of a variable while a shape is being drawn: its name is the size, not the letter of another tool */ if (draft && !numBox && !place && /^[A-Za-z_]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !(draft.t === 'line' && draft.pts.length > 1) && (vars?.() || []).some(v => String(v.name || '')[0] === e.key) && openNum(e.key)) { e.preventDefault(); return; }
     if (place) { if (e.key === 'Escape') { e.preventDefault(); undo(); return; } if (e.key === 'Enter' || /^[\d.]$/.test(e.key) && !e.ctrlKey && !e.metaKey) { if (e.key === 'Enter') e.preventDefault(); putDown(); return; } }
     if (document.querySelector('#mSketch .askop')) { if (e.key === 'Escape') document.querySelector('#mSketch .askop [data-ao=back]').click(); return; }
     if (e.key === 'Escape') { if (draft?.t === 'line' && draft.pts.length > 1) leaveOpen(); else if (selC || selPat >= 0 || picks.length > 1) { selC = null; selPat = -1; picks = []; sel = null; refresh(); } else if (pics) { pics = null; refresh(); } else if (draft) { draft = null; refresh(); } else setTool('select'); }

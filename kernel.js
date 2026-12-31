@@ -487,8 +487,8 @@ export function build(W, doc, opts = {}) {
         if (f.type === 'lpattern') {
           const n = Math.round(ev(p.n, 'Count')), n2 = Math.round(String(p.n2 ?? '').trim() === '' ? 1 : ev(p.n2));
           if (!(n >= 1 && n2 >= 1 && n * n2 <= 400)) throw new Error('Count must be 1 or more (400 copies max)');
-          const dx = ev(p.dx || 0), dy = ev(p.dy || 0), dz = ev(p.dz || 0), ex = ev(p.ex || 0), ey = ev(p.ey || 0);
-          for (const a of rowOf(n, p.sym)) for (const b of rowOf(n2, p.sym2)) if ((a || b) && !(p.seed && a && b)) copies.push(keep(ref.m.translate([a * dx + b * ex, a * dy + b * ey, a * dz])));
+          const dx = ev(p.dx || 0), dy = ev(p.dy || 0), dz = ev(p.dz || 0), ex = ev(p.ex || 0), ey = ev(p.ey || 0), ez = ev(p.ez || 0);
+          for (const a of rowOf(n, p.sym)) for (const b of rowOf(n2, p.sym2)) if ((a || b) && !(p.seed && a && b)) copies.push(keep(ref.m.translate([a * dx + b * ex, a * dy + b * ey, a * dz + b * ez])));
         } else if (f.type === 'cpattern') {
           const cx = ev(p.cx || 0), cy = ev(p.cy || 0);
           for (const a of ringOf(p, ev)) copies.push(keep(ref.m.translate([-cx, -cy, 0]).rotate([0, 0, a]).translate([cx, cy, 0])));

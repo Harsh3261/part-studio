@@ -23,7 +23,8 @@ export function asmx(A) {
 
   // ---------- exploded view ----------
   // list: [{it}], boxes: world boxes. Steps the person made, or a first set worked out from the mates: everything leaves along its own axis, clear of what is in front of it
-  function autoSteps(list, boxes) {
+  function autoSteps(list, boxes) { const p = asm().exa; return p && p.key === keyOf(list) ? p.steps : ruleSteps(list, boxes); }
+  function ruleSteps(list, boxes) {
     if (list.length < 2) return []; const all = new THREE.Box3(); boxes.forEach(b => all.union(b)); const v = new THREE.Vector3(), vol = b => { b.getSize(v); return v.x * v.y * v.z; }, base = Math.max(0, list.findIndex(l => l.it.fixed)), b0 = list[base].it.fixed ? base : boxes.reduce((m, b, i) => vol(b) > vol(boxes[m]) ? i : m, 0), C = boxes[b0].getCenter(new THREE.Vector3()), gap = 0.06 * all.getSize(new THREE.Vector3()).length(), L = [];
     list.forEach(({ it }, i) => { if (i === b0) return; const src = it.pat ? asm().pats?.find(p => p.id === it.pat)?.src : it.id, ms = (asm().mates || []).filter(m => m.mov.item === src && ['axis', 'screw', 'lock'].includes(m.type) && Array.isArray(m.mov.n)), m = ms.find(m => m.type !== 'lock'), o = boxes[i].getCenter(new THREE.Vector3()).sub(C); let n;
       if (m) n = new THREE.Vector3(...m.mov.n).transformDirection(A.mat4(A.P.asm.items.find(q => q.id === src))); else { const f = ms[0] && list.findIndex(l => l.it.id === ms[0].fix.item); const mm = f >= 0 && (asm().mates || []).find(q => q.mov.item === ms[0].fix.item && q.type === 'axis' && Array.isArray(q.mov.n)); n = mm ? new THREE.Vector3(...mm.mov.n).transformDirection(A.mat4(list[f].it)) : new THREE.Vector3(...[0, 1, 2].map(k => k === [0, 1, 2].reduce((a, b) => Math.abs(o.getComponent(b)) > Math.abs(o.getComponent(a)) ? b : a) ? 1 : 0)); }
@@ -31,6 +32,35 @@ export function asmx(A) {
     const out = [], done = [{ i: b0, d: 0, k: -1 }], lo = q => q.s > 0 ? boxes[q.i].min.getComponent(q.k) : -boxes[q.i].max.getComponent(q.k), hi = (i, k, s) => s > 0 ? boxes[i].max.getComponent(k) : -boxes[i].min.getComponent(k), over = (i, j, k) => [0, 1, 2].every(c => c === k || (boxes[i].min.getComponent(c) < boxes[j].max.getComponent(c) - 1e-6 && boxes[j].min.getComponent(c) < boxes[i].max.getComponent(c) - 1e-6));
     /* what reaches out furthest leaves first and ends up furthest: a screw comes off before the cover it holds */ const top = q => Math.round(hi(q.i, q.k, q.s) * 1e3); for (const q of L.sort((a, b) => top(a) - top(b) || lo(a) - lo(b))) { let d = 0; for (const p of done) if ((p.k === -1 || (p.k === q.k && p.s === q.s)) && over(q.i, p.i, q.k)) d = Math.max(d, hi(p.i, q.k, q.s) + p.d + gap - lo(q)); d = Math.round(d || gap); done.push({ ...q, d }); const key = [q.k, q.s, d, list[q.i].it.part || list[q.i].it.sub].join(); let st = out.find(o => o.key === key); if (!st) out.push(st = { key, ids: [], d: [0, 1, 2].map(c => c === q.k ? q.s * d : 0) }); st.ids.push(list[q.i].it.id); }
     return out.sort((a, b) => Math.hypot(...b.d) - Math.hypot(...a.d)).map(({ ids, d }) => ({ ids, d }));
+  }
+  // the same from the order in which the parts really come free (apart.js): no part goes through another. It is worked out when somebody pulls the slider or presses Play, and kept with the project, so that a drawing looks the same tomorrow
+  const keyOf = list => { let h = 5381; const s = JSON.stringify(list.map(({ it }) => [it.id, it.part || it.sub, it.cfg || '', ...POS.map(k => Math.round((+it[k] || 0) * 100) / 100)])); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return list.length + '.' + h; };
+  function orderSteps(R, list, boxes) {
+    const at = new Map(list.map((l, i) => [l.it.id, i])), all = new THREE.Box3(); boxes.forEach(b => all.union(b)); const gap = 0.06 * all.getSize(new THREE.Vector3()).length(), side = (i, n, s) => ['x', 'y', 'z'].reduce((q, k, c) => q + n[c] * ((s > 0) === (n[c] > 0) ? boxes[i].max[k] : boxes[i].min[k]), 0), hi = (i, n) => side(i, n, 1), lo = (i, n) => side(i, n, -1), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const across = n => { const k = [0, 1, 2].reduce((a, b) => Math.abs(n[b]) < Math.abs(n[a]) ? b : a), e = [0, 1, 2].map(i => i === k ? 1 : 0), u = [n[1] * e[2] - n[2] * e[1], n[2] * e[0] - n[0] * e[2], n[0] * e[1] - n[1] * e[0]], l = Math.hypot(...u), U = u.map(v => v / l); return [U, [n[1] * U[2] - n[2] * U[1], n[2] * U[0] - n[0] * U[2], n[0] * U[1] - n[1] * U[0]]]; }, over = (i, j, n) => across(n).every(u => lo(i, u) < hi(j, u) - 1e-6 && lo(j, u) < hi(i, u) - 1e-6);
+    const seen = new Set(), out = [], tops = ids => [...new Set(ids.map(A.topId))].map(i => at.get(i)).filter(i => i != null), what = i => list[i].it.part || list[i].it.sub;
+    const run = (order, still) => {
+      const L = []; for (const s of order) { const I = tops(s.ids).filter(i => !seen.has(i)); if (!I.length) continue; I.forEach(i => seen.add(i)); L.push({ I, n: s.dir, s }); }
+      // the last one that leaves stays nearest; what left before it in the same direction ends up beyond it
+      const put = still.map(i => ({ i, n: null, d: 0 })); for (let q = L.length - 1; q >= 0; q--) { const { I, n } = L[q]; let d = gap; for (const p of put) { const e = p.n && dot(p.n, n) > 0.999 ? p.d : 0; /* it comes clear of all that still stands there when it leaves, also of what goes another way later */ for (const i of I) if (over(i, p.i, n) && hi(p.i, n) + e > lo(i, n)) d = Math.max(d, hi(p.i, n) + e + gap - lo(i, n)); } L[q].d = d = Math.round(d); for (const i of I) put.push({ i, n, d }); }
+      L.forEach(({ I, n, d, s }, q) => {
+        if (s.how === 'corner' && s.by > 0) { out.push({ ids: I.map(i => list[i].it.id), d: n.map(v => +(v * s.by).toFixed(3)) }); let m = s.then2, e = gap; for (const i of I) for (let j = 0; j < list.length; j++) if (!I.includes(j) && !seen.has(j)) e = Math.max(e, hi(j, m) + gap - lo(i, m)); out.push({ ids: I.map(i => list[i].it.id), d: m.map(v => +(v * Math.round(e)).toFixed(3)) }); return; }
+        const same = out.find(o => o.n && dot(o.n, n) > 0.999 && o.dd === d && o.what === what(I[0]) && I.length === 1 && !s.then && L.slice(o.q + 1, q).every(p => p.I.every(j => !over(I[0], j, n) || hi(j, n) <= lo(I[0], n)))); if (same) { same.ids.push(list[I[0]].it.id); return; }
+        out.push({ ids: I.map(i => list[i].it.id), d: n.map(v => +(v * d).toFixed(3)), n, n0: n, dd: d, q, what: what(I[0]) }); if (Array.isArray(s.then) && s.then.length && s.then[0].ids) { const own = new Set(s.then.flatMap(t => tops(t.ids))), was = out.length; for (const i of own) seen.delete(i); run(s.then, I.filter(i => !own.has(i))); for (let k = was; k < out.length; k++) out[k].n = null; }
+      });
+    };
+    const out0 = new Set((R.order || []).flatMap(s => tops(s.ids))), still = list.map((_, i) => i).filter(i => !out0.has(i)); run(R.order || [], still);
+    // the boxes make a slanted way look longer than it is: equal parts round a middle, such as the cylinders of a radial engine, all go as far as the one that stands straight
+    const straight = n => n.some(v => Math.abs(v) > 0.999); for (const o of out) if (o.n0 && !straight(o.n0)) { const L = out.filter(w => w.n0 && w.what === o.what && straight(w.n0)); if (L.length) { const d = Math.min(o.dd, ...L.map(w => w.dd)); o.d = o.n0.map(v => +(v * d).toFixed(3)); } }
+    // what the check could not free goes the plain way, after all others
+    const stuck = new Set((R.stuck || []).flatMap(s => tops(s.ids || []))); if (stuck.size) for (const s of ruleSteps(list, boxes)) { const ids = s.ids.filter(id => stuck.has(at.get(id))); if (ids.length) out.push({ ids, d: s.d }); }
+    return out.map(({ ids, d }) => ({ ids, d }));
+  }
+  let job = null;
+  // works the ways out if that has not been done for what stands there now. Never fails: without an answer the plain rule stays
+  async function plan() {
+    if (!cache || steps() || !A.apart) return; const [list, boxes] = groups(), key = keyOf(list); if (list.length < 3 || list.length > 150 || asm().exa?.key === key) return; if (job?.key === key) return job.p;
+    const a = asm(), say = setTimeout(() => { was = A.busy?.(true); }, 400); let was = ''; job = { key }; job.p = (async () => { try { const R = await A.apart(list.length > 60 ? 9000 : 5000); if (asm() !== a || steps() || !R?.order?.length || R.late) return; const S = orderSteps(R, list, boxes); if (!S.length || S.length > 120) return; a.exa = { key, steps: S }; if (amount > 0) slide(amount); } catch (e) { console.warn('explode', e); } finally { clearTimeout(say); A.busy?.(false, was); job = null; } })(); return job.p;
   }
   // steps run one after another; one marked w moves together with the step before it
   const groups = () => { const G = new Map(); cache.list.forEach(({ it }, i) => { const id = it.top || it.id, g = G.get(id); if (g) g.box.union(cache.boxes[i]); else G.set(id, { it: it.top ? asm().items.find(q => q.id === id) || it : it, box: cache.boxes[i].clone() }); }); const L = [...G.values()]; return [L.map(g => ({ it: g.it })), L.map(g => g.box)]; };
@@ -57,7 +87,7 @@ export function asmx(A) {
   // the middle of some components, as they stand on the screen
   function spot(ids) { const c = cache; if (!c) return null; const S = new Set(ids), o = moves(c.list, c.boxes, amount), b = new THREE.Box3(), v = new THREE.Vector3(); c.list.forEach(({ it }, i) => { if (S.has(it.top || it.id)) b.union(c.boxes[i].clone().applyMatrix4(o[i])); }); return b.isEmpty() ? null : b.getCenter(v).toArray(); }
   const auto = () => cache ? autoSteps(...groups()) : [];
-  function play() { if (playing) { playing.stop = true; return; } const run = playing = {}, S = steps() || (cache && autoSteps(...groups())) || [], from = amount, to = amount > 0.5 ? 0 : 1, T = Math.min(14000, 800 * Math.max(2, phases(S).n)) * Math.abs(to - from), t0 = performance.now(), b = $('#exPlay'); if (b) b.textContent = 'Stop'; const st = () => { const u = Math.min(1, (performance.now() - t0) / T), sl = $('#explode'); slide(from + (to - from) * u); if (sl) sl.value = amount * 100; if (u >= 1 || run.stop || A.mode !== 'asm') { playing = null; keep(); if (to && A.V) A.V.view('fit'); A.after?.(); return; } requestAnimationFrame(st); }; if (to && A.V) fitAll(); st(); }
+  async function play() { if (playing) { playing.stop = true; return; } const run = playing = {}; await plan(); if (run.stop) { playing = null; panel(); return; } const S = steps() || (cache && autoSteps(...groups())) || [], from = amount, to = amount > 0.5 ? 0 : 1, T = Math.min(14000, 800 * Math.max(2, phases(S).n)) * Math.abs(to - from), t0 = performance.now(), b = $('#exPlay'); if (b) b.textContent = 'Stop'; const st = () => { const u = Math.min(1, (performance.now() - t0) / T), sl = $('#explode'); slide(from + (to - from) * u); if (sl) sl.value = amount * 100; if (u >= 1 || run.stop || A.mode !== 'asm') { playing = null; keep(); if (to && A.V) A.V.view('fit'); A.after?.(); return; } requestAnimationFrame(st); }; if (to && A.V) fitAll(); st(); }
   function fitAll() { const k = amount; slide(1); A.V.view('fit'); slide(k); }
   function keep() { const a = asm(); if (a.configs?.length) a.configs[a.cfg || 0].k = amount; A.commit(); panel(); }
 
@@ -68,7 +98,7 @@ export function asmx(A) {
     <button class="btn" data-acadd>Add configuration</button><p class="note">Each one remembers which components are hidden or suppressed, the size of each part, mate distances and whether it is exploded.</p>
     <h2 style="margin-top:12px">Exploded view</h2><div class="f"><label for="explode">Explode</label><input type="range" id="explode" min="0" max="100" value="${amount * 100}"></div>
     <div class="acts"><button class="btn" id="exPlay">${amount > 0.5 ? 'Play: put together' : 'Play: take apart'}</button><button class="btn" data-expull>Pull apart by hand…</button></div>
-    <p class="note">${S?.length ? `${S.length} step${S.length > 1 ? 's' : ''} of your own: ${esc(S.slice(0, 4).map((s, i) => s.n || [...new Set(s.ids.map(nameOf))].filter(Boolean).slice(0, 2).join(', ') || 'Step ' + (i + 1)).join(' → '))}${S.length > 4 ? ' …' : ''}` : 'Every component leaves along its own axis. Pull them apart by hand to choose the order, the way and the distance.'}</p>`;
+    <p class="note">${S?.length ? `${S.length} step${S.length > 1 ? 's' : ''} of your own: ${esc(S.slice(0, 4).map((s, i) => s.n || [...new Set(s.ids.map(nameOf))].filter(Boolean).slice(0, 2).join(', ') || 'Step ' + (i + 1)).join(' → '))}${S.length > 4 ? ' …' : ''}` : 'Every component leaves the way it can come out. Pull them apart by hand to choose the order, the way and the distance.'}</p>`;
   }
   document.addEventListener('click', e => {
     const b = e.target.closest?.('#asmX button'); if (!b) return; const a = asm(), d = b.dataset, S = a.ex || [];
@@ -76,9 +106,9 @@ export function asmx(A) {
     if (d.acd) { const i = +d.acd, n = a.configs[i].name, cur = a.cfg || 0; if (i === cur) { const to = i ? i - 1 : 1; show(to).then(() => { a.configs.splice(i, 1); a.cfg = to > i ? to - 1 : to; A.commit(); panel(); toast('Deleted ' + n); }); return; } a.configs.splice(i, 1); a.cfg = cur > i ? cur - 1 : cur; A.commit(); panel(); toast('Deleted ' + n); return; }
     if ('expull' in d) A.pull();
   });
-  document.addEventListener('input', e => { if (e.target.id === 'explode') slide(e.target.value / 100); });
+  document.addEventListener('input', e => { if (e.target.id === 'explode') { slide(e.target.value / 100); plan(); } });
   document.addEventListener('change', e => { const t = e.target, d = t.dataset, a = asm(); if (t.id === 'explode') { keep(); return; } if (!t.closest?.('#asmX')) return;
     if (d.acn) { const n = t.value.trim(), i = +d.acn; if (n && !a.configs.some((c, k) => k !== i && c.name === n)) { const was = a.configs[i].name; a.configs[i].name = n; A.renamed('asm|' + was, 'asm|' + n); } A.commit(); panel(); return; }
   });
-  return { store, show, add, itemsFor, moves, get steps() { return steps(); }, drawn, slide, panel, trails, spot, auto, keep, play, get amount() { return amount; }, get playing() { return !!playing; }, set amount(v) { amount = v; }, reset() { cache = null; amount = asm().configs?.[asm().cfg || 0]?.k || 0; }, flat() { if (amount) { amount = 0; const s = $('#explode'); if (s) s.value = 0; } } };
+  return { store, show, add, itemsFor, moves, get steps() { return steps(); }, drawn, slide, panel, trails, spot, auto, plan, keep, play, get amount() { return amount; }, get playing() { return !!playing; }, set amount(v) { amount = v; }, reset() { cache = null; amount = asm().configs?.[asm().cfg || 0]?.k || 0; }, flat() { if (amount) { amount = 0; const s = $('#explode'); if (s) s.value = 0; } } };
 }

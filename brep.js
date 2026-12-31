@@ -625,7 +625,7 @@ export class Exact {
   frameEdit(f, c, env, doc, i) {
     const F = doc.features.slice(0, i).filter(x => x.type === 'frame' && !x.off), p = f.p || {}; if (!F.length) throw new Error('This works on the pieces of a welded frame. Make a frame first, above this step'); const S = F.map(x => env.frs?.[x.id]?.said[f.id]).filter(Boolean), bad = S.find(x => x.err); if (bad) throw new Error(bad.err);
     if (!S.length) { if (F.some(x => env.frs?.[x.id])) throw new Error((f.type === 'ftrim' ? p.who : p.at)?.length ? 'The frame of the chosen pieces is gone or switched off' : { ftrim: 'Tap the pieces to trim or make longer', gusset: 'Tap the dots in the corners that get a plate', fcap: 'Tap the dots on the ends that get a plate' }[f.type]); throw new Error('The frame above does not build yet'); }
-    const R = S.map(x => x.refs).find(Boolean); if (R && p.by.some((b, j) => R[j] && Array.isArray(b?.at || b))) env.more = { by: p.by.map((b, j) => R[j] || b) }; /* a face just tapped is kept by what it is */
+    const W = S.find(x => x.warn); if (W) c.warn = W.warn; const R = S.map(x => x.refs).find(Boolean); if (R && p.by.some((b, j) => R[j] && Array.isArray(b?.at || b))) env.more = { by: p.by.map((b, j) => R[j] || b) }; /* a face just tapped is kept by what it is */
   }
   weldFrame(f, ev, env) { return framed(this, f, ev, env, { polyLoop, circleLoop }); } /* frames.js */
   // ---- a list of labels round a drum, one to each flat or evenly round a cylinder, or round a dial

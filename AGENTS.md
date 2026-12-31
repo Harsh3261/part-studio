@@ -7,6 +7,11 @@ Everything a person can build here can also be built with commands. In the page 
 - Lengths are in the unit of the part (mm unless you say otherwise), places of components in mm, angles in degrees. X is left to right, Y front to back, Z up.
 - Give parts, steps, components and mates an `id` of your own: the same call made twice then replaces, it does not add.
 
+## From a real part
+
+- `fromPhoto(picture, { thick: 4, step: 0.5, name })` makes a part from a photo of something flat on a sheet of white paper (`paper: 'a4' | 'letter' | 'a3'`, or `w` and `h`; left out, the photo tells). `picture` is a data address, an image or a canvas; `'sample'` takes a made-up one. It gives the size, the shapes and `slant`: over 1 the side walls show and the outline is less sure.
+- `whichThread({ d: 7.9, pitch: 1.25 })`, `{ d: 6.7, inside: true, tpi: 20 }` and `whichGear({ teeth: 24, tips: 41.3 })` name the standard thread or gear, the best first.
+
 ## A whole project in one go
 
 ```js
@@ -116,6 +121,9 @@ The open sheet is `dwg`, the others are in `dwg.pages`. Everything on it can be 
 - `details`: `{ "v": "top", "c": [20, 0], "r": 8, "s": 2, "sh": "free", "P": [[-8, -8], [8, -8], [0, 8]], "edge": "torn" }` (`P` counts from the middle `c`).
 - `dims`: `un: "in"` writes one size in another unit, `gp: "1"` leaves gaps where its lines cross others (`"all"`: its own line too, `"0"`: none), `an` turns a note, `dr` measures a straight size along that direction (°), `t: "ang", run: 1` is an angle counted on round one arc, `{ "v": "top", "t": "area", "a": { "p": [10, 10], "free": 1 }, "p": "hatch" }` fills the closed area round a point (`cross`, `tone`), and `dp` on a `zone` hatches it that deep.
 - `balW`: `l`, `r`, `t`, `b`, `sq` or `ring`, where the balloons stand.
+
+- `issue({ text: 'First issue' })` sends the drawing out as a revision, `changes()` tells what is different since. Export, “Copy a link that holds the model”, makes a link that holds the model.
+- `part_left`, `part_right`, `part_front`, `part_back`, `part_bottom`, `part_top` in a step are the ends of the part brought in by a `part` step.
 
 ## Sets, comparing, and solids from elsewhere
 

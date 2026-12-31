@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 48.2
+- Right click: the browser's own menu no longer comes up beside or over the menus of the app (Windows)
+- Parts list on a computer goes down to the lower edge
+
 ## 48.1
 - The mark of the origin lies under the sizes, so that a number at the origin can be read
 - A formula that is half typed no longer loses the cursor

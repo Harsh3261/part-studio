@@ -28,7 +28,7 @@ export const headUp = (q, o) => o?.k === 'csk' && CSK[o.size] ? Math.max(0, CSK[
 export const nutH = s => NUT[s]?.[1] ?? 0, washH = s => WASHER[s]?.[2] ?? 0;
 // a length from the list. In a thread: about one and a half diameters deep, at least one, and never deeper than the hole. With a nut: two turns past it
 export function lengthOf(q, size, o = {}) {
-  const d = dia(size), w = o.k === 'csk' ? headUp(q, { ...o, size }) : o.wt ? washH(size) : 0, g = q.grip + w; if (q.tap) { const most = g + q.depth, best = Math.min(most, g + 1.5 * d), L = LENGTHS.filter(l => l <= most + 1e-6 && l > g + 0.5); if (!L.length) return null; const good = L.filter(l => l >= g + d - 1e-6); return (good.length ? good : L).reduce((a, l) => Math.abs(l - best) < Math.abs(a - best) ? l : a); }
+  const d = dia(size), w = o.k === 'csk' ? headUp(q, { ...o, size }) : o.wt ? washH(size) : 0, g = q.grip + w; if (q.tap) { const most = g + q.depth, best = Math.min(most, g + 1.5 * d), L = LENGTHS.filter(l => l <= most + 1e-6 && l > g + 0.5); if (!L.length) return null; const good = L.filter(l => l >= g + 0.95 * d /* a hair under one diameter in the thread is enough: a hundredth from a round beside the head must not ask for the next length */); return (good.length ? good : L).reduce((a, l) => Math.abs(l - best) < Math.abs(a - best) ? l : a); }
   const need = g + (o.wb ? washH(size) : 0) + (o.nut ? nutH(size) : 0) + 2 * (threadOf(size)?.P || 0); return LENGTHS.find(l => l >= need - 1e-6) ?? null;
 }
 // holes that take the same set: the same size through the same parts, starting on the same side of the same part

@@ -12,6 +12,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Sketch, Offset: a side that is used up on the way goes, and its neighbours meet; sides that never cross again are joined by a round about the old corner. Before, such an outline was refused
 - Assembly: a configuration that a sheet shows is asked about before it is deleted, and its neighbour takes its place
 - Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
+- A cut stays right when a later step is added. Before, a cut that ended exactly on a corner of a slanting face could come undone at the next change: the piece it had taken away was back, loose in its place, and only the full check said so
+- A face that is picked is the one under the finger also where the picture of the part has a triangle of no width. Before, such a part could answer "That face is not flat" wherever it was tapped
+- Edge flange: Trim the bends beside it takes off the small piece of a neighbouring bend that stood out at the corner when the flange stands inside the old edge. A corner relief that finds no corner to cut says so
 - Fillet has a second kind, Between faces: two faces that need not touch, such as two bosses, or a wall and a floor with a step or a groove between them. What lies between is filled in, or taken away on an outer corner
 
 ## 53

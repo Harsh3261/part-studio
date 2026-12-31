@@ -93,7 +93,7 @@ const narrow = () => matchMedia('(max-width:860px),(max-height:500px) and (point
 // people click with a mouse and tap with a finger
 const words = t => typeof t === 'string' && document.documentElement.classList.contains('pc') && !matchMedia('(pointer:coarse)').matches ? t.replace(/\b([Tt])ap (?=(a|an|the|one|two|near|each|it|its|another|again|empty|inside|once|components|component|Show|to|on|your|Assembly|round|Parts|parts|part|where|how|what|when|faces|edges|points|shapes|lines|more|closer|nearer|further|anything|any|something|several|flat|straight|every|all|three|its|takes|again)\b)/g, (m, c) => (c === 'T' ? 'Click ' : 'click ')).replace(/\b(I|you) tap\b/g, '$1 click').replace(/\b(you|you just) tapped\b/g, '$1 clicked').replace(/\bby tapping\b/g, 'by clicking').replace(/\b([Nn]ext|[Ss]econd|[Ff]irst|[Oo]ne|a|A|each|Each) tap\b/g, '$1 click').replace(/\b(those|Those|was|were|been|faces|edges|corners|parts) tapped\b/g, '$1 clicked') : t;
 { const T = /\b[Tt]ap/, one = t => { if (!T.test(t.data)) return; const v = words(t.data); if (v !== t.data) t.data = v; }, tip = e => { const v = words(e.title); if (v !== e.title) e.title = v; }, fix = n => { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); for (let t; (t = w.nextNode());) one(t); if (n.matches('[title*="tap" i]')) tip(n); n.querySelectorAll('[title*="tap" i]').forEach(tip); }, ob = new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.nodeType === 1) fix(n); else if (n.nodeType === 3) one(n); }); /* the panels, the cards and the windows */ for (const e of document.querySelectorAll('#props,#mates,#instProps,#dwgSet,#tapbar,#tree,#skPts,#compList,#interf,#asmX,#asmCuts,#check,#cfgPane,#dwgBar,#thinCard,#measBox,main>[id$=Card],#mateBox,#toast')) ob.observe(e, { childList: true, subtree: true }); new MutationObserver(L => { for (const m of L) for (const n of m.addedNodes) if (n.classList?.contains('modal')) { fix(n); ob.observe(n, { childList: true, subtree: true }); } }).observe(document.body, { childList: true }); }
-const VERSION = '48.1'; // the same number as in sw.js
+const VERSION = '48.2'; // the same number as in sw.js
 let toastT, toastAt = 0; const toast = m => { const t = $('#toast'); if (!m) { t.classList.remove('show'); return; } t.textContent = words(m); t.classList.add('show'); toastAt = performance.now(); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }, calm = () => { if (performance.now() - toastAt > 400) toast(''); }; // something new opens: an older message goes
 
 // ---------------- state ----------------
@@ -866,6 +866,9 @@ function menu(anchor, items, side) {
   setTimeout(() => document.addEventListener('pointerdown', outside), 0);
 }
 function outside(e) { if (!e.target.closest('#menu')) closeMenu(); }
+// The browser's own menu stays away from the whole window. On Windows it asks when the button is let go, and by then a menu of ours can lie under the pointer.
+// Only where it is of use does it come: in a box for words (paste, spelling) that has no menu of ours, on a link, and on words that are marked
+addEventListener('contextmenu', e => { const t = e.target, f = t.closest?.('input,textarea,[contenteditable]'), s = getSelection(); if (f && !f.closest('#menu') && !f.matches('input[type=checkbox],input[type=radio],input[type=range],input[type=color],input.ex')) return; if (t.closest?.('a[href]') || !f && s && !s.isCollapsed && String(s).trim() && s.containsNode?.(t, true)) return; e.preventDefault(); }, true);
 function closeMenu() { $('#menu')?.remove(); document.removeEventListener('pointerdown', outside); }
 
 // ---------------- add feature ----------------

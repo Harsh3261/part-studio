@@ -3266,7 +3266,7 @@ async function readStep(f, fmt) {
         if (copies) { if (go === 'new' || !P.asm.items.length) P.asm.items.push(...items(r.root.kids)); else { const q = { id: uid(), name: r.root.name || base, asm: { items: items(r.root.kids), mates: [] } }; (P.subs ||= []).push(q); P.asm.items.push({ id: uid(), sub: q.id, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }); } } SB.tidy();
         if (!P.parts.some(p => p.id === P.active)) P.active = ids[0]; commit(); if (go === 'new') { undoS = new Past([undo]); updUndo(); nameBox(); } renderPartSel(); toast(copies ? `${n} component${n > 1 ? 's' : ''} from ${r.parts.length} different part${r.parts.length > 1 ? 's' : ''}, in place. Undo takes them out again` : `Imported ${base}. Undo takes it out again`); if (copies) { needFit = true; setMode('asm'); } else { setActive(ids[0]); setMode('part'); } return;
       }
-    } catch (er) { toast(er.message); setStatus(er.message, 'bad'); return; }
+    } catch (er) { const t = /importStep|read STEP|parse/i.test(er.message) ? `${f.name} cannot be read. It is damaged, cut short, or not a STEP file. What is open stays as it was` : er.message; toast(t); setStatus(t, 'bad'); return; }
   }
   const w = window.__PS_STEP ? new Worker(URL.createObjectURL(new Blob([window.__PS_STEP], { type: 'text/javascript' }))) : new Worker(new URL('./step-worker.js', import.meta.url)); const buf = await f.arrayBuffer();
   w.onmessage = ev => {

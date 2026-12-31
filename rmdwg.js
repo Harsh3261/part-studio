@@ -74,6 +74,8 @@ export function sheetMenus(A) {
     if (B.one) return put(B.one); if (B.some?.length) return show(() => B.some.map(s => [`${s.name}…`, () => put(s)]), `Change ${w}: which one?`); if (!B.by?.length) { A.toast(`Nothing of this part's own sizes moves ${w}. Double click the view to open the part`); return; }
     const num = String(sh().num?.f1 ? sh().num.f1(B.g.v) : w).replace(',', '.'), v = B.g.kind === 'a' ? String(+B.g.v.toFixed(3)) : num, go = m => ask(`New size on the drawing. It changes ${m.s.name}, now ${m.s.x}`, v, t => A.through(B, m, t)); show(() => B.by.slice(0, 14).map(m => [`${m.s.name}, now ${m.s.x}…`, () => go(m)]), `${w} comes from ${B.by.length > 1 ? 'these. Change which?' : 'this size'}`);
   }
+  // a hole note speaks of a hole: its diameter, depth and so on
+  function holeSz(i) { const L = A.noteSizes?.(i) || []; if (!L.length) return false; const put = s => ask(s.name, s.get, v => A.setSize(s, v)); if (L.length === 1) put(L[0]); else show(() => L.map(s => [`${s.name}, now ${s.get}…`, () => put(s)]), 'Change the hole: which size?'); return true; }
   function dim(i) {
     const q = D().dims[i], g = sh()?.geos?.[i], w = sh()?.labels?.[i] || 'it';
     if (NOT.has(q.t)) return mark(i, q);
@@ -88,7 +90,7 @@ export function sheetMenus(A) {
   function mark(i, q) {
     const K = k => dd(k, i), open = openLines(srcAt(q.v)), frame = () => [tick('Bold', K('bold')), tick('In a box', K('box')), pick('Other frame', K('fr')), type('Letters', K('s'), { say: 'Height of the letters in mm' }), type('Turned by', K('an'), { say: 'Turned by, in degrees' }), pick('Lines stand', K('al'))];
     if (q.wld) return [panel('Change the weld symbol…'), ...bends(), q.off && ['Back to its own place', () => place(i), { i: 'prevV' }], ...open, HR, DEL('Delete the weld symbol')];
-    if (q.t === 'note') return [type(q.hn ? 'More words under the hole’s own' : 'Change the words', K('txt'), { i: 'textV', v: q.txt }), HR, ...frame(), tick('Number the lines', K('num')), HR, ...arrows(i), ...bends(), pick('Its line ends in', K('he')), btn('Take the arrow away', zc('free')), pick('Dowel sign on the hole', K('dw')), tick('Critical', K('crit')), ...open, HR, DEL('Delete the note')];
+    if (q.t === 'note') return [(A.noteSizes?.(i) || []).length && ['Change the hole on the model…', () => holeSz(i), { i: 'sketchV' }], type(q.hn ? 'More words under the hole’s own' : 'Change the words', K('txt'), { i: 'textV', v: q.txt }), HR, ...frame(), tick('Number the lines', K('num')), HR, ...arrows(i), ...bends(), pick('Its line ends in', K('he')), btn('Take the arrow away', zc('free')), pick('Dowel sign on the hole', K('dw')), tick('Critical', K('crit')), ...open, HR, DEL('Delete the note')];
     if (q.t === 'surf') return [type('Value', K('txt'), { i: 'textV' }), type('Second value', K('v1')), pick('Made by', K('sk')), type('Method', K('sm')), pick('Direction of the marks', K('sl')), tick('All round the part', K('al')), HR, btn('Set it back on the surface', `.svcard [data-dsoff="${i}"]`), pick('Stands', K('up')), ...bends(), ...open, HR, DEL('Delete the sign')];
     if (q.t === 'cm') return [type('Reaches past the edge', K('x'), { say: 'Reaches past the edge, in mm' }), type('Turned by', K('an'), { say: 'Turned by, in degrees' }), HR, DEL('Delete the centre mark')];
     if (q.t === 'cln') return [type('Reaches past the edge', K('x'), { say: 'Reaches past the edge, in mm' }), HR, DEL('Delete the centre line')];
@@ -161,7 +163,7 @@ export function sheetMenus(A) {
   // a double click does what stands first in the menu there: a size is changed on the model, a view opens its part at the step that was clicked, a cell or words are typed anew
   function twice(e) {
     if (A.mode() !== 'dwg' || SH.on || e.button || !e.target.closest?.('#sheet')) return false; const x = e.clientX, y = e.clientY, p = SH.pt(e), id = idAt(e.target, p, false) || inside(p); if (!id) return false; at = { x, y }; now = null; /* a menu of its own, with no way back into one that was open before */ const T = thing(id, p); if (!T) return false; const view = SH.sel && !/^(dim|ben)/.test(id) && (id.startsWith('vw') || /^(det|dep|cli)/.test(id)) ? id.startsWith('vw') ? id.slice(2) : SH.sel : null;
-    if (/^dim/.test(id) && !NOT.has(D().dims[+id.slice(3)]?.t)) { onModel(+id.slice(3)); return true; }
+    if (/^dim/.test(id) && !NOT.has(D().dims[+id.slice(3)]?.t)) { onModel(+id.slice(3)); return true; } if (/^dim/.test(id) && holeSz(+id.slice(3))) return true;
     if (view && sh().maps[view] || view === 'iso') { A.openSpot(view, p); return true; } const L = T[1]().find(q => Array.isArray(q) && typeof q[1] === 'function' && !q[2]?.off); if (L) L[1](); return !!L;
   }
   { // the strip of a tool lies over the sheet: it can be pulled out of the way, and stays there

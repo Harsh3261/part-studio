@@ -2,6 +2,22 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 49
+- Parts that push each other: a cam lifts its follower, a ratchet, a Geneva wheel, a stop. A pushed part is brought back by its weight or a spring; the study gives place, speed, the force of the spring and the torque of the motor
+- Motion timeline: several motors on one ruler, one after the other or together, dragged with the mouse or a finger. Graphs, a table, a check for collisions at every moment, and a film of it
+- A mate along a path: a point of a part stays on a run of edges or a line of a sketch
+- Large assemblies take under half the memory. From a certain size they are drawn lighter by themselves (sizes and files stay exact). A project too large for the device asks before it is built
+- Standard parts: 27 more kinds (button, low, pan and flange screws, set screws, lock nuts, inserts, pins, keys, O-rings ...) and 12 families of sections (beams, channels, angles, tubes, T-slot bars), found by name, number or an everyday word. Grooves for rings and keys, holes for inserts. Every size has two sources that agree
+- Sheet metal: base flange from an open line, unfold and fold, hems of four kinds, closed and mitred corners, reliefs, a flat pattern window with the list of bends. Flanges over 90° set back rightly
+- Clicking an edge takes it from a few pixels away, and it lights up first. An edge or face that has gone shows as a red row; the next one picked takes its place
+- Faces and edges are found again on the step that made them, so that a later change moves them less often
+- Patterns and mirrors take ribs, flanges, fillets and chamfers. One sketch can serve several steps. Every size of a step has a name for formulas
+- Mass properties: exact mass, centre and moments of inertia from the solid, in the units and from the place wanted
+- Command search knows more words. The list of variables goes on to the next row with Enter
+- Welded frames: a piece trimmed or made longer to another piece, a face or a plane; corner plates and end plates; weld beads with a table; the kind of corner chosen by a dot; a cut list with numbers and the angles of the ends
+- Put right: a wrong volume of some solids with free curves; hems and flanges over 90°
+- Put right: the bar of a part edited in its place no longer lies over the bar with the planes; Ctrl+Z also works after a choice in a list
+
 ## 48.3
 - Large assemblies with many mates move: the crank of an engine of 120 parts follows the mouse, and the motion study opens in about a second. What hangs together as one piece is moved as one piece; screws, rings and bushes ride along
 - A part that only others are mated to is no longer taken as standing still when that holds everything up

@@ -72,7 +72,7 @@ export function mateui(A) {
   async function seat(at, id, q) {
     const px = [0, 8, 16, 28, 44, 64], mine = A.V.pickables.filter(c => c.userData.id && A.topId(c.userData.id) === id), glass = mine.map(c => c.userData.glass), dir = A.V.camera.getWorldDirection(new THREE.Vector3()), seen = []; mine.forEach(c => { c.userData.glass = true; });
     try {
-      for (const r of px) for (let k = 0; k < (r ? 8 : 1); k++) { const h = A.V.raycast({ clientX: at[0] + r * Math.cos(k * Math.PI / 4), clientY: at[1] + r * Math.sin(k * Math.PI / 4) }); if (!h?.object || h.plane || A.topId(h.object.userData.id) === id || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(dir) > -0.05 || seen.some(s => s.o === h.object && s.n.dot(n) > 0.9999 && Math.abs(s.h.point.clone().sub(h.point).dot(n)) < 0.02)) continue; seen.push({ o: h.object, n, h }); }
+      for (const r of px) for (let k = 0; k < (r ? 8 : 1); k++) { const h = A.V.raycast({ clientX: at[0] + r * Math.cos(k * Math.PI / 4), clientY: at[1] + r * Math.sin(k * Math.PI / 4) }); if (!h?.object || h.plane || A.topId(h.object.userData.id) === id || !h.face) continue; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(dir) > -0.05 || seen.some(s => s.o === h.object && s.n.dot(n) > 0.9999 && Math.abs(s.h.point.clone().sub(h.point).dot(n)) < 0.02)) continue; seen.push({ o: h.object, n, h, px: r }); }
       const b = A.V.host.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((at[0] - b.left) / b.width * 2 - 1, -(at[1] - b.top) / b.height * 2 + 1), A.V.camera);
       // every rim near the tap. One that has the tap inside it goes first, and of those the outermost: from straight above, the hole of the part below shows through
       const rims = []; for (const s of seen.slice(0, 10)) {
@@ -80,6 +80,7 @@ export function mateui(A) {
         const far = new THREE.Vector3(...e.p).applyMatrix4(own1).distanceTo(p); rims.push({ r, e, up, far, in: far <= e.r * 1.02, hit: s.o === seen[0]?.o, deep: p.distanceTo(rc.ray.origin) });
       }
       rims.sort((a, b) => b.in - a.in || (a.in ? a.deep - b.deep : b.hit - a.hit || a.far - a.e.r - b.far + b.e.r));
+      const inRound = await inWall(seen, rims, id, q); if (inRound) return inRound;
       for (const q0 of rims) {
         const { r, up } = q0; let e = q0.e;
         const it = items().find(i => i.id === id), pt = A.P.parts.find(x => x.id === it.part), big = pt.lib && (['hex', 'socket', 'csk', 'set'].includes(pt.lib.k) ? parseFloat(pt.lib.s.slice(1)) : !pt.lib.any && pt.lib.d), h0 = items().find(i => i.id === r.item), h = e.ac ? A.cutLeaf(r.item) : h0, hp = h && A.P.parts.find(x => x.id === h.part);
@@ -90,6 +91,20 @@ export function mateui(A) {
         const P0 = save(), res = fit(m, live(), others()); if ([...res.bad.keys()].some(o => !o.bad)) { load(P0); continue; } (A.P.asm.mates ||= []).push(m); A.pats(); return { m, host: r.item, d: 2 * e.r };
       }
     } finally { mine.forEach((c, i) => { c.userData.glass = glass[i]; }); } return null;
+  }
+  // a hole in a round face has no round rim: there the wall of the hole gives the line, and the head stands level with the highest spot of its mouth
+  async function inWall(seen, rims, id, q) {
+    const it = items().find(i => i.id === id), pt = A.P.parts.find(x => x.id === it.part), big = pt.lib && (['hex', 'socket', 'csk', 'set'].includes(pt.lib.k) ? parseFloat(pt.lib.s.slice(1)) : !pt.lib.any && pt.lib.d); if (!big || Array.isArray(q[0]) || rims[0]?.in && 2 * rims[0].e.r > 0.8 * big && 2 * rims[0].e.r < 1.35 * big) return null;
+    for (const s of seen.slice(0, 14)) {
+      const r = await read(s.h, 'any', 60), w = r?.alt?.face, M = r && !r.miss && A.shown(r.item); if (!M || w?.k !== 'axis' || !w.r || 2 * w.r < 0.8 * big || 2 * w.r > 1.35 * big || !w.line?.length) continue;
+      const I = M.clone().invert(), at = s.h.point.clone().applyMatrix4(I).toArray(), n = s.n.clone().transformDirection(I).toArray(), d = at.map((v, i) => v - w.p[i]), z = dot(d, w.n), out = d.map((v, i) => v - z * w.n[i]); if (dot(out, n) > 0) continue; /* the outside of a pin, not a hole */
+      if (rims.some(({ r: b, e }) => { if (b.item !== r.item || Math.abs(dot(e.n, w.n)) < 0.999) return false; const v = e.p.map((x, i) => x - w.p[i]), k = dot(v, w.n); return Math.hypot(...v.map((x, i) => x - k * w.n[i])) < 0.02; })) continue; // a plain hole in a flat face: its rim does it better
+      const eye = A.V.camera.position.clone().applyMatrix4(I).toArray(), sg = dot(eye.map((v, i) => v - at[i]), w.n) < 0 ? -1 : 1, up = w.n.map(v => v * sg); let top = -Infinity; for (let i = 0; i < w.line.length; i += 3) top = Math.max(top, (w.line[i] - w.p[0]) * up[0] + (w.line[i + 1] - w.p[1]) * up[1] + (w.line[i + 2] - w.p[2]) * up[2]);
+      const own = (await A.K.call({ kind: 'mateRefs', doc: A.docS(pt, it.cfg), meshes: A.meshesFor(pt.doc), q, tol: 0.6 })).refs?.edge; if (!own?.circ) return null;
+      const clean = ({ alt, as, line, tri, end, at, d, ...x }) => x, al = Math.sign(own.n[2] || 1), mov = { ...clean(own), item: id, key: A.keyFor(pt, it.cfg) }, P0 = save(), was = A.P.asm.mates || [];
+      const first = fit({ id: A.uid(), type: 'face', mov, fix: { k: 'axis', circ: true, p: w.p.map((v, i) => v + up[i] * top), n: up, r: w.r, item: r.item, ...(r.path ? { path: r.path } : {}) }, al }, live(), others()), m = { id: A.uid(), type: 'axis', mov, fix: { ...clean(w), item: r.item }, al: al * sg }, res = fit(m, live(), others()); if ([...first.bad.keys(), ...res.bad.keys()].some(o => !o.bad)) { load(P0); A.P.asm.mates = was; continue; }
+      (A.P.asm.mates ||= []).push(m); A.pats(); return { m, host: r.item, d: 2 * w.r, slides: true };
+    } return null;
   }
   const slots = () => SLOTS[st.type] && !STD.slice(0, 7).includes(st.type) ? SLOTS[st.type] : [['mov', 'any', 'What to move: tap a face, edge or corner'], ['fix', 'any', 'Where it goes: tap another part']];
   function put(i, r) {

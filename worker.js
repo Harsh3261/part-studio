@@ -67,7 +67,7 @@ self.onmessage = async e => {
     if (kind === 'looks') { if (!x || need(doc)) { self.postMessage({ id, axes: new Float32Array(0), sketches: [] }); return; } self.postMessage({ id, ...x.X.looks(doc, e.data.meshes, fits) }); return; }
     if (kind === 'areas') { self.postMessage({ id, r: x && !need(doc) ? x.X.areasIn(doc, e.data.meshes, e.data.sk, e.data.picks, fits) : null }); return; }
     if (kind === 'stepIn') { self.postMessage({ id, q: x && !need(doc) ? x.X.stepIn(doc, e.data.meshes, e.data.ring, e.data.lo, e.data.hi, fits) : null }); return; }
-    if (kind === 'edgesRound') { if (!x || need(doc)) { self.postMessage({ id, edges: [] }); return; } self.postMessage({ id, edges: x.X.edgesRound(doc, e.data.meshes, e.data.q, e.data.loop, fits) }); return; }
+    if (kind === 'edgesRound') { if (!x || need(doc)) { self.postMessage({ id, edges: [] }); return; } self.postMessage({ id, edges: x.X.edgesRound(doc, e.data.meshes, e.data.q, e.data.loop, fits, e.data.wide) }); return; }
     if (kind === 'edgesFlat') { self.postMessage({ id, edges: x && !need(doc) ? x.X.edgesFlat(doc, e.data.meshes, e.data.M, fits) : [] }); return; }
     if (kind === 'edges2d') { if (!x || need(doc)) { self.postMessage({ id, edges: [] }); return; } self.postMessage({ id, edges: x.X.edgesSeen(doc, e.data.meshes, e.data.feat, fits, e.data.how) }); return; }
     if (kind === 'faceFlat') { if (!x || need(doc)) throw new Error('A flat outline needs the exact engine'); self.postMessage({ id, flat: x.X.faceFlat(doc, e.data.meshes, e.data.q, fits) }); return; }
@@ -77,5 +77,5 @@ self.onmessage = async e => {
     let out; if (x && !need(doc)) out = x.X.build(doc, e.data.tag === 'active' ? { ...opts, on: step => self.postMessage({ id, progress: { step } }) } : opts); else { const m = await meshEngine(); out = m.build(m.W, doc, opts); out.engine = 'mesh'; }
     out.ms = Math.round(performance.now() - t0); out.heap = memory?.buffer.byteLength || 0;
     self.postMessage({ id, out }, [...send(out.mesh) || [], ...send(out.ghost) || []]);
-  } catch (err) { const m = String(err?.message || err); self.postMessage({ id, fatal: m, trap: /out of memory|memory access|unreachable|table index|call stack/i.test(m) || err instanceof WebAssembly.RuntimeError || err instanceof RangeError }); }
+  } catch (err) { const m = String(err?.message || err); self.postMessage({ id, fatal: m, at: err?.at, trap: /out of memory|memory access|unreachable|table index|call stack/i.test(m) || err instanceof WebAssembly.RuntimeError || err instanceof RangeError }); }
 };

@@ -10,6 +10,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Linear pattern: the second direction can go upwards too (Dir. 2 spacing Z)
 - Sketch: after a typed half number the next line stays level with it; a slot begun on the origin is tied to it; the name of a variable can be typed while a shape is drawn; the hint at the bottom goes with the chosen tool
 - Pattern along an edge: a blank spacing is told at once
+- The app has an icon of its own: in the tab, for bookmarks and on the home screen. A letter P made as a machined part, with a bore
 - The bar of a part edited in its place no longer lies over the bar with the planes; Ctrl+Z also works after a choice in a list
 
 ## 49

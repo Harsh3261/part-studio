@@ -32,7 +32,10 @@ export function dimsOf(f, ev, ents) {
     case 'insert': { const d = n(p.d); add(p, 'd', 'Hole diameter', [-d / 2, 0, 0], [d / 2, 0, 0], [0, 0, 0], 'Ø'); add(p, 'depth', 'Depth', [d / 2, 0, 0], [d / 2, 0, -n(p.depth)], [g, 0, 0]); break; }
     case 'thread': if (p.tby !== 'n' && !(p.tf && p.ef)) add(p, 'len', 'Length', [0, 0, 0], [0, 0, n(p.len)], [g + 4, 0, 0]); break;
     case 'plane': if ((p.how || 'off') === 'off') add(p, 'off', 'Offset', [0, 0, -n(p.off)], [0, 0, 0], [0, 0, 0]); break;
-    case 'rib': add(p, 't', 'Thickness', [n(p.x1), n(p.y1) - n(p.t) / 2, 0], [n(p.x1), n(p.y1) + n(p.t) / 2, 0], [-g, 0, 0]); break;
+    case 'rib': if (p.how === 'sk') { // across the first line that is drawn, in the middle of it
+      const e = (ents || p.psk?.ents || []).find(e => !e.con && ['path', 'poly'].includes(e.t) && e.pts?.length > 1); if (!e) break; const [a, b] = e.pts, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = a[3] ? bulgeArc(a, b, a[3]).m : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], q = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], t = n(p.t), z = p.tside === 'out' ? 0 : p.tside === 'in' ? -t : -t / 2, s = p.flip ? -1 : 1;
+      if (p.grow === 'along') add(p, 't', 'Thickness', [m[0], m[1], z], [m[0], m[1], z + t], [-q[0] * s * g, -q[1] * s * g, 0]); else add(p, 't', 'Thickness', [m[0] + q[0] * z, m[1] + q[1] * z, 0], [m[0] + q[0] * (z + t), m[1] + q[1] * (z + t), 0], [0, 0, -s * g]); break; }
+      add(p, 't', 'Thickness', [n(p.x1), n(p.y1) - n(p.t) / 2, 0], [n(p.x1), n(p.y1) + n(p.t) / 2, 0], [-g, 0, 0]); break;
   }
   if (['hole', 'insert', 'cylinder', 'extrude', 'box', 'tube', 'sphere', 'thread', 'loft', 'revolve', 'sweep'].includes(f.type) && !['rx', 'ry', 'rz'].some(k => n(p[k] || 0))) { const x = n(p.x || 0), y = n(p.y || 0); if (x) add(p, 'x', 'Position X', [-x, -y, 0], [0, -y, 0], [0, -Math.sign(y || 1) * 2, 0]); if (y) add(p, 'y', 'Position Y', [0, -y, 0], [0, 0, 0], [0, 0, 0]); }
   return D.filter(d => d.k === 'off' || d.v !== 0);

@@ -34,6 +34,8 @@ export const MORE = {
   'Bend or Jog': 'sketched bend, jog, joggle, offset bend, fold, press brake, sheet metal bend',
   'Edge Flange': 'flange, base flange, miter flange, mitred flange, tab, sheet metal wall, bend up, lip, return',
   'Hem': 'folded edge, closed hem, open hem, safe edge, curl',
+  'Lofted Bend': 'sheet metal transition, square to round, round to square, duct, hopper, funnel, reducer, cone, chute, press brake transition, bump bend',
+  'Formed Shape': 'forming tool, louvre, louver, vent, dimple, emboss, embossing, lance, bridge, extruded hole, flanged hole, collar, burring, card guide, bead, stiffener, punch',
   'Flat Pattern': 'unfold, unbend, flatten, develop, development, blank, k-factor, bend allowance, bend deduction, bend table, bend lines, sheet metal flat',
   'Split into two parts': 'split, save bodies, divide, separate, cut in two, parting, body to part, split line',
   'Scale': 'resize, shrink, shrinkage, enlarge, bigger, smaller, factor, percent',

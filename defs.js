@@ -42,7 +42,7 @@ const threadFams = (p, f) => [...FAMILIES, ...(f?.op === 'cut' || p?.tin ? [] : 
 // field: [key, label, kind ('e' expr | 's' select | 'c' check | 'r' feature ref), options, showIf(p, f)]
 // sizes that make no shape at 0 or below. A blank box is left to the step itself
 const FREE = v => !/^\s*(0+([.,]0*)?)?\s*$/.test(String(v ?? '')); // something other than nothing or 0 is typed
-const MORE0 = { box: 'w d h', cylinder: 'd h', sphere: 'd', tube: 'od id h', extrude: 'h h2 thin', hole: 'd depth cbd cbh csd sl', thread: 'd pitch len tn', insert: 'd depth', fillet: 'r', chamfer: 'r', round: 'r', shell: 't', rib: 't', flange: 'h r', hem: 'h gap r',  loft: 'h w2 h2 d2', sweep: 'cd pitch ch', lpattern: 'n n2', cpattern: 'n', fpattern: 'sp sd', coat: 't', scale: 's' }, SK0 = 'w h d th gm gz n';
+const MORE0 = { box: 'w d h', cylinder: 'd h', sphere: 'd', tube: 'od id h', extrude: 'h h2 thin', hole: 'd depth cbd cbh csd sl', thread: 'd pitch len tn', insert: 'd depth', fillet: 'r', chamfer: 'r', round: 'r', shell: 't', rib: 't', flange: 'h r', hem: 'h gap r', lbend: 'thin tr h aw ad adi bw bd bdi bn bang bwid bgap', form: 'd l w h r', loft: 'h w2 h2 d2', sweep: 'cd pitch ch', lpattern: 'n n2', cpattern: 'n', fpattern: 'sp sd', coat: 't', scale: 's' }, SK0 = 'w h d th gm gz n';
 export const mustBeMore = (type, key, sk) => (sk ? SK0 : MORE0[type] || '').split(' ').includes(key);
 const two2 = p => p.dir === 'pick' ? !!p.dp2 : full(p.n2) && String(p.n2).trim() !== '1';
 export const DEFS = {

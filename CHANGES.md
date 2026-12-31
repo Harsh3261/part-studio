@@ -8,6 +8,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Drawings: a crumb of a line no longer brings a whole circle along, and a line that leaves the model is left out
 - Motion study: on a big machine the panel opens several times sooner and says how far it is while it looks for the way things move
 - Loft: guides that its sides pass through, a centre line that the sections stay square to, ends that run smoothly into the part, and how far the sides turn. ↻ takes the next corner
+- Sheet metal: Lofted bend goes from one shape to another, in small bends or rolled; Formed shape makes dimples, embosses, ribs, louvres, bridges, lances and flanged holes; Tab and slot fits two sheets into each other. All with flat pattern, on drawings too
+- Assembly: a configuration that a sheet shows is asked about before it is deleted, and its neighbour takes its place
 
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front

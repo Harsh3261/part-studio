@@ -77,7 +77,7 @@ export function asmx(A) {
     return M;
   }
   // move what is on screen without building anything again
-  function slide(k) { amount = k; const c = cache; if (!c || !A.V) return; const o = moves(c.list, c.boxes, k); A.V.content.children.forEach(g => { const i = c.at.get(g.userData.id); if (i == null) return; g.matrix.copy(A.mat4(c.list[i].it)).premultiply(o[i]); g.updateMatrixWorld(true); }); trails(); A.V.render(); }
+  function slide(k) { amount = k; const c = cache; if (!c || !A.V) return; const o = moves(c.list, c.boxes, k); A.V.content.children.forEach(g => { const i = c.at.get(g.userData.id); if (i == null) return; g.matrix.copy(A.mat4(c.list[i].it)).premultiply(o[i]); g.updateMatrixWorld(true); }); trails(); A.slid?.(); A.V.render(); }
   function drawn(list, boxes) { cache = { list, boxes, at: new Map(list.map((l, i) => [l.it.id, i])) }; return moves(list, boxes, amount); }
   // thin lines from where a component belongs to where it stands now, by way of its steps
   function trails() {

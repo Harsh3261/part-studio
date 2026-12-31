@@ -155,7 +155,9 @@ function snapshot() { return JSON.stringify(P); }
 let undone = false; function commitAuto() { undone = false; const s = snapshot(); if (s !== last) { last = s; save(); } updUndo(); if (mode === 'asm') sizeNow(); }
 function stepNames() { for (const a of [P.asm, P.root, ...(P.subs || []).map(q => q.asm)]) for (const m of a?.mates || []) for (const k of ['mov', 'mov2', 'fix', 'fix2', 'mid']) if (m[k]?.a != null) followName(m[k], P.parts.find(p => p.id === SB.leaf(m[k].item + (m[k].path ? '/' + m[k].path : ''), a)?.part)?.doc?.features); } // a step with a new name: the mates that hold on to it by name go along
 function commit() { typed = false; undone = false; if (MO?.away) MO.home(); if (P) { stepNames(); for (const p of P.parts) if (p.doc) byRule(p.doc, P.settings.fits); sayIt(); for (const p of P.parts) if (p.doc?.configs?.length) { storeCfg(p.doc); if (p.perCfg) p.doc.configs[p.doc.cfg || 0].pr = prOf(p); } asmX.store(); } const s = snapshot(); if (s === last) return; if (last) undoS.push(last); if (undoS.length > 150) undoS.shift(); redoS = new Past(); last = s; save(); updUndo(); if (mode === 'asm') sizeNow(); }
-function restore(s) { const was = P?.active, fitWas = needFit, look = P && [P.asm, ...P.parts].map(o => [o === P.asm ? '' : o.id, o.sec, o.cuts]); P = JSON.parse(s); for (const [id, sec, cuts] of look || []) { const o = id ? P.parts.find(p => p.id === id) : P.asm; if (!o) continue; if (sec) o.sec = sec; else delete o.sec; if (cuts) o.cuts = cuts; else delete o.cuts; } SEC?.forget(); /* how it is cut open is a way of looking, not a step to undo */ last = look ? snapshot() : s; if (!fOf(sel)) sel = null; save(); updUndo(); renderAll(); if (P.active === was) needFit = fitWas; }
+// imported solids do not lie in the steps to undo. When another project is opened, the ones of the project before are kept beside it, so that Undo brings it back whole
+const SOLIDS = new Map(), hadSolids = (s, b) => { SOLIDS.delete(s); SOLIDS.set(s, b); for (const k of [...SOLIDS.keys()].slice(0, -6)) SOLIDS.delete(k); };
+function restore(s) { if (SOLIDS.has(s) && SOLIDS.get(s) !== blobs) { if (P && last) hadSolids(last, blobs); blobs = SOLIDS.get(s); cache = {}; geoCache = {}; } const was = P?.active, fitWas = needFit, look = P && [P.asm, ...P.parts].map(o => [o === P.asm ? '' : o.id, o.sec, o.cuts]); P = JSON.parse(s); for (const [id, sec, cuts] of look || []) { const o = id ? P.parts.find(p => p.id === id) : P.asm; if (!o) continue; if (sec) o.sec = sec; else delete o.sec; if (cuts) o.cuts = cuts; else delete o.cuts; } SEC?.forget(); /* how it is cut open is a way of looking, not a step to undo */ last = look ? snapshot() : s; if (!fOf(sel)) sel = null; save(); updUndo(); renderAll(); if (P.active === was) needFit = fitWas; }
 const beforeUndo = () => { if (MO?.on && !MO.keep()) MO.stop(); if (BL?.on) BL.stop(); };
 function undo() { if (!undoS.length) return; beforeUndo(); redoS.push(last); const s = undoS.pop(); if (ses && undoS.length < ses.undo) ses = null; pickFor = null; restore(s); undone = true; }
 // Editing a feature: every change shows on the model straight away. OK keeps it as one undo step; Cancel puts everything back, and a new feature goes away.
@@ -187,28 +189,31 @@ const FARM = { key: new WeakMap(), BIG: 1e5,
   async tidy() { try { const K = (await DB.tx('readonly', s => s.getAllKeys())).map(String), B = K.filter(k => k.startsWith('b:') && Date.now() - parseInt(k.slice(2), 36) > 864e5); if (!B.length) return; const on = new Set(); for (const k of ['project', ...K.filter(k => /^v\d+$/.test(k))]) for (const id of Object.values((await DB.get(k))?.at || {})) on.add(id); for (const id of B) if (!on.has(id)) await DB.del(id); } catch (e) { } } };
 let saveT, warnedQuota = false;
 function save() {
-  clearTimeout(saveT); saveT = setTimeout(async () => { saveT = 0;
+  clearTimeout(saveT); saveT = setTimeout(saveNow, 400);
+}
+async function saveNow() { saveT = 0;
     const keep = {}; for (const k in blobs) if (usedBlob(k)) keep[k] = blobs[k]; const json = serialize(false); let ok = false;
     try { const kept = await FARM.put(keep); await DB.set('project', { json, ...kept, t: Date.now() }); ok = true; } catch (e) { }
     try { localStorage.setItem('partstudio.project', json); localStorage.setItem('partstudio.time', String(Date.now())); if (!ok && Object.keys(keep).length) throw 0; } catch (e) { if (!ok && !warnedQuota) { warnedQuota = true; toast('This browser is not keeping your work. Use File → Save project.'); } }
     if (P && !(Date.now() - (kept[P.name] || 0) < 6e5)) keepVersion();
-  }, 400);
 }
 // the page is being left: whatever still waits to be saved goes now
-function flush() { if (!P || !saveT) return; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + (Object.keys(blobs).some(usedBlob) ? 0 : 6000))); } catch (e) { } save(); }
+function flush() { if (!P || !saveT) return; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + 6000)); } catch (e) { } saveNow(); }
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 // a mark while something heavy is on the screen or being read. It goes when the page is left in the ordinary way; found at the next start, it says that the page was closed all of a sudden (heavy.js)
 function alive(o) { try { o ? localStorage.setItem('partstudio.alive', JSON.stringify({ n: P?.name, t: Date.now(), ...o })) : localStorage.removeItem('partstudio.alive'); } catch (e) { } } addEventListener('pagehide', () => alive(null)); document.addEventListener('visibilitychange', () => document.hidden ? alive(null) : HV?.mark());
 addEventListener('storage', e => { if (e.key !== 'partstudio.project' || !e.newValue || flush.told) return; flush.told = 1; toast('Part Studio is open in another tab too. Work in one of them only: the last one to save wins'); });
 // earlier versions: one every ten minutes of work, and one whenever another project is opened. The newest 20 stay
+// of every project the newest one stays, and what was issued; of the rest the newest, 20 in all as long as that is possible, 60 at the most
+const thinned = L => { const seen = new Set(), old = []; for (const v of [...L]) { if (seen.has(v.name) && !v.tag) old.push(v); seen.add(v.name); } const out = []; while (L.length > 20 && old.length) { const v = old.pop(); L.splice(L.indexOf(v), 1); out.push(v); } return [...out, ...L.splice(60)]; };
 const kept = {}, worth = q => q.parts.some(p => p.kind === 'mesh' || p.doc?.features?.length);
 async function keepVersion(q = P, b = blobs, tag = '') {
   if (!q || !worth(q)) return; const json = JSON.stringify(q), t = Date.now(); kept[q.name] = t; const keep = {}; for (const k in b) if (q.parts.some(p => p.id === k || p.doc?.features?.some(f => f.id === k))) keep[k] = b[k];
-  try { const L = (await DB.get('versions')) || [], was = L.find(v => v.name === q.name); if (was && was.n === json.length && (await DB.get('v' + was.t))?.json === json) { if (tag && was.tag !== tag) { was.tag = tag; await DB.set('versions', L); } return; } await DB.set('v' + t, { json, ...await FARM.put(keep) }); L.unshift({ t, name: q.name, n: json.length, parts: q.parts.length, items: q.asm?.items?.length || 0, ...(tag ? { tag } : {}) }); for (const v of L.splice(20)) await DB.del('v' + v.t); await DB.set('versions', L); } catch (e) { }
+  try { const L = (await DB.get('versions')) || [], was = L.find(v => v.name === q.name); if (was && was.n === json.length && (await DB.get('v' + was.t))?.json === json) { if (tag && was.tag !== tag) { was.tag = tag; await DB.set('versions', L); } return; } await DB.set('v' + t, { json, ...await FARM.put(keep) }); L.unshift({ t, name: q.name, n: json.length, parts: q.parts.length, items: q.asm?.items?.length || 0, ...(tag ? { tag } : {}) }); for (const v of thinned(L)) await DB.del('v' + v.t); await DB.set('versions', L); } catch (e) { }
 }
 async function versions() {
   let L = []; try { L = (await DB.get('versions')) || []; } catch (e) { } const d = t => { const x = new Date(t), n = new Date(), y = new Date(n - 864e5), h = x.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); return (x.toDateString() === n.toDateString() ? 'Today' : x.toDateString() === y.toDateString() ? 'Yesterday' : x.toLocaleDateString([], { day: 'numeric', month: 'short' })) + ', ' + h; };
-  modal('Earlier versions', `<p class="note" style="margin-top:0">Your work is saved on this device after every change. A version is also put aside every ten minutes, and whenever you open another project.</p>${L.length ? `<ul class="klist">${L.map(v => `<li><span><b>${esc(v.name)}</b>${v.tag ? ` <b class="vtag">${esc(v.tag)}</b>` : ''}<br><small>${d(v.t)} · ${v.parts} part${v.parts === 1 ? '' : 's'}${v.items ? `, ${v.items} in the assembly` : ''}</small></span><button class="btn" data-ver="${v.t}">Open</button></li>`).join('')}</ul>` : '<p class="note">Nothing yet.</p>'}<p class="note">These live in this browser only. For a copy that is safe from clearing the browser, use File, Save project.</p>`, async (e, close) => {
+  modal('Earlier versions', `<p class="note" style="margin-top:0">Your work is saved on this device after every change. A version is also put aside every ten minutes, and whenever you open another project. The newest one of every project stays, and about 20 in all.</p>${L.length ? `<ul class="klist">${L.map(v => `<li><span><b>${esc(v.name)}</b>${v.tag ? ` <b class="vtag">${esc(v.tag)}</b>` : ''}<br><small>${d(v.t)} · ${v.parts} part${v.parts === 1 ? '' : 's'}${v.items ? `, ${v.items} in the assembly` : ''}</small></span><button class="btn" data-ver="${v.t}">Open</button></li>`).join('')}</ul>` : '<p class="note">Nothing yet.</p>'}<p class="note">These live in this browser only. For a copy that is safe from clearing the browser, use File, Save project.</p>`, async (e, close) => {
     const b = e.target.closest('[data-ver]'); if (!b) return; let v = null; try { v = await DB.get('v' + b.dataset.ver); if (v?.at) v.blobs = await FARM.get(v); } catch (x) { } if (!v) { toast('That version is not there any more'); return; } close(); const prev = last, q = JSON.parse(v.json); q.blobs = v.blobs; loadProject(q); undoS = new Past([prev]); updUndo(); afterLoad(P.asm.items.length ? 'asm' : 'part'); toast('Opened. What you had before is in the same list');
   });
 }
@@ -224,10 +229,10 @@ const ENDWORD = { thru: 'all', through: 'all', 'through all': 'all', throughall:
 // a card that is open belongs to the project that is closed now. While the page starts there are none yet
 function shutCards() { try { for (const c of [MU, AT, LU, SCR, EX, MK, AC, MS]) if (c?.on) (c.stop || c.close)(); AMONG = null; onFace = false; badFor = null; MSX.now = null; MF.q = ''; insMore = null; } catch (e) { if (!(e instanceof ReferenceError)) console.warn(e); } }
 function loadProject(json) {
-  const o = typeof json === 'string' ? JSON.parse(json) : json;
-  if (!o || !Array.isArray(o.parts) || !o.parts.length) throw new Error('This is not a Part Studio project');
-  dispatchEvent(new Event('ps-other')); if (P && last) keepVersion(JSON.parse(last), blobs); /* what is open now goes to the earlier versions */
-  blobs = {}; for (const k in o.blobs || {}) { const v = o.blobs[k]; if (typeof v !== 'string') { blobs[k] = v; continue; } if (v.startsWith('u8:')) { blobs[k] = b64.dec(v.slice(3)); continue; } const u = b64.dec(v); blobs[k] = new Float32Array(u.buffer); }
+  let o; try { o = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { throw new Error('This file cannot be read. It is damaged, or it is not a project file. What is open stays as it was'); }
+  if (!o || !Array.isArray(o.parts) || !o.parts.length) throw new Error('This is not a Part Studio project'); if (o.parts.some(p => !p || typeof p !== 'object' || p.kind !== 'mesh' && p.doc !== undefined && !Array.isArray(p.doc?.features))) throw new Error('The parts in this file cannot be read. What is open stays as it was');
+  // everything is read before anything that is open is touched: a damaged file changes nothing
+  const solids = {}; for (const k in o.blobs || {}) { const v = o.blobs[k]; if (typeof v !== 'string') { solids[k] = v; continue; } try { if (v.startsWith('u8:')) { solids[k] = b64.dec(v.slice(3)); continue; } const u = b64.dec(v); solids[k] = new Float32Array(u.buffer); } catch (e) { throw new Error('An imported solid in this file is damaged. What is open stays as it was'); } }
   delete o.blobs;
   o.asm = o.asm || { items: [] }; o.subs = Array.isArray(o.subs) ? o.subs : []; o.asm.mates = o.asm.mates || []; o.units = o.units || 'mm'; o.space = o.space || { bed: false, planes: false }; o.printer = o.printer || { name: 'Bambu Lab A1 mini', dims: [180, 180, 180] }; o.settings = { infill: 15, costKg: 25, currency: 'CAD', ...(o.settings || {}) }; o.settings.fits = o.settings.fits || {}; { const q = o.settings.fits.shared; o.settings.fits.shared = Array.isArray(q) ? q : q && typeof q === 'object' ? Object.entries(q).map(([name, v]) => ({ name, expr: String(v?.expr ?? v) })) : []; }
   o.dwg = { src: 'asm', sheet: 'ANSI-B', scale: 'auto', drawnBy: '', notes: 'General tolerances: ISO 2768-m\nAll dimensions in mm', views: { front: true, top: true, right: true, iso: true }, ...(o.dwg || {}) };
@@ -236,6 +241,7 @@ function loadProject(json) {
     if (n) setTimeout(() => toast('Some steps of the exploded view could not be read, so they were left out. Each step is { ids: [components], d: [x, y, z], a: a turn in degrees }'), 900); }
   { const T = tidyProject(o, uid, new Set(Object.keys(MATES))); if (T.say.length) { console.warn('Project:', T.say.join('. ')); setTimeout(() => toast(T.say.join('. ') + '.'), 1100); } }
   if (!o.parts.find(p => p.id === o.active)) o.active = o.parts[0].id;
+  dispatchEvent(new Event('ps-other')); if (P && last) { keepVersion(JSON.parse(last), blobs); /* what is open now goes to the earlier versions */ hadSolids(last, blobs); } blobs = solids;
   shutCards(); P = o; asmX.reset(); SEC?.forget(); undoS = new Past(); redoS = new Past(); last = snapshot(); sel = null; asmSel = null; rollback = null; cache = {}; geoCache = {}; updUndo();
 }
 
@@ -3059,7 +3065,7 @@ $('#bFile').onclick = e => menu(e.currentTarget, [
   ['Example: hydraulic cylinder…', showCylinder],
   ['Example: gear reducer', () => { const prev = last; loadProject(reducerProject()); undoS = new Past([prev]); updUndo(); afterLoad('asm'); toast('Gear reducer opened. Example proportions, not a design'); }],
   ['Example: mini bench vise', () => { const prev = last; loadProject(viseProject()); undoS = new Past([prev]); updUndo(); afterLoad('asm'); toast('Print the two test pieces first. Undo brings your project back'); }],
-  ['Open sample assembly', () => { snapUndo(); loadProject(sampleProject()); afterLoad('asm'); }],
+  ['Open sample assembly', () => { const prev = last; loadProject(sampleProject()); undoS = new Past([prev]); updUndo(); afterLoad('asm'); }],
   null,
   ['Part Studio, version ' + VERSION, () => toast(`Version ${VERSION}. If a newer one is out, it comes in the next time you open the page`)]
 ]);
@@ -3283,7 +3289,7 @@ $('#okY').onclick = okEdit; $('#okN').onclick = cancelEdit; $('#qSave').onclick 
 
 // ---------------- boot ----------------
 let boot = null, startMode = 'part';
-try { const d = await DB.get('project'); if (d?.json) { boot = JSON.parse(d.json); boot.blobs = await FARM.get(d); setTimeout(() => FARM.tidy(), 30000); if (+localStorage.getItem('partstudio.time') > d.t + 5000) boot = null; } } catch (e) { }
+try { const d = await DB.get('project'); if (d?.json) { boot = JSON.parse(d.json); boot.blobs = await FARM.get(d); setTimeout(() => FARM.tidy(), 30000); if (+localStorage.getItem('partstudio.time') > d.t + 5000) { /* the last change was only written in the copy without solids: its steps, with the solids from here */ let l = null; try { l = JSON.parse(localStorage.getItem('partstudio.project')); } catch (e) { } if (l?.parts?.length) boot = { ...l, blobs: boot.blobs }; } } } catch (e) { }
 if (!boot) try { boot = localStorage.getItem('partstudio.project'); } catch (e) { }
 // Before version 3 every new part began with a box nobody asked for. Clear the untouched ones, once per saved project.
 function dropStarters() {

@@ -2,6 +2,9 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 52.1
+- Save with its shapes and opening such a file work also where the browser keeps nothing (a private window, a full disk). Before, everything was built anew without a word
+
 ## 52
 - Milling, a trial: a drill starts above what still stands over its hole and is driven through the stock too; the window belongs to one part and says when that part has changed; bridges are as high as asked; round openings drawn in a sketch or taken from a photo get their drill; a slot as wide as the tool is cut
 - Auto Dimension: a keyway gets width, length, depth and place; two seats of one diameter both get it; a number pulled out over a groove stands clear of the lengths; a bore made with Hole carries its limits (Ø20 H7 THRU), on the sheet and in the inspection sheet

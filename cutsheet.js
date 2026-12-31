@@ -16,6 +16,9 @@ export function pieceSpots(cuts, E, views) {
   const out = [], left = new Set(rows); while (left.size && best.length) { best.sort((a, b) => [...b[1].keys()].filter(n => left.has(n)).length - [...a[1].keys()].filter(n => left.has(n)).length); const [v, G] = best.shift(); let any = false; for (const [n, g] of G) if (left.delete(n)) { any = true; out.push({ v, n: String(n), k: `pc:${g.q.f}:${g.q.x.id}`, p: g.p }); } if (!any) break; } return out; }
 
 // ---------- the weld symbol of a bead ----------
+const sizeOf = (w, b, fmt, iso) => iso ? (w.throat ? 'a' : 'z') + fmt(w.throat ? b.a : b.z) : fmt(b.z), lenOf = (w, fmt) => w.st ? `${fmt(w.st.l)}-${fmt(w.st.p)}` : '';
+// a symbol that was taken from a bead goes on saying what the bead is
+export function follow(q, w, fmt) { const b = w.beads.find(x => Math.abs(x.ang - 90) < 0.5) || w.beads[0]; if (!b) return; q.size = sizeOf(w, b, fmt, q.std === 'iso'); q.len = lenOf(w, fmt); if (w.form) q.ct = w.form === 'hollow' ? 'concave' : 'convex'; else if (['concave', 'convex'].includes(q.ct)) delete q.ct; }
 const nearLine = (p, a, b) => { const d = [b[0] - a[0], b[1] - a[1]], l = d[0] ** 2 + d[1] ** 2, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l)) : 0; return Math.hypot(a[0] + d[0] * t - p[0], a[1] + d[1] * t - p[1]); };
 export function weldAt(welds, E, v, p, tol, { fmt, iso }) { // p: where somebody tapped, in the view. Gives the settings of the symbol, or null
   const f = E.F(v); if (!f) return null; let hit = null; const flat = q => { const w = E.W(q); return [dot(w, f.x), dot(w, f.y)]; };
@@ -25,8 +28,7 @@ export function weldAt(welds, E, v, p, tol, { fmt, iso }) { // p: where somebody
   const ends = x => [x.pts[0], x.pts[x.pts.length - 1]], meet = (x, y) => ends(x).some(q => ends(y).some(r => len(sub(q, r)) < e)); let round = run.length === 1 && len(sub(...ends(b))) < e; if (!round && !w.st) { const seen = new Set([b]), go = [b]; while (go.length) { const x = go.pop(); for (const y of B) if (!seen.has(y) && meet(x, y)) { seen.add(y); go.push(y); } } const L = [...seen]; round = L.length > 2 && L.every(x => ends(x).every(q => L.some(y => y !== x && ends(y).some(r => len(sub(q, r)) < e)))) && L.every(x => [b.n1, b.n2].some(n => [x.n1, x.n2].some(m => dot(n, m) > 0.999))); }
   // a twin on the other side of the same plate
   const twin = !round && B.find(x => x !== b && [[b.n1, b.n2], [b.n2, b.n1]].some(([u, o]) => [[x.n1, x.n2], [x.n2, x.n1]].some(([y, z]) => dot(u, y) > 0.999 && dot(o, z) < -0.999 && dot(sub(x.root, b.root), o) < 0 && Math.abs(dot(sub(x.root, b.root), u)) < e * 10)) && len(sub(x.root, b.root)) < 0.9 * Math.max(b.whole, 60) + (w.st ? w.st.p : 0));
-  const size = iso ? (w.throat ? 'a' : 'z') + fmt(w.throat ? b.a : b.z) : fmt(b.z);
-  return { k: 'fillet', side: twin ? 'both' : 'arrow', size, len: w.st ? `${fmt(w.st.l)}-${fmt(w.st.p)}` : '', ...(w.st?.stag && twin ? { stag: true } : {}), ...(w.form ? { ct: w.form === 'hollow' ? 'concave' : 'convex' } : {}), ...(round ? { round: true } : {}), ...(iso ? { std: 'iso' } : {}), of: hit.id }; }
+  return { k: 'fillet', side: twin ? 'both' : 'arrow', size: sizeOf(w, b, fmt, iso), len: lenOf(w, fmt), ...(w.st?.stag && twin ? { stag: true } : {}), ...(w.form ? { ct: w.form === 'hollow' ? 'concave' : 'convex' } : {}), ...(round ? { round: true } : {}), ...(iso ? { std: 'iso' } : {}), of: hit.id }; }
 
 // ---------- under the parts list ----------
 export function tables(L, { esc, fmt, unit, mass }) { // L: [{ name, qty, out, mass }]

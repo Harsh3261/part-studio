@@ -7,7 +7,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A round bottom for holes and slots, exact, also in STEP
 - Cut the thread for real: one press adds real turns to a tapped hole, for printing
 - Wall thickness: Smart Dimension on two circles or arcs round one middle gives the wall between them, on a drawing and in a sketch. Measure did so already
-- Put right: a hole with a round bottom was called THRU on a drawing
+- Put right: behind the sketch of a part edited in its place, the neighbours were a web of crossing lines (since 49)
 
 ## 49.1
 - Exploded view: every part leaves the way it can really come out, none goes through another. It is worked out once, when the slider or Play is used for the first time, and kept with the project

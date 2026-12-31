@@ -17,9 +17,11 @@ export function diff(was, now) {
 }
 // the same in one line, for the revision table
 export function draft(L, most = 150) { const W = L.filter(r => r.key !== 'tWeight' && !/^tWeight/.test(r.key)).map(r => r.how === 'lost' ? `${r.a} no longer placed` : r.how === 'new' ? `${/^[bdhga]/.test(r.key) ? '' : r.what.toLowerCase() + ' '}${r.b} added` : r.how === 'gone' ? `${r.a} removed` : `${r.key[0] === 't' ? r.what.toLowerCase() + ' ' : ''}${r.b} was ${r.a}`); let s = '', n = 0; for (const w of W) { if (s && (s + '; ' + w).length > most) break; s += (s ? '; ' : '') + w; n++; } return s + (n < W.length ? `; and ${W.length - n} more` : ''); }
+// the lines that read otherwise than on that day. A size or a hole that stands at another place and reads the same is the same one
+const differ = (was, rows, S) => { const here = new Set(rows.map(r => r.key)), away = Object.entries(was.rows).filter(([k]) => !here.has(k)).map(([, a]) => a.l); return rows.filter(r => { const a = was.rows[r.key]; if (a && same(a, r, S)) return false; if (!a) { const i = away.indexOf(r.l); if (i >= 0 && !r.bad) { away.splice(i, 1); return false; } } return true; }); };
 // which of the sizes of one sheet get a mark, and with which letter
 export function marker(iss, sig, next, letter) {
-  const was = iss?.at(-1); if (!was) return null; const S = was.sig === sig; return { show: true, marks: rows => { const here = new Set(rows.map(r => r.key)), away = Object.entries(was.rows).filter(([k]) => !here.has(k)).map(([, a]) => a.l), any = rows.filter(r => { const a = was.rows[r.key]; if (a && same(a, r, S)) return false; if (!a) { const i = away.indexOf(r.l); if (i >= 0 && !r.bad) { away.splice(i, 1); return false; } } return true; }); any.forEach(r => r.L = next); if (!any.length && was.chg) for (const r of rows) if (was.chg.includes(r.key)) { r.L = letter ?? was.r; any.push(r); } return any; } };
+  const was = iss?.at(-1); if (!was) return null; const S = was.sig === sig; return { show: true, marks: rows => { const any = differ(was, rows, S); any.forEach(r => r.L = next); if (!any.length && was.chg) for (const r of rows) if (was.chg.includes(r.key)) { r.L = letter ?? was.r; any.push(r); } return any; } };
 }
 const HOW = { changed: '', tol: 'limits', new: 'new', gone: 'removed', lost: 'lost its edge' };
 export function issueui(A) {
@@ -41,7 +43,7 @@ export function issueui(A) {
     const c = document.querySelector('.modal.show .card'), bd = c?.querySelector('.bd'); if (!bd) return; bd.oninput = e => { if (e.target.id === 'isR') document.getElementById('isRt').textContent = e.target.value.trim(); }; bd.onchange = e => { if (e.target.id === 'isB') { base = +e.target.value; bd.innerHTML = html(); } if (e.target.id === 'isM') { if (e.target.checked) delete A.D().issOff; else A.D().issOff = true; A.commit(); A.draw(); } };
   }
   // the sizes an inspection has to look at again: those that differ from the last issue, or, right after an issue, those it changed
-  const fresh = rows => { const I = A.D().iss || [], w = I.at(-1), p = I.at(-2); if (!w) return null; const S = w.sig === A.sig(), now = rows.filter(r => { const a = w.rows[r.key]; return !a || !same(a, r, S); }).map(r => r.key); return now.length ? { rev: A.nextRev(w.r), since: w.r, keys: new Set(now) } : w.chg?.length && p ? { rev: w.r, since: p.r, keys: new Set(w.chg) } : null; };
+  const fresh = rows => { const I = A.D().iss || [], w = I.at(-1), p = I.at(-2); if (!w) return null; const S = w.sig === A.sig(), now = differ(w, rows, S).map(r => r.key); return now.length ? { rev: A.nextRev(w.r), since: w.r, keys: new Set(now) } : w.chg?.length && p ? { rev: w.r, since: p.r, keys: new Set(w.chg) } : null; };
   return { open, make, last, fresh, changes: async () => { const w = last(); return w ? { since: w.r, changes: diff(w, await A.snapshot()) } : { since: null, changes: [] }; } };
 }
 const csv = (L, w) => { const q = s => /[",\n;]/.test(s = String(s ?? '')) ? `"${s.replace(/"/g, '""')}"` : s; return '\ufeff' + [['Changed since', 'Rev ' + w.r, String(w.t).slice(0, 10)], [], ['No.', 'What', 'How', 'Was', 'Now', 'Sheet'], ...L.map((r, i) => [i + 1, r.what, { tol: 'limits', new: 'added', gone: 'removed', lost: 'lost its edge' }[r.how] || 'changed', r.a, r.b, r.s || ''])].map(r => r.map(q).join(',')).join('\r\n'); };

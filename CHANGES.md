@@ -2,6 +2,26 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 53
+- Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front
+- Move Face moves only the face that was picked. Rounds beside it are made again at the same radius, a face that comes level with its neighbour leaves a closed solid, and what cannot be done is refused in words
+- Move Face on turned parts and on blocks with a rounded top: only the edges that were round are made round again. A plain hole can be made wider or narrower whatever rounds there are elsewhere
+- Configurations: a new name reaches sheets, views and parts made from it. A sheet from before the first configuration stays with it. Deleting one that is used says where first, and the one that stays keeps its material and part number
+- Hole: a hydraulic port has its passage and spotface in the window, and its picture ends where the port ends. A countersink or steps on the far side wait while the hole is blind
+- Flat pattern: rolled sheet, half pipes and pipes with a slit are laid flat along their neutral line. Bends keep their numbers when a hole is added
+- Split into Two Parts: the pins go along when the part gets thinner or thicker. Curved Sheet over a round opening lies on the right side at every height
+- Drawings: pockets, grooves, blind bores, keyways in a hub, thin rims and lengths with limits get their own size. Flange holes get count and hole circle, repeated steps one size with their number. Two numbers no longer stand on each other, tables keep clear of the views, stepped sections run in every direction
+- Sketch: Trim closes belts and levers from two circles and two lines, and works with ellipses and curves. A line across an outline parts it where areas are picked. A converted outline follows when a round changes its size
+- Millimetres and inches: every length of every shape is turned over, and the message comes after it was compared
+- Variables: a new name reaches every place where it is used. A name that is taken is refused before anything changes
+- Machines that run: a table on a long screw follows the finger over its whole way, up to its limit. A motion study is worked out several times quicker, as every place begins where the one before points to and is then checked against every mate. The label at the hand shows what really moved, and names the mate that holds a part
+- Large assemblies in motion are drawn lighter and get sharp again as soon as they stand still
+- The first sketch of a new project comes back after the page was closed. The red cross takes back the open step only
+- Save for Printing names the part it saves, and in an assembly that is the one that is chosen. A new cut that would meet only air goes the other way
+- Frames: several pieces are trimmed by several others in one step. Corner plates that overlap, welds that stand free and corners that lose their round are told
+- Print check and Save for Printing judge what hangs free in one and the same way
+- File names keep letters of every language, and 12.5 stays 12.5
+
 ## 52.1
 - Save with its shapes and opening such a file work also where the browser keeps nothing (a private window, a full disk). Before, everything was built anew without a word
 

@@ -1801,15 +1801,15 @@ let HV = null, died = null; const hv = async () => { if (HV || !V) return HV; co
 const seemsBig = L => HV || died || P.settings.light || L.length >= 60 || new Set(L.map(i => i.part)).size >= 20;
 const asItem = ({ it, pt, g }, tops, CH, BY, off) => { const m = mat4(it), q = propOf(pt, it.cfg); if (off) m.premultiply(off); return { id: it.id, geo: g.geo, edges: g.edges, far: g.far, sharp: g.sharp, pick: g.pick, look: it.look || tops.get(SB.topId(it.id))?.look, color: BY ? BY.of({ pt, it }) : q.color, metal: !BY && metalOf(q), matrix: m, sel: CH.has(it.top || it.id), glass: it.glass, clear: pt.clear }; };
 async function asmGeos(items, shown) {
-  let at = performance.now() + 2500;
+  let at = performance.now() + 2500, said = ''; const turn = asmSeq, was = $('#stBuild').textContent, calm = !$('#stBuild').classList.contains('busy'), say = t => { if (mode === 'asm' && turn === asmSeq) setStatus(said = t, 'busy'); }; /* an earlier run says nothing any more once a later one has begun */
   const res = [], all = new Set(items.map(i => i.part)).size, seen = new Set(), had = new Map(), byId = new Map(P.parts.map(p => [p.id, p]));
-  if (all > 3) await crew.build([...new Map(items.map(i => [i, byId.get(i.part)]).filter(q => q[1]).map(([i, pt]) => [ck(pt, i.cfg), [pt, i.cfg, plainOn()]])).values()], (k, n) => { if (mode === 'asm') setStatus(`Building part ${k} of ${n}…`, 'busy'); });
-  for (const it of items) { const hk = it.part + '|' + (it.cfg || ''); if (had.has(hk)) { const [pt, g] = had.get(hk); if (g) res.push({ it, pt, g }); continue; } if (!seen.has(it.part)) { seen.add(it.part); const p0 = P.parts.find(p => p.id === it.part), c0 = p0 && (cache[ck(p0, it.cfg) + '~'] || cache[ck(p0, it.cfg)]); if (all > 2 && mode === 'asm' && c0?.key !== (p0 && keyOf(p0, it.cfg))) setStatus(`Building part ${seen.size} of ${new Set(items.map(i => i.part)).size}…`, 'busy'); }
+  if (all > 3) await crew.build([...new Map(items.map(i => [i, byId.get(i.part)]).filter(q => q[1]).map(([i, pt]) => [ck(pt, i.cfg), [pt, i.cfg, plainOn()]])).values()], (k, n) => say(`Building part ${k} of ${n}…`));
+  for (const it of items) { const hk = it.part + '|' + (it.cfg || ''); if (had.has(hk)) { const [pt, g] = had.get(hk); if (g) res.push({ it, pt, g }); continue; } if (!seen.has(it.part)) { seen.add(it.part); const p0 = P.parts.find(p => p.id === it.part), c0 = p0 && (cache[ck(p0, it.cfg) + '~'] || cache[ck(p0, it.cfg)]); if (all > 2 && c0?.key !== (p0 && keyOf(p0, it.cfg))) say(`Building part ${seen.size} of ${new Set(items.map(i => i.part)).size}…`); }
     const pt = P.parts.find(p => p.id === it.part); if (!pt) continue; had.set(hk, [pt, null]);
     try { const out = await outFor(pt, it.cfg, plainOn()); const g = geoFor(pt, out, it.cfg, plainOn()); if (g) { res.push({ it, pt, g }); had.set(hk, [pt, g]); } } catch (e) { if (e.message !== 'cancelled') toast(pt.name + ': ' + e.message); }
     if (shown && performance.now() > at) { const t = performance.now(); shown(res); at = performance.now() + 4000 + 6 * (performance.now() - t); }
   }
-  return res;
+  if (said && calm && $('#stBuild').textContent === said) setStatus(was); return res;
 }
 $('#cLight').onchange = e => { P.settings.light = e.target.checked ? 'on' : 'off'; commit(); renderAsm(); };
 $('#cThr').onchange = e => { P.settings.realThreads = e.target.checked; projCache = null; commit(); renderAsm(); };

@@ -118,10 +118,10 @@ export function motionui(A) {
   const drive = () => st.D.find(d => d.k === O().d) || st.D[0];
   async function open() {
     if (st) return; if (A.asm().items.length < 1 || !A.drives().length) { toast('Nothing here can move. Mate a shaft in its bearing first, with a Concentric or a Hinge mate'); return; }
-    A.begin(); st = { D: A.drives(), R: null, k: 0, show: 'q', home: A.poses(), at: 0 }; document.body.classList.add('mating'); box.classList.add('show'); if (!st.D.some(d => d.k === O().d)) { draw('Looking for what turns the most…'); await new Promise(r => setTimeout(r, 30)); await A.ready(); if (!st) return; O().d = best(); } draw();
+    A.begin(); st = { D: A.drives(), R: null, k: 0, show: 'q', home: A.poses(), at: 0 }; document.body.classList.add('mating'); box.classList.add('show'); if (!st.D.some(d => d.k === O().d)) { draw('Looking for what turns the most…'); await new Promise(r => setTimeout(r, 30)); await A.ready(); if (!st) return; const k = await best(); if (!st || !k) return; O().d = k; } draw();
   }
   // the one that takes the most components along
-  function best() { const S = A.poses(); let top = null; for (const d of st.D.slice(0, 10)) { try { d.turn ? A.turn(d.id, 2, {}) : A.runTo(d.m, A.motion(d.m).v + 0.5); const n = A.moved(S); if (!top || n > top.n) top = { d, n }; } catch (e) { /* held */ } A.toPoses(S); } A.place(); return (top?.d || st.D[0]).k; }
+  async function best() { const me = st, S = A.poses(), L = st.D.slice(0, 10); let top = null, t0 = performance.now(); for (const [k, d] of L.entries()) { if (performance.now() - t0 > 60) { draw(`Looking for what turns the most… ${k + 1} of ${L.length}`); await new Promise(r => setTimeout(r, 0)); if (st !== me) return null; t0 = performance.now(); } try { d.turn ? A.turn(d.id, 2, {}) : A.runTo(d.m, A.motion(d.m).v + 0.5); const n = A.moved(S); if (!top || n > top.n) top = { d, n }; } catch (e) { /* held */ } A.toPoses(S); } A.place(); return (top?.d || st.D[0]).k; }
   function stop() { if (!st) return; if (job) job.stop = true; home(); st = null; A.V?.trail?.(null); box.classList.remove('show'); document.body.classList.remove('mating'); A.end(); }
   const home = () => { if (st?.away) { st.away = false; A.toPoses(st.home); A.place(); } };
   // ---------- the places on the way ----------

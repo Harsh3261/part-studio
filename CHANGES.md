@@ -9,6 +9,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - It works from every view: turned, mirrored, a section, a detail, a view from behind, a part that lies turned on the sheet, several sheets. Sheets of another configuration are left out, and it says so.
 - Holes go across with more: which ones belong to one pattern and the circle they stand on, pitch and class of the thread, steps and countersinks from the far side, limits and fit of a bore. The material says what family it belongs to and how strong it is.
 - When only the drawing changes after a part was sent, such as another finish, the other site hears of that too.
+- Sketch: a circle, a point or a line begun on the middle of an arc or of the end of a slot belongs to it from then on, as it already did on a circle, and so does a slot whose end is drawn on a hole. Before, a hole drawn on the eye of a lever stayed behind when the lever got longer.
+- Sketch: large arcs are drawn round at every zoom, not with corners. The panel gives the exact area and length of an outline with arcs; before, both were up to 0.1 % too small.
 
 ## 57
 

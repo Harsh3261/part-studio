@@ -8,6 +8,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Several copies of one group whose parts can move: when a joint of one copy is turned, the parts that a pattern made inside that copy turn with it. Before, they followed only where the group stood once. A component pattern of such a group shows it as the first one stands.
 - Welded frames: where two pieces lie in each other because neither was cut, the step says so, with the numbers of the pieces and the place, also for a brace that goes into a frame made by another step. It is a hint and no error: files open as before, and Trim or extend, or another corner, settles it.
 - Big assemblies: the Mate card opens at once. On an engine of 169 components the page stood still for half a minute, because for each line of the list all mates were worked out anew. Each click in such an assembly is a little quicker too.
+- The overlap check says what it is at: which part is being built and at which step, which two parts are looked at, and after two seconds how long that takes. On a big machine the same words stood there for up to twenty seconds.
+- Stop keeps what was built. In a long rebuild, in the overlap check and in the gaps between parts the engine ends by itself after the step it is at, so the steps before it, the other parts and the pairs already looked at are not worked out again. Only when that one step goes on for long is the engine started afresh.
 
 ## 59
 

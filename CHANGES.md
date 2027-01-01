@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 60.1
+
+- Bevel gears build again. In version 60 a part with a bevel gear kept calculating without an end.
+
 ## 60
 
 - Send to Machining Studio: a thread on a shaft is told from its free end now, however it was drawn, as a lathe begins there. Where plain shaft is left before it, this is said.

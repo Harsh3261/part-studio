@@ -112,6 +112,18 @@ class Turn {
     else { const L = pick(A, B), R = pick(B, A), H = R.length && nest(B, R); let work = 0; v = true; for (const x of R.length ? L : []) { const st = [H]; while (v && st.length) { const h = st.pop(); if (!meet(A, x, h.b, 0)) continue; if (!h.L) { st.push(h.p, h.q); continue; } for (const y of h.L) if (meet(A, x, B, y) && (++work > 2e5 || !this.cut(A.f(x / 4), B.f(y / 4), t))) { v = false; break; } } if (!v) break; } }
     this.said.set(k, v); return v; }
 }
+// Where all that moves turns evenly round axes that stay, as in a gearbox, a few places say how it goes on: the rest is reckoned and not solved. step: how far the drive turns from one place to the next, in turns,
+// n: after how many turns all of it comes round, so every speed is a whole number of turns in that
+export class Steady {
+  constructor(W, step, n) {
+    const m = W.N - 1; this.W = W; this.G = W.G.map(g => { if (g.still) return null; const D = k => mul(g.P[k], inv(g.P[0])), a1 = Math.hypot(...logOf(g.P[0], g.P[1])), one = 2 * Math.PI * Math.abs(step); if (a1 < 1e-7) { const E = D(m); return { t: [E[9] / m, E[10] / m, E[11] / m] }; }
+      const a = Math.round(a1 / one * n) / n * one, k = Math.max(1, Math.min(m, Math.floor(1.5 / a1))), E = D(k), w = logOf([1, 0, 0, 0, 1, 0, 0, 0, 1], E), t = Math.hypot(...w), v = w.map(q => q / t), d = [E[9], E[10], E[11]], s = d[0] * v[0] + d[1] * v[1] + d[2] * v[2], e = d.map((q, i) => q - s * v[i]), c = 1 / Math.tan(t / 2), x = [v[1] * d[2] - v[2] * d[1], v[2] * d[0] - v[0] * d[2], v[0] * d[1] - v[1] * d[0]]; return { a, v, p: e.map((q, i) => (q + c * x[i]) / 2), s: s / k }; });
+    this.ok = m > 2 && W.G.every((g, c) => { for (let k = 1; k <= m; k++) { const a = mul(this.at(c, k), g.P[0]), b = g.P[k]; let r = 0; for (let i = 0; i < 9; i++) r = Math.max(r, Math.abs(a[i] - b[i])); if (Math.hypot(a[9] - b[9], a[10] - b[10], a[11] - b[11]) + r * g.reach > 6e-3) return false; } return true; });
+  }
+  // how far group c has gone at place k, as a turn and a shift in the room
+  at(c, k) { const g = this.G[c], o = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]); if (!g) return o; if (g.t) { o[9] = k * g.t[0]; o[10] = k * g.t[1]; o[11] = k * g.t[2]; return o; } const a = (k * g.a) % (2 * Math.PI), R = expOf(o, g.v.map(q => q * a)), p = g.p; o.set(R); for (let i = 0; i < 3; i++) o[9 + i] = p[i] - R[3 * i] * p[0] - R[3 * i + 1] * p[1] - R[3 * i + 2] * p[2] + k * g.s * g.v[i]; return o; }
+  bodies(k) { const W = this.W, E = W.G.map((_, c) => this.at(c, k)); return W.B.map((_, i) => mul(E[W.of[i]], W.home[i])); }
+}
 // every two bodies of different groups whose boxes overlap. Sorted along one axis, so few are compared
 function couples(W, lo, hi, skip, f) {
   const n = W.B.length, of = W.of; if (!W.ax && W.ax !== 0) { let b = -1; for (let k = 0; k < 3; k++) { let a = Infinity, z = -Infinity, s = 0; for (let i = 0; i < n; i++) { a = Math.min(a, lo[3 * i + k]); z = Math.max(z, hi[3 * i + k]); s += hi[3 * i + k] - lo[3 * i + k]; } const v = (z - a) / (s / n + 1e-9); if (v > b) { b = v; W.ax = k; } } W.line = Array.from({ length: n }, (_, i) => i); } const a = W.ax, b = (a + 1) % 3, c = (a + 2) % 3, L = W.line; for (let i = 1; i < n; i++) { const v = L[i], k = lo[3 * v + a]; let j = i - 1; while (j >= 0 && lo[3 * L[j] + a] > k) { L[j + 1] = L[j]; j--; } L[j + 1] = v; }
@@ -171,6 +183,7 @@ export class Sweep {
   // everything about one pair: its stretches with their edges, and the deepest place of all
   async about(p, tick) {
     const L = this.stretches(p), top = this.W.N - 1; let best = null; for (const s of L) { if (tick && await tick() === false) break; const w = this.worst(p.i, p.j, s.at, L.length > 8 ? 5 : 24); s.worst = w.x; s.deep = w.d; s.gap = w.gap; if (!best || w.d > best.deep) best = s; }
+    if (best) best = L.find(s => s.deep >= 0.97 * best.deep - 2e-3); // the same again every tooth or every turn: the first time will do
     if (best) { let g = best.gap / 2; for (let k = 0; k < 6 && g > 2e-3; k++, g /= 2) { if (tick && await tick() === false) break; for (const x of [best.worst - g, best.worst + g]) { if (x < 0 || x > top) continue; const d = this.deep(p.i, p.j, x); if (d > best.deep + 1e-6) { best.deep = d; best.worst = x; } } } }
     for (const [n, s] of L.entries()) { const full = n < 12 || s === best; if (full && tick && await tick() === false) { s.from = s.at[0]; s.to = s.at.at(-1); continue; } s.from = s.before == null ? s.at[0] : full ? this.edge(p.i, p.j, s.before, s.at[0], p.level) : (s.before + s.at[0]) / 2; s.to = s.after == null ? s.at.at(-1) : full ? this.edge(p.i, p.j, s.after, s.at.at(-1), p.level) : (s.after + s.at.at(-1)) / 2; if (s.worst !== undefined) s.worst = clamp(s.worst, s.from, s.to); s.cut = [s.before == null, s.after == null]; }
     p.L = L; p.best = best || L[0]; if (p.best && p.best.worst === undefined) { p.best.worst = p.best.at[0]; p.best.deep = 0; } return p;

@@ -26,6 +26,8 @@ export function flange(ex, body, list, A, o, loopOf) {
   });
   if (o.corner) meet(I, o);
   for (const Q of I) if (Q.back > 1e-6) { /* the sheet is trimmed first, so that the flange ends flush with the old edge */ const mg = 0.01 * Q.T, p0 = add(add(Q.a0, mul(Q.d, o.s0)), add(mul(Q.side, mg), mul(Q.skin, mg))), x = Q.L - o.s0 - o.s1, q = [[0, 0], [x, 0], [x, Q.back + mg], [0, Q.back + mg]]; out[0] = K.cut(out[0], K.extrude(ex.faces([loopOf(q)], (s, t) => v3(add(p0, add(mul(Q.d, s), mul(Q.side, -t)))))[0], ...mul(Q.skin, -(Q.T + 2 * mg)))); }
+  if (o.tsb) for (const c of besideOf(K, FH, at, EH, I, o)) out[0] = K.cut(out[0], c);
+  if (o.crel && !I.some(Q => Q.ends.some(E => E?.bite))) o.note?.(I.some(Q => Q.back > 1e-6) ? 'No relief was cut: these edges do not meet in a corner of a flat face. Between two edges that a bend joins, use “Trim the bends beside it”' : 'No relief was cut: these edges do not meet in a corner of a flat face that sticks out');
   for (const Q of I) {
     const { d, T, side, skin, m, L, r, back, w } = Q, A1 = Q.A, a1 = sub(Q.a0, mul(side, back)), b1 = add(a1, mul(d, L));
     for (const [s, p0, w, E] of [[o.s0, a1, d, Q.ends[0]], [o.s1, b1, mul(d, -1), Q.ends[1]]]) { // a slot beside the bend, where the flange is shorter than the edge: from the flange outwards, and in past the bend
@@ -44,6 +46,13 @@ export function flange(ex, body, list, A, o, loopOf) {
   // the bite in the flat of the sheet itself, once for each corner
   const seen = new Set(); for (const Q of I) for (const E of Q.ends) { if (!E?.bite || seen.has(E.key)) continue; seen.add(E.key); const z = E.bite, mg = 0.05 * Q.T, c = add(E.C, mul(Q.m, mg)), deep = mul(Q.m, -(Q.T + 2 * mg)); out[0] = K.cut(out[0], o.crel === 'round' ? cyl(K, c, deep, z) : K.extrude(quad(K, sub(c, mul(add(E.da, E.db), 0.5 * z)), mul(E.da, 1.5 * z), mul(E.db, 1.5 * z)), ...deep)); }
   const s = ex.join(out); return s.length === 1 ? s[0] : K.makeCompound(s);
+}
+// What a bend of the sheet itself leaves standing beside a flange that was moved in: its end, as deep as the flange stands back. One solid for each, a piece of a ring
+function besideOf(K, FH, at, EH, I, o) {
+  const L = [], done = []; for (const Q of I) { if (!(Q.back > 1e-6)) continue; const f = Q.e.f.find(f => Math.abs(dot(norm(V(K.surfaceNormal(FH[f], 0, 0))), Q.side)) > 0.999 && at(f).some(p => len(sub(p, sub(Q.a0, mul(Q.skin, Q.T)))) < 1e-3 * Q.T)); if (f == null) continue; const arcs = K.getSubShapes(FH[f], 'edge').filter(h => K.curveData(h).kind === 'circle').map(h => ({ D: K.curveData(h), P: corners(K, h) }));
+    for (const [s, p0] of [[o.s0, Q.a0], [o.s1, add(Q.a0, mul(Q.d, Q.L))]]) { if (s > 1e-6) continue; const tip = q => arcs.find(a => a.P.length === 2 && a.P.some(p => len(sub(p, q)) < 1e-4 * Q.T)), a = tip(p0), b = tip(sub(p0, mul(Q.skin, Q.T))); if (!a || !b || a === b) continue; const c = V(a.D.center); if (len(sub(c, V(b.D.center))) > 1e-4 * Q.T || done.some(q => len(sub(q, c)) < 1e-4 * Q.T)) continue; done.push(c);
+      const x = norm(sub(p0, c)), far = norm(sub(a.P.find(p => len(sub(p, p0)) > 1e-4 * Q.T), c)), w = norm(cross(x, far)), th = Math.atan2(len(cross(x, far)), dot(x, far)), mg = 0.01 * Q.T, r1 = Math.max(0, Math.min(a.D.radius, b.D.radius) - mg), r2 = Math.max(a.D.radius, b.D.radius) + mg; if (!(th > 1e-3) || Math.abs(dot(w, Q.side)) < 0.999) continue;
+      const g = (r, y) => add(add(c, mul(x, r)), mul(Q.side, y)); L.push(K.revolve(quad(K, g(r1, mg), mul(x, r2 - r1), mul(Q.side, -(Q.back + mg))), { point: v3(c), direction: v3(w) }, th)); } } return L;
 }
 const quad = (K, p, a, b) => { const q = [p, add(p, a), add(add(p, a), b), add(p, b)]; return K.makeFace(K.makeWire(q.map((x, i) => K.makeLineEdge(v3(x), v3(q[(i + 1) % 4]))))); }, cyl = (K, c, deep, r) => K.extrude(K.makeFace(K.makeWire([K.makeCircleEdge(v3(c), v3(norm(deep)), r)])), ...deep);
 // the flat outline of a bend that is `wide` long, without its corners: a square or a round bite of size z at each end

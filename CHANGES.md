@@ -10,6 +10,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A new hole begins as the last one of this session: kind, size, thread and depth, not the place. A part in another unit gets the same size in its own unit.
 - “Add holes by clicking” stands at the top of the hole panel.
 - New sheets of a project take the paper of the sheet that is open: the same family (A4, A3 … or ANSI A, B …), the letters round the border, upright or a size of your own. “Auto” still picks the size, from that family. A size chosen by hand on the sheet of a part goes on to the next part.
+- The panel of a gear says how far apart its shaft and that of its partner stand, exactly, with the profile shifts of both. The partner is a gear of the project that fits, or typed. “Keep as a variable” makes it a shared variable that a mate or any size can use. In a formula: gearDist(module, teeth, teeth, shift, shift, pressure angle, helix angle).
+- A gear mate says how far apart its two shafts ought to stand, and by how much they miss it.
+- Slanting teeth with a profile shift were a few hundredths of a millimetre too thick, so that such a pair pressed into each other at its right distance.
+- View from below: “Bottom” on the cube stands upright, X goes to the right and the front edge is on top, as on a drawing. It stood on its head.
 
 ## 61
 

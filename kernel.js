@@ -2,6 +2,7 @@
 // Runs in a Web Worker (worker.js) or on the main thread as a fallback.
 
 import { unitize, hasUnit, unitK } from './units.js';
+import { gearDist } from './gearpair.js';
 const MATHS = {
   pi: Math.PI, PI: Math.PI, sin: d => Math.sin(d * Math.PI / 180), cos: d => Math.cos(d * Math.PI / 180),
   tan: d => Math.tan(d * Math.PI / 180), sqrt: Math.sqrt, abs: Math.abs, min: Math.min, max: Math.max,
@@ -10,7 +11,7 @@ const MATHS = {
 // added later, so none of these is reserved: a variable of the same name, as an older project may have, goes before it
 const D = 180 / Math.PI, MORE = {
   asin: v => Math.asin(v) * D, acos: v => Math.acos(v) * D, atan: v => Math.atan(v) * D, atan2: (y, x) => Math.atan2(y, x) * D, exp: Math.exp, ln: Math.log, log10: Math.log10,
-  sgn: Math.sign, int: Math.trunc, mod: (a, b) => a - b * Math.floor(a / b), hypot: Math.hypot, if_: (q, a, b) => q ? a : b
+  sgn: Math.sign, int: Math.trunc, mod: (a, b) => a - b * Math.floor(a / b), hypot: Math.hypot, gearDist, if_: (q, a, b) => q ? a : b
 };
 const MEANT = { log: 'Write ln(x) for the natural logarithm, or log10(x)', sqr: 'Write sqrt(x) for the root, or x^2 for the square', arcsin: 'Write asin(x). It gives degrees', arccos: 'Write acos(x). It gives degrees', arctan: 'Write atan(x). It gives degrees' };
 // names a formula in a step can use besides the variables: they belong to the solid as it is just before that step

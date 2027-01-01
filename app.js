@@ -2098,7 +2098,7 @@ $('#instProps').addEventListener('click', async e => {
   const it = P.asm.items.find(i => i.id === asmSel); if (!it) return;
   if (e.target.id === 'iSubO') { openSub(it.sub); return; } if (e.target.id === 'iSubD') { const n = subName(it); SB.dissolve(it.id); asmSel = null; await solveMates(); toast(n + ' is separate parts again'); return; }
   if (e.target.id === 'iDel' && chosen().length > 1) { const L = chosen(), S = new Set(L.map(i => i.id)), had = P.asm.mates?.length || 0, all = P.asm.items.length; dropItems(i => S.has(i.id)); applyPats(); toast(saidGone(L, had, all)); asmMore.clear(); asmSel = null; tapbar(null); SB.tidy(); commit(); renderAsm(); return; }
-  if (e.target.id === 'iDel') { const had = P.asm.mates?.length || 0, all = P.asm.items.length; P.asm.items = P.asm.items.filter(i => i !== it); P.asm.mates = (P.asm.mates || []).filter(m => !tied(m).includes(it.id)); lessContact(); applyPats(); toast(saidGone([it], had, all)); asmSel = null; tapbar(null); SB.tidy(); commit(); renderAsm(); }
+  if (e.target.id === 'iDel') { const had = P.asm.mates?.length || 0, all = P.asm.items.length; dropItems(i => i === it); applyPats(); toast(saidGone([it], had, all)); asmSel = null; tapbar(null); SB.tidy(); commit(); renderAsm(); }
   if (e.target.id === 'iDup') { const c = { ...it, id: uid(), x: +it.x + 10 * UF() }; delete c.pat; delete c.fixed; P.asm.items.push(c); asmSel = c.id; commit(); renderAsm(); }
   if (await asmAction(e, it)) return;
   if (e.target.id === 'iHere') { editHere(it.id); return; }

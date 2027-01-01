@@ -5,6 +5,12 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 ## 60
 
 - A balloon of the parts list points at the bare face of its part: where a dashed line from behind ran under the dot, the dot moves aside.
+- Auto dimension: a tapered hole gets one note with its wide end, its narrow end and its depth, such as Ø24 TO Ø10 ↧ 18, however it was made. Before, it had no diameters at all. The outside of a taper on a turned part gets the Ø of both ends.
+- Auto dimension: the line of a note or of a size no longer runs through the number of another size, where there is room for it. The notes that stand beside the holes by themselves keep to this too, and the letters of the hole table find a corner where no line runs.
+- A table that you put somewhere on the sheet stays there, and the views and the picture that the app places keep clear of it, also when the part grows. Where there is no room the scale goes down a step. What you moved by hand stays where you put it.
+- Auto dimension lays a long part down, such as a crankshaft, a connecting rod or a bar. Standing, it came out very small.
+- Auto dimension: slots, teeth and keyways that come back round a part are given once with their number, such as 12× 7.37. A thin collar has its Ø on the end view, where no line runs through the lengths. Holes that open downwards get their places too.
+- A number that is as wide as the room between its arrows no longer covers their points.
 
 ## 59
 

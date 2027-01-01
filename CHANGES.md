@@ -4,6 +4,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 58
 
+- Machines with cams and tables turn about three times faster: what only follows a table is put in place after the rest.
 - Send to Machining Studio: what the drawing says goes along with the part. Surface finish, tolerance frames and datums, each with the face it stands on, the general finish and the general tolerance, broken edges, notes, treated lengths, and sizes that got their limits on the sheet. The other site can choose finishing tools from it.
 - The window of Send to Machining Studio says what comes from the drawing, and names every sign that could not be tied to one face, with the reason, such as one on the corner between two faces. Nothing is guessed: such a sign goes along in words.
 - It works from every view: turned, mirrored, a section, a detail, a view from behind, a part that lies turned on the sheet, several sheets. Sheets of another configuration are left out, and it says so.

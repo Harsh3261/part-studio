@@ -319,9 +319,17 @@ function keepOn(M, B, L, key, hold, drv) {
     if (e >= fine) { /* finer than a place is written down (a ten-millionth of a degree) nothing is gained */ solve(M, N, r.free, { L, drv, soft: 1e-9, iters: 12, enough: (0.02 * fine) ** 2 }); if (!(Math.max(0, ...errsOf(M, N, L, drv)) < fine)) return null; } return N; }
   return null;
 }
+// What only follows a table, such as a valve or a rocker: it is led and never leads, so the rest of the machine is put in place without it, and then each by itself. stay: what stands still
+function followers(M, stay, mover, drv) {
+  if (M.filter(m => m.type === 'law').length < 2) return null; const by = new Map(); for (const m of M) for (const i of new Set(itemsOf(m))) (by.get(i) || by.set(i, []).get(i)).push(m); const F = new Map();
+  for (const m of M) { const i = m.type === 'law' && m.mov?.item; if (!i || F.has(i) || stay.has(i) || i === mover) continue; const q = by.get(i); if (q.every(x => x !== drv?.m && !drv?.many?.has(x) && (x.type === 'law' ? x.mov.item === i && x.mov2?.item !== i && x.fix2?.item !== i && (!x.fix?.item || stay.has(x.fix.item)) : itemsOf(x).every(j => j === i || stay.has(j))))) F.set(i, q); }
+  return F.size ? F : null;
+}
 function settleAll(items, mates, { mover = null, hold = null, drv = null, quick = false, movs = null }) {
   const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id)) && itemsOf(m).length), B = bodies(items), L = sizeOf(M), stay = new Set(items.filter(i => i.fixed || i.pat || hold?.has(i.id)).map(i => i.id));
   if (!M.length || Math.max(...errsOf(M, B, L, drv)) < 1e-7) return { ok: true, bad: new Map() }; movs ||= new Set(M.map(m => m.mov.item));
+  { const F = followers(M, stay, mover, drv); if (F) { const own = new Set([...F.values()].flat()), rest = M.filter(m => !own.has(m)), r = settleAll(items.filter(i => !F.has(i.id)), rest, { mover, hold, drv, quick, movs }), bad = new Map(r.bad); if (!r.ok && quick) return r; const was = [RUN, FREE], by = new Map(items.map(i => [i.id, i]));
+      try { for (const [i, q] of F) { const ids = [...new Set(q.flatMap(itemsOf))], s = settleAll(ids.map(k => by.get(k)).filter(Boolean), q, { hold: new Set(ids.filter(k => k !== i)), quick, movs: new Set([i]) }); for (const m of s.bad.keys()) bad.set(m, true); if (bad.size && quick) break; } } finally { [RUN, FREE] = was; } return { ok: !bad.size, bad }; } }
   { const W = riders(items, M, new Set([...stay, mover]), L, drv); if (W) { const r = settleAll(W.items, W.mates, { mover, hold, drv, quick, movs }); W.back(); return r; } }
   const used = new Set(M.flatMap(itemsOf)), pick = f => new Set([...used].filter(i => !stay.has(i) && f(i))), stages = [mover && pick(i => i === mover), pick(i => movs.has(i)), pick(() => true)].filter((s, i, a) => s && s.size && !(i && a[i - 1] && a[i - 1].size === s.size));
   // a start that is exactly opposite has no nearest way: if the first try gets stuck, knock the parts a little and try again

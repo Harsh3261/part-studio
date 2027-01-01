@@ -16,6 +16,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - View from below: “Bottom” on the cube stands upright, X goes to the right and the front edge is on top, as on a drawing. It stood on its head.
 - Look it over names a thin line that runs through a number of another size. Auto dimension lets such a number step aside where there is room.
 - Motion study: where a shaft runs in a ball bearing that can turn freely itself, the forces in the joints were some percent off, and the study said that they do not add up. The motor pushed back on the ring of the bearing. Now it pushes back on the part that holds the bearing. The warning, where it still comes, says what to do.
+- The hole panel lists where its holes are, right under “Add holes by clicking”: X and Y of each in boxes of their own, with Tab from one to the next, and ✕ to take one out. Before, the first stood far down and the others in one line of text.
+- A hole put down by clicking that is made a counterbore or a countersink takes the screw that fits it, M6 for Ø6. Before, it got a counterbore hardly wider than the hole.
+- “A sheet for every part” leaves out standard parts, such as screws and bearings. “+ Sheet of …” still makes one for them.
 
 ## 61
 

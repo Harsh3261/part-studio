@@ -44,7 +44,7 @@ Open it at https://harsh3261.github.io/part-studio/ — or download `PartStudio-
 - Title block you can change box by box, with your logo, saved on the device for every project; revision table; hole table; weld symbols; a cut list for welded frames; tolerance frames with material conditions, projected zones and a second line; numbered sizes with an inspection sheet and CSV
 - Sheet metal: walls bent up along edges, a flat pattern with bend lines and K-factor, saved as DXF
 - Fill a face with holes in a honeycomb, grid or rings; split a part in two with pins and holes to join it; letters that follow a round face
-- Standard parts for assemblies: screws, nuts, washers, ball bearings, retaining rings, O-rings. Sizes that two sources did not confirm are left out
+- Standard parts for assemblies: screws, nuts, washers, ball bearings, bearing units, taper bushes, retaining rings, O-rings. Sizes that two sources did not confirm are left out
 - Stress check for parts and assemblies: strength, vibration, buckling and heat, with ten-node pieces that follow the true curved faces. Supports that hold, slide or turn; forces, pressure, moments, pins, own weight, spinning, temperature. Every question is asked twice, with smaller pieces where the first answer was in doubt, and the panel says whether the numbers had settled
 - Record a video of the 3D window: on a turntable, while a mate moves, while the exploded view comes apart, or while you work
 - Keys and mouse of the CAD program you are used to; display styles, and a list of what to show: planes, axes, origins, sketches, sizes, relations

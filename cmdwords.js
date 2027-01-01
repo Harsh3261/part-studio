@@ -103,7 +103,7 @@ export const MORE = {
   'Gear': 'gear ratio, mechanical mate, wheels, transmission',
   'Rack and Pinion': 'rack pinion, linear motion from rotation, steering',
   'Screw': 'lead screw, thread mate, turns to travel, pitch, spindle',
-  'Standard Parts': 'toolbox, fastener library, bolt, screw, nut, washer, bearing, pin, circlip, retaining ring, o-ring, key, hardware, iso parts, catalogue parts, purchased parts',
+  'Standard Parts': 'toolbox, fastener library, bolt, screw, nut, washer, bearing, pillow block, flange bearing, taper bush, taper lock, pin, circlip, retaining ring, o-ring, key, hardware, iso parts, catalogue parts, purchased parts',
   'Fill the Matching Holes': 'pattern driven component pattern, feature driven pattern, bolts in all holes, derived pattern, follow the hole pattern',
   'Linear Component Pattern': 'component pattern, repeat component, array of parts, copy parts in a row, rectangular array',
   'Circular Component Pattern': 'component pattern, polar array of parts, parts around, bolts around, repeat around',

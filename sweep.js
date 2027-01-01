@@ -235,7 +235,7 @@ export class Sweep {
   // everything about one pair: its stretches with their edges, and the deepest place of all
   async about(p, tick) {
     const L = this.stretches(p), top = this.W.N - 1; let best = null; for (const s of L) { if (tick && await tick() === false) break; const w = this.worst(p.i, p.j, s.at, L.length > 8 ? 5 : 24); s.worst = w.x; s.deep = w.d; s.gap = w.gap; if (!best || w.d > best.deep) best = s; }
-    if (best) best = L.find(s => s.deep >= 0.97 * best.deep - 2e-3); // the same again every tooth or every turn: the first time will do
+    if (best) best = L.find(s => s.deep >= 0.9 * best.deep - 2e-3); // the same again every tooth or every turn: the first time will do
     if (best) { let g = best.gap / 2; for (let k = 0; k < 6 && g > 2e-3; k++, g /= 2) { if (tick && await tick() === false) break; for (const x of [best.worst - g, best.worst + g]) { if (x < 0 || x > top) continue; const d = this.deep(p.i, p.j, x); if (d > best.deep + 1e-6) { best.deep = d; best.worst = x; } } } }
     for (const [n, s] of L.entries()) { const full = n < 12 || s === best; if (full && tick && await tick() === false) { s.from = s.at[0]; s.to = s.at.at(-1); continue; } s.from = s.before == null ? s.at[0] : full ? this.edge(p.i, p.j, s.before, s.at[0], p.level) : (s.before + s.at[0]) / 2; s.to = s.after == null ? s.at.at(-1) : full ? this.edge(p.i, p.j, s.after, s.at.at(-1), p.level) : (s.after + s.at.at(-1)) / 2; if (s.worst !== undefined) s.worst = clamp(s.worst, s.from, s.to); s.cut = [s.before == null, s.after == null]; }
     p.L = L; p.best = best || L[0]; if (p.best && p.best.worst === undefined) { p.best.worst = p.best.at[0]; p.best.deep = 0; } return p;

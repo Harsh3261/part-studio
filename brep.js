@@ -72,7 +72,7 @@ const meets = (m, n) => {
   if (m.circle || n.circle) { const [c, l] = m.circle ? [m.circle, n] : [n.circle, m], P = l.poly, q = [c[0], c[1]]; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if (ptSeg(q, a, b) < c[2] + e && Math.max(Math.hypot(a[0] - c[0], a[1] - c[1]), Math.hypot(b[0] - c[0], b[1] - c[1])) > c[2] - e) return true; } return false; }
   if (crosses(m.poly, n.poly)) return true; const near = (P, Q) => P.length * Q.length < 60000 && P.some(p => Q.some((a, j) => ptSeg(p, a, Q[(j + 1) % Q.length]) < e)); return near(m.poly, n.poly) || near(n.poly, m.poly);
 };
-const selfX = p => { for (let i = 0; i < p.length; i++) for (let j = i + 2; j < p.length; j++) if (!(i === 0 && j === p.length - 1) && segX(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) return true; return false; };
+const selfX = p => { for (let i = 0; i < p.length; i++) for (let j = i + 2; j < p.length; j++) if (!(i === 0 && j === p.length - 1) && segX(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) { const [a, b, c, d] = [p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length]], k = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / ((b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])); return [a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])]; } return null; }; // the place where it does, or nothing
 
 // the words of a gear sketch as numbers
 const gearFrom = (sk, ev) => { const n = (k, l, d) => blank(sk[k]) ? d : ev(sk[k], l), k = sk.gk || ''; return gearOf({ k, m: ev(sk.gm, 'Module'), z: ev(sk.gz, 'Teeth'), a: n('ga', 'Pressure angle', 20), b: n('gb', 'Backlash', 0), x: k ? 0 : n('gx', 'Profile shift', 0), beta: k === '' || k === 'in' ? n('gh', 'Helix angle', 0) : 0, z2: n('gz2', 'Teeth of the other wheel'), sum: n('gs', 'Angle between the shafts'), D: n('gd', 'Outside diameter'), y: n('gy', 'Body under the teeth') }); };
@@ -81,7 +81,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   const r = sk.fillet ? ev(sk.fillet, 'Corner radius') : 0;
   if (kind === 'rect') {
     const w = ev(sk.w, 'Width'), h = ev(sk.h, 'Height'); if (!(w > 0 && h > 0)) throw new Error('Width and height must be above 0');
-    if (r > 0 && r * 2 >= Math.min(w, h)) throw new Error('Corner radius is too large for this rectangle');
+    if (r > 0 && r * 2 > Math.min(w, h) * (1 + 1e-9)) throw new Error('Corner radius is too large for this rectangle'); // exactly half: a slot, round at both ends
     const x = isRevolve ? 0 : -w / 2, y = isRevolve ? 0 : -h / 2; loops = [polyLoop([[x, y, r], [x + w, y, r], [x + w, y + h, r], [x, y + h, r]])];
   } else if (kind === 'circle') {
     const d = ev(sk.d, 'Diameter'); if (!(d > 0)) throw new Error('Diameter must be above 0'); loops = [circleLoop(0, 0, d / 2)];
@@ -119,7 +119,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   }
   { const l = loops.find(q => q?.small); if (l) ev.small = l.small; }
   if (loops.some(l => !l)) throw new Error('This outline is so thin that nothing is left of it. Give it a larger size');
-  for (const l of loops) if (l.segs && l.poly.length < 400 && selfX(l.poly)) throw new Error('Sketch outline crosses itself');
+  for (const l of loops) { const x = l.segs && l.poly.length < 400 && selfX(l.poly); if (x) throw new Error(`Sketch outline crosses itself at x ${+x[0].toFixed(3)}, y ${+x[1].toFixed(3)} of the sketch`); }
   for (const part of String(sk.cutouts || '').split(';')) {
     if (!part.trim()) continue; const q = part.split(',').map(t => ev(t.trim(), 'Cut-out'));
     if (q.length !== 3 || !(q[2] > 0)) throw new Error('Cut-outs are written x, y, diameter; separated by ;'); loops.push({ ...circleLoop(q[0], q[1], q[2] / 2), cut: true });

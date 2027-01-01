@@ -146,11 +146,11 @@ function profile2D(W, sk, ev, isRevolve) {
     cs = new CrossSection([pts], 'NonZero');
     if (cs.isEmpty()) throw new Error('Sketch outline crosses itself or has no area');
   }
-  const r = sk.fillet ? ev(sk.fillet, 'Corner radius') : 0;
+  let r = sk.fillet ? ev(sk.fillet, 'Corner radius') : 0;
   if (r > 0) {
     if (kind === 'rect' && !isRevolve) {
       const w = ev(sk.w), h = ev(sk.h);
-      if (r * 2 >= Math.min(w, h)) throw new Error('Corner radius is too large for this rectangle');
+      if (r * 2 > Math.min(w, h) * (1 + 1e-9)) throw new Error('Corner radius is too large for this rectangle'); r = Math.min(r, 0.499999 * Math.min(w, h));
     }
     cs = cs.offset(-r, 'Round').offset(r, 'Round');
     if (kind === 'points') cs = cs.offset(r, 'Round').offset(-r, 'Round');

@@ -9,6 +9,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Where a panel asks for a face, only faces light up, also close to an edge. Plain boxes did not light up at all in an assembly.
 - A new hole begins as the last one of this session: kind, size, thread and depth, not the place. A part in another unit gets the same size in its own unit.
 - “Add holes by clicking” stands at the top of the hole panel.
+- New sheets of a project take the paper of the sheet that is open: the same family (A4, A3 … or ANSI A, B …), the letters round the border, upright or a size of your own. “Auto” still picks the size, from that family. A size chosen by hand on the sheet of a part goes on to the next part.
 
 ## 61
 

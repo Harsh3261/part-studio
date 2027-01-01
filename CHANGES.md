@@ -10,6 +10,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Section View: a distance typed outside the model says so, and between which two numbers the model lies.
 - Send to Machining Studio: two bolt circles about one middle that one hole step made go along as two patterns, each with its diameter.
 - The thread on a stud or a shaft that a pattern or a mirror copies is known on every copy: drawings show its thin line there, and the other site hears of each.
+- Motion study: after looking for parts that hit each other, one button leads to the overlap check on the way, which tells how deep and exactly where.
 
 ## 58
 

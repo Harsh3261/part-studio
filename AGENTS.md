@@ -172,7 +172,7 @@ It opens the project, builds it, writes `check.json`, the files and pictures, an
 
 ## What the check cannot tell
 
-Shape only. Strength, vibration, buckling and heat are a question of their own: `stress({ hold: [{ at: [[x, y, z]] }], load: [{ kind: 'force', v: 500, dir: '-Z', at: [[x, y, z]] }] })`, where every `at` is a spot on a face. Read its `checks`: they say whether the numbers have settled. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.
+Shape only. Strength, vibration, buckling and heat are a question of their own: `stress({ hold: [{ at: [[x, y, z]] }], load: [{ kind: 'force', v: 500, dir: '-Z', at: [[x, y, z]] }] })`, where every `at` is a spot on a face. Read its `checks`: they say whether the numbers have settled. `read: [[x, y, z]]` gives the stress, the largest pull and push and the movement at spots on the outside. “Can it be put together” moves parts in straight lines: snaps, bayonets and things that are bent or glued in are reported as stuck.
 
 A large assembly is drawn with fewer triangles by itself: from 60 different parts or 150 components on a phone, 180 or 450 on a computer. `largeAssembly()` says how heavy it is, `largeAssembly(true)`, `(false)` or `('auto')` chooses; in a file it is `settings.light: 'on' | 'off'`. Only the picture changes. Everything that is measured, weighed, drawn or saved uses the exact solid, and components with `hide: true` are not even built.
 

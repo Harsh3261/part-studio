@@ -13,6 +13,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Assembly: a configuration that a sheet shows is asked about before it is deleted, and its neighbour takes its place
 - Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
 - Fillet has a second kind, Between faces: two faces that need not touch, such as two bosses, or a wall and a floor with a step or a groove between them. What lies between is filled in, or taken away on an outer corner
+- Stress check: a Poisson’s ratio of 0 counts. Before, it was silently taken as 0.3. A click on the picture reads that very spot and not the nearest drawn point, and movements under 1 mm are written with three digits: 0.0149 mm, not 0.01. Scripts read spots with `read`
 
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front

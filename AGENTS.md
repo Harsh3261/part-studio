@@ -107,6 +107,7 @@ When the components already stand where they belong, `await A.mateByPlace()` fin
 
 `await A.frames('stand')` says what a frame is made of: `corners`, `pieces`, `places` (where a corner plate can go), `ends` (open ends), `offcuts`, the `cutList`, and all `welds`. Its keys go into these steps, written `'step:key'`, or only the key for the frame just above:
 
+- `rin` in `p` of a `frame`: the inside corner radius of a square or rectangular tube. Left out it is `r` less the wall; a hot finished tube (EN 10210) has `r` 1.5 walls and `rin` 1 wall. `ri` is for angles, channels and beams.
 - `jn: { '0:1': 'b1' }` in `p` of a `frame` sets one corner by itself: `m` mitred, `b1` the first piece runs past, `b2` the second, `o` open. `join` is for all square corners, `gap` keeps the pieces that far apart.
 - `{ type: 'ftrim', p: { who: ['brace:0.0'], by: ['posts:0.0', 'XY'], how: 'cope' | 'flat', gap: '2', ext: true, keep: '' | 'all' | 'a' | 'b' } }` cuts pieces at another piece, a plane (`XY`, `XZ`, `YZ`, `pl:ID`) or a flat face made above the frame (`{ at: [x, y, z] }`), or makes them longer up to it. `{ pc: 'posts:0.0', n: [1, 0] }` takes one side of a piece only, in the axes of its section. `sw: ['0.0#1']` turns one part round: kept or gone (the keys are in `offcuts`). A frame that trims has to stand above the one that is trimmed.
 - `{ type: 'gusset', p: { at: ['fr:0:1'], shape: 'tri' | 'five', a, b, t, tip, cut, gap, pos: 'mid' | 'near' | 'far', off } }`, or `all: true`.

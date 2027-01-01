@@ -2697,7 +2697,7 @@ const reads = (s, v, kind) => { const e = kind === 'a' ? 1e-3 : 2e-4, q = (p, t)
 // the limits of a drawn size come from the size of the model it hangs on. ofs: what was found out for this sheet. As long as that is not known, no limits are written
 const TIE = new Map(), tieOf = (dk, who, ofs, C) => { const t = TIE.get(dk + who); if (t !== undefined) return t; const s = ofs?.[who]; return s && C.some(q => q.id === s) ? s : undefined; };
 function tolsOf(pt, cfg, ofs) {
-  const d = docFor(pt, cfg), L = [...modelSizes(pt, d), ...placesWith(pt, d)]; if (!L.some(q => q.t)) return null; const dk = keyOf(pt, cfg) + '|', need = new Map();
+  const d = docFor(pt, cfg), L = [...modelSizes(pt, d), ...placesWith(pt, d)]; if (!L.some(q => q.t)) return null; const um = unitK(d.units), uf = UF(); if (um !== uf) for (const q of L) if (q.t && !q.a) q.t = tolUnit(q.t, um, uf); /* the part may be in inches or mm while the sheet is in something else */ const dk = keyOf(pt, cfg) + '|', need = new Map();
   const f = (v, dia, who, feat) => { const C = L.filter(q => reads(q, v, dia ? 'd' : '')), T = C.filter(q => q.t); if (!T.length) return null; if (feat) { const own = C.filter(q => q.f.id === feat); if (own.length) return own.find(q => q.t)?.t || null; } const tie = who ? tieOf(dk, who, ofs, C) : undefined; if (tie !== undefined) return T.find(q => q.id === tie)?.t || null; if (!who) return T.length === C.length && T.every(q => JSON.stringify(q.t) === JSON.stringify(T[0].t)) ? T[0].t : null; need.set(who, { v, C }); return null; /* not said before it is known: tieUp finds out */ };
   f.need = need; f.dk = dk; f.pt = pt; f.cfg = cfg; return f;
 }

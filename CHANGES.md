@@ -18,6 +18,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - In a new subassembly the part that cannot move at all is the one the others stand on, not simply the first one.
 - On a phone every box and button in the cards is at least as tall as a fingertip, and the small words under the pictures are a little larger.
 - Mended: in an assembly without mates, moving a part right after Undo was no step of its own. The next Undo took away the step before as well, such as the parts that had been put in.
+- On a phone a small wheel or shaft that can only turn is easier to turn by hand: the arrows and rings that its mates block, and that lie right over it, let the finger through to the part. Before, the drag was refused.
 
 ## 57
 

@@ -1902,6 +1902,7 @@ if (V) V.onPick = (hit, ev) => {
     const f = fOf(sel), u = unitK(doc()?.units), en = ev && !want && wantsEdge(f) ? edgeNear(V, ev) : null; if (en) hit = { ...(hit && !hit.plane ? hit : { object: V.pickables.find(m => m.userData.it === en.it) || V.pickables[0], faceIndex: -1, face: null, distance: 0 }), point: en.p, edge: en }; const q = en ? en.q.map(v => +(v / u).toFixed(4)) : hit && [hit.point.x / u, hit.point.y / u, hit.point.z / u].map(v => +v.toFixed(4));
     if (RP.wants) { if (hit) RP.tapped(q); else toast('Tap the part'); return; }
     if (pickFor) { pickHit(hit, q); return; }
+    if (ev && !want && picking(f) && !twoSides(f) && ['fillet', 'chamfer', 'flange', 'hem'].includes(f.type) && pickBy === 'edge' && activeOut?.hl?.length) { const i = PK.under(f, activeOut.hl, u, V, ev, en ? en.px : Infinity, Math.max(0.05, 0.002 * diag()) / u); if (i >= 0) { f.p.picks.splice(i, 1); commit(); renderProps(); buildActive(); return; } }
     if (hit && picking(f) && !twoSides(f) && ['fillet', 'chamfer', 'flange', 'hem'].includes(f.type) && pickBy !== 'edge') { roundFace(f, q, pickBy === 'loop'); return; }
     if (hit && (['bodies', 'movebody', 'combine'].includes(f?.type) || f?.p.what === 'bodies')) { // the bodies are chosen by tapping them
       const o = bodySee(activeOut), id = o?.bodies?.[o.fb?.[o.fid?.[hit.faceIndex]]]?.id, L = bodiesAt(f); if (f.type === 'combine') { if (L.length > 1) { startPick('who'); toast('Now you see the bodies as they were before. Tap the main one, then the others'); } return; }

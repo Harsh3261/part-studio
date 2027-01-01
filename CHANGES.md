@@ -15,6 +15,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A number typed with a decimal comma, such as 12,5, is a number like any other. Before, it was kept as a formula: it was shown with Σ, its arrow could not be dragged, and a size for one configuration only was not stored.
 - A length of a sketch that is typed on the model is checked as in the sketch. Before, a leg of a bracket could be made 0 long there, and it was gone without a word.
 - Shell: where a side is open the wall may be thicker than half the part, such as a tray 8 high with a wall of 4. Before, this was refused with “Wall is thicker than the part”.
+- Fillet, chamfer and flange: a click on the bright line of an edge that is picked takes it off again, as the panel says. Before, this worked only where an edge of the finished round lay close by; elsewhere nothing happened, or “No edge there” came.
 - When a step is moved or deleted, the steps that need it are found by their whole name. In parts made by a script, a step called b1 was also taken for b10, and the wrong step was named.
 
 ## 57

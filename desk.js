@@ -189,7 +189,7 @@ export function desk(A) {
   // ---------------- right-click on the model ----------------
   const viewItems = () => [['Zoom to Fit', () => run(c.fit), { i: 'fitV', k: 'F' }], ['Zoom to Area', () => X.area(), { i: 'areaV' }], ['Previous View', X.prev, { i: 'prevV' }], ['View orientation…', () => oriMenu(ptr), { i: 'isoV', k: 'Space' }]];
   if (V) V.onMenu = async (hit, e) => {
-    if (!S.on) return; const at = { x: e.clientX, y: e.clientY };
+    if (A.choosing()) { if (hit && !hit.plane) A.listUnder(e); else if (S.on) menu({ x: e.clientX, y: e.clientY }, viewItems(), 'left'); return; } if (!S.on) return; const at = { x: e.clientX, y: e.clientY };
     if (A.pickFor) { menu(at, [...RM.pickItems().filter(Boolean), null, ...viewItems()], 'left'); return; }
     if (A.mode === 'part' && document.body.classList.contains('propopen') && !S.two && A.sel) { menu(at, [...RM.panelItems(), null, ...viewItems()], 'left'); return; }
     if (A.mode === 'asm') { const id = hit && !hit.plane && hit.object.userData.id, it = id && P().asm.items.find(i => i.id === id); if (!it) { menu(at, [...[RM.recent(e)].filter(Boolean), ['Insert Components', () => run(c.ins), { i: 'insertC' }], ['Show Hidden', X.showall, { i: 'eye' }], null, ...viewItems()], 'left'); return; } if (A.manySel() > 1 && A.isSel(id)) { manyMenu(at); return; } A.selectItem(id); compMenu(at, it); return; }

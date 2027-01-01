@@ -2,6 +2,12 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 62
+
+- While mating, measuring or lining up, a face that is covered can be taken from a list. The panel says “4 more under that spot…” after a tap; a right-click, or a long press on the phone, opens the same list at the pointer. Pointing at a line of it lights that face up. The small cube beside a part makes it see-through until the panel is closed, and taps go through it.
+- A narrow ring or the wall of a small hole can be picked from far away: its middle takes the face, its rim the edge. Before, the edge always won. The light under the pointer shows the same choice before the click.
+- Where a panel asks for a face, only faces light up, also close to an edge. Plain boxes did not light up at all in an assembly.
+
 ## 61
 
 - Send to Machining Studio: the window asks what the part is machined from. Besides plain stock it offers the other configurations of the part, such as Casting, and the other parts of the project, and sends both shapes with one press. They must be drawn in the same place.

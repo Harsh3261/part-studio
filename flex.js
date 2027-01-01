@@ -45,7 +45,7 @@ export function flexing(SB, keyOf, outside = () => []) {
     awake: (it, mates) => { const mv = moving(it); if (mv) for (const m of mates) { const c = m.ax && m.fix?.item === it.id && mv.get(String(m.fix.path).split('/')[0]); if (c) m.ax = along(inv(poseM(c)), m.ax); } },
     // the parts inside, for undoing a step of a drag
     kids: items => items.filter(i => i.sub && i.flex && !i.sup).flatMap(it => [...(moving(it)?.values() || [])].map(c => [it.id + '/' + c.id, c])),
-    // switched on or off: turns are counted from another place, so note again where things stand
-    renew: (id, mates, items, on) => { for (const m of mates) if (REFS.some(k => m[k]?.item === id && m[k].path)) { for (const k of ['rel', 'ax', 'a0', 'c0', 's0', 'l0', 'k0']) delete m[k]; if (m.lockR != null) { m.lock = true; delete m.lockR; delete m.z0; } } }
+    // switched on or off: what a mate holds is now told in the axes of the part inside, or of the group. mv: the parts that move inside. The line that angles are counted from stays the same one, so limits, teeth and tables go on from where they were
+    renew: (id, mates, mv, on) => { for (const m of mates) if (REFS.some(k => m[k]?.item === id && m[k].path)) { if (mv) { for (const k of REFS) { const r = m[k], c = r?.item === id && r.path && mv.get(String(r.path).split('/')[0]); if (!c) continue; const B = poseM(c); if (r.n && !r.s) r.s = on ? S.side(unit(r.n)) : along(B, S.side(unit(along(inv(B), r.n)))); if (k === 'fix' && m.ax) m.ax = along(on ? inv(B) : B, m.ax); } delete m.rel; } else for (const k of ['rel', 'ax', 'a0', 'c0', 's0', 'l0', 'k0']) delete m[k]; if (m.lockR != null) { m.lock = true; delete m.lockR; delete m.z0; } } }
   };
 }

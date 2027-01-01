@@ -6,7 +6,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 - Send to Machining Studio: a thread on a shaft is told from its free end now, however it was drawn, as a lathe begins there. Where plain shaft is left before it, this is said.
 - A thread that was cut into a bore with the Thread tool goes across as the hole it is: its mouth, its depth and how far down the thread goes. Before, the hole could begin at the bottom or point the wrong way, and a drilled hole with such a thread came twice.
-- A port for a tube fitting goes across as a blind hole. It was sent as a hole right through the part.
+- A port for a tube fitting, and a hole that ends level with a face or a corner, go across as blind holes. They were sent as holes right through the part.
+- A thread up to a shoulder no longer leaves a narrow groove at the shoulder: it is led in at 45° only where its end stands free. A chamfer that the shaft had already stays, from whichever end the thread is drawn. A groove that is wanted, drawn with the thread or by itself, is named in the hand-over with its width, Ø and place.
 - Slots, entry chamfers, countersinks under the head, the drill of a tapped hole by its name and the limits of its bore go across. A flat bottom that nobody chose says so.
 - The seat of a half-round key and a chamfer at the end of a taper are found. The chamfer round the corners of a pocket is no longer taken for the chamfer of a bore.
 - A balloon of the parts list points at the bare face of its part: where a dashed line from behind ran under the dot, the dot moves aside.

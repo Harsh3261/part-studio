@@ -23,7 +23,7 @@ All lengths are in mm, whatever the part was drawn in. Angles are in degrees, we
 | `name`, `partNo`, `project`, `drawnIn` | words; `drawnIn` is `mm`, `cm` or `in` |
 | `step` | the exact shape, a Blob with STEP text, lengths in mm. Threads are plain cylinders in it; `holes` and `outside` say where they are |
 | `box` | `{ min, max, size }`, three numbers each |
-| `volume`, `area` | mm³ and mm² |
+| `volume`, `area` | mm³ and mm², with the turns of threads that are made as real turns |
 | `material` | `{ name, density }`, or null when none was chosen. Where they are known also `family` (Steel, Stainless, Cast iron, Aluminium, Copper alloy, Titanium, Plastic, Rubber, Printing filament), `yield` and `strength` in MPa, and `state` they hold for, such as Cold drawn |
 | `mass` | g, or null |
 | `bar` | the smallest round bar it comes out of, nothing added: `{ d, length, axis }` |
@@ -34,7 +34,7 @@ All lengths are in mm, whatever the part was drawn in. Angles are in degrees, we
 | `drawing`, `finish`, `geometry`, `datums`, `general`, `edges`, `notes`, `treated`, `props`, `loose`, `drawn` | what the drawing says, since version 58. See For Machining Studio |
 | `chamfers`, `rounds`, `keyways`, `flats`, `warnings` | read off the solid, since version 58. See For Machining Studio |
 
-One hole: `{ at, out, d, through, depth, step }` and, where there is one, `thread`, `threadDepth` (null: as deep as the hole), `counterbore: { d, depth }`, `countersink: { d, angle }`, `fit`. `at` is the middle of the mouth, `out` points out of the metal. For a tapped hole `d` is the drill. `depth` is to the end of the full diameter, null for a through hole.
+One hole: `{ at, out, d, through, depth, step }` and, where there is one, `thread`, `threadDepth` (null: as deep as the hole), `counterbore: { d, depth }`, `countersink: { d, angle }`, `fit`. `at` is the middle of the mouth, `out` points out of the metal. For a tapped hole `d` is the drill. `depth` is to the end of the full diameter, null for a through hole. A hole that ends level with a face or a corner is blind (before version 60 it came as a through hole).
 
 Since version 58 also, where there is one: `min`, `max` (limits of `d`, in mm), `pitch`, `major`, `series` and `class` of the thread, `hand: 'left'`, `tapered`, `port`, `drill` (a drill by its name, such as #7), for a blind hole `bottom`: `flat`, `point` with `point` its full angle, or `round` (flat is also what a hole gets when nobody chose, so ask before planning a flat bottom), `steps: [{ d, to, depth }]` from the mouth down for a stepped hole (`to`: a cone ends at this Ø; the last `depth` is null when it goes through), `farSteps` the same from the far side, such as a counterbore there, and `farCountersink: { d, angle }`.
 
@@ -58,7 +58,8 @@ Holes that were drawn as plain cuts are not in the list. The STEP file has them.
 
 - `free: 'start'`: nothing as thick as the thread stands before `at`, all the way to the end of the part, so a tool can come in there. `'both'`: the other end is free as well, as on a rod that is threaded all along or a ring. `null`: neither end is free, or it is not clear.
 - `plain`: together with `free: null`. That many mm of the shaft itself, without thread, stand between `at` and the end of the shaft. Begin beyond the end of the shaft, not at `at`, and ask: most often the thread was meant at the end. It is in `warnings` too.
-- `relief: { width, d }`: a groove that was drawn with the thread, right after its end, where the tool can run out. `length` is the thread without it. `before: true`: the groove lies before `at` instead.
+- `relief: { width, d, at }`: a groove that the person wants, for the tool to run out, drawn with the thread or by itself. `width` along its floor, `d` the Ø of the floor, `at` where the floor begins, on the axis; it runs on from there the way of `along`. `length` is the thread without it. `before: true`: the groove lies before the thread, and runs the other way from `at`. `drawn: false`: asked for, but not in the STEP file. Without `relief` there is no groove. (Before version 60 a thread drawn up to a shoulder left one behind, half a pitch wide and a little more, in the STEP file. It came from the way the thread is led in, and nobody had asked for it.)
+- In the STEP file the thread is one smooth cylinder of the Ø `d`. At an end that stands free it is led in at 45° as in the model, and that is in `chamfers` with the step of the thread.
 - `tapered: true`: a pipe thread. It always begins at its small end, also when that end is not the free one.
 - The hand does not depend on the end one looks from: `hand: 'left'` stays what it is when `at` changes sides.
 - A shaft thread that was put on the wall of a hole by mistake is left out and named in `warnings`.

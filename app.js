@@ -159,7 +159,8 @@ const NODOC = Object.freeze({ vars: Object.freeze([]), features: Object.freeze([
 function meshOnly() { const pt = part(); if (pt.kind !== 'mesh') return false; modal('This part is an imported mesh', `<p>${esc(pt.name)} has no steps or sizes to work on yet. Make it editable and it becomes the first step of the part, so you can cut, add and drill.</p><button class="btn pri" data-mk>Make editable</button> <button class="btn" data-close>Not now</button>`, (e, close) => { if (e.target.closest('[data-mk]')) { close(); if (mode !== 'part') setMode('part'); makeEditable(); } }); return true; }
 const fOf = id => doc().features.find(f => f.id === id);
 
-function snapshot() { return JSON.stringify(P); }
+// what is saved has the machine where it belongs, also while the overlap check shows it somewhere on its way
+function snapshot() { return SW ? SW.asHome(() => JSON.stringify(P)) : JSON.stringify(P); }
 // after an undo the mates are worked out once more. What that rounds differently is not a new step, or undo would be stuck there
 let undone = false; function commitAuto() { undone = false; const s = snapshot(); if (s !== last) { last = s; save(); } updUndo(); if (mode === 'asm') sizeNow(); }
 function stepNames() { for (const a of [P.asm, P.root, ...(P.subs || []).map(q => q.asm)]) for (const m of a?.mates || []) for (const k of ['mov', 'mov2', 'fix', 'fix2', 'mid']) if (m[k]?.a != null) followName(m[k], P.parts.find(p => p.id === SB.leaf(m[k].item + (m[k].path ? '/' + m[k].path : ''), a)?.part)?.doc?.features); } // a step with a new name: the mates that hold on to it by name go along
@@ -199,7 +200,7 @@ function keepSketch(f) {
 function redo() { if (!redoS.length) return; beforeUndo(); undoS.push(last); restore(redoS.pop()); }
 function updUndo() { $('#bUndo').disabled = !undoS.length; $('#bRedo').disabled = !redoS.length; DK?.sync(); }
 function serialize(withBlobs) {
-  const o = JSON.parse(JSON.stringify(P));
+  const o = JSON.parse(snapshot());
   if (withBlobs) { o.blobs = {}; for (const k in blobs) if (usedBlob(k)) o.blobs[k] = (blobs[k] instanceof Uint8Array ? 'u8:' : '') + b64.enc(new Uint8Array(blobs[k].buffer, blobs[k].byteOffset, blobs[k].byteLength)); }
   return JSON.stringify(o);
 }

@@ -4,7 +4,7 @@ Everything a person can build here can also be built with commands. In the page 
 
 - Every command waits until the model is rebuilt and gives back plain data.
 - A mistake throws an `Error` that names the exact place, such as `$.parts[0].doc.features[2].p.w: “widht” …. Did you mean “width”?`. Nothing is changed when a command fails.
-- Lengths are in the unit of the part (mm unless you say otherwise), places of components in mm, angles in degrees. X is left to right, Y front to back, Z up.
+- Lengths are in the unit of the part (mm unless you say otherwise), places of components in mm, angles in degrees. X is left to right, Y front to back, Z up. With more than one of `rx`, `ry`, `rz` a thing turns about X first, then Y, then Z, each time about the fixed axes.
 - Give parts, steps, components and mates an `id` of your own: the same call made twice then replaces, it does not add.
 
 ## From a real part

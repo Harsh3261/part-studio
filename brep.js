@@ -18,9 +18,9 @@ import { outline as barShape, mirrored as otherHand, secName } from './profiles.
 import { copiesIn } from './blocks.js';
 import { framed, frameOut, editsOf, EDITS } from './frames.js';
 import { domeOver } from './dome.js'; import { parting, highest } from './mould.js';
-import { welds, weldOut, beadFaces, softLines } from './weld.js'; import { moveAlone, shut, wentAlong } from './moveface.js'; import { refaced, wide } from './reface.js'; import { betweenFaces } from './betweenf.js';
+import { welds, weldOut, beadFaces, softLines } from './weld.js'; import { moveAlone, shut, wentAlong } from './moveface.js'; import { refaced, wide } from './reface.js'; import { betweenFaces } from './betweenf.js'; import { footOf, runOut } from './runout.js';
 import { outlineOf, shadowOf, tidyOut, laidOver } from './seen.js';
-import { gearOf, splineBez, bezPt, bezDir, bezOf, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets, expandOpen } from './curves.js';
+import { gearOf, splineBez, bezPt, bezDir, bezOf, splinePts, splineSample, bulgeArc, bulgeThrough, polyFlat, expandFillets, expandOpen, roundRoom } from './curves.js';
 
 const TAU = 2 * Math.PI, RAD = Math.PI / 180;
 const O = { x: 0, y: 0, z: 0 }, ZD = { x: 0, y: 0, z: 1 };
@@ -36,13 +36,13 @@ export const usesMesh = doc => (doc.features || []).some(f => f.type === 'stl' &
 // loop: { circle: [cx, cy, r] } or { segs: [{a, b, m?}] } where m is the arc's middle point; poly = points used for nesting tests
 function polyLoop(pts) { // pts: [[x, y, filletR, bulge]]; bulge = tan(sweep/4) of the arc to the next corner, 0 or missing = straight
   const n = pts.length, P = pts.filter((p, i) => Math.hypot(p[0] - pts[(i + 1) % n][0], p[1] - pts[(i + 1) % n][1]) > 1e-7);
-  const k = P.length, arc = i => Math.abs(P[(i + k) % k][3] || 0) > 1e-6; if (k < 2 || (k === 2 && !arc(0) && !arc(1))) return null;
+  let small = null; const k = P.length, arc = i => Math.abs(P[(i + k) % k][3] || 0) > 1e-6; if (k < 2 || (k === 2 && !arc(0) && !arc(1))) return null;
   const c = P.map((B, i) => {
     const A = P[(i - 1 + k) % k], C = P[(i + 1) % k], r = +B[2] || 0; if (r > 0 && (arc(i) || arc(i - 1))) throw new Error('A corner next to an arc cannot be rounded in the sketch. Use Fillet on the solid instead'); if (!(r > 0)) return { a: [B[0], B[1]], b: [B[0], B[1]] };
     const ux = A[0] - B[0], uy = A[1] - B[1], vx = C[0] - B[0], vy = C[1] - B[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
     const ang = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lu / lv)));
     if (ang < 1e-3 || Math.PI - ang < 1e-3) return { a: [B[0], B[1]], b: [B[0], B[1]] };
-    let t = r / Math.tan(ang / 2), rr = r; const tm = Math.min(lu, lv) * 0.5; if (t > tm) { t = tm; rr = t * Math.tan(ang / 2); }
+    let t = r / Math.tan(ang / 2), rr = r; const tm = roundRoom(P, i); if (t > tm) { if (t > tm + 1e-6 * (lu + lv)) small ||= [r, tm * Math.tan(ang / 2)]; t = tm; rr = t * Math.tan(ang / 2); }
     const bx = ux / lu + vx / lv, by = uy / lu + vy / lv, bl = Math.hypot(bx, by), dc = rr / Math.sin(ang / 2), cx = B[0] + bx / bl * dc, cy = B[1] + by / bl * dc;
     return { a: [B[0] + ux / lu * t, B[1] + uy / lu * t], b: [B[0] + vx / lv * t, B[1] + vy / lv * t], m: [cx - bx / bl * rr, cy - by / bl * rr] };
   });
@@ -51,7 +51,7 @@ function polyLoop(pts) { // pts: [[x, y, filletR, bulge]]; bulge = tan(sweep/4) 
     poly.push(q.a); if (q.m) { segs.push({ a: q.a, b: q.b, m: q.m }); poly.push(q.m, q.b); }
     const nx = c[(i + 1) % k]; if (arc(i)) { const g = bulgeArc(q.b, nx.a, P[i][3]); segs.push({ a: q.b, b: nx.a, m: g.m }); poly.push(...g.pts.slice(1, -1)); } else if (Math.hypot(nx.a[0] - q.b[0], nx.a[1] - q.b[1]) > 1e-7) segs.push({ a: q.b, b: nx.a });
   });
-  return { segs, poly };
+  return { segs, poly, ...(small ? { small } : {}) };
 }
 // a smooth curve in one piece: its cubics joined into a single edge, so the solid gets one face along it
 // One bow of a curve. In two spans, although one would do: the engine weighs a face over a curve of a single span wrongly once a later cut has shortened it, by the share that is gone
@@ -117,6 +117,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   } else {
     const pts = (sk.pts || []).map(p => [Number(p[0]), Number(p[1]), r]).filter(p => isFinite(p[0]) && isFinite(p[1])); const l = pts.length >= 3 && polyLoop(pts); if (!l) throw new Error('Sketch needs at least 3 points'); loops = [l];
   }
+  { const l = loops.find(q => q?.small); if (l) ev.small = l.small; }
   if (loops.some(l => !l)) throw new Error('This outline is so thin that nothing is left of it. Give it a larger size');
   for (const l of loops) if (l.segs && l.poly.length < 400 && selfX(l.poly)) throw new Error('Sketch outline crosses itself');
   for (const part of String(sk.cutouts || '').split(';')) {
@@ -1135,6 +1136,9 @@ export class Exact {
         const make = (ids, k = 1) => { const S = new Set(ids), R = r * k; const out = per(s => { const I = one ? [...S] : K.subShapesIndexed(body, s, 'edge').filter(i => S.has(i)), E = I.map(i => all[i]); if (!E.length) return s; const mine = I.some(i => own.has(i)), size = i => own.has(i) ? own.get(i) * k : R; if (!cham) { if (wide) return K.fillet(s, E, I.map(i => asR(i, size(i)))); const r2 = f.type === 'fillet' && !blank(p.r2) ? ev(p.r2, 'End radius') * k : null; return K.fillet(s, E, mine ? I.map(i => own.has(i) ? size(i) : r2 != null ? { start: R, end: r2 } : R) : r2 != null ? { start: R, end: r2 } : R); } if (!kind) return K.chamfer(s, E, mine ? I.map(size) : R); const F = I.map(i => ref(by.get(i))); return kind === 'two' ? K.chamfer(s, E, F.map((q, j) => ({ distance1: size(I[j]), distance2: r3 * k * size(I[j]) / R, referenceFace: q }))) : K.chamferDistAngle(s, E, I.map(size), E.map(() => ca), F); });
           const t = this.tidy(out); if (t == null || !(K.getVolume(t) > 1e-9) || !K.isValid(t)) return null; const b1 = this.bb(t), L = ids.map(i => by.get(i)); return b1.max.some((v, i) => v > b0.max[i] + 1e-3) || b1.min.some((v, i) => v < b0.min[i] - 1e-3) || (L.every(e => e.convex) && K.getVolume(t) > V0 * (1 + 1e-9)) || (L.every(e => !e.convex) && K.getVolume(t) < V0 * (1 - 1e-9)) ? null : t; };
         const can = (ids, k) => { try { return make(ids, k); } catch (e) { if (/memory/i.test(e.message)) throw e; return null; } }, ids = [...want], done = can(ids); if (done != null) return part(done);
+        // an edge that ends smoothly in a side face, as at a boss as wide as its plate: those by themselves, the others as usual
+        if (one && !kind && !wide && !free[0] && !free[1] && !own.size && (cham || blank(p.r2)) && list.length < 60) { const G = new Map(list.map(e => [e.i, footOf(this, body, e)]).filter(q => q[1])), E = this.analyse(body, env.q).edges, ring = (P, g) => K.revolve(this.faces([polyLoop(P)], (a, b) => v3(...add(g.at, add(mul(g.x, -a), mul(g.n, b)))))[0], { point: v3(...g.at), direction: v3(...g.n) }, TAU), rest = ids.filter(i => !G.has(i));
+          if (G.size) { let s = rest.length ? can(rest) : body; for (const g of [...G.values()].filter((g, i, L) => !L.slice(0, i).some(q => Math.abs(q.R - g.R) < 1e-7 * g.R && len(sub(q.at, g.at)) < 1e-6 * g.R && q.fi === g.fi))) { if (s == null) break; const h = s === body ? g : this.analyse(s, env.q).edges.map(e => footOf(this, s, e)).filter(q => q && Math.abs(q.R - g.R) < 1e-7 * g.R && len(sub(q.at, g.at)) < 1e-6 * g.R && dot(q.n, g.n) > 0.999 && dot(q.x, g.x) > 0.5).sort((a, b) => dot(b.x, g.x) - dot(a.x, g.x))[0]; s = h ? runOut(this, s, h, r, cham, s === body ? E : this.analyse(s, env.q).edges, ring) : null; } if (s != null) return s; } }
         // it does not fit everywhere: find the edges at fault, and the largest size that would do
         if (env.fast && (ids.length < 2 || !p.skip)) throw new Error(`${what} ${+r.toFixed(3)} does not fit here`); const t0 = performance.now(), late = ms => performance.now() - t0 > ms, L = ids.length; let good = [], bad = [], rest = []; if (L > 1) { /* half of them at a time: with a few at fault among many this takes a handful of tries, where one by one it took dozens */ const grow = set => { if (late(p.skip && !env.fast ? 12000 : 4000)) { rest.push(...set); return; } if (can([...good, ...set]) != null) { good.push(...set); return; } if (set.length === 1) { bad.push(set[0]); return; } const h = set.length >> 1; grow(set.slice(0, h)); grow(set.slice(h)); }, h = L >> 1; grow(ids.slice(0, h)); grow(ids.slice(h)); if (rest.length) { if (p.skip && good.length) bad.push(...rest); else bad = null; } }
         if (p.skip && bad && good.length) { const t = can(good); if (t != null) { env.hl = pts(bad.map(i => by.get(i))); env.warn = `${bad.length} of ${L} edges left as ${bad.length > 1 ? 'they are' : 'it is'}: ${+r.toFixed(3)} does not fit there${rest.length ? `, or there was no time to try (${rest.length})` : ''}. ${bad.length > 1 ? 'They are' : 'It is'} at ${bad.slice(0, 4).map(i => (by.get(i).mid || by.get(i).pts[0]).map(v => +(v).toFixed(2)).join(', ')).join('; ')}${bad.length > 4 ? ` and ${bad.length - 4} more` : ''}`; return part(t); } }
@@ -1417,7 +1421,7 @@ export class Exact {
       key = hash(key + js + (SHEETY.has(f.type) || f.p?.sm ? JSON.stringify([doc.sheet, doc.kf, f.type === 'unfold' ? doc.fbase : 0]) + Object.keys(values).filter(n => new RegExp('\\b' + n + '\\b').test(JSON.stringify(doc.sheet || ''))).map(n => n + '=' + values[n]).join() : '') + (doc.features.some((x, k) => k < i && x.off) ? 'T' : '') + Object.keys(values).filter(n => new RegExp('\\b' + n + '\\b').test(js)).map(n => n + '=' + values[n]).join() + (f.p?.fit && f.p.fit !== 'none' ? 'F' + env.fits[f.p.fit] : '') + (/fit_/.test(js) ? JSON.stringify(env.fits) : '') + (doc.say && /\{[A-Za-z]/.test(js) ? JSON.stringify(doc.say) : '') + (f.type === 'step' || f.type === 'stl' ? '#' + ((q => q?.raw?.byteLength ?? q?.pos?.byteLength)(opts.meshes?.[f.id]) ?? 'none') : '') + (/"plane":"(?!X|Y)/.test(js) ? JSON.stringify(env.planes) : '') + (brought ? JSON.stringify(brought) : ''));
       const prev = body, p0 = f.p || {}; if (['lpattern', 'cpattern', 'fpattern', 'tpattern', 'mirror'].includes(f.type) && p0.ref !== 'body' && tools[p0.ref]?.sep) f = { ...f, sepRef: 1 }; let c = this.cache.get(key); const wants = ABOVE.filter(n => !(n in scope) && !(n in BROUGHT) && new RegExp('\\b' + n + '\\b').test(js)), had = wants.length || opts.ghost === f.id ? this.aboveIt(prev, wants) : null; known = wants.length ? withNames(scope, had) : scope; if (had) above[f.id] = had; if (brought && !brought.bad) { known = withNames(known, brought); above[f.id] = { ...above[f.id], ...brought }; }
       if (!c) {
-        opts.on?.(f.id); const mark = K.checkpoint(); c = { body, tool: null, err: null, refs: null, hl: null, own: [], frame: null, ents: null, ids: null }; env.refs = null; env.gone = null; env.past = doc.features.slice(0, i).filter(q => !q.off); env.goneSay = ''; env.kind = f.type; this.lastLost = null; this.tight = doc.features.some((x, k) => k < i && x.off); /* with steps switched off, a pick never hops to something else */ env.hl = null; env.on = null; env.more = null; env.face = null; env.wantFace = f.sk?.shape === 'face'; env.ext = null; env.skip = null; ev.ents = null;
+        opts.on?.(f.id); const mark = K.checkpoint(); c = { body, tool: null, err: null, refs: null, hl: null, own: [], frame: null, ents: null, ids: null }; env.refs = null; env.gone = null; env.past = doc.features.slice(0, i).filter(q => !q.off); env.goneSay = ''; env.kind = f.type; this.lastLost = null; this.tight = doc.features.some((x, k) => k < i && x.off); /* with steps switched off, a pick never hops to something else */ env.hl = null; env.on = null; env.more = null; env.face = null; env.wantFace = f.sk?.shape === 'face'; env.ext = null; env.skip = null; ev.ents = null; ev.small = null;
         try {
           if (brought?.bad) throw new Error(brought.bad); if (f.p?.psk?.ents?.some(e => e.link)) f = { ...f, p: { ...f.p, psk: this.fresh(f.p.psk, body, this.pose(f.p, ev, body, env) || [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], env, ['hole', 'form'].includes(f.type) ? [ev(f.p.x || 0), ev(f.p.y || 0)] : null) } };
           const p = f.p || {}, apply1 = (op, L) => {
@@ -1517,6 +1521,7 @@ export class Exact {
           if (f.type === 'plane' && c.frame && !blank(p.n)) { // a row of them, all the same distance apart
             const n = Math.round(ev(p.n, 'Number of planes')), row = (p.how || 'off') === 'off' && !p.thr, d = ev((row ? p.off : p.moff) || 0, 'Offset'); if (!(n >= 1 && n <= 100)) throw new Error('The number of planes goes from 1 to 100'); if (n > 1 && !d) throw new Error(row ? 'Type an offset: the planes stand that far apart' : 'Type how far apart the planes stand, in Moved by'); const F = c.frame, v = row ? c.along : [F[2], F[6], F[10]]; c.row = Array.from({ length: n - 1 }, (_, i) => F.map((q, k) => k % 4 === 3 ? q + v[(k - 3) / 4] * d * (i + 1) : q)); }
         } catch (e) { if (/out of memory|memory access|unreachable/i.test(e.message)) throw e; c.err = nice(e); c.body = body; c.ids = ids; if (this.lastLost && !env.gone && /no longer match/.test(c.err)) env.gone = this.goneIn(f.p || {}); }
+        if (ev.small && !c.err && !c.warn) { const [a, b] = ev.small.map(v => +v.toFixed(3)); c.warn = `The radius ${a} does not fit on a corner of this sketch, its sides are too short: it was made ${b}`; }
         if (f.type === 'loft') c.loft = env.loft; if (f.type === 'planecut' && env.cutM) { c.frame = env.cutM; env.cutM = null; }
         if (env.gone) { c.gone = env.gone; if (!c.err && env.goneSay) c.warn = [env.goneSay, c.warn].filter(Boolean).join('. '); }
         if (env.on || env.more) c.refs = { ...(env.refs || { picks: [], drop: [] }), on: env.on, x: env.more }; else c.refs = env.refs; c.hl = env.hl; const keep = new Set([c.body, ...(c.tool?.L || []), ...(c.tool?.also || []), ...(c.tool?.pre || [])]); for (let h = mark; h < K.checkpoint(); h++) { if (env.skip && h >= env.skip[0] && h < env.skip[1]) continue; if (keep.has(h)) c.own.push(h); else try { K.release(h); } catch (e) { } }

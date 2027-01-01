@@ -33,13 +33,18 @@ export function pulled(pts, open) {
   return Array.from({ length: m }, (_, i) => [[i, i, i], [i, i, i + 1], [i, i + 1, i + 1], [i + 1, i + 1, i + 1]].map(U => at(i, U)));
 }
 export function splineSample(pts, per = 12) { if (pts.length < 3) return pts.map(p => [p[0], p[1]]); return splineBez(pts).flatMap(([a, b, c, d]) => Array.from({ length: per }, (_, s) => { const t = s / per, u = 1 - t; return [0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); })); }
+// how far back along its sides the round of corner i may reach: up to the middle of a side, and further where the corner at the other end of that side leaves the room
+export function roundRoom(P, i, shut = true) {
+  const n = P.length, at = k => P[(k + n) % n], back = k => { k = (k + n) % n; const B = at(k), r = +B[2] || 0; if (!(r > 0) || B[3] || at(k - 1)[3] || (!shut && (!k || k === n - 1))) return 0; const a = at(k - 1), b = at(k + 1), u = [a[0] - B[0], a[1] - B[1]], v = [b[0] - B[0], b[1] - B[1]], w = Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v)))); return w < 1e-3 || Math.PI - w < 1e-3 ? 0 : r / Math.tan(w / 2); };
+  return Math.min(...[i - 1, i + 1].map(k => { const l = Math.hypot(at(k)[0] - at(i)[0], at(k)[1] - at(i)[1]); return Math.max(l / 2, l - back(k)); }));
+}
 // corner radii between two straight sides become real arcs, so outlines that also hold arcs keep their fillets
 export function expandFillets(pts) {
   if (!pts.some(p => p[2] > 0)) return pts; const n = pts.length, out = [];
   pts.forEach((B, i) => {
     const A = pts[(i - 1 + n) % n], C = pts[(i + 1) % n], r = +B[2] || 0; if (!(r > 0) || A[3] || B[3]) { out.push([B[0], B[1], 0, B[3] || 0]); if (r > 0) out.bad = true; return; }
     const ux = A[0] - B[0], uy = A[1] - B[1], vx = C[0] - B[0], vy = C[1] - B[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy), an = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lu / lv))); if (an < 1e-3 || Math.PI - an < 1e-3) { out.push([B[0], B[1], 0, 0]); return; }
-    const t = Math.min(r / Math.tan(an / 2), Math.min(lu, lv) * 0.5), s = Math.sign(-ux * vy + uy * vx) || 1; out.push([B[0] + ux / lu * t, B[1] + uy / lu * t, 0, s * Math.tan((Math.PI - an) / 4)], [B[0] + vx / lv * t, B[1] + vy / lv * t, 0, 0]);
+    const t = Math.min(r / Math.tan(an / 2), roundRoom(pts, i)), s = Math.sign(-ux * vy + uy * vx) || 1; out.push([B[0] + ux / lu * t, B[1] + uy / lu * t, 0, s * Math.tan((Math.PI - an) / 4)], [B[0] + vx / lv * t, B[1] + vy / lv * t, 0, 0]);
   }); return out;
 }
 // ---------- trimming: outlines cut into pieces where they cross ----------

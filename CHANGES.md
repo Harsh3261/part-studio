@@ -2,6 +2,21 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 56
+
+- Patterns of components: in a row each copy can be turned a little further than the one before, as the blades of a cutter on a six-sided shaft; round an axis each copy can stand a little higher, as in a spiral stair.
+- Scripts: a motion study takes a part inside a flexible subassembly by its name, “Box/Shaft 1”, as turning does.
+- Mate what lines up: bent sheet or any part of a round that lies in a round cut-out of the same size is found, such as a sieve in its two end plates.
+- A project opens also when a step that is switched off, by hand or by its rule, holds a size that would be too small while it is off.
+- Many equal outlines laid round a face, such as the holes of a sieve, are made once and then copied, so this is much quicker.
+- A rectangle takes a corner radius of exactly half its width: it is then a slot. An outline that crosses itself says where, in x and y of the sketch.
+- A formula written where a place in a sketch belongs, as a script or a file can do, is refused by name. Before, that corner was left out without a word, and the part came out wrong.
+- A size cannot be called by a word the app needs for itself, such as throw or new. Before, every formula of the part failed.
+- Holes drawn as points on the front or right plane, a little way out from it, stay where they are when the file is opened. Before, they could move sideways by that distance and miss the part.
+- Turning a part names also the groups inside groups that moved with it.
+- Motion study: what turns inside a flexible subassembly counts now, with its weight, its joints and its friction, and can be what drives the machine. Before, the forces in the joints were left out without a word, and friction with them.
+- A concentric mate that is locked to a part inside a flexible subassembly stays locked. Before, the lock was lost and the two turned on their own.
+
 ## 55
 
 - What took long, on Evaluate: every wait of more than two seconds and every moment the page stood still, with the part, the steps and what was pressed before. The list stays on the device and can be copied.

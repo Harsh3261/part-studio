@@ -2,7 +2,7 @@
 // Same inputs and outputs as kernel.js (the mesh engine), plus exact edge lines, picked-edge references and STEP.
 import { unitK } from './units.js';
 import { relink, holdLinks, withEq } from './curves.js';
-import { evalExpr, resolveVars, ABOVE, BROUGHT, COARSE, UNC, sketchLoops, ringOf, rowOf } from './kernel.js';
+import { plainPoints, evalExpr, resolveVars, ABOVE, BROUGHT, COARSE, UNC, sketchLoops, ringOf, rowOf } from './kernel.js';
 import { holeSpec, morePoints, threadOf, tapDepth, sizeName } from './holes.js';
 import { THREADS as STD_THREADS } from './standards.js';
 import { solveSketch, CONS } from './solver.js';
@@ -72,7 +72,7 @@ const meets = (m, n) => {
   if (m.circle || n.circle) { const [c, l] = m.circle ? [m.circle, n] : [n.circle, m], P = l.poly, q = [c[0], c[1]]; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if (ptSeg(q, a, b) < c[2] + e && Math.max(Math.hypot(a[0] - c[0], a[1] - c[1]), Math.hypot(b[0] - c[0], b[1] - c[1])) > c[2] - e) return true; } return false; }
   if (crosses(m.poly, n.poly)) return true; const near = (P, Q) => P.length * Q.length < 60000 && P.some(p => Q.some((a, j) => ptSeg(p, a, Q[(j + 1) % Q.length]) < e)); return near(m.poly, n.poly) || near(n.poly, m.poly);
 };
-const selfX = p => { for (let i = 0; i < p.length; i++) for (let j = i + 2; j < p.length; j++) if (!(i === 0 && j === p.length - 1) && segX(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) return true; return false; };
+const selfX = p => { for (let i = 0; i < p.length; i++) for (let j = i + 2; j < p.length; j++) if (!(i === 0 && j === p.length - 1) && segX(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) { const [a, b, c, d] = [p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length]], k = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / ((b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])); return [a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])]; } return null; }; // the place where it does, or nothing
 
 // the words of a gear sketch as numbers
 const gearFrom = (sk, ev) => { const n = (k, l, d) => blank(sk[k]) ? d : ev(sk[k], l), k = sk.gk || ''; return gearOf({ k, m: ev(sk.gm, 'Module'), z: ev(sk.gz, 'Teeth'), a: n('ga', 'Pressure angle', 20), b: n('gb', 'Backlash', 0), x: k ? 0 : n('gx', 'Profile shift', 0), beta: k === '' || k === 'in' ? n('gh', 'Helix angle', 0) : 0, z2: n('gz2', 'Teeth of the other wheel'), sum: n('gs', 'Angle between the shafts'), D: n('gd', 'Outside diameter'), y: n('gy', 'Body under the teeth') }); };
@@ -81,7 +81,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   const r = sk.fillet ? ev(sk.fillet, 'Corner radius') : 0;
   if (kind === 'rect') {
     const w = ev(sk.w, 'Width'), h = ev(sk.h, 'Height'); if (!(w > 0 && h > 0)) throw new Error('Width and height must be above 0');
-    if (r > 0 && r * 2 >= Math.min(w, h)) throw new Error('Corner radius is too large for this rectangle');
+    if (r > 0 && r * 2 > Math.min(w, h) * (1 + 1e-9)) throw new Error('Corner radius is too large for this rectangle'); // exactly half: a slot, round at both ends
     const x = isRevolve ? 0 : -w / 2, y = isRevolve ? 0 : -h / 2; loops = [polyLoop([[x, y, r], [x + w, y, r], [x + w, y + h, r], [x, y + h, r]])];
   } else if (kind === 'circle') {
     const d = ev(sk.d, 'Diameter'); if (!(d > 0)) throw new Error('Diameter must be above 0'); loops = [circleLoop(0, 0, d / 2)];
@@ -96,7 +96,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   } else if (kind === 'gear') {
     const G = gearFrom(sk, ev), r1 = x => circleLoop(0, 0, x); loops = sk.flat ? G.ring ? [r1(G.ra), r1(G.ri)] : sk.gk === 'rack' ? [polyLoop([[-G.L / 2, G.loops[0][0][1], 0], [G.L / 2, G.loops[0][0][1], 0], [G.L / 2, 0, 0], [-G.L / 2, 0, 0]])] : [r1(G.ra)] : G.loops.map(l => l.d ? circleLoop(...l.c, l.d / 2) : Object.assign(polyLoop(l), { gear: true }));
   } else if (kind === 'sketch') {
-    let ents = withEq(sk.ents || [], x => ev(x, 'Formula of a curve')); const drawn = ents;
+    let ents = withEq(plainPoints(sk.ents || []), x => ev(x, 'Formula of a curve')); const drawn = ents;
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim && !c.off) ev(c.v, 'Sketch dimension');
       const s = solveSketch(drawn, holdLinks(drawn, sk.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false });
@@ -119,7 +119,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   }
   { const l = loops.find(q => q?.small); if (l) ev.small = l.small; }
   if (loops.some(l => !l)) throw new Error('This outline is so thin that nothing is left of it. Give it a larger size');
-  for (const l of loops) if (l.segs && l.poly.length < 400 && selfX(l.poly)) throw new Error('Sketch outline crosses itself');
+  for (const l of loops) { const x = l.segs && l.poly.length < 400 && selfX(l.poly); if (x) throw new Error(`Sketch outline crosses itself at x ${+x[0].toFixed(3)}, y ${+x[1].toFixed(3)} of the sketch`); }
   for (const part of String(sk.cutouts || '').split(';')) {
     if (!part.trim()) continue; const q = part.split(',').map(t => ev(t.trim(), 'Cut-out'));
     if (q.length !== 3 || !(q[2] > 0)) throw new Error('Cut-outs are written x, y, diameter; separated by ;'); loops.push({ ...circleLoop(q[0], q[1], q[2] / 2), cut: true });
@@ -213,13 +213,18 @@ export class Exact {
   }
   one(list) { return list.length === 1 ? list[0] : this.tidy(this.K.fuseAll(list)); }
   solids(s) { return this.K.isSolid(s) ? [s] : this.K.getSubShapes(s, 'solid'); }
+  // Do two solids have the same area? Faces that are in both need no look: a round face with hundreds of holes takes seconds
+  evenArea(u, s) {
+    const K = this.K, [A, B] = [u, s].map(q => K.getSubShapes(q, 'face')); let L = [A, B]; if (A.length > 8 || B.length > 8) { const [a, b] = [A, B].map(q => q.map(f => K.hashCode(f, 2147483647))), inA = new Set(a), inB = new Set(b); L = [A.filter((_, i) => !inB.has(a[i])), B.filter((_, i) => !inA.has(b[i]))]; }
+    const sum = q => q.reduce((t, f) => t + K.getSurfaceArea(f), 0), [x, y] = L.map(sum), b = this.bb(s), [l, w, h] = [0, 1, 2].map(i => b.max[i] - b.min[i]); return Math.abs(x - y) < 1e-6 * Math.max(1, y, l * w + w * h + h * l);
+  }
   // booleans return compounds: unwrap single solids
   // is there any solid in it? A thin or small one is weighed, a large one with many faces only measured across
   bulk(s) { const K = this.K; if (K.subShapeCount(s, 'face') < 40) return K.getVolume(s) > 0; const b = this.bb(s); return Math.min(...sub(b.max, b.min)) > 1e-6 && this.solids(s).length > 0; }
   // a strip that winds round a thread more than once as one face: merged like that, later cuts can lose the whole part
   winds(s) { const K = this.K, F = K.getSubShapes(s, 'face'); if (F.length < 12 || F.length > 4000) return false; for (const f of F) if (K.surfaceType(f) === 'cylinder') { const B = K.uvBounds(f); if (B.uMax - B.uMin > 2 * Math.PI * 1.05) return true; } return false; }
   tidy(s, unify) {
-    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s), same = k => K.subShapeCount(u, k) === K.subShapeCount(s, k); if (!(same('face') && same('edge')) && Math.abs(K.getSurfaceArea(u) - K.getSurfaceArea(s)) < 1e-6 * Math.max(1, K.getSurfaceArea(s)) && !(this.winds(u) && !this.winds(s))) s = u; } catch (e) { } }
+    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s), same = k => K.subShapeCount(u, k) === K.subShapeCount(s, k); if (!(same('face') && same('edge')) && this.evenArea(u, s) && !(this.winds(u) && !this.winds(s))) s = u; } catch (e) { } }
     const so = this.solids(s); if (!so.length) return null; return so.length === 1 ? so[0] : K.makeCompound(so);
   }
   pose(p, ev, body, env) { const b = this.base(p.on, body, env, p.on?.round ? ev(p.onA || 0, 'Angle around') : 0), m = this.matrix(p, ev); return b && m ? mat34(b, m) : b || m; }
@@ -384,7 +389,9 @@ export class Exact {
     const all = nest.map(q => ({ o: flat(q.outer), h: q.holes.map(flat) })), xs = all.flatMap(q => q.o.flatMap(e => e.P)), x0 = Math.min(...xs.map(p => p[0])), x1 = Math.max(...xs.map(p => p[0])), y0 = Math.min(...xs.map(p => p[1])) - 1, y1 = Math.max(...xs.map(p => p[1])) + 1; if (x1 - x0 > TAU * R.r * 0.985) { const say = v => `${+v.toFixed(un === 'mm' ? 1 : 3)} ${un}`, most = Math.floor(TAU * R.r * 0.985 * (un === 'mm' ? 10 : 1000)) / (un === 'mm' ? 10 : 1000); throw new Error(`This sketch is ${say(x1 - x0)} wide and the way round this face is ${say(TAU * R.r)}. A small gap has to stay open: ${say(most)} is the most`); }
     const seam = (x0 + x1) / 2 / R.r + Math.PI, C = Math.cos(seam), S = Math.sin(seam), lay = r => K.getSubShapes(K.transform(K.makeCylinder(r, y1 - y0), [S, -out * C, 0, 0, 0, 0, 1, y0, out * C, S, 0, cz]), 'face').find(f => K.surfaceData(f).kind === 'cylinder'), F = [lay(e0), lay(e1)], on = r => ([x, y]) => { const a = x / R.r; return v3(r * Math.sin(a), y, cz + out * r * Math.cos(a)); }, at = [on(e0), on(e1)];
     const piece = q => { const E = l => [0, 1].map(i => l.map(e => K.edgeOnSurface(F[i], e.P.map(at[i]), 1e-4, e.shut))), L = [q.o, ...q.h].map(E), cap = i => { const f = K.makeFaceOnSurface(F[i], K.makeWire(L[0][i])); return L.length > 1 ? K.addHolesInFace(f, L.slice(1).map(l => K.makeWire(l[i]))) : f; }, wall = L.flatMap(l => l[0].map((e, k) => K.getSubShapes(K.loft([K.makeWire([e]), K.makeWire([l[1][k]])], false, true), 'face')[0])); let s = K.sewAndSolidify([cap(0), cap(1), ...wall], 1e-3); if (K.getVolume(s) < 0) s = K.reverseShape(s); if (!K.isValid(s)) { s = K.healSolid(s, 1e-3); if (!K.isValid(s)) throw new Error('This outline does not close when it is laid round the face. Take away very short lines in it'); } return s; };
-    const T = all.map(piece), back = M ? inv34(M) : null; return back ? T.map(s => K.transform(s, back)) : T;
+    // the same outline again and again, such as the holes of a sieve: made once, then turned round the axis and moved along it
+    const had = new Map(), once = q => { const [bx, by] = q.o[0].P[0], key = JSON.stringify([q.o, ...q.h].map(l => l.map(e => e.P.map(([x, y]) => [Math.round((x - bx) * 1e6) + 0, Math.round((y - by) * 1e6) + 0])))), o = had.get(key); if (!o) { const s = piece(q); had.set(key, { s, bx, by }); return s; } const W = this.spinM([0, 0, cz], [0, 1, 0], out * (bx - o.bx) / R.r); W[7] += by - o.by; return K.transform(o.s, W); };
+    const T = all.map(once), back = M ? inv34(M) : null; return back ? T.map(s => K.transform(s, back)) : T;
   }
   // take a smaller copy out of a twisted or shaped extrusion, open at the top. The wall is right where the outline is widest
   hollowed(L, loops, p, ev, h, z0, tp, tw, prof) {
@@ -1438,7 +1445,7 @@ export class Exact {
             const clear = () => { const F = K.getSubShapes(body, 'face'); if (F.length < 40) return false; const e = 1e-3 / u, B = F.map(h => this.bb(h)); for (const h of L) { const t = this.bb(h), N = F.filter((_, i) => [0, 1, 2].every(k => B[i].min[k] < t.max[k] + e && B[i].max[k] > t.min[k] - e)); if (N.length > 12 || N.some(q => K.distanceBetween(q, h) < e)) return false; const V = K.getSubShapes(h, 'vertex')[0]; if (V == null || K.containsPoint(body, K.vertexPosition(V))) return false; } return true; }; let past = false; if (op === 'cut') try { past = clear(); } catch (e) { if (/memory/i.test(e.message)) throw e; }
             let r = past ? body : op === 'cut' ? this.tidy(K.cutAll(body, L)) : op === 'intersect' ? this.tidy(K.common(body, this.one(L))) : this.tidy(K.fuseAll([body, ...L]), f.type !== 'thread');
             // edges that land within a rounding error of a face can leave a broken solid: try again with a looser fit, and never keep a broken one quietly
-            const roughly = s => { const c = K.copy(s); /* a copy: triangles left on the shape itself would mix with finer ones later */ return this.amount(c, this.analyseNow(c, env.q), true).a; }, many = s => { let n = 0; for (const h of K.getSubShapes(s, 'face')) if (FREE(K, h) && ++n > 12) return true; return false; }, same = q => { try { if (K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && many(q)) { const A0 = roughly(body), A1 = roughly(q); if (Math.abs(A1 - A0) > 1e-4 * A0) return false; } } catch (e) { if (/memory/i.test(e.message)) throw e; } return exactlySame(q); }, exactlySame = q => Math.abs(K.getSurfaceArea(q) - K.getSurfaceArea(body)) < 1e-9 * K.getSurfaceArea(body) && Math.abs(K.getVolume(q) - K.getVolume(body)) < 1e-9 * K.getVolume(body), odd = q => op === 'cut' && q != null && K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && same(q); // the area is quick to find, the volume of a free-form shape is not
+            const roughly = s => { const c = K.copy(s); /* a copy: triangles left on the shape itself would mix with finer ones later */ return this.amount(c, this.analyseNow(c, env.q), true).a; }, many = s => { let n = 0; for (const h of K.getSubShapes(s, 'face')) if (FREE(K, h) && ++n > 12) return true; return false; }, same = q => { try { if (K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && many(q)) { const V0 = K.getVolume(body); if (Math.abs(K.getVolume(q) - V0) > 1e-4 * Math.abs(V0)) return false; /* clearly another solid: no need to lay a net over both */ const A0 = roughly(body), A1 = roughly(q); if (Math.abs(A1 - A0) > 1e-4 * A0) return false; } } catch (e) { if (/memory/i.test(e.message)) throw e; } return exactlySame(q); }, exactlySame = q => Math.abs(K.getSurfaceArea(q) - K.getSurfaceArea(body)) < 1e-9 * K.getSurfaceArea(body) && Math.abs(K.getVolume(q) - K.getVolume(body)) < 1e-9 * K.getVolume(body), odd = q => op === 'cut' && q != null && K.subShapeCount(q, 'face') !== K.subShapeCount(body, 'face') && same(q); // the area is quick to find, the volume of a free-form shape is not
             // the sum of the volumes has to come out: a join is never smaller than what went in, a cut never takes more than the tool holds. A shape that passes every other test can still be wrong here
             // what a cut parts off and what it should have taken away can both come back as pieces of their own: a new piece that lies inside the tool does not belong there
             const left = q => { if (op !== 'cut' || q == null) return false; const S = this.solids(q); if (S.length <= this.solids(body).length) return false; const T = L.map(h => this.bb(h)); return S.some(h => { const b = this.bb(h), d = [0, 1, 2].map(i => b.max[i] - b.min[i]), k = T.map((t, j) => [0, 1, 2].every(i => b.min[i] > t.min[i] - 1e-3 / u && b.max[i] < t.max[i] + 1e-3 / u) ? j : -1).filter(j => j >= 0); if (!k.length) return false; const N = 7; for (let i = 0; i < N ** 3; i++) { const p = v3(b.min[0] + d[0] * ((i % N) + 0.47) / N, b.min[1] + d[1] * ((Math.floor(i / N) % N) + 0.53) / N, b.min[2] + d[2] * (Math.floor(i / N / N) + 0.49) / N); if (K.containsPoint(h, p)) return k.some(j => K.containsPoint(L[j], p)); } return false; }); };
@@ -2063,4 +2070,4 @@ const inv34 = M => { const t = [M[3], M[7], M[11]], r = []; for (let i = 0; i < 
 const mat34 = (A, B) => { const r = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) r.push(A[4 * i] * B[j] + A[4 * i + 1] * B[4 + j] + A[4 * i + 2] * B[8 + j] + (j === 3 ? A[4 * i + 3] : 0)); return r; };
 // rotate about X, then Y, then Z, then move: 3×4 row-major
 export function poseMatrix([x, y, z], [a, b, c]) { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c); return [cc * cb, cc * sb * sa - sc * ca, cc * sb * ca + sc * sa, x, sc * cb, sc * sb * sa + cc * ca, sc * sb * ca - cc * sa, y, -sb, cb * sa, cb * ca, z]; }
-function nice(e) { const m = String(e?.message || e); return /^[A-Z\d].*[a-z ]{8}/.test(m) && !/Standard_|BRep|Geom_|TopoDS|StdFail|occt|gp_|construction/i.test(m) ? m : 'The geometry engine could not build this step with these sizes (' + m.replace(/\s+/g, ' ').slice(0, 90) + ')'; }
+function nice(e) { const m = String(e?.message || e); return /^[“A-Z\d].*[a-z ]{8}/.test(m) && !/Standard_|BRep|Geom_|TopoDS|StdFail|occt|gp_|construction/i.test(m) ? m : 'The geometry engine could not build this step with these sizes (' + m.replace(/\s+/g, ' ').slice(0, 90) + ')'; }

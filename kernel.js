@@ -601,9 +601,15 @@ export function interfere(W, items, fits) {
 
 // overlap of finely meshed parts, for pairs with too many curved faces to do exactly
 export function meshOverlap(W, q) {
-  const S = {}, out = []; for (const k in q.M) { const m = new W.Mesh({ numProp: 3, vertProperties: q.M[k].pos, triVerts: q.M[k].tri }); m.merge(); S[k] = new W.Manifold(m); }
-  for (const p of q.pairs) { const at = (k, T) => { const r = S[k].rotate([T[3], T[4], T[5]]), t = r.translate([T[0], T[1], T[2]]); r.delete(); return t; }, a = at(p.a, p.TA), b = at(p.b, p.TB), x = a.intersect(b), v = x.volume(), area = x.surfaceArea(), real = v > 0.02 && v / (area / 2 || 1) > 0.012, mesh = real && out.length < 60 ? meshOut(x) : null; if (p.kk && (mesh || !real)) q.keep?.(p.kk, { fine: true, v: real ? v : 0, m: mesh, base: p.TA }); for (const o of [a, b, x]) o.delete(); if (real) for (const u of p.also) out.push({ ...u, v, mesh, base: p.TA, fine: 1 }); } // thinner than 0.012 mm on average is the mesh itself, not a clash
+  const S = {}, out = []; out.slim = []; for (const k in q.M) { const m = new W.Mesh({ numProp: 3, vertProperties: q.M[k].pos, triVerts: q.M[k].tri }); m.merge(); S[k] = new W.Manifold(m); }
+  for (const p of q.pairs) { const at = (k, T) => { const r = S[k].rotate([T[3], T[4], T[5]]), t = r.translate([T[0], T[1], T[2]]); r.delete(); return t; }, a = at(p.a, p.TA), b = at(p.b, p.TB), x = a.intersect(b), v = x.volume(), area = x.surfaceArea(), real = v > 0.02 && v / (area / 2 || 1) > 0.012, mesh = real && out.length < 60 ? meshOut(x) : null; const slim = !real && v > 0.001; if (slim) out.slim.push({ ...p, v, t: 2 * v / (area || 1), mesh: out.slim.length < 60 ? meshOut(x) : null, ...spotsIn(x) }); else if (p.kk && (mesh || !real)) q.keep?.(p.kk, { fine: true, v: real ? v : 0, m: mesh, base: p.TA }); for (const o of [a, b, x]) o.delete(); if (real) for (const u of p.also) out.push({ ...u, v, mesh, base: p.TA, fine: 1 }); } // thinner than 0.012 mm on average may be the mesh itself and not a clash: those go out in slim, with spots to ask the exact solids about
   for (const k in S) S[k].delete(); return out;
+}
+
+// spots in the lumps of a thin overlap, the largest lumps first, one of each and then a second one. more: lumps that were left out, so that nobody can be sure
+function spotsIn(x) {
+  const D = x.decompose(), L = D.map(m => ({ m, v: m.volume(), a: m.surfaceArea() })).filter(q => q.v > 1e-5).sort((a, b) => b.v - a.v), one = [], two = []; for (const { m, v, a } of L.slice(0, 80)) { const { pos, tri } = meshOut(m), t = 2 * v / (a || 1), T = []; for (let i = 0; i < tri.length; i += 3) { const [A, B, C] = [0, 1, 2].map(c => [0, 1, 2].map(k => pos[3 * tri[i + c] + k])), u = B.map((q, k) => q - A[k]), w = C.map((q, k) => q - A[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); if (l > 1e-12) T.push([l, A.map((q, k) => (q + B[k] + C[k]) / 3 - n[k] / l * t / 2)]); } if (!T.length) continue; T.sort((p, q) => q[0] - p[0]); one.push({ p: T[0][1] }); for (const i of [2, 5, 9, 14, 20]) if (T[i] && T[i][0] > 0.2 * T[0][0]) two.push({ p: T[i][1] }); }
+  for (const m of D) m.delete(); return { spots: [...one, ...two.slice(0, 60)], more: L.slice(80).filter(q => q.v > 0.02).length };
 }
 
 function meshOut(m) {

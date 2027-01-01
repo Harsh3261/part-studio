@@ -37,6 +37,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A face that later steps cut into pieces still carries them: sketches and holes on it stay where they are, as long as all its pieces lie in one plane. Before, they all failed.
 - A variable that is deleted with “Put its value in its place”: when another configuration has a value of its own for it, this is said. Before, that configuration changed without a word.
 - A pattern of a step that fails or waits, and a step made from a sketch that lost its place, name that step or sketch. Before, the pattern said “change nothing on the solid”, and the step asked for a new face although it has none. A cut or round whose base is switched off waits for it, as the others do.
+- Long parts build much quicker. A gearbox housing of 41 steps takes about a quarter of the time it took, housings and covers with many rounds a fifth to a half. What is known of a face (area, volume below it, its box, whether it is sound) is kept while the face stays as it is, instead of being worked out again after every step. The shapes, messages and picks are the same as before.
+- Changing the last step of such a part is there in a second or two. Before, the whole part was weighed once more each time.
+- The exact surface area and the centre of mass of a part with slow faces come a moment after the part itself. Until then the area says “about”.
+- A change made while the part is still being built no longer waits for the older build to end. That one is given up between two steps, and what it has built stays.
 
 ## 61
 

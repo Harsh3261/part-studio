@@ -9,6 +9,19 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - It works from every view: turned, mirrored, a section, a detail, a view from behind, a part that lies turned on the sheet, several sheets. Sheets of another configuration are left out, and it says so.
 - Holes go across with more: which ones belong to one pattern and the circle they stand on, pitch and class of the thread, steps and countersinks from the far side, limits and fit of a bore. The material says what family it belongs to and how strong it is.
 - When only the drawing changes after a part was sent, such as another finish, the other site hears of that too.
+- Mended, sections: a cut square to a bore shows the circle of the bore. Before, the hatching stopped there but the line round it was missing, on every tube and every block with a bore.
+- Mended, PDF: after the signs Ⓜ, Ⓛ and Ⓣ in a note, whatever came next in that row and in the rows below it was not drawn, and some viewers could complain about the page.
+- Mended, hole notes: a row, a circle or a mirror of blind holes has one note with the right number, 4× Ø6 ↧ 7. Before, the first hole had a note of its own. Shallow holes from above no longer say FAR SIDE, and a hole from above and one from below are two notes.
+- Mended, hole notes: the depth is the one of the step. Before, 10.16 (0.4 in) could be written 10.15. And a number that ends in a 5 is rounded up as it should be: 1.125 in is 28.58 mm, 1/16 in is 0.063.
+- Mended: every copy of a tapped hole shows the thin circle of its thread, not only the first one.
+- Mended: cones, countersunk holes and taper holes have their centre line from the side, and Auto Dimension gives a cone its two diameters.
+- Mended: a welded frame of rounded tubes no longer gets a chamfer such as 4.24 × 45° that is not there.
+- Mended: a view with sizes that is turned on the sheet by any angle keeps every size on its point. Before, some turned red and some showed another number, such as 81.5 for 80.
+- Section View: a tap on a centre line cuts exactly along it, not a hair beside it.
+- When the scale of a sheet changes, because a view was added or the sheet got smaller, sizes that Auto Dimension placed move aside where they would stand on each other. What you have dragged stays where you put it. Tidy the Sizes does the same.
+- Look It Over also names a number under the arrow of another size, a table that lies on a view, on another table or over the border, and a view on the title block.
+- Hole notes keep clear of the letters of a cutting line, and a detail that you have not moved keeps clear of the sizes of a section.
+- The parts list and the table of sizes as CSV open in a spreadsheet with ä, ö and Ø as they are.
 
 ## 57
 

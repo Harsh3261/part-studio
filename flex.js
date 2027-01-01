@@ -4,11 +4,11 @@ import * as S from './mates.js';
 import { poseM, after, inv, at, along, pathAt } from './subs.js';
 const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['tr', 'al', 'flip', 'ax', 'rel', 'a0', 'l0', 'k0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off', 'lockR', 'z0', 'th0', 'v0'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
 const toPose = M => { const a = S.anglesOf(M.R); return { x: r9(M.t[0]), y: r9(M.t[1]), z: r9(M.t[2]), rx: r9(a[0]), ry: r9(a[1]), rz: r9(a[2]) }; }, unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
-export function flexing(SB, keyOf) {
+export function flexing(SB, keyOf, outside = () => []) {
   // what can move inside a flexible component
   // with several copies of one subassembly, each keeps the positions of its own inner parts (it.fp). With one, they are written into the subassembly itself
   const own = (it, c) => { if (!it.fp && !SB.twice(it)) return c; const o = Object.create(c); for (const k of P6) Object.defineProperty(o, k, { get: () => it.fp?.[c.id]?.[k] ?? c[k], set: v => { ((it.fp ||= {})[c.id] ||= Object.fromEntries(P6.map(q => [q, +c[q] || 0])))[k] = v; } }); return o; };
-  const moving = it => { const a = it?.sub && it.flex && SB.asmOf(it.sub); if (!a) return null; const held = new Set((a.mates || []).filter(m => !m.sup && !m.bad).flatMap(S.itemsOf)); return new Map(a.items.filter(c => !c.fixed && !c.pat && !c.sup && held.has(c.id)).map(c => [c.id, own(it, c)])); };
+  const moving = it => { const a = it?.sub && it.flex && SB.asmOf(it.sub); if (!a) return null; let held = new Set((a.mates || []).filter(m => !m.sup && !m.bad).flatMap(S.itemsOf)); if (!held.size) { /* nothing is mated inside, but several parts are held by parts outside, such as a cam and a valve grouped without their housing: they move the way those mates allow */ const o = new Set(); for (const m of outside()) if (!m.sup && !m.bad) for (const k of REFS) if (m[k]?.item === it.id && m[k].path) o.add(String(m[k].path).split('/')[0]); if (o.size > 1) held = o; } return new Map(a.items.filter(c => !c.fixed && !c.pat && !c.sup && held.has(c.id)).map(c => [c.id, own(it, c)])); };
   function flat(items, mates, only) {
     const F = items.filter(i => i.sub && i.flex && !i.sup); if (!F.length) return null; const out = [...items], inner = [], kids = [], live = new Map(), outer = [], pair = new Map();
     for (const it of F) {
@@ -25,14 +25,19 @@ export function flexing(SB, keyOf) {
       for (const [q, { r, c }] of pair) { const B = poseM(c); Object.assign(r, pathAt(B, q)); if (q.p) r.p = at(B, q.p); if (q.n) r.n = along(B, q.n); if (r.key != null) r.key = keyOf(r); }
       outer.forEach((q, i) => { const m = mates[i]; if (q !== m) { for (const k of DER) if (q[k] !== undefined) m[k] = q[k]; if (m.lock && q.lock === undefined) delete m.lock; } });
     };
-    return { items: out, mates: [...inner, ...outer], outer, back, of: m => outer[mates.indexOf(m)] || m, bad: r => ({ ok: r.ok, bad: new Map([...r.bad.keys()].map(m => outer.indexOf(m)).filter(i => i >= 0).map(i => [mates[i], true])) }) };
+    // the group itself was moved by hand (was: where it stood). A part inside that hangs on something outside, and by no mate on what was moved, stays where it is in the world
+    const stay = (id, was) => {
+      const own = kids.filter(k => k.it.id === id); if (!own.length) return; const still = new Set(out.filter(i => i.fixed || i.pat).map(i => i.id)), mine = new Set(own.map(k => k.px.id)), all = [...inner, ...outer], W = poseM(was), seen = new Set();
+      for (const { px } of own) { if (seen.has(px.id)) continue; const on = new Set([px.id]), go = [px.id]; let out1 = false; while (go.length) { const a = go.pop(); for (const m of all) { const L = S.itemsOf(m); if (!L.includes(a)) continue; for (const i of L) { if (!mine.has(i) && i !== id) out1 = true; if (!still.has(i) && !on.has(i)) { on.add(i); go.push(i); } } } } on.forEach(i => seen.add(i)); if (out1 && !on.has(id)) for (const k of own) if (on.has(k.px.id)) Object.assign(k.px, toPose(after(W, poseM(k.c)))); }
+    };
+    return { stay, items: out, mates: [...inner, ...outer], outer, back, of: m => outer[mates.indexOf(m)] || m, bad: r => ({ ok: r.ok, bad: new Map([...r.bad.keys()].map(m => outer.indexOf(m)).filter(i => i >= 0).map(i => [mates[i], true])) }) };
   }
   const read = (m, items, fn) => { const f = flat(items, [m], true); return f ? fn(f.outer[0], f.items) : fn(m, items); };
   return {
     moving, flat,
     begin: (m, items) => { const f = flat(items, [m], true); if (!f) return S.begin(m, items); S.begin(f.outer[0], f.items); if (f.outer[0] !== m) for (const k of DER) if (f.outer[0][k] !== undefined) m[k] = f.outer[0][k]; if (f.outer[0] !== m && m.lock && f.outer[0].lock === undefined) delete m.lock; return m; },
     reading: (m, items) => read(m, items, S.reading), spinNow: (m, items) => read(m, items, S.spinNow),
-    settle: (items, mates, o = {}) => { const f = flat(items, mates); if (!f) return S.settle(items, mates, o); const r = S.settle(f.items, f.mates, { ...o, ...(o.drv ? { drv: o.drv.many ? { many: new Map([...o.drv.many].map(([m, v]) => [f.of(m), v])) } : { ...o.drv, m: f.of(o.drv.m) } } : {}) }); f.back(); return f.bad(r); },
+    settle: (items, mates, o = {}) => { const f = flat(items, mates); if (!f) return S.settle(items, mates, o); if (o.was && o.hold?.size === 1) f.stay([...o.hold][0], o.was); const r = S.settle(f.items, f.mates, { ...o, ...(o.drv ? { drv: o.drv.many ? { many: new Map([...o.drv.many].map(([m, v]) => [f.of(m), v])) } : { ...o.drv, m: f.of(o.drv.m) } } : {}) }); f.back(); return f.bad(r); },
     fit: (m, items, others, mover) => { const all = [...others.filter(o => o !== m), m], f = flat(items, all); if (!f) return S.fit(m, items, others, mover); const q = f.of(m), r = S.fit(q, f.items, f.mates.filter(x => x !== q), mover); f.back(); return f.bad(r); },
     drag: (items, mates, o, hold) => { const f = flat(items, mates); if (!f) return S.drag(items, mates, o, hold); const r = S.drag(f.items, f.mates, o, hold); f.back(); return r; },
     freedom: (items, mates) => { const f = flat(items, mates); return f ? S.freedom(f.items, f.mates) : S.freedom(items, mates); },

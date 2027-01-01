@@ -9,6 +9,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - It works from every view: turned, mirrored, a section, a detail, a view from behind, a part that lies turned on the sheet, several sheets. Sheets of another configuration are left out, and it says so.
 - Holes go across with more: which ones belong to one pattern and the circle they stand on, pitch and class of the thread, steps and countersinks from the far side, limits and fit of a bore. The material says what family it belongs to and how strong it is.
 - When only the drawing changes after a part was sent, such as another finish, the other site hears of that too.
+- Mended: pulling a round part by an arrow in a direction its mates do not allow could spin it round its shaft by any angle, and the machine with it. It stays now, and the message says which mate holds it.
+- Mended: after Undo while parts are being moved, the bar with Stop when they touch and Done was gone although the tool was still on.
+- Mended: a spring that follows now also follows a part that moves inside a subassembly. Before, it kept to the subassembly as a whole and ran right through the machine. Grouping what it rests on, and breaking up the group, keeps it where it was.
+- A subassembly with “Parts inside can move” also moves when its parts are mated only to parts outside it, such as a cam and its valve without their housing. Before, the group was stiff. Turning it leaves a part inside that is held by something outside where it is.
 
 ## 57
 

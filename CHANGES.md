@@ -6,8 +6,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 - In a low window that is not wide, such as half a screen, panels and cards stand under the picture over the whole width, also in the sketch. Before, they were squeezed in beside it: 90 points were left of the model, a sketch panel was 156 wide, and the Export button lay under “Part” and “Drawing”.
 - Phone: with the card of the wall thickness open and a panel under it, the part can still be seen and tapped. Before, buttons and pills covered it.
+- Phone: when the keyboard is open, a warning at the top of a panel no longer lies over the box you type in, such as the pitch of a thread. With Safari’s bars a long warning takes less of the panel.
 - Phone: no button or tick box of a panel is lower than 40 points, and no words are smaller than 12. “What thread or gear?” is no longer cut off at the foot, and the row of tools does not slip up and down.
-- Sketch on a phone: a panel that was made larger with More is small again when the sketch is opened the next time, and now its button says so too. Sideways the panel is a little wider, so that the name of what is picked can be read.
+- Sketch on a phone: a panel that was made larger with More is small again when the sketch is opened the next time, and now its button says so too. Sideways the head of the panel has room for the name of what is picked.
 - A balloon of the parts list points at the bare face of its part: where a dashed line from behind ran under the dot, the dot moves aside.
 
 ## 59

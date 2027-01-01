@@ -39,17 +39,57 @@ export function recognise(K) {
   K.curveData = e => { const D = cd(e); if (easy.has(D.kind)) return D; try { const P = []; for (let i = 0; i <= 12; i++) P.push(v(K.curvePointAtParam(e, D.first + (D.last - D.first) * i / 12))); const g = fitCurve(P); return g ? { ...g, pm: (D.first + D.last) / 2 } : D; } catch (er) { return D; } };
   return K;
 }
-// The area is added up face by face. Working out one free-form face can take milliseconds, and most faces of a model stay the same from one step
-// to the next, so each face is worked out once and remembered for as long as it keeps turning up. A volume is remembered per shape.
+// Area and volume are added up face by face. Working out one free-form face can take half a second, and most faces of a model stay the same from one step
+// to the next, so each face is worked out once and remembered for as long as it keeps turning up. K.ofFace(f) hands out the place where things about a face are kept.
+const PLAIN = new Set(['plane', 'cylinder', 'cone', 'sphere', 'torus']);
 export function remember(K) {
-  if (K.remembered) return K; K.remembered = true; const gv = K.getVolume.bind(K), ga = K.getSurfaceArea.bind(K), iv = K.isValid.bind(K), gr = K.release.bind(K), rs = K.releaseSince.bind(K), faces = new Map(), mine = new Set(), vol = new Map(), area = new Map(), ok = new Map(), seen = K.seen = new Map(); let turn = 0;
+  if (K.remembered) return K; K.remembered = true; const gv = K.getVolume.bind(K), ga = K.getSurfaceArea.bind(K), iv = K.isValid.bind(K), gr = K.release.bind(K), rs = K.releaseSince.bind(K), faces = new Map(), mine = new Set(), vol = new Map(), area = new Map(), ok = new Map(), seen = K.seen = new Map(), boxes = K.boxes = new Map(), manyFree = K.manyFree = new Map(); let turn = 0;
   const find = f => { const k = K.hashCode(f, 0x7fffffff); let L = faces.get(k); if (!L) faces.set(k, L = []); let e = L.find(q => K.isEqual(q.f, f)); if (!e) { L.push(e = { f }); mine.add(f); } e.t = turn; return e; };
   const total = (h, whole) => { const F = K.getSubShapes(h, 'face'); if (F.length < 24) { const v = whole(h); for (const f of F) gr(f); return v; } let s = 0; for (const f of F) { const e = find(f); s += e.a ??= whole(f); if (e.f !== f) gr(f); } return s; };
+  // one face: a plain one is quicker worked out than looked up
+  const skinOf = h => { if (K.getShapeType(h) !== 'face') return total(h, ga); return PLAIN.has(K.surfaceType(h)) && K.subShapeCount(h, 'edge') < 12 ? ga(h) : find(h).a ??= ga(h); }, now = () => performance.now();
+  // What one face has to do with the volume: the space between it and one fixed point in or near the solid (at). The engine measures from the mean of all corners it is given, so the rims are given once more, mirrored through that point: then that mean is the point.
+  // The point is the knot of a wide grid that is nearest to the middle of the solid, so it stays as a rule while the solid grows, and the same solid always gets the same one. Far off, small errors in a face would count for more
+  let at = [0, 0, 0], FLIP = [-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0];
+  const aim = h => { const b = K.getBoundingBox(h, { precise: false }), c = [(b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2, (b.zmin + b.zmax) / 2], g = 2 ** Math.ceil(Math.log2(Math.hypot(b.xmax - b.xmin, b.ymax - b.ymin, b.zmax - b.zmin) || 1)) / 2, P = c.map(v => Math.round(v / g) * g + 0); if (P.some((v, i) => v !== at[i])) { at = P; FLIP = [-1, 0, 0, 2 * P[0], 0, -1, 0, 2 * P[1], 0, 0, -1, 2 * P[2]]; } return at; }; K.aim = aim;
+  const under = (f, fn = gv) => { const W = K.getSubShapes(f, 'wire'), M = W.map(w => K.transform(w, FLIP)), C = K.makeCompound([f, ...M]), v = fn(C); for (const h of [...W, ...M, C]) gr(h); return v; };
+  // f and g are the same piece of skin, g made anew: what is known of f holds for g
+  K.alike = (f, g) => { const e = find(f), n = find(g); for (const k of ['a', 'v', 'at', 'T', 'bb', 'ok', 'm', 'ms']) if (e[k] !== undefined) n[k] ??= e[k]; };
+  const timed = f => { const e = find(f); if (e.v === undefined || e.at !== at && e.at.some((v, i) => v !== at[i])) { const t = now(); e.at = at; e.m = undefined; e.v = under(f); e.ms = now() - t; } return e.v; };
+  K.faceVolume = timed;
+  // the volume that is shown: taken at once, as the engine does it, unless a face of it takes long
+  K.volumeShown = h => { let slow = 0; if (K.subShapeCount(h, 'face') > 23) for (const f of K.getSubShapes(h, 'face')) { const e = find(f); if (e.ms > 20 || e.v === undefined) slow = 1; if (e.f !== f) gr(f); if (slow) break; } return slow ? K.getVolume(h) : gv(h); };
+  // How long skin, centre and second moments of this solid would still take, in ms, going by how long the volume of its faces took
+  K.toWeigh = h => { let t = 0; for (const f of K.getSubShapes(h, 'face')) { const e = find(f); if (e.ms > 5) t += (e.a === undefined ? e.ms : 0) + (e.m === undefined ? 2 * e.ms : 0); if (e.f !== f) gr(f); } return t; };
+  // Centre and second moments, both as the engine gives them. The few faces that take long are worked out by themselves, each together with a cube round that point, so that it never stands for a space of nothing, and remembered
+  K.momentsOf = h => {
+    const plain = () => [K.getCenterOfMass(h), K.getInertia(h)], V = K.getVolume(h); if (!K.isSolid(h)) return plain(); const F = K.getSubShapes(h, 'face'), E = F.map(find), slow = E.map(e => e.ms > 5), drop = () => F.forEach((f, i) => { if (E[i].f !== f) gr(f); }); if (!slow.includes(true) || (aim(h), E.some(e => e.v === undefined || e.at.some((v, i) => v !== at[i])))) { drop(); return plain(); }
+    const of = (L, v) => { const s = Math.cbrt(Math.abs(v) + 1e-9), B = K.makeBoxFromCorners({ x: at[0] - s, y: at[1] - s, z: at[2] - s }, { x: at[0] + s, y: at[1] + s, z: at[2] + s }), W = L.flatMap(f => K.getSubShapes(f, 'wire')), M = W.map(w => K.transform(w, FLIP)), C = K.makeCompound([B, ...L, ...M]), b = 8 * s ** 3, c = K.getCenterOfMass(C), I = K.getInertia(C), m = v + b, k = b * s * s * 2 / 3; for (const q of [B, C, ...W, ...M]) gr(q); return shift({ m, c: [(c.x - at[0]) * m, (c.y - at[1]) * m, (c.z - at[2]) * m], I }, 1, k); };
+    // from the centre to that point (way 1) or back (way −1); less: what the cube has round its own middle
+    const shift = ({ m, c, I }, way, less = 0) => { const [x, y, z] = c.map(v => v / m), d = [y * y + z * z, -x * y, -x * z, -x * y, x * x + z * z, -y * z, -x * z, -y * z, x * x + y * y]; return { c, I: I.map((v, i) => v + way * m * d[i] - (i % 4 ? 0 : less)) }; };
+    try { const rest = F.filter((_, i) => !slow[i]), L = [...(rest.length ? [of(rest, E.reduce((t, e, i) => slow[i] ? t : t + e.v, 0))] : []), ...F.map((f, i) => slow[i] ? E[i].m ??= of([f], E[i].v) : null).filter(Boolean)], c = [0, 1, 2].map(i => L.reduce((t, q) => t + q.c[i], 0)), I = Array.from({ length: 9 }, (_, i) => L.reduce((t, q) => t + q.I[i], 0)); drop(); return [{ x: at[0] + c[0] / V, y: at[1] + c[1] / V, z: at[2] + c[2] / V }, shift({ m: V, c, I }, -1).I]; } catch (e) { if (/memory/i.test(e.message)) throw e; drop(); return plain(); }
+  };
+  // Solids with 24 faces or more are taken face by face, everything else at once
+  const space = h => {
+    const S = K.isSolid(h) ? [h] : K.getSubShapes(h, 'solid'), F = S.map(s => K.getSubShapes(s, 'face')), n = F.reduce((t, L) => t + L.length, 0), drop = () => { for (const L of F) for (const f of L) gr(f); if (S[0] !== h) for (const s of S) gr(s); };
+    try { if (n < 24 || n < K.subShapeCount(h, 'face')) { const v = gv(h); drop(); return v; }
+      aim(h); let s = 0; for (const L of F) for (const f of L) { s += timed(f); if (find(f).f !== f) gr(f); } if (S[0] !== h) for (const q of S) gr(q); return s; } catch (e) { if (/memory/i.test(e.message)) throw e; return gv(h); }
+  };
   const memo = (m, fn) => h => { let v = m.get(h); if (v === undefined) { v = fn(h); m.set(h, v); } return v; };
-  K.getVolume = memo(vol, gv); K.getSurfaceArea = memo(area, h => total(h, ga)); K.isValid = memo(ok, iv);
+  // Is a solid sound? Nearly all of that question is asked of each face by itself, so the faces that were sound one step earlier are not asked again. What is left is how they hang together:
+  // every edge is used twice, once each way, and the faces of a skin are all of one piece. Whatever does not fit in here is asked of the engine as a whole, and only its answer counts when something is wrong
+  const RIM = 0x7fffffff, usesOf = (f, e) => e.u ??= (() => { const tip = K.surfaceType(f) !== 'plane' && K.surfaceType(f) !== 'cylinder', out = [], W = K.getSubShapes(f, 'wire'); for (const w of W) { for (const h of K.iterShapes(w)) { const o = K.shapeOrientation(h); if (o !== 'forward' && o !== 'reversed') /* a line that only lies in the face */; else if (!tip || K.getLength(h) > 1e-9) out.push((K.hashCode(h, RIM) + 1) * (o === 'forward' ? 1 : -1)); gr(h); } gr(w); } return out; })();
+  const closed = L => { const at = new Map(), up = L.map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < L.length; i++) for (const q of L[i]) { const k = Math.abs(q), o = at.get(k); if (!o) { at.set(k, [q, i, 1]); continue; } if (o[2] !== 1 || o[0] !== -q) return false; o[2] = 2; up[root(i)] = root(o[1]); } for (const o of at.values()) if (o[2] !== 2) return false; const r = root(0); return L.every((_, i) => root(i) === r); };
+  const sound = h => {
+    const n = K.subShapeCount(h, 'face'); if (n < 40 || !K.isSolid(h)) return iv(h); const F = K.getSubShapes(h, 'face'), E = F.map(find), rest = () => { F.forEach((f, i) => { if (E[i].f !== f) gr(f); }); }, whole = () => { const r = iv(h); if (r) for (const e of E) e.ok = true; rest(); return r; };
+    if (E.filter(e => !e.ok).length > n / 2) return whole(); const SH = K.getSubShapes(h, 'shell'); let good = true, fresh = 0;
+    for (const s of SH) { const G = K.getSubShapes(s, 'face'), L = G.map(find); if (L.some(e => !e.ok)) fresh++; for (let i = 0; i < G.length && good; i++) { const e = L[i]; if (!e.ok && !(e.ok = iv(G[i]))) good = false; usesOf(G[i], e); } good &&= closed(L.map(e => e.u)); G.forEach((f, i) => { if (L[i].f !== f) gr(f); }); gr(s); if (!good) break; }
+    if (!good || fresh > 1) return whole(); rest(); return true;
+  };
+  K.getVolume = memo(vol, space); K.getSurfaceArea = memo(area, skinOf); K.ofFace = find; K.isValid = memo(ok, sound); K.isValidWhole = iv;
   K.volKnown = h => vol.has(h);
-  K.release = h => { if (mine.has(h)) return; vol.delete(h); area.delete(h); ok.delete(h); seen.delete(h); return gr(h); };
-  K.releaseSince = mark => { const top = K.checkpoint(); for (const h of mine) if (h >= mark) { for (let i = mark; i < top; i++) try { K.release(i); } catch (e) { } return; } for (const m of [vol, area, ok, seen]) for (const h of m.keys()) if (h >= mark) m.delete(h); rs(mark); };
+  K.release = h => { if (mine.has(h)) return; vol.delete(h); area.delete(h); ok.delete(h); seen.delete(h); boxes.delete(h); manyFree.delete(h); return gr(h); };
+  K.releaseSince = mark => { const top = K.checkpoint(); for (const h of mine) if (h >= mark) { for (let i = mark; i < top; i++) try { K.release(i); } catch (e) { } return; } for (const m of [vol, area, ok, seen, boxes, manyFree]) for (const h of m.keys()) if (h >= mark) m.delete(h); rs(mark); };
   K.nextTurn = () => { turn++; if (mine.size < 3000 || turn % 8) return; for (const [k, L] of faces) { const keep = L.filter(e => { if (e.t > turn - 12) return true; mine.delete(e.f); gr(e.f); return false; }); keep.length ? faces.set(k, keep) : faces.delete(k); } }; // called once per rebuild
   return K;
 }

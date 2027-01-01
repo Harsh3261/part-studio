@@ -17,8 +17,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 55
 - Big parts: Wall thickness and Full check no longer stop the page for many seconds. They are four times as quick, show how far they are, and closing the card or the window stops them. “Nothing under the limit” never stands beside a number that is under it any more
-- Big parts: a click that the engine has to think about, such as a face in Measure or the face for a hole, says so at once in the status bar. Before, seconds went by as if the click had missed
-- Big parts: a rebuild shows which step it is on and how many there are, such as 16 of 45, and Stop, after two seconds. Going to another part gives up the rebuild of the one that was left, and its solid no longer stands under the name of the new one
+- Big parts: a click that the engine has to think about, such as a face in Measure or the face for a hole, says so at once in the status bar. Before, seconds went by as if the click had missed. After two seconds it counts, names the step the engine is on, and Stop ends it
+- Big parts: a rebuild shows which step it is on and how many there are, such as 16 of 45, and Stop, after two seconds. Going to another part gives up the rebuild of the one that was left, and its solid no longer stands under the name of the new one. A part that was built before is there at once when you come back to it
 - A word in a number box that is no size says so: “There is no variable called …”
 - Flat pattern: a bend is found again when its first corner is a hair off, as happens in parts drawn in inches. Before, a bracket of 0.050 in with a bend of 45 degrees lost a leg, and nothing said so. What is left out of a flat shape is now always said
 - Flat pattern: where a cut goes slanting through a bend, both sides of the sheet are compared all along, and the note says how far their edges are apart from 0.01 mm on, and how to get one edge that is right on both. Before, up to some tenths of a millimetre went without a word

@@ -2,6 +2,15 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 61
+
+- Bevel gears are built again. Since version 60 a part with a bevel gear hung while it was being built, without an end and without a word, also inside a bigger machine.
+- Overlap check of a big machine: all neighbours are first compared by the shapes that are on the screen already. Solids are only built for pairs that run into each other there, so an opened machine no longer builds every part before the first answer. What is found is listed at once, under “Found so far”, and the list can be tapped while the check goes on.
+- A shell of a part with a rounded bottom edge works in small sizes and in inches. Before, the whole part was gone, with words from the engine.
+- Round parts of several metres open quickly. A ball of 4 m had half a million triangles and took two gigabytes, and one of 20 m could end the page. Up to half a metre nothing changes.
+- Sketch: in an outline of 20 m an angle that was typed was refused although it fits. In one of 0.05 mm two sizes that contradict each other went unnoticed. Both are right now.
+- Sketch: when sizes become many times larger or smaller than what was drawn, a hole stays on its side of an edge. Before, it could land outside the plate without a word.
+
 ## 60
 
 - Send to Machining Studio: a thread on a shaft is told from its free end now, however it was drawn, as a lathe begins there. Where plain shaft is left before it, this is said.

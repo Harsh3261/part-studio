@@ -29,6 +29,12 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Round parts of several metres open quickly. A ball of 4 m had half a million triangles and took two gigabytes, and one of 20 m could end the page. Up to half a metre nothing changes.
 - Sketch: in an outline of 20 m an angle that was typed was refused although it fits. In one of 0.05 mm two sizes that contradict each other went unnoticed. Both are right now.
 - Sketch: when sizes become many times larger or smaller than what was drawn, a hole stays on its side of an edge. Before, it could land outside the plate without a word.
+- A machine with levers follows the mouse: a part that hangs on two joints, such as a grip on a lever, no longer stands still when it is pulled quickly or along the lever.
+- A rib between two typed points has “Other way”: it grows up to a ceiling, not only down.
+- Stress check: where two supports meet on an edge, each carries only what it can push against. Before, a face that may slide seemed to carry some of the force along itself, and the true one showed a few percent too little.
+- A rolled cone goes round by 360° in its flat pattern, not by 345°.
+- A ready-made set of gears is put down clear of everything that already stands in the assembly.
+- By commands: a material without a known density is named in the answer, with names that fit; a plane that leans by `rx` or `ry` is refused with the right name; a wall of another thickness may be given as `t` or `v`.
 
 ## 60
 

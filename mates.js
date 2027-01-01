@@ -367,20 +367,22 @@ function dragOne(items, mates, { id, p, to }, hold, every) {
 }
 // Follow the pull in short straight steps, each put back on the mates before the next. A gear may have to turn many times while the finger goes a little way
 function crawl(M, B, free, { L, pull, gap, held }) {
-  const ids = [...free], n = 6 * ids.length, col = new Map(inLine(ids, M).map((i, k) => [i, 6 * k])), k = 0.03; let cap = 0.35, g = gap(B);
+  const ids = [...free], n = 6 * ids.length, col = new Map(inLine(ids, M).map((i, k) => [i, 6 * k])), k = 0.03, till = performance.now() + 250; let cap = 0.35, g = gap(B), calm = 0, last = 0;
   const step = (d, f) => { const X = copyB(B); for (const i of ids) { const q = X.get(i), j = col.get(i), w = [f * d[j + 3] / L, f * d[j + 4] / L, f * d[j + 5] / L]; q.t = add(q.t, [f * d[j], f * d[j + 1], f * d[j + 2]]); q.R = mm(turnM(w), q.R); q.w = w; } return X; };
   try { for (let it = 0; it < 60 && g > 0.01 && cap > 0.01; it++) {
     TR = new Map(); for (const i of ids) B.get(i).w = null; const at = placer(B), rows = slopesOf(M, at, B, col, L, null, true), b = B.get(pull.id), a = ap(b.R, pull.p), c = col.get(pull.id);
     for (let i = 0; i < 3; i++) { const e = [0, 0, 0]; e[i] = 1; const q = cross(a, e); rows.push({ v: k * (b.t[i] + a[i] - pull.to[i]), J: [[c + i, k], [c + 3, k * q[0] / L], [c + 4, k * q[1] / L], [c + 5, k * q[2] / L]] }); }
     const N = Array.from({ length: n }, () => new Float64Array(n)), v = new Float64Array(n), from = Uint32Array.from({ length: n }, (_, i) => i); for (const r of rows) for (const [i, x] of r.J) { v[i] -= x * r.v; const q = N[i]; for (const [j, y] of r.J) if (j <= i) { q[j] += x * y; if (j < from[i]) from[i] = j; } }
-    const d = chol(N, v, 1e-11, from) || chol(N, v, 1e-7, from); if (!d) break; let big = 0; for (let i = 0; i < n; i += 6) big = Math.max(big, Math.hypot(d[i + 3], d[i + 4], d[i + 5]) / L); if (!(big < 1e9)) break;
+    let took = false; for (; calm < 4; calm++) { const lam = [0, 1e-6, 1e-4, 1e-2][calm]; if (calm && performance.now() > till) break; /* where two joints push the finger the same way, such as a grip that spins on a lever, they would turn against each other without end to gain a hair: then it is asked again for the calm way there */
+    const d = lam ? chol(N, v, lam, from) : chol(N, v, 1e-11, from) || chol(N, v, 1e-7, from); if (!d) continue; let big = 0; for (let i = 0; i < n; i += 6) big = Math.max(big, Math.hypot(d[i + 3], d[i + 4], d[i + 5]) / L); if (!(big < 1e9)) continue; if (calm !== last) { cap = 0.35; last = calm; }
     // a screw may turn forty times on the way of a table: where everything runs straight or round one line, the whole way holds at once, and there is no need for steps. How far: where the way comes nearest to the finger
     if (big > cap) {
       const u = add([d[c], d[c + 1], d[c + 2]], cross([d[c + 3] / L, d[c + 4] / L, d[c + 5] / L], a)), off = q => Math.max(0, ...errsOf(M, step(d, q), L)), most = Math.max(0.02, 3e-3 * g); let s = Math.max(1, dot(u, sub(pull.to, add(b.t, a))) / (dot(u, u) || 1)), e = off(s);
       for (let t = 0; t < 5 && s && e > most; t++) { const s2 = 0.9 * s, e2 = off(s2); s = e2 <= most ? s2 : e2 < e ? Math.min(s2, Math.max(0, s - e * (s - s2) / (e - e2))) : 0; e = off(s); } // a limit on the way: up to there
-      if (s * big > cap && e <= most) { const X = step(d, s); solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < 0.98 * g) { B = X; g = g1; continue; } }
+      if (s * big > cap && e <= most) { const X = step(d, s); solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < 0.98 * g) { B = X; g = g1; took = true; break; } }
     }
-    let took = false; while (cap > 0.01) { const f = Math.min(1, cap / (big || 1e-9)), X = step(d, f); solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < g - 1e-4 * Math.min(g, 1)) { B = X; took = g - g1 > 2e-3 * g * f; g = g1; if (f < 1) cap = Math.min(0.7, cap * 1.4); break; } cap /= 3; if (f === 1 && big < cap) cap = big / 3; }
+    while (cap > 0.01) { const f = Math.min(1, cap / (big || 1e-9)), X = step(d, f); solve(M, X, free, { L, iters: 8 }); const g1 = gap(X); if (held(X) && g1 < g - 1e-4 * Math.min(g, 1)) { B = X; took = g - g1 > 2e-3 * g * f; g = g1; if (f < 1) cap = Math.min(0.7, cap * 1.4); break; } if (big > 5 && calm < 3) break; /* so much turning for so little: not that way */ cap /= 3; if (f === 1 && big < cap) cap = big / 3; }
+    if (took) break; }
     if (!took) break;
   } } finally { TR = null; } return B;
 }

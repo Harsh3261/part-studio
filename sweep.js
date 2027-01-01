@@ -84,7 +84,7 @@ export class Way {
     const { k, a, w } = this.mix(x); q.G = this.G.map(g => { if (g.still) return g.P[0]; const o = new Float64Array(12), v = [0, 0, 0]; for (let j = 0; j < w.length; j++) { const p = g.P[a + j], l = a + j === k ? null : logOf(g.P[k], p); for (let c = 0; c < 3; c++) { o[9 + c] += w[j] * p[9 + c]; if (l) v[c] += w[j] * l[c]; } } o.set(expOf(g.P[k], v)); return o; }); q.k = i => w.reduce((s, v, j) => s + v * this.K[i][a + j], 0); return q;
   }
   body(q, i) { return q.M[i] ||= mul(q.G[this.of[i]], this.O[i]); }
-  long(q, i) { let k = q.K.get(i); if (k === undefined) q.K.set(i, k = Math.round(q.k(i) * 5e3) / 5e3); return k; }
+  long(q, i) { if (!this.B[i].str) return 1; let k = q.K.get(i); if (k === undefined) q.K.set(i, k = Math.round(q.k(i) * 5e3) / 5e3); return k; }
   skin(q, i) { const b = this.B[i]; if (!b.str) return b.T; const k = this.long(q, i); if (Math.abs(k - 1) < 1e-4) return b.T; const C = b.T.short ||= new Map(); let T = C.get(k); if (!T) { if (C.size > 40) C.clear(); C.set(k, T = squeezed(b.T, b.str.ax, b.str.o, k)); } return T; }
   // B in the axes of A
   rel(q, a, b) { return mul(inv(this.body(q, a)), this.body(q, b)); }
@@ -178,7 +178,7 @@ export class Sweep {
     X.forEach((x, k) => { if (!H[k]) { if (run) { run.after = x; run = null; } return; } if (!run) { out.push(run = { at: [], before: k ? X[k - 1] : null, after: null }); } run.at.push(x); });
     return out;
   }
-  edge(i, j, no, yes, v = FINE, n = 9) { const f = v > FINE || this.brush(i, j, no) ? x => this.hit(i, j, x, v) : x => this.brush(i, j, x); for (let k = 0; k < n && Math.abs(yes - no) > 1e-3; k++) { const m = (no + yes) / 2; f(m) ? yes = m : no = m; } return (no + yes) / 2; }
+  edge(i, j, no, yes, v = FINE, n = 9) { const f = v > TOL || this.brush(i, j, no) ? x => this.hit(i, j, x, v) : x => this.brush(i, j, x); for (let k = 0; k < n && Math.abs(yes - no) > 1e-3; k++) { const m = (no + yes) / 2; f(m) ? yes = m : no = m; } return (no + yes) / 2; }
   worst(i, j, L, cap = 24) { const P = L.length > cap ? Array.from({ length: cap }, (_, k) => L[Math.round(k * (L.length - 1) / (cap - 1))]) : L; let x = P[0], d = -1, gap = 0; for (const q of P) { const v = this.deep(i, j, q); if (v > d) { d = v; x = q; } } const k = P.indexOf(x); gap = Math.max(x - (P[k - 1] ?? x - 0.5), (P[k + 1] ?? x + 0.5) - x); return { x, d, gap }; }
   // everything about one pair: its stretches with their edges, and the deepest place of all
   async about(p, tick) {

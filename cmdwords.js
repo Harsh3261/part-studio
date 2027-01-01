@@ -125,7 +125,7 @@ export const MORE = {
   'Spring that Follows': 'flexible component, compression spring, valve spring, spring gets shorter, stretch, squeeze, suspension',
   'Motion Study': 'motion analysis, simulate movement, kinematics, dynamics, motor, animation, mechanism, torque, cycle, move the machine, spring, damper, contact',
   'Pull Apart by Hand': 'explode steps, manual explode, exploded steps, explode line, drag apart, smart explode lines',
-  'Interference Detection': 'interference, collision, collision detection, clash, clash detection, overlap, overlapping parts, intersecting parts, parts collide, crash',
+  'Interference Detection': 'interference, collision, collision detection, clash, clash detection, overlap, overlapping parts, intersecting parts, parts collide, crash, collision while moving, runs into, hits on the way, clash in motion, clearance in motion',
   'Screw and Nut': 'lead screw, power screw, trapezoidal, acme, bolt and nut, jack, spindle, threaded pair',
   'Hole Through Several Parts': 'hole series, assembly hole, match drill, drill through, assembly feature, bolt holes through parts',
   'Cut With a Component': 'cavity, mold cavity, subtract component, boolean in assembly, pocket for a part, imprint, nest, core',

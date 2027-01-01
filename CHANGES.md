@@ -2,6 +2,14 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 55
+- Stress check, results by direction: besides the stress all in one (von Mises) there is the largest pull, squeeze and shear, the stress along X, Y and Z, and the shear in each plane. In the list of pictures, at the spot that is tapped (all nine at once), in the report, and in `stress({ read })` and its `most`
+- Stress check, supports: an edge can hold a part, or a line across a face at any X, Y or Z. An edge can be held fast or only slide along itself. A new support stops only the directions that are lit: a beam that rests on two edges, a plate on a line
+- Stress check: a tap takes all faces that go on smoothly into each other, such as an outline from a formula that is made of 48 narrow faces, with a button for only the one that was tapped. A load says how much face it has. Before, one tap loaded one narrow face, without a word
+- Stress check: Fine goes on from what Normal finds and never uses fewer pieces. Before, it could take 29 thousand where Normal took 46
+- Stress check: frequencies, buckling and strength of thin plates and long bars need about half the steps, and a plate that lies square gets four pieces across its thickness instead of eight. A free plate of 500 × 500 × 25 mm answers in seconds; before, it gave no answer in five minutes
+- Stress check: what can still move is named more exactly: a part that is held on one edge can turn about it
+
 ## 54
 - Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
 - The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves

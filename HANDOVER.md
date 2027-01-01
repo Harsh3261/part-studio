@@ -119,6 +119,8 @@ What each new name is good for. All of them may be missing (a parcel of an older
 - `keyways`: `{ step, on: 'shaft' | 'bore', d, width, depth, length, ends, middle, along, out, where, walls }`. `d` is the round it is cut into, `depth` is measured from that round on the middle line, `middle` is the spot on the round over the middle of the floor, `out` the way the floor looks. `ends`, in the order of `along`: `square`, `round` (an end mill), `cutter` (a disc cutter ran out) or `open`. `beside`: mm beside the axis, when it is not in the middle. `spline: 12`: one of 12 alike round the same axis, so the whole is a spline and no key goes in. `disc: 22`: the seat of a half-round key (Woodruff), plunged with a disc cutter of this Ø; `length` is then measured on the round, `depth` in the middle.
 - `flats` on a shaft: `{ step, d, depth, height, width, length, middle, along, out, where }`. `height` is from the axis, `across` the size over two flats that face away from each other.
 
+**`raw`** (since version 61): what the part is machined from, such as its casting, when the person chose it in the window: `{ name, step, box, volume, sum }`. `step` is a Blob with STEP text like the one of the part, `box` as for the part, and both are drawn in the same place, so nothing has to be lined up. `sum` changes when the raw part changes. Missing when nothing was chosen: plain stock.
+
 **`warnings`**: what the part itself warns of today, `{ step, words }`, such as a corner radius that had to be made smaller or a wall as thin as paper.
 
 **`loose`**: signs that could not be tied to a face, `{ words, sheet, why }`, all in one list to show.

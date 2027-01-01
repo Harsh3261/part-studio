@@ -97,8 +97,9 @@ function nest(o, L) { const b = [Infinity, -Infinity, Infinity, -Infinity]; for 
 // Two groups that only turn against each other, round an axis that stays where it is: a shaft in its bearings. Seen as distance from the axis and place along it, every triangle is a small box, and where no box of the one
 // reaches into one of the other, the two can turn as far as they like
 class Turn {
-  constructor(W, a, b) { this.W = W; this.a = a; this.b = b; this.n = 1; this.ok = true; this.ax = null; this.said = new Map(); this.boxes = new Map(); this.H0 = mul(inv(W.G[a].P[0]), W.G[b].P[0]); this.back = inv(this.H0); this.len = W.G[b].reach + 100; }
-  check() { const W = this.W; for (; this.ok && this.n < W.N; this.n++) { const D = mul(mul(inv(W.G[this.a].P[this.n]), W.G[this.b].P[this.n]), this.back);
+  // a below 0: against the room
+  constructor(W, a, b) { this.W = W; this.a = a; this.b = b; this.n = 1; this.ok = true; this.ax = null; this.said = new Map(); this.boxes = new Map(); this.H0 = a < 0 ? W.G[b].P[0] : mul(inv(W.G[a].P[0]), W.G[b].P[0]); this.back = inv(this.H0); this.len = W.G[b].reach + 100; }
+  check() { const W = this.W; for (; this.ok && this.n < W.N; this.n++) { const B = W.G[this.b].P[this.n], D = mul(this.a < 0 ? B : mul(inv(W.G[this.a].P[this.n]), B), this.back);
       if (!this.ax) { const w = logOf([1, 0, 0, 0, 1, 0, 0, 0, 1], D), t = Math.hypot(...w); if (t < 0.02 || t > 3.1) { if (t > 3.1 || Math.hypot(D[9], D[10], D[11]) + t * this.len > 3e-3) this.ok = false; continue; } const v = w.map(q => q / t), d = [D[9], D[10], D[11]], s = d[0] * v[0] + d[1] * v[1] + d[2] * v[2], e = d.map((q, i) => q - s * v[i]), c = 1 / Math.tan(t / 2), x = [v[1] * d[2] - v[2] * d[1], v[2] * d[0] - v[0] * d[2], v[0] * d[1] - v[1] * d[0]]; if (Math.abs(s) > 3e-3) { this.ok = false; break; } this.ax = { p: e.map((q, i) => (q + c * x[i]) / 2), v }; }
       const { p, v } = this.ax; for (const q of [p, p.map((c, i) => c + this.len * v[i])]) { const r = put(D, q); if (Math.hypot(r[0] - q[0], r[1] - q[1], r[2] - q[2]) > 5e-3) this.ok = false; } } return this.ok && !!this.ax; }
   rz(i) { // the boxes of one body: nearest and farthest from the axis, from and to along it
@@ -138,7 +139,12 @@ class Known {
 // One look at a machine on its way. It is fed with places and keeps what it finds
 export class Sweep {
   constructor(B, M, K, o = {}) { this.W = new Way(B, M, K); this.o = o; this.known = new Known(); this.near0 = new Known(); this.pairs = new Map(); this.shape = new Map(); this.kn = B.map(b => { let k = this.shape.get(b.key); if (k === undefined) this.shape.set(b.key, k = this.shape.size); return k; }); this.stat = { places: 0, pairs: 0, tests: 0 }; this.open = []; this.level = 0; this.skip = o.skip || null; this.turns = new Map(); }
-  free(i, j) { const W = this.W, a = W.of[i], b = W.of[j]; if (W.B[i].str || W.B[j].str) return false; const k = a * 1e5 + b; let t = this.turns.get(k); if (!t) this.turns.set(k, t = new Turn(W, a, b)); return t.free(i, j); }
+  free(i, j) { const W = this.W, a = W.of[i], b = W.of[j]; if (W.B[i].str || W.B[j].str) return false; const k = a * 1e5 + b; let t = this.turns.get(k); if (!t) this.turns.set(k, t = new Turn(W, a, b)); return t.free(i, j) || !W.G[a].still && !W.G[b].still && this.beside(i, j); }
+  // Two that each turn round an axis of their own, side by side: what they sweep are two round discs, and where these do not reach each other they never meet. A spacer on one shaft and a blade on the other
+  beside(i, j) {
+    const W = this.W, of = g => { let t = this.turns.get(-1 - g); if (!t) this.turns.set(-1 - g, t = new Turn(W, -1, g)); return t; }, s = of(W.of[i]), t = of(W.of[j]); if (!s.check() || !t.check()) return false; const k = i * W.B.length + j; let v = s.said.get(k); if (v !== undefined) return v; const a = s.ax, b = t.ax, c = a.v[0] * b.v[0] + a.v[1] * b.v[1] + a.v[2] * b.v[2]; if (1 - Math.abs(c) > 1e-9) { s.said.set(k, false); return false; }
+    const A = s.rz(i).all, B = t.rz(j).all, d = [0, 1, 2].map(q => b.p[q] - a.p[q]), z = d[0] * a.v[0] + d[1] * a.v[1] + d[2] * a.v[2], far = Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - z * z)), lo = z + (c > 0 ? B[2] : -B[3]), hi = z + (c > 0 ? B[3] : -B[2]); v = A[1] + B[1] < far + FINE || lo > A[3] - FINE || hi < A[2] + FINE; s.said.set(k, v); return v;
+  }
   // do these two run into each other at x, deeper than tol?
   hit(i, j, x, tol = FINE) { const W = this.W, q = W.place(x), M = W.rel(q, i, j), ex = W.B[i].str || W.B[j].str ? Math.round(5e3 * (W.B[i].str ? W.long(q, i) : 0)) * 65537 + Math.round(5e3 * (W.B[j].str ? W.long(q, j) : 0)) | 0 : 0, k = this.known.id(this.kn[i], this.kn[j], M, tol === FINE ? ex : ex ^ Math.round(tol * 1e4) * 7919), was = this.known.get(k); if (was !== undefined) return was; this.stat.tests++; const A = W.skin(q, i), B = W.skin(q, j); return this.known.set(k, this.cross(A, B, M, tol)); }
   // the boxes of the two, each in its own axes, before anything else

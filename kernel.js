@@ -599,10 +599,10 @@ export function interfere(W, items, fits) {
   return res;
 }
 
-// overlap of finely meshed parts, for pairs with too many curved faces to do exactly
+// overlap of finely meshed parts, for pairs with too many curved faces to do exactly. close: one pair asked for by itself, such as two gears: there each lump counts for itself, also a small one
 export function meshOverlap(W, q) {
   const S = {}, out = []; for (const k in q.M) { const m = new W.Mesh({ numProp: 3, vertProperties: q.M[k].pos, triVerts: q.M[k].tri }); m.merge(); S[k] = new W.Manifold(m); }
-  for (const p of q.pairs) { const at = (k, T) => { const r = S[k].rotate([T[3], T[4], T[5]]), t = r.translate([T[0], T[1], T[2]]); r.delete(); return t; }, a = at(p.a, p.TA), b = at(p.b, p.TB), x = a.intersect(b), v = x.volume(), area = x.surfaceArea(), real = v > 0.02 && v / (area / 2 || 1) > 0.012, mesh = real && out.length < 60 ? meshOut(x) : null; if (p.kk && (mesh || !real)) q.keep?.(p.kk, { fine: true, v: real ? v : 0, m: mesh, base: p.TA }); for (const o of [a, b, x]) o.delete(); if (real) for (const u of p.also) out.push({ ...u, v, mesh, base: p.TA, fine: 1 }); } // thinner than 0.012 mm on average is the mesh itself, not a clash
+  for (const p of q.pairs) { const at = (k, T) => { const r = S[k].rotate([T[3], T[4], T[5]]), t = r.translate([T[0], T[1], T[2]]); r.delete(); return t; }, a = at(p.a, p.TA), b = at(p.b, p.TB), x0 = a.intersect(b), all = p.close ? x0.decompose() : [], L = p.close ? all.filter(q => { const v = q.volume(); return v > 3e-4 && v / (q.surfaceArea() / 2 || 1) > 0.012; }) : null, x = L && L.length ? W.Manifold.union(L) : x0, v = L && !L.length ? 0 : x.volume(), area = x.surfaceArea(), real = v > (L ? 0 : 0.02) && v / (area / 2 || 1) > 0.012, mesh = real && out.length < 60 ? meshOut(x) : null; if (p.kk && (mesh || !real)) q.keep?.(p.kk, { fine: true, v: real ? v : 0, m: mesh, base: p.TA }); for (const o of new Set([a, b, x, x0, ...all])) o.delete(); if (real) for (const u of p.also) out.push({ ...u, v, mesh, base: p.TA, fine: 1 }); } // thinner than 0.012 mm on average is the mesh itself, not a clash
   for (const k in S) S[k].delete(); return out;
 }
 

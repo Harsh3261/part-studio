@@ -2,6 +2,40 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 55
+
+- What took long, on Evaluate: every wait of more than two seconds and every moment the page stood still, with the part, the steps and what was pressed before. The list stays on the device and can be copied.
+- A click in Measure answers about ten times quicker on a part with many faces, and big parts rebuild quicker: the centre of mass was worked out again every time.
+- Threads on a shaft can be noted only: the shaft stays smooth, the drawing and the hand-over name the thread, and it is done at once. A thread that is cut can begin square, without its lead-in.
+- DXF: where lines branch, as in tabs that are cut at a slant, the way round the outside is the outline. The lines across it are left out, and the window says so.
+- A sheet drawn with its own rounds no longer asks for a bend radius, and the middle plane works for sheets too.
+
+- Big parts: Wall thickness and Full check no longer stop the page for many seconds. They are four times as quick, show how far they are, and closing the card or the window stops them. “Nothing under the limit” never stands beside a number that is under it any more
+- Big parts: a click that the engine has to think about, such as a face in Measure or the face for a hole, says so at once in the status bar. Before, seconds went by as if the click had missed. After two seconds it counts, names the step the engine is on, and Stop ends it
+- Big parts: a rebuild shows which step it is on and how many there are, such as 16 of 45, and Stop, after two seconds. Going to another part gives up the rebuild of the one that was left, and its solid no longer stands under the name of the new one. A part that was built before is there at once when you come back to it
+- Compare: a bore or a pocket in a part with very many faces is read on its wall, not only on its rim. Before, a bore 2 mm too large on a casting came out as “100.00 % within 0.1 mm” on one of the two sides
+- A word in a number box that is no size says so: “There is no variable called …”
+- Flat pattern: a bend is found again when its first corner is a hair off, as happens in parts drawn in inches. Before, a bracket of 0.050 in with a bend of 45 degrees lost a leg, and nothing said so. What is left out of a flat shape is now always said
+- Flat pattern: where a cut goes slanting through a bend, both sides of the sheet are compared all along, and the note says how far their edges are apart from 0.01 mm on, and how to get one edge that is right on both. Before, up to some tenths of a millimetre went without a word
+- Inspection sheet: Ⓜ and Ⓛ count. The size measured on the same piece gives the bonus, the sheet says what is allowed and the size of the gauge pin or hole, and a piece whose size is not measured yet is not called out. Before, good parts were. A position can also be typed as its two deviations, 0.05 0.03
+- Drawings: a tolerance from the model is converted when the sheet is in another unit than the part, such as a part in mm on a sheet in metres, or a part in inches that a script puts on a sheet in mm. Before, ±0.1 mm became ±0.1 m
+- Welded frame: square and rectangular tubes take an inside radius of their own, for hot finished sections (EN 10210). Left blank it is the outside radius less the wall, as before
+- A step that adds to the part is joined to it also where merging level faces would break the sum. Before, a plate under two ears that end level with its edges could be made a hair smaller without a word: the part then fell into three loose pieces, and a round between them was refused
+- Sketch: a corner, centre or edge of the face under it that a new shape is drawn on is kept as a relation. Before, a cut begun on the corner of a part slid off that corner as soon as its first size was typed, without a word. A size that leaves no room for such a relation takes it away by itself
+- With a step open, a number typed goes straight into its first size (depth, angle, radius). Before, it turned the view. Enter on a tick box is the OK of the step
+- Material: the density is read with its unit as drawings write it, such as 0.0079 g/mm³, 0.101 lb/in³ or 7850 kg/m³, stands in lb/in³ when the project is in inches, and both units are shown while it is typed. Before, every number was taken as g/cm³ without a word, so a weight could be wrong 1000 or 28 times
+- Interference: two parts whose sides lie in one plane are found when one stands in the other, with the volume. Before, such a pair was passed as clear, also by the full check: two posts of the same width, one 2 mm deep in the other, gave “No interference”
+- Motion study: friction counts in threads too. Before, a screw jack with friction was worked out as if its thread had none, without a word, and its motor seemed to need a quarter of the torque. A joint can have a coefficient and a radius of its own, such as the collar under the head of a jack
+- Parts that push each other: two that run into each other where they stand are named, as nothing stops them. Before, this was passed over without a word
+- Motion study: a force can act at a place of its own, not only at the middle of a component
+- Scripts: `subassembly` puts components together, stiff or flexible, `swap` puts another part in the place of a component, `belt` runs a belt round wheels; a mate can hold a part inside a subassembly, written "Subassembly/Part: place"
+- Stress check, results by direction: besides the stress all in one (von Mises) there is the largest pull, squeeze and shear, the stress along X, Y and Z, and the shear in each plane. In the list of pictures, at the spot that is tapped (all nine at once), in the report, and in `stress({ read })` and its `most`
+- Stress check, supports: an edge can hold a part, or a line across a face at any X, Y or Z. An edge can be held fast or only slide along itself. A new support stops only the directions that are lit: a beam that rests on two edges, a plate on a line
+- Stress check: a tap takes all faces that go on smoothly into each other, such as an outline from a formula that is made of 48 narrow faces, with a button for only the one that was tapped. A load says how much face it has. Before, one tap loaded one narrow face, without a word
+- Stress check: Fine goes on from what Normal finds and never uses fewer pieces. Before, it could take 29 thousand where Normal took 46
+- Stress check: frequencies, buckling and strength of thin plates and long bars need about half the steps, and a plate that lies square gets four pieces across its thickness instead of eight. A free plate of 500 × 500 × 25 mm now gives its frequencies; before, there was no answer in five minutes
+- Stress check: what can still move is named more exactly: a part that is held on one edge can turn about it
+
 ## 54.1
 
 - Measure, then Change it: a distance that was only drawn, without a size on it, is found now. The side moves and gets a real size. In a part with many steps the search shows which step it is on and keeps going as long as it gets on, and the number you typed stays in the box.

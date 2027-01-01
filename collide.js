@@ -29,6 +29,15 @@ export function within(T, p) {
       const s = [p[0] - ax, p[1] - ay, p[2] - az], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / a; if (u < 0 || u > 1) continue; const w = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (d[0] * w[0] + d[1] * w[1] + d[2] * w[2]) / a; if (v < 0 || u + v > 1) continue; if ((f[0] * w[0] + f[1] * w[1] + f[2] * w[2]) / a > 0) n++; }
   } return n % 2 === 1;
 }
+// Where the sides of two parts lie in one plane, one can stand deep in the other without any two triangles crossing. So spots a little under the skin of each are looked for inside the other.
+// R and t take B's points into A's axes, as in meets(). by: how far under the skin, more than the meshes are off where a pin sits in a hole of its size
+export function sunk(A, B, R, t, by = 0.12) {
+  if (!A.n || !B.n) return false; const inv = [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], back = [0, 1, 2].map(i => -(inv[3 * i] * t[0] + inv[3 * i + 1] * t[1] + inv[3 * i + 2] * t[2]));
+  const look = (P, Q, M, s) => { const F = facing(P), V = P.V, b = Q.box[0]; for (let i = 0; i < P.n; i++) { const o = 9 * i, f = 3 * i; if (F[f] === 0 && F[f + 1] === 0 && F[f + 2] === 0) continue;
+    for (let c = -1; c < 3; c++) { const w = [0, 1, 2].map(k => c < 0 ? 1 / 3 : k === c ? 0.8 : 0.1), x = w[0] * V[o] + w[1] * V[o + 3] + w[2] * V[o + 6] - by * F[f], y = w[0] * V[o + 1] + w[1] * V[o + 4] + w[2] * V[o + 7] - by * F[f + 1], z = w[0] * V[o + 2] + w[1] * V[o + 5] + w[2] * V[o + 8] - by * F[f + 2];
+      const q = [M[0] * x + M[1] * y + M[2] * z + s[0], M[3] * x + M[4] * y + M[5] * z + s[1], M[6] * x + M[7] * y + M[8] * z + s[2]]; if (q[0] > b[0] && q[1] > b[1] && q[2] > b[2] && q[0] < b[3] && q[1] < b[4] && q[2] < b[5] && within(Q, q) && within(P, [x, y, z])) return true; } } return false; };
+  return look(A, B, inv, back) || look(B, A, R, t);
+}
 const size = b => (b[3] - b[0]) + (b[4] - b[1]) + (b[5] - b[2]);
 const da = new Float64Array(3), db = new Float64Array(3);
 // two triangles cross when each reaches more than tol to both sides of the other's plane, and their stretches along the common line overlap by more than tol

@@ -40,6 +40,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Auto dimension: slots and teeth that come back round a middle are given once with their number, such as 8× 7.62 wide and 8× 3.64 deep. Before, slots at 45° were placed by their corner points, and the same sizes stood on two views.
 - Auto dimension: places that come back in equal steps are given by the first one and the step, such as 5× 165.1. A long housing with six stations no longer carries thirty places, and its groups of equal holes have theirs.
 - Auto dimension: holes beside the axis of a turned part are placed, a taper that begins inside says how long it is instead of a depth or FAR SIDE, the lands and grooves of a piston have their Ø, and a keyway in a bore gets its width. Small holes keep their note at a small scale.
+- Draft on an extrude now also works for an ellipse and for any closed smooth curve, in and out, with holes in it, and as a cut. Before it always said that the draft was too steep. An outline with corners between curves says plainly what to do instead.
+- Parts in inches: a round is now made as closely as in a part in mm. Before, several rounds that meet could leave fine gaps in the skin, and the app then went on calculating without an end.
 
 ## 60
 

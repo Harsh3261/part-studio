@@ -2,6 +2,14 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 58
+
+- Send to Machining Studio: what the drawing says goes along with the part. Surface finish, tolerance frames and datums, each with the face it stands on, the general finish and the general tolerance, broken edges, notes, treated lengths, and sizes that got their limits on the sheet. The other site can choose finishing tools from it.
+- The window of Send to Machining Studio says what comes from the drawing, and names every sign that could not be tied to one face, with the reason, such as one on the corner between two faces. Nothing is guessed: such a sign goes along in words.
+- It works from every view: turned, mirrored, a section, a detail, a view from behind, a part that lies turned on the sheet, several sheets. Sheets of another configuration are left out, and it says so.
+- Holes go across with more: which ones belong to one pattern and the circle they stand on, pitch and class of the thread, steps and countersinks from the far side, limits and fit of a bore. The material says what family it belongs to and how strong it is.
+- When only the drawing changes after a part was sent, such as another finish, the other site hears of that too.
+
 ## 57
 
 - New mate: Follows a table, among the mates that move. One part slides or turns so far for every angle of a wheel, as a cam moves a valve or a feeder, with a smooth curve between the rows and the curve drawn in the card. The table can be typed or pasted, and works in a motion study and on a drag.

@@ -14,7 +14,7 @@ Everything a person can build here can also be built with commands. In the page 
 
 ## To the machines
 
-- `toMachining(part)` hands a part over to Machining Studio: exact shape, holes with their threads, sizes with limits, material. It gives back the address that opens it there. What goes along is written down in HANDOVER.md.
+- `toMachining(part)` hands a part over to Machining Studio: exact shape, holes with their threads, sizes with limits, material, and what its drawing says: `finish`, `geometry`, `datums`, `general`, `edges`, each with the faces it belongs to. It gives back the address that opens it there. `loose` lists the signs that could not be tied to one face, with the reason: point them at the middle of a line of their face. What goes along is written down in HANDOVER.md.
 
 ## A whole project in one go
 

@@ -31,7 +31,7 @@ body.tling :is(.ribbon,.tabs,.pane,.modebar){display:none!important}.tl{order:3;
 .tlrule{height:44px}.tlrule .tlname{display:none}.tltick b{bottom:9px}
 .tlres{height:auto;flex-direction:column-reverse}.tlres .tlname{position:sticky;left:0;z-index:4;width:100vw!important;box-sizing:border-box;border:0;flex-flow:row wrap;gap:6px;padding:8px}.tlres .tlname select{width:auto;flex:1 1 40%;height:44px}.tlres .tlname .btn{height:44px}.tlres .tlnow{flex:1 1 100%}
 .tl.edit :is(.tlscr){display:none}.tlside{width:100%;border:0;padding:8px 12px 16px}.tl:not(.edit) .tlside{display:none}.tlside .f :is(input,select){height:44px}.tlside :is(.seg button,.btn){min-height:44px}.tlpick button{min-height:48px}}
-@media(max-height:500px) and (pointer:coarse){/* sideways: one bar over the ruler; a list or the settings of a motor stand beside the picture, as every other card does */
+@media(max-height:500px) and (min-width:541px) and (pointer:coarse){/* sideways: one bar over the ruler; a list or the settings of a motor stand beside the picture, as every other card does */
 body.tling main{height:calc(100% - 50px - 180px)!important;grid-template-columns:minmax(0,1fr)!important}body.tling main .col,body.tling #view .status{display:none!important}body.tling header{width:100%;border-right:0}
 .tl{width:100%;height:180px}.tltop{display:flex;border-bottom:1px solid var(--line)}.tltop .tlbar{border:0}.tltop .tl1{flex:none;overflow:visible}.tltop .tl1 .sp{display:none}.tltop .tl2{flex:1;min-width:0}
 .tl.fold{height:auto}.tl.fold .tlscrub{flex:1;width:auto;margin:5px 14px 5px 6px}body.tling:has(.tl.fold) main{height:calc(100% - 50px - 56px)!important}

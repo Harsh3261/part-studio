@@ -1,5 +1,6 @@
 // The inspection sheet: every size, frame and finish on the drawing numbered, with its limits, room for what was measured, and a verdict. Nothing leaves the device.
 import { limits, UNIT } from './tol.js';
+import { frameSays } from './dwg.js';
 const num = s => { const v = parseFloat(String(s ?? '').trim().replace(',', '.')); return isFinite(v) ? v : null; };
 // what somebody measured: a number, or words for something that is looked at. Words are only kept for lines without limits and without a value
 const odd = (r, s) => !!String(s ?? '').trim() && !/^[+\-−]?\s*(\d+([.,]\d*)?|[.,]\d+)\s*(mm|cm|in|"|°)?$/.test(String(s).trim()) && (r.nom != null || r.lo != null || r.hi != null);
@@ -7,7 +8,7 @@ const UN = { 25.4: 'in', 10: 'cm', 1000: 'm', 304.8: 'ft' }, dec = uf => uf > 30
 const dp = s => (String(s).split('.')[1] || '').length, r9 = v => +v.toFixed(9);
 // one numbered thing as a line of the table. D: the sheet's settings, q: {no, dim|gdt, v}, label: the words on the drawing, uf: mm per drawing unit
 export function lineOf(D, q, label, uf, names) {
-  if (q.gdt != null) { const g = D.gdt[q.gdt], t = num(g.tol); return { no: q.no, key: 'g' + g.id, what: names[g.sym] || 'Tolerance', need: `${g.dia ? 'Ø' : ''}${g.tol || '?'}${g.mod ? ' ' + g.mod : ''}${g.dat ? ' | ' + g.dat.split('|').join(' | ') : ''}`, nom: null, lo: t == null ? null : 0, hi: t, unit: '', uf, ...(/[ⓂⓁ]/.test(g.mod || '') ? { mod: g.mod.match(/[ⓂⓁ]/)[0] } : {}), ...(/[ⓂⓁ]/.test(g.dat || '') ? { shift: 1 } : {}), ...(g.dia && /[⌖◎]/.test(g.sym) ? { two: 1 } : {}), ...(g.at?.dm != null ? { on: 'd' + g.at.dm } : {}) }; }
+  if (q.gdt != null) { const g = D.gdt[q.gdt], t = num(g.tol); return { no: q.no, key: 'g' + g.id, what: names[g.sym] || 'Tolerance', need: `${frameSays(g)}${g.dat ? ' | ' + g.dat.split('|').join(' | ') : ''}`, nom: null, lo: t == null ? null : 0, hi: t, unit: '', uf, ...(/[ⓂⓁ]/.test(g.mod || '') ? { mod: g.mod.match(/[ⓂⓁ]/)[0] } : {}), ...(/[ⓂⓁ]/.test(g.dat || '') ? { shift: 1 } : {}), ...(g.dia && /[⌖◎]/.test(g.sym) ? { two: 1 } : {}), ...(g.at?.dm != null ? { on: 'd' + g.at.dm } : {}) }; }
   // a hole note is judged by the diameter it begins with, when that has limits
   const hole = (h, need, key) => { const L = h?.t?.k && h.v > 0 ? limits(h.t, h.v, uf) : null; return { no: q.no, key, what: L ? 'Hole, diameter' : 'Hole', need: need.replace(/\n/g, '; '), nom: L ? r9(+(h.v / uf).toFixed(dec(uf))) : null, lo: L?.lo ?? null, hi: L?.hi ?? null, unit: L ? UN[uf] || 'mm' : '' }; };
   if (q.hole) return hole(q.hole, q.hole.txt, 'h' + q.hole.key);

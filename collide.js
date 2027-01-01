@@ -33,9 +33,17 @@ export function within(T, p) {
 // R and t take B's points into A's axes, as in meets(). by: how far under the skin, more than the meshes are off where a pin sits in a hole of its size
 export function sunk(A, B, R, t, by = 0.12) {
   if (!A.n || !B.n) return false; const inv = [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]], back = [0, 1, 2].map(i => -(inv[3 * i] * t[0] + inv[3 * i + 1] * t[1] + inv[3 * i + 2] * t[2]));
-  const look = (P, Q, M, s) => { const F = facing(P), V = P.V, b = Q.box[0]; for (let i = 0; i < P.n; i++) { const o = 9 * i, f = 3 * i; if (F[f] === 0 && F[f + 1] === 0 && F[f + 2] === 0) continue;
-    for (let c = -1; c < 3; c++) { const w = [0, 1, 2].map(k => c < 0 ? 1 / 3 : k === c ? 0.8 : 0.1), x = w[0] * V[o] + w[1] * V[o + 3] + w[2] * V[o + 6] - by * F[f], y = w[0] * V[o + 1] + w[1] * V[o + 4] + w[2] * V[o + 7] - by * F[f + 1], z = w[0] * V[o + 2] + w[1] * V[o + 5] + w[2] * V[o + 8] - by * F[f + 2];
-      const q = [M[0] * x + M[1] * y + M[2] * z + s[0], M[3] * x + M[4] * y + M[5] * z + s[1], M[6] * x + M[7] * y + M[8] * z + s[2]]; if (q[0] > b[0] && q[1] > b[1] && q[2] > b[2] && q[0] < b[3] && q[1] < b[4] && q[2] < b[5] && within(Q, q) && within(P, [x, y, z])) return true; } } return false; };
+  // Where no triangle of the other part is near a whole group of spots, they are all inside it or all outside: one of them is asked for the group
+  const look = (P, Q, M, s) => { const F = facing(P), V = P.V, b = Q.box[0], aM = M.map(v => Math.abs(v)), c = [0, 0, 0], h = [0, 0, 0], g = by + 1e-4;
+    const spots = (i, sure) => { const o = 9 * i, f = 3 * i; if (F[f] === 0 && F[f + 1] === 0 && F[f + 2] === 0) return false;
+      for (let c = -1; c < 3; c++) { const w = [0, 1, 2].map(k => c < 0 ? 1 / 3 : k === c ? 0.8 : 0.1), x = w[0] * V[o] + w[1] * V[o + 3] + w[2] * V[o + 6] - by * F[f], y = w[0] * V[o + 1] + w[1] * V[o + 4] + w[2] * V[o + 7] - by * F[f + 1], z = w[0] * V[o + 2] + w[1] * V[o + 5] + w[2] * V[o + 8] - by * F[f + 2];
+        const q = [M[0] * x + M[1] * y + M[2] * z + s[0], M[3] * x + M[4] * y + M[5] * z + s[1], M[6] * x + M[7] * y + M[8] * z + s[2]]; if (q[0] > b[0] && q[1] > b[1] && q[2] > b[2] && q[0] < b[3] && q[1] < b[4] && q[2] < b[5] && (sure || within(Q, q)) && within(P, [x, y, z])) return true; } return false; };
+    const all = (i, sure) => { const k = P.kid[i]; if (!k[2]) return all(k[0], sure) || all(k[1], sure); for (let x = k[0]; x < k[1]; x++) if (spots(P.ord[x], sure)) return true; return false; };
+    const go = (i, near) => { const p = P.box[i], m = [0, 1, 2].map(k => (p[k] + p[3 + k]) / 2), e = [0, 1, 2].map(k => (p[3 + k] - p[k]) / 2 + g); let big = 0;
+      for (let k = 0; k < 3; k++) { c[k] = M[3 * k] * m[0] + M[3 * k + 1] * m[1] + M[3 * k + 2] * m[2] + s[k]; h[k] = aM[3 * k] * e[0] + aM[3 * k + 1] * e[1] + aM[3 * k + 2] * e[2] + 1e-4; big += 2 * h[k]; }
+      const L = [], st = near.slice(); while (st.length) { const j = st.pop(), q = Q.box[j]; if (c[0] - h[0] > q[3] || c[0] + h[0] < q[0] || c[1] - h[1] > q[4] || c[1] + h[1] < q[1] || c[2] - h[2] > q[5] || c[2] + h[2] < q[2]) continue; const k = Q.kid[j]; if (k[2] || size(q) < big) L.push(j); else st.push(k[0], k[1]); }
+      if (!L.length) { /* none of its triangles near */ const o = [c[0], c[1], c[2]]; return o.every((v, k) => v > b[k] && v < b[3 + k]) && within(Q, o) && all(i, true); } const k = P.kid[i]; return k[2] ? all(i, false) : go(k[0], L) || go(k[1], L); };
+    return go(0, [0]); };
   return look(A, B, inv, back) || look(B, A, R, t);
 }
 const size = b => (b[3] - b[0]) + (b[4] - b[1]) + (b[5] - b[2]);

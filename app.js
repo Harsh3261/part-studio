@@ -3348,10 +3348,8 @@ async function mf3File(f) {
 async function dxfFile(f) {
   if (meshOnly()) return;
   try {
-    const r = readDXF(await f.text()), n = r.loops.length + r.rounds.length; if (!n) { toast('No closed outlines found in this DXF'); return; } const u = UF(), q = v => +(v / u).toFixed(u > 1 ? 6 : 5);
-    const ents = [...r.loops.map(l => ({ t: 'poly', pts: l.map(p => [q(p[0]), q(p[1]), 0, ...(p[2] ? [+p[2].toFixed(9)] : [])]) })), ...r.rounds.map(o => ({ t: 'circle', c: o.c.map(q), d: q(o.d) }))];
-    addFeature('extrude', { p: { h: u > 1 ? '0.2' : '5' }, sk: { shape: 'sketch', ents } });
-    toast(`${n} outline${n > 1 ? 's' : ''} imported${r.open ? `; ${r.open} open one${r.open > 1 ? 's were' : ' was'} left out` : ''}${r.skipped ? '; blocks were left out, so explode them in the drawing first' : ''}. Edit the sketch to change it.`);
+    const text = await f.text(), { dxfIn } = await import('./dxfin.js');
+    dxfIn({ modal, esc, toast, u: unitK(doc().units), unit: UL(), feat: (t, n, op, p, sk) => feat(t, n, op, p, sk), add: L => { const fs = doc().features, at = Math.min(rollback ?? fs.length, fs.length); fs.splice(at, 0, ...L); if (rollback != null) rollback += L.length; sel = L[0].id; commit(); renderAll(); buildActive(); } }, text, f.name);
   } catch (er) { toast('Could not read DXF: ' + er.message); }}
 // a file can join this project or start a new one. An empty project is simply filled
 const worked = () => P.asm.items.length || (P.subs || []).length || P.parts.some(p => p.kind === 'mesh' || p.doc.features.length);

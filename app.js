@@ -1108,7 +1108,7 @@ function specOf(f, d, sc) { // a hole feature's sizes in mm
 }
 const threadWords = (f, q, sc, d) => (f.p.size === 'custom' ? `${f.p.form === 'trap' ? 'Ø' : 'M'}${+((v => v > 0 ? v * unitK(d.units) : q.D)(+evalExpr(f.p.d || '0', sc))).toFixed(2)} × ${+(evalExpr(f.p.pitch || '1', sc) * unitK(d.units)).toFixed(3)}${f.p.form === 'trap' ? ' trapezoidal, 45° flanks' : ''}` : threadLabel(f.p.size || 'M6').replace(/^Rc /, 'R ')) + (f.p.hand === 'left' ? ' LH' : '') + (n => n > 1 ? `, ${n} starts` : '')(String(f.p.st ?? '').trim() ? Math.round(+evalExpr(f.p.st, sc)) : 1);
 // the threads on the outside of a part: name, size, where they start and how far they go
-function shaftThreads(d, out) { const sc = resolveVars(d.vars, P.settings.fits, d.units).scope, T = []; for (const f of d.features) if (f.type === 'thread' && !f.off && f.op !== 'cut' && !f.p.tin) { const q = (out?.threads || []).find(t => t.f === f.id); if (q?.D && !q.inn) try { T.push({ f: f.id, name: threadWords(f, q, sc, d), D: q.D, p: q.o, n: q.n, len: q.len }); } catch (e) { } } return T; }
+function shaftThreads(d, out) { const sc = resolveVars(d.vars, P.settings.fits, d.units).scope, T = []; for (const f of d.features) if (f.type === 'thread' && !f.off && f.op !== 'cut' && !f.p.tin) { for (const q of (out?.threads || []).filter(t => t.f === f.id)) if (q.D && !q.inn) try { T.push({ f: f.id, name: threadWords(f, q, sc, d), D: q.D, p: q.o, n: q.n, len: q.len }); } catch (e) { } } return T; }
 // one entry per hole for the drawing's callouts: what it is and where it sits
 function holeTags(d, out, all) {
   const sc = resolveVars(d.vars, P.settings.fits, d.units).scope, T = [];

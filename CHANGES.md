@@ -9,6 +9,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - When a wheel with a belt round it is removed, the message says that the belt still lies as it was.
 - Section View: a distance typed outside the model says so, and between which two numbers the model lies.
 - Send to Machining Studio: two bolt circles about one middle that one hole step made go along as two patterns, each with its diameter.
+- The thread on a stud or a shaft that a pattern or a mirror copies is known on every copy: drawings show its thin line there, and the other site hears of each.
 
 ## 58
 

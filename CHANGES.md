@@ -4,6 +4,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 55
 
+- Threads on a shaft can be noted only: the shaft stays smooth, the drawing and the hand-over name the thread, and it is done at once. A thread that is cut can begin square, without its lead-in.
+- DXF: where lines branch, as in tabs that are cut at a slant, the way round the outside is the outline. The lines across it are left out, and the window says so.
+- A sheet drawn with its own rounds no longer asks for a bend radius, and the middle plane works for sheets too.
 - Flat pattern: a bend is found again when its first corner is a hair off, as happens in parts drawn in inches. Before, a bracket of 0.050 in with a bend of 45 degrees lost a leg, and nothing said so. What is left out of a flat shape is now always said
 - Flat pattern: where a cut goes slanting through a bend, both sides of the sheet are compared all along, and the note says how far their edges are apart from 0.01 mm on, and how to get one edge that is right on both. Before, up to some tenths of a millimetre went without a word
 - Inspection sheet: Ⓜ and Ⓛ count. The size measured on the same piece gives the bonus, the sheet says what is allowed and the size of the gauge pin or hole, and a piece whose size is not measured yet is not called out. Before, good parts were. A position can also be typed as its two deviations, 0.05 0.03

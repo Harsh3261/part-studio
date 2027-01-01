@@ -100,7 +100,9 @@ export function unroller(D, k) {
   const map = w => p => { const q = find(p, w), [A, B] = at3(q.r, w), u = sub(B, A), L = dot(u, u); if (q.c.flat) { const [[a0, b0]] = q.c.Q, l = Math.sqrt(L), y = dot(sub(p, A), u) / l, x = dot(sub(p, A), fwd(q.r)), e = [(b0[0] - a0[0]) / l, (b0[1] - a0[1]) / l]; return [a0[0] + e[0] * y + e[1] * x, a0[1] + e[1] * y - e[0] * x]; }
     const v = dot(sub(p, A), u) / L, [a0, b0] = q.c.Q[q.i], [a1, b1] = q.c.Q[q.i + 1]; return mix(mix(a0, a1, q.t), mix(b0, b1, q.t), v); };
   // the rounds, each from its first straight line to its last
-  const rolls = []; C.forEach((c, i) => { if (c.flat) return; const p = C[i - 1], ang = Math.acos(Math.max(-1, Math.min(1, dot(c.rows[0].N, c.rows.at(-1).N)))), l = rolls.at(-1); if (p && !p.flat && p.g === c.g && l) { l.ang += ang; l.to = c.Q.at(-1); l.mid.push(c.Q[0]); } else rolls.push({ ang, up: c.g > 0, from: c.Q[0], to: c.Q.at(-1), mid: [] }); });
+  // how far a panel goes round: the turn of its normal about the axis of the cone. Between the normals themselves it would be less, as they lean
+  const round = c => { const a = c.rows[0].N, m = c.rows[c.rows.length >> 1].N, b = c.rows.at(-1).N, s = (p, q) => p.map((v, i) => v - q[i]), d1 = s(m, a), d2 = s(b, m), x = [d1[1] * d2[2] - d1[2] * d2[1], d1[2] * d2[0] - d1[0] * d2[2], d1[0] * d2[1] - d1[1] * d2[0]], l = Math.hypot(...x), A = l > 1e-9 ? x.map(v => v / l) : [0, 0, 0], f = n => { const h = dot(n, A), q = n.map((v, i) => v - h * A[i]), g = Math.hypot(...q) || 1; return q.map(v => v / g); }, g = (p, q) => Math.acos(Math.max(-1, Math.min(1, dot(p, q)))); return l > 1e-9 ? g(f(a), f(m)) + g(f(m), f(b)) : g(a, b); };
+  const rolls = []; C.forEach((c, i) => { if (c.flat) return; const p = C[i - 1], ang = round(c), l = rolls.at(-1); if (p && !p.flat && p.g === c.g && l) { l.ang += ang; l.to = c.Q.at(-1); l.mid.push(c.Q[0]); } else rolls.push({ ang, up: c.g > 0, from: c.Q[0], to: c.Q.at(-1), mid: [] }); });
   return { map, find, rolls, mid: C[C.length >> 1].rows[0].N };
 }
 // a body made of rolled sheet, read as faces on its two skins. side 1: seen from the left of the drawn lines, where a turn to the left goes up

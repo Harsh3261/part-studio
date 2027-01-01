@@ -2,6 +2,46 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 61
+
+- Send to Machining Studio: the window asks what the part is machined from. Besides plain stock it offers the other configurations of the part, such as Casting, and the other parts of the project, and sends both shapes with one press. They must be drawn in the same place.
+- The bottom of a port for a tube fitting is told as it is drawn: flat, where nobody asked for more. It was told as a drill point.
+- Tolerance frames: two signs behind one value, such as Ⓜ Ⓕ or Ⓕ Ⓣ. Only one could be chosen.
+- Tolerance frames: the most that a zone may grow to, in a box of its own (Ø0.045 MAX).
+- The sign for statistical tolerances, ST in its six-sided frame, in a frame and behind a size.
+- A datum can hang under a tolerance frame and goes along with it: point it at the frame.
+- Datum targets: the circle in two halves with its name (J1, J2) and the size of the spot. In the card of a datum, type a target number.
+- A flatness that holds for every spot of a size (0.01 / Ø25) can be typed. It was refused as “not a number”.
+- A profile frame kept no Ⓜ behind its datum when its sign was chosen last. It stays now.
+- A tolerance frame under a size covered the counterbore or the depth written below that size. It stands below it now.
+- A second frame with the same sign (two flatness frames) was drawn as one frame with two lines. It is a frame of its own now, and a frame with two lines keeps them when another one follows below.
+- On a drawing in inches, a nought in a tolerance reads +.003 / -.000, with its sign and all places. In millimetres it stays a plain 0.
+- Look it over: a datum that stands on another sheet of the same model counts. It was called missing, and “not used” there.
+- The line from a frame to the part begins at its first line, also when that is shorter than the ones below.
+- The picture that `view()` makes could cut off a corner of a part with many triangles: every point is looked at now.
+- Notes that begin with a heading of their own, such as “NOTES (UNLESS OTHERWISE SPECIFIED)”, no longer read “NOTES: NOTES”.
+- Words below a frame can have several lines, and step aside for a datum that hangs there. The signs for a cone (⌲) and a slope (⌳) are among the signs to put in.
+- Changing the letter of a datum also changes it in the third line of a frame and in a pair such as E-F.
+- The words “Rebuilding…” in the status line stayed for ever when somebody went to the drawing while the part was being built.
+- Bevel gears are built again. Since version 60 a part with a bevel gear hung while it was being built, without an end and without a word, also inside a bigger machine.
+- Overlap check of a big machine: all neighbours are first compared by the shapes that are on the screen already. Solids are only built for pairs that run into each other there, so an opened machine no longer builds every part before the first answer. What is found is listed at once, under “Found so far”, and the list can be tapped while the check goes on.
+- A shell of a part with a rounded bottom edge works in small sizes and in inches. Before, the whole part was gone, with words from the engine.
+- Round parts of several metres open quickly. A ball of 4 m had half a million triangles and took two gigabytes, and one of 20 m could end the page. Up to half a metre nothing changes.
+- Sketch: in an outline of 20 m an angle that was typed was refused although it fits. In one of 0.05 mm two sizes that contradict each other went unnoticed. Both are right now.
+- Sketch: when sizes become many times larger or smaller than what was drawn, a hole stays on its side of an edge. Before, it could land outside the plate without a word.
+- A machine with levers follows the mouse: a part that hangs on two joints, such as a grip on a lever, no longer stands still when it is pulled quickly or along the lever.
+- A rib between two typed points has “Other way”: it grows up to a ceiling, not only down.
+- Stress check: where two supports meet on an edge, each carries only what it can push against. Before, a face that may slide seemed to carry some of the force along itself, and the true one showed a few percent too little.
+- A rolled cone goes round by 360° in its flat pattern, not by 345°.
+- A ready-made set of gears is put down clear of everything that already stands in the assembly.
+- By commands: a material without a known density is named in the answer, with names that fit; a plane that leans by `rx` or `ry` is refused with the right name; a wall of another thickness may be given as `t` or `v`.
+- Auto dimension sets out the sizes beside a view as a whole: the shortest next to the part, rows 7 mm apart, and two in one row only where neither their arrows nor their numbers meet. A number that has no room between its arrows goes to the side where fewer lines run through it. It steps over the sizes you placed yourself.
+- Auto dimension takes a larger sheet where many small sizes crowd and the larger sheet gives a larger scale, and says so. It tries one size up, and two only where it is very crowded. It never does this when you chose the sheet or the scale, or placed a view or a size yourself. One Undo takes it back.
+- Auto dimension: slots and teeth that come back round a middle are given once with their number, such as 8× 7.62 wide and 8× 3.64 deep. Before, slots at 45° were placed by their corner points, and the same sizes stood on two views.
+- Auto dimension: places that come back in equal steps are given by the first one and the step, such as 5× 165.1. A long housing with six stations no longer carries thirty places, and its groups of equal holes have theirs.
+- Auto dimension: holes beside the axis of a turned part are placed, a taper that begins inside says how long it is instead of a depth or FAR SIDE, the lands and grooves of a piston have their Ø, and a keyway in a bore gets its width. Small holes keep their note at a small scale.
+- Draft on an extrude now also works for an ellipse and for any closed smooth curve, in and out, with holes in it, and as a cut. Before it always said that the draft was too steep. An outline with corners between curves says plainly what to do instead.
+- Parts in inches: a round is now made as closely as in a part in mm. Before, several rounds that meet could leave fine gaps in the skin, and the app then went on calculating without an end.
 ## 60.1
 
 - Bevel gears build again. In version 60 a part with a bevel gear kept calculating without an end.

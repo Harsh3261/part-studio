@@ -123,5 +123,5 @@ export function sweepui(A) {
   async function ask(o) {
     await A.ready(); home(); const L = D(); if (!L.length) throw new Error('Nothing here can move. Mate a shaft in its bearing first, or give a slide its limits'); const d = o.drive || await likely(); if (!d) throw new Error('Nothing here can move'); const a = o.from != null && o.to != null ? { from: +o.from, to: +o.to, ...(({ fast, plain, went }) => ({ fast, plain, went }))(d.turn ? range(d) : {}) } : range(d), from = o.from ?? a.from, to = o.to ?? a.to; return look({ drive: d, from: +from, to: +to, step: o.steps > 0 ? Math.abs(to - from) / o.steps : o.step || 0, hand: o.from != null || o.to != null, fast: a.fast, plain: a.plain, went: a.went, skip: null }, o.tell, o.run || { stop: false });
   }
-  return { st, seg, html, stampNow: () => A.stamp(), go, stop, reset, home, asHome, keep() { away = null; st.pick = -1; st.at = null; }, click, change, ask, jump, choose, get way() { return st.way; }, get away() { return !!away; }, get busy() { return !!job; } };
+  return { st, seg, html, to: way, stampNow: () => A.stamp(), go, stop, reset, home, asHome, keep() { away = null; st.pick = -1; st.at = null; }, click, change, ask, jump, choose, get way() { return st.way; }, get away() { return !!away; }, get busy() { return !!job; } };
 }

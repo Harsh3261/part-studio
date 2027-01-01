@@ -1,5 +1,6 @@
 // Tools for components in an assembly: several chosen at once, patterns and mirrored copies with picked directions, gaps between parts,
 // and a part copied together with its mates. They all use the same side panel.
+import { numbersIn } from './curves.js';
 import * as THREE from 'three';
 import { itemsOf, anglesOf } from './mates.js';
 import { cardHead, folds } from './folds.js';
@@ -25,7 +26,7 @@ export function layPat(p, pose, span, ev) {
     const r = x => +x.toFixed(6); if (p['by' + q] === 'sp') { if (p['sp' + s] > 1e-6) p['n' + s] = Math.min(1001, Math.floor(T / p['sp' + s] + 1e-6) + 1); if (p['n' + s] < 2) say ||= 'Not one more fits in there at this spacing'; } else { if (p['n' + s] < 2) p['n' + s] = 2; p['sp' + s] = r(T / (p['n' + s] - 1)); }
   } return say;
 }
-export const leftOut = p => new Set(String(p.skip || '').split(/[ ,;]+/).filter(Boolean).map(Number)); // counted from 1, the original is 1
+export const leftOut = p => numbersIn(p.skip); // counted from 1, the original is 1
 // S: where the first one stands. Each copy can be turned a little further, about the direction it goes in, or stand a little higher than the one before
 export function patMove(p, k, pose, S) {
   const M = new THREE.Matrix4();

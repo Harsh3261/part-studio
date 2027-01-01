@@ -1652,7 +1652,7 @@ export class Exact {
   // a step that builds on something switched off stays where it is and waits for it
   waits(doc, i, err) {
     const F = doc.features, f = F[i], off = F.slice(0, i).filter(x => x.off); if (!off.length) return ''; const js = JSON.stringify([f.p, f.sk]), own = off.filter(x => js.includes(x.id)), nm = L => L.slice(0, 3).map(x => x.name).join(', ') + (L.length > 3 ? ' and others' : ''); if (own.length) return `Waits for ${nm(own)}, which is switched off`;
-    if (/^(Nothing to cut yet|No solid yet|There is no face to sit on yet)/i.test(err)) return `Waits. There is nothing to work on while ${nm(off)} ${off.length > 1 ? 'are' : 'is'} switched off`; return /no longer match|There is no (edge|face) at|nothing to drill|touches nothing|does not touch/i.test(err) ? `Waits. What it was picked on is not there while ${nm(off)} ${off.length > 1 ? 'are' : 'is'} switched off` : '';
+    if (/^(Nothing to cut yet|No solid yet|There is no face to sit on yet|There is no solid to reach yet|A rib needs a solid)/i.test(err)) return `Waits. There is nothing to work on while ${nm(off)} ${off.length > 1 ? 'are' : 'is'} switched off`; return /no longer match|There is no (edge|face) at|nothing to drill|touches nothing|does not touch/i.test(err) ? `Waits. What it was picked on is not there while ${nm(off)} ${off.length > 1 ? 'are' : 'is'} switched off` : '';
   }
   // drop temporary shapes made since a mark, but never ones the step cache still owns
   free(mark) { const K = this.K, own = new Set(); for (const c of this.cache.values()) for (const h of c.own) own.add(h); for (const h of this.loose || []) own.add(h); for (let h = mark; h < K.checkpoint(); h++) if (!own.has(h)) try { K.release(h); } catch (e) { } }

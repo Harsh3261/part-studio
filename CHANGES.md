@@ -2,6 +2,11 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 55
+- Sketch: a corner, centre or edge of the face under it that a new shape is drawn on is kept as a relation, as in SolidWorks. Before, a cut begun on the corner of a part slid off that corner as soon as its first size was typed, without a word. A size that leaves no room for such a relation takes it away by itself
+- With a step open, a number typed goes straight into its first size (depth, angle, radius). Before, it turned the view. Enter on a tick box is the OK of the step
+- Material: the density is read with its unit as drawings write it, such as 0.0079 g/mm³, 0.101 lb/in³ or 7850 kg/m³, stands in lb/in³ when the project is in inches, and both units are shown while it is typed. Before, every number was taken as g/cm³ without a word, so a weight could be wrong 1000 or 28 times
+
 ## 54
 - Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
 - The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves

@@ -13,6 +13,10 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Mended: after Undo while parts are being moved, the bar with Stop when they touch and Done was gone although the tool was still on.
 - Mended: a spring that follows now also follows a part that moves inside a subassembly. Before, it kept to the subassembly as a whole and ran right through the machine. Grouping what it rests on, and breaking up the group, keeps it where it was.
 - A subassembly with “Parts inside can move” also moves when its parts are mated only to parts outside it, such as a cam and its valve without their housing. Before, the group was stiff. Turning it leaves a part inside that is held by something outside where it is.
+- Mended: putting parts that stand turned into a subassembly, or taking them out again, could turn them: gears lost their mesh by part of a tooth, a limit on an angle began to count from another place, a part that follows a table jumped back to the start of the table. Nothing moves now.
+- Copies made by a pattern go along when the parts they repeat are put into a subassembly by a script, and they follow when a part inside a flexible subassembly moves.
+- In a new subassembly the part that cannot move at all is the one the others stand on, not simply the first one.
+- On a phone every box and button in the cards is at least as tall as a fingertip, and the small words under the pictures are a little larger.
 
 ## 57
 

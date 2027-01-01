@@ -7,6 +7,7 @@ import { lawAt } from './lawtab.js';
 const D2R = Math.PI / 180, TAU = 2 * Math.PI;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), norm = a => mul(a, 1 / (len(a) || 1));
 const flatTo = (v, n) => sub(v, mul(n, dot(v, n))), angAbout = (a, b, n) => Math.atan2(dot(cross(a, b), n), dot(a, b)), wrap = (v, T) => v - Math.round(v / T) * T;
+const square = (s, n) => { const f = flatTo(s, n); return len(f) > 1e-6 ? norm(f) : side(n); };
 export const side = n => norm(flatTo(Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], n)); // a direction square to n, always the same one
 // turns in degrees about X, then Y, then Z, as a 3×3 matrix by rows, and back
 export const rotOf = (rx, ry, rz) => { const [a, b, c] = [rx, ry, rz].map(v => (+v || 0) * D2R), cx = Math.cos(a), sx = Math.sin(a), cy = Math.cos(b), sy = Math.sin(b), cz = Math.cos(c), sz = Math.sin(c); return [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx, sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx, -sy, cy * sx, cy * cx]; };
@@ -18,7 +19,7 @@ const WORLD = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
 export const bodies = items => new Map(items.map(i => [i.id, { R: rotOf(i.rx, i.ry, i.rz), t: [+i.x || 0, +i.y || 0, +i.z || 0] }]));
 // references of older files have no kind: the mate says what they were
 const kindOf = (r, t) => r.k || (['axis', 'screw', 'gear', 'ujoint'].includes(t) ? 'axis' : 'plane');
-export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s || side(n0)) }; };
+export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s ? square(r.s, n0) : side(n0)) }; };
 const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'];
 export const itemsOf = m => [...new Set(REFS.map(k => m[k]?.item).filter(Boolean))];
 const lineLike = o => o.k === 'line' || o.k === 'axis', asPlane = (o, q) => o.circ && q.k === 'plane' ? { ...o, k: 'plane' } : o;

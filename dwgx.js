@@ -162,6 +162,11 @@ export function lookThrough(D, sh, o) {
   if (!o.asm && o.views) { const t = flatsLeft(D, sh, o.views, { base: o.base, uf: o.uf, name: o.viewName }); if (t) say(0, t); const l = limitsLeft(D, sh, o.lims); if (l) say(0, l); }
   for (const [i, j, a, b, x] of onEachOther(sh, dims)) say(0, x ? `The line of “${a}” runs through “${b}”` : `“${a}” and “${b}” stand on each other`, { dim: i ?? j });
   const B = Object.entries(sh.box || {}).filter(([k]) => views.includes(k) || k === 'iso'); for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) { const a = B[i][1], b = B[j][1]; if (a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1) say(1, `The ${o.viewName(B[i][0])} and ${o.viewName(B[j][0])} views lie over each other`); }
+  { // a table on a view, on another table or over the border, and a view on the title block
+    const word = k => k === 'bom' ? 'parts list' : k === 'htab' ? 'table of the holes' : /^btb/.test(k) ? 'table of the bends' : k === 'ctab' ? 'cut list' : k === 'wtab' ? 'weld table' : 'table', T = Object.entries(sh.box || {}).filter(([k, b]) => b && !sh.maps?.[k] && (['bom', 'htab', 'ctab', 'wtab'].includes(k) || /^[bg]tb\d/.test(k))), on = (a, b) => a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
+    T.forEach(([k, t], i) => { for (const [v, b] of B) if (on(t, b)) say(1, `The ${word(k)} lies over the ${o.viewName(v)} view`); for (const [z, b] of T.slice(i + 1)) if (on(t, b)) say(1, `The ${word(k)} and the ${word(z)} lie over each other`); if (t.x < 7 || t.y < 7 || t.x + t.w > sh.W - 7 || t.y + t.h > sh.H - 7) say(1, `The ${word(k)} reaches past the border`); });
+    if (sh.tb) for (const [v, b] of B) if (b.x + b.w > sh.tb[0] + 1 && b.y + b.h > sh.tb[1] + 1) say(1, `The ${o.viewName(v)} view lies over the title block`);
+  }
   for (const [k, b] of B) if (b.x < 9 || b.y < 9 || b.x + b.w > sh.W - 9 || b.y + b.h > sh.H - 9) say(1, `The ${o.viewName(k)} view reaches past the border`);
   if (o.asm && D.balloons !== false && sh.unseen?.length) say(0, `Item${sh.unseen.length > 1 ? 's' : ''} ${sh.unseen.join(', ')} ${sh.unseen.length > 1 ? 'have' : 'has'} no balloon, because ${sh.unseen.length > 1 ? 'they' : 'it'} cannot be seen in these views`); return L.sort((a, b) => b.bad - a.bad);
 }

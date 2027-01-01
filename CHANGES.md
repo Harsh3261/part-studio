@@ -2,6 +2,17 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 62
+
+- A part that is made from another part: when a step of that other part failed, or a build was stopped half way, the other part could break for good until the page was loaded again (“The geometry engine could not build this step … Invalid shape”), although nothing was wrong with it. This also happened by itself now and then when such a file was opened. It no longer does.
+- Drawing: when a change put several edges on one line for a while, such as a plate that is made narrow and then wide again, some sizes went on with another edge and showed a wrong number without a word. Every size now remembers which corner it was put on. Sizes that had lost their point come back when the part looks as it did before.
+- The roll-back bar stays between the same two steps when a step above it is deleted, copied or moved past it. Before, it slid on by one step.
+- Deleting a step also names the steps that sit on its faces and edges, with “Delete them all”. Before, only steps that name it were listed, and the others were left behind with a fault.
+- When a step is moved in the tree behind one that sits on it, this is said at once.
+- A face that later steps cut into pieces still carries them: sketches and holes on it stay where they are, as long as all its pieces lie in one plane. Before, they all failed.
+- A variable that is deleted with “Put its value in its place”: when another configuration has a value of its own for it, this is said. Before, that configuration changed without a word.
+- A pattern of a step that fails or waits, and a step made from a sketch that lost its place, name that step or sketch. Before, the pattern said “change nothing on the solid”, and the step asked for a new face although it has none. A cut or round whose base is switched off waits for it, as the others do.
+
 ## 61
 
 - Send to Machining Studio: the window asks what the part is machined from. Besides plain stock it offers the other configurations of the part, such as Casting, and the other parts of the project, and sends both shapes with one press. They must be drawn in the same place.

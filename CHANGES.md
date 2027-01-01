@@ -11,6 +11,11 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - When only the drawing changes after a part was sent, such as another finish, the other site hears of that too.
 - Sketch: a circle, a point or a line begun on the middle of an arc or of the end of a slot belongs to it from then on, as it already did on a circle, and so does a slot whose end is drawn on a hole. Before, a hole drawn on the eye of a lever stayed behind when the lever got longer.
 - Sketch: large arcs are drawn round at every zoom, not with corners. The panel gives the exact area and length of an outline with arcs; before, both were up to 0.1 % too small.
+- Sketch: with Smart Dimension or Relations, a click on the lowest or the side point of a bore takes the bore. Before, such a point was taken as the axis of the sketch that runs through it, and often nothing happened.
+- A number typed with a decimal comma, such as 12,5, is a number like any other. Before, it was kept as a formula: it was shown with Σ, its arrow could not be dragged, and a size for one configuration only was not stored.
+- A length of a sketch that is typed on the model is checked as in the sketch. Before, a leg of a bracket could be made 0 long there, and it was gone without a word.
+- Shell: where a side is open the wall may be thicker than half the part, such as a tray 8 high with a wall of 4. Before, this was refused with “Wall is thicker than the part”.
+- When a step is moved or deleted, the steps that need it are found by their whole name. In parts made by a script, a step called b1 was also taken for b10, and the wrong step was named.
 
 ## 57
 

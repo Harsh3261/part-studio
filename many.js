@@ -1,0 +1,41 @@
+// Many equal holes in one go. One of them is cut in the usual way. The others are its copies: its rim goes into the faces it breaks through and its wall is set in, turned or moved to each place.
+// That gives the same solid as cutting them all, without working out again and again where a wall meets the faces. It only does plain cases: flat and round faces, holes that stay clear of each other and of every border. Anything else gives null, and the caller cuts as before
+const V = p => [p.x, p.y, p.z], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const go = (M, p) => [0, 1, 2].map(r => M[4 * r] * p[0] + M[4 * r + 1] * p[1] + M[4 * r + 2] * p[2] + M[4 * r + 3]), TAU = 2 * Math.PI;
+// a face as a flat map: where a point lies on it, and how far off it
+function flatMap(K, f) {
+  const D = K.surfaceData(f), o = D.location && V(D.location), N = D.kind === 'plane' ? D.normal : D.kind === 'cylinder' ? D.axis : null; if (!o || !N) return null; let n = unit(V(N)); if ((n.find(v => Math.abs(v) > 1e-9) || 0) < 0) n = n.map(v => -v); const x = unit(Math.abs(n[2]) < 0.9 ? cross([0, 0, 1], n) : cross([1, 0, 0], n)), y = cross(n, x);
+  if (D.kind === 'plane') return { kind: 'plane', key: [D.kind, n, dot(o, n)], of: p => { const q = sub(p, o); return [dot(q, x), dot(q, y)]; }, off: p => Math.abs(dot(sub(p, o), n)) };
+  if (D.kind === 'cylinder') { const r = D.radius; let mid = null; return { kind: 'cylinder', r, key: [D.kind, r, n, sub(o, n.map(v => v * dot(o, n)))], centre: a => { mid = a; }, angle: p => { const q = sub(p, o); return Math.atan2(dot(q, y), dot(q, x)); }, of: p => { const q = sub(p, o); let a = Math.atan2(dot(q, y), dot(q, x)); if (mid != null) { a -= mid; a -= TAU * Math.round(a / TAU); } return [a * r, dot(q, n)]; }, off: p => { const q = sub(p, o); return Math.abs(Math.hypot(dot(q, x), dot(q, y)) - r); } }; }
+  return null;
+}
+const nearKey = (a, b) => { const A = a.flat(9), B = b.flat(9); return A.length === B.length && A.every((v, i) => typeof v === 'string' ? v === B[i] : Math.abs(v - B[i]) < 1e-5); };
+// the points along a wire, as separate runs: one for every edge
+const runs = (K, w, tol) => K.getSubShapes(w, 'edge').map(e => { const kind = K.curveData(e).kind, { first, last } = K.curveParameters(e), n = kind === 'line' ? 1 : 24; return Array.from({ length: n + 1 }, (_, i) => V(K.curvePointAtParam(e, first + (last - first) * i / n))); });
+const box2 = P => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of P) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; } return b; }, apartBox = (a, b, e) => a[0] > b[2] + e || b[0] > a[2] + e || a[1] > b[3] + e || b[1] > a[3] + e;
+const segD = (p, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], l = vx * vx + vy * vy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy); };
+const nearest = (P, R) => { let m = Infinity; for (const p of P) for (const r of R) for (let i = 1; i < r.length; i++) { const d = segD(p, r[i - 1], r[i]); if (d < m) m = d; } return m; }, within = (p, R) => { let c = false; for (const r of R) for (let i = 1; i < r.length; i++) { const a = r[i - 1], b = r[i]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+// body: one solid. leads: [{ cut: the body with the first hole only, at: [where the others are: how the first one is moved and turned, as 12 numbers] }]. gap: how near two holes may come
+// round: only when it goes into a round face, where cutting is slow. A flat plate is cut fast enough the usual way
+export function repeatHoles(K, body, leads, { gap = 1e-3, tol = 1e-6, round, say } = {}) {
+  const no = w => { say?.(w); return null; }, F = K.getSubShapes(body, 'face'), hash = new Map(); F.forEach((f, i) => { const h = K.hashCode(f, 2147483647); (hash.get(h) || hash.set(h, []).get(h)).push(i); }); const find = f => (hash.get(K.hashCode(f, 2147483647)) || []).find(i => K.isSame(F[i], f)) ?? -1, open = new Map(), walls = [];
+  for (const { cut, at } of leads) {
+    const C = K.getSubShapes(cut, 'face'), kept = new Set(), fresh = []; for (const f of C) { const i = find(f); if (i >= 0) kept.add(i); else fresh.push(f); } const gone = F.map((_, i) => i).filter(i => !kept.has(i)); if (!gone.length || gone.length > 2) return no('faces that change: ' + gone.length); const used = new Set();
+    for (const i of gone) {
+      const A = flatMap(K, F[i]); if (!A) return no('a free-form face'); const W = K.getSubShapes(F[i], 'wire'), mine = fresh.map((f, k) => k).filter(k => { if (used.has(k)) return false; const M = flatMap(K, fresh[k]); return M && nearKey(A.key, M.key) && K.getSubShapes(fresh[k], 'wire').length === W.length + 1; }); if (mine.length !== 1) return no('the face with the hole was not found'); used.add(mine[0]);
+      const mark = w => { const b = K.getBoundingBox(w); return [K.getLength(w), b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax]; }, old = W.map(mark), left = K.getSubShapes(fresh[mine[0]], 'wire').filter(w => { const m = mark(w), k = old.findIndex(q => q && q.every((v, j) => Math.abs(v - m[j]) < 1e-3)); if (k < 0) return true; old[k] = null; return false; }); if (left.length !== 1) return no('the rim of the hole was not found'); let G = open.get(i);
+      if (!G) { const edge = W.map(w => runs(K, w)); if (A.centre) { /* the middle of the face, as an angle: the widest gap in it lies opposite */ const a = edge.flat(2).map(A.angle).sort((p, q) => p - q); let g = a[0] + TAU - a.at(-1), m = a[0] - g / 2; for (let k = 1; k < a.length; k++) if (a[k] - a[k - 1] > g) { g = a[k] - a[k - 1]; m = a[k] - g / 2; } if (g < 0.05) return no('a face all the way round'); A.centre(m + Math.PI); } open.set(i, G = { A, W, out: edge.map(w => w.map(r => r.map(A.of))), rims: [], polys: [] }); }
+      const rim = left[0], R = runs(K, rim); for (const M of [null, ...at]) { const P3 = M ? R.map(r => r.map(p => go(M, p))) : R; if (P3.some(r => r.some(p => G.A.off(p) > 1e-5))) return no('a copy does not lie on the face'); G.rims.push([rim, M]); G.polys.push(P3.map(r => r.map(G.A.of))); }
+    }
+    const wall = fresh.filter((_, k) => !used.has(k)); if (!wall.length || wall.length > 60) return no('walls: ' + wall.length); for (const M of [null, ...at]) for (const f of wall) walls.push(M ? K.transform(f, M) : f);
+  }
+  if (round && ![...open.values()].some(G => G.A.kind === 'cylinder')) return no('only flat faces');
+  const skins = [];
+  for (const [i, G] of open) { // every rim inside the face and clear of all others
+    const all = G.polys.map(R => { const P = R.flat(); return { R, P, b: box2(P) }; }), edges = G.out.flat(), big = Math.max(...all.map(q => Math.max(q.b[2] - q.b[0], q.b[3] - q.b[1])));
+    for (const q of all) { if (q.P.some(p => !within(p, edges))) return no('a hole reaches over the border'); const near = edges.filter(r => !apartBox(box2(r), q.b, gap)); if (near.length && nearest(q.P, near) < gap) return no('a hole comes too near to the border'); }
+    const S = all.sort((a, b) => a.b[0] - b.b[0]); for (let a = 0; a < S.length; a++) for (let b = a + 1; b < S.length && S[b].b[0] <= S[a].b[2] + gap; b++) { if (apartBox(S[a].b, S[b].b, gap)) continue; if (S[a].P.some(p => within(p, S[b].R)) || S[b].P.some(p => within(p, S[a].R)) || Math.min(nearest(S[a].P, S[b].R), nearest(S[b].P, S[a].R)) < Math.max(gap, 2e-3 * big)) return no('two holes touch'); }
+    skins.push(K.addHolesInFace(F[i], G.rims.map(([w, M]) => K.fixWireOnFace(M ? K.transform(w, M) : w, F[i], tol))));
+  }
+  const want = F.length + walls.length, out = K.sewAndSolidify([...F.filter((_, i) => !open.has(i)), ...skins, ...walls], 1e-5); if (out == null || K.getShapeType(out) !== 'solid' || K.subShapeCount(out, 'face') !== want || !K.isValid(out)) return no('it did not close'); const B = K.getBoundingBox(out); return K.containsPoint(out, { x: B.xmax + (B.xmax - B.xmin) + 1, y: B.ymax + 1, z: B.zmax + 1 }) ? K.reverseShape(out) : out;
+}

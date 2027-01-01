@@ -1,6 +1,7 @@
 // Sheet laid flat and bent again. What a bend is, where it lies on the flat sheet, and how a piece of flat sheet goes round it.
 // Used by the flat pattern, by the steps Unfold and Fold, and by the corners of a flange.
 import { unfold } from './sheetmetal.js';
+import { repeatHoles } from './many.js';
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(...a), norm = a => mul(a, 1 / (len(a) || 1)), V = v => [v.x, v.y, v.z], v3 = p => ({ x: p[0], y: p[1], z: p[2] });
 export const turn = (p, o, w, a) => { const q = sub(p, o), c = Math.cos(a), s = Math.sin(a); return add(o, add(add(mul(q, c), mul(cross(w, q), s)), mul(w, dot(w, q) * (1 - c)))); };
 export const corners = (K, s) => K.getSubShapes(s, 'vertex').map(h => V(K.vertexPosition(h)));
@@ -106,11 +107,18 @@ const memoS = new Map(); function polesOf(Q) {
   const D = (a, b, c, d, e) => [0, 1, 2].map(i => (-25 * a[i] + 48 * b[i] - 36 * c[i] + 16 * d[i] - 3 * e[i]) / 12), Z = i => Q[n - i], rhs = [Q[0], D(Q[0], Q[1], Q[2], Q[3], Q[4]), ...Q.slice(1, -1), mul(D(Z(0), Z(1), Z(2), Z(3), Z(4)), -1), Q[n]]; return A.map(r => [0, 1, 2].map(k => r.reduce((s, v, j) => s + v * rhs[j][k], 0)));
 }
 export const ruled = (K, Q0, Q1) => { const n = Q0.length - 1, a = polesOf(Q0), b = polesOf(Q1); return K.nurbsSurface({ degreeU: 3, degreeV: 1, poles: a.map((p, i) => [v3(p), v3(b[i])]), knotsU: Array.from({ length: n + 1 }, (_, i) => i), multiplicitiesU: Array.from({ length: n + 1 }, (_, i) => i && i < n ? 1 : 4), knotsV: [0, 1], multiplicitiesV: [2, 2] }); };
-export function bentPiece(ex, B, L, area = netArea(L)) {
+// closed outlines of one shape that lie clear of everything else: { rest: all other loops, sets: [[{ l, at }, …]] }
+const alike = (L, far) => { const Q = polysOf(L), boxes = Q.map(q => [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))]), by = new Map(), rest = []; L.forEach((l, i) => { const b = boxes[i], c = l[0].k === 'c', at = c ? l[0].c : Q[i][0]; if (!far(b) || L.some((_, j) => j !== i && boxes[j][0] > b[0] && boxes[j][2] < b[2] && boxes[j][1] > b[1] && boxes[j][3] < b[3])) { rest.push(l); return; } const k = c ? 'c' + l[0].r.toFixed(5) : l.map(s => s.k).join('') + Q[i].map(p => `${Math.round((p[0] - at[0]) * 1e5) + 0},${Math.round((p[1] - at[1]) * 1e5) + 0}`).join(';'); (by.get(k) || by.set(k, []).get(k)).push({ l, at }); }); const sets = []; for (const S of by.values()) S.length > 5 ? sets.push(S) : rest.push(...S.map(q => q.l)); return { rest, sets }; };
+// from: a piece that is there already, into which only the last outline is still to be cut
+export function bentPiece(ex, B, L, area = netArea(L), quick = true, from = null) {
   const K = ex.K, { axis, w, at } = bender(B), all = polysOf(L).flat(), S = all.map(p => p[0]), Z = all.map(p => p[1]), s0 = Math.min(...S), s1 = Math.max(...S), t0 = Math.min(...Z), t1 = Math.max(...Z), e = 1e-6 * (1 + s1 - s0), mg = 0.05 * B.T, low = Math.min(mg, B.Ri / 2), D0 = B.up ? -low : -mg, D1 = B.T + (B.up ? mg : low), rot = t => t / B.BA * B.th, ray = (s, t) => K.makeLineEdge(v3(at(s, t, D0)), v3(at(s, t, D1)));
   const sec = K.makeFace(K.makeWire([[s0, 0], [s1, 0], [s1, B.T], [s0, B.T]].map((p, i, A) => { const q = A[(i + 1) % 4]; return K.makeLineEdge(v3(at(p[0], t0, p[1])), v3(at(q[0], t0, q[1]))); }))), full = K.revolve(sec, { point: v3(axis), direction: v3(w) }, rot(t1 - t0));
+  // the same hole again and again: one is cut, the others are set in as its copies
+  if (quick && L.length > 6) { const m = 0.05 * B.T, { rest, sets } = alike(L, b => b[0] > s0 + m && b[2] < s1 - m && b[1] > t0 + m && b[3] < t1 - m); if (sets.length && rest.length) try {
+    const base = bentPiece(ex, B, rest, undefined, false); if (base.length === 1) { const leads = sets.map(S => ({ cut: bentPiece(ex, B, [...rest, S[0].l], undefined, false, base[0])[0], at: S.slice(1).map(q => asM(p => turn(add(p, mul(B.d, q.at[0] - S[0].at[0])), axis, w, rot(q.at[1] - S[0].at[1])))) }));
+      const r = repeatHoles(K, base[0], leads, { round: true, say: ex.tell }); if (r != null) return [r]; } } catch (x) { if (/memory/i.test(x.message)) throw x; } }
   const along = (a, b) => Math.abs(a[0] - b[0]) < e && (Math.abs(a[0] - s0) < e || Math.abs(a[0] - s1) < e) || Math.abs(a[1] - b[1]) < e && (Math.abs(a[1] - t0) < e || Math.abs(a[1] - t1) < e), tools = [];
-  for (const l of L) for (const g of l) { // each side of the outline as a sheet that stands across the bend
+  for (const l of from ? L.slice(-1) : L) for (const g of l) { // each side of the outline as a sheet that stands across the bend
     if (g.k === 'l' && along(g.a, g.b)) continue; const shut = g.k === 'c' || g.k === 'p' && d2(g.a, g.b) < 1e-6; let P;
     // where a side ends at the border of the bend it goes on a little, so that it cuts all the way. The end itself stays one of the points the curve goes through: there it has to meet the wall exactly.
     // slant: how steeply it leaves the bend. One that only touches the border stops there
@@ -121,9 +129,9 @@ export function bentPiece(ex, B, L, area = netArea(L)) {
     else { P = evenly(g.q, fine(g.q.reduce((s, p, i) => i ? s + d2(p, g.q[i - 1]) : 0, 0))); if (!shut) { const more = (p, q, r) => [3 * p[0] - 3 * q[0] + r[0], 3 * p[1] - 3 * q[1] + r[1]], [p, q, r] = P, [u, v, y] = [P.at(-1), P.at(-2), P.at(-3)]; if (out1(slant(p, [q[0] - p[0], q[1] - p[1]]))) P = [more(p, q, r), ...P]; if (out1(slant(u, [u[0] - v[0], u[1] - v[1]]))) P = [...P, more(u, v, y)]; } }
     const side = q => tools.push(ruled(K, q.map(p => at(p[0], p[1], D0)), q.map(p => at(p[0], p[1], D1)))); if (shut) { const h = P.length >> 1; side(P.slice(0, h + 1)); side(P.slice(h)); } else side(P);
   }
-  const want = area * (B.th / B.BA) * ((B.Ri + B.T) ** 2 - B.Ri ** 2) / 2; let out = [full];
+  const want = area * (B.th / B.BA) * ((B.Ri + B.T) ** 2 - B.Ri ** 2) / 2; let out = [from ?? full];
   if (tools.length) { const Q = polysOf(L), flatOf = p => { const q = sub(p, axis), u = B.up ? mul(B.n, -1) : B.n; let a = Math.atan2(dot(q, B.o), dot(q, u)); if (a < rot(t0) - 0.2) a += 2 * Math.PI; return [dot(sub(p, B.p0), B.d), a / B.th * B.BA]; };
-    out = ex.solids(K.split(full, tools)).filter(h => { const W = K.wireframe(h, { deflection: 0.02 }).points, q = []; for (let i = 0; i < W.length; i += 3) q.push(flatOf([W[i], W[i + 1], W[i + 2]])); const [a0, a1, b0, b1] = [Math.min(...q.map(p => p[0])), Math.max(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[1]))]; let yes = 0, nay = 0; for (const N of [5, 19]) { for (let c = 0; c < N * N && yes + nay < 3; c++) { const k = (c * 7 + 3) % (N * N), s = a0 + (a1 - a0) * (Math.floor(k / N) + 0.47) / N, t = b0 + (b1 - b0) * (k % N + 0.53) / N; if (K.containsPoint(h, v3(at(s, t, B.T / 2)), 1e-7)) inside(Q, [s, t]) ? yes++ : nay++; } if (yes || nay) break; } return yes > nay; }); }
+    out = ex.solids(K.split(from ?? full, tools)).filter(h => { const W = K.wireframe(h, { deflection: 0.02 }).points, q = []; for (let i = 0; i < W.length; i += 3) q.push(flatOf([W[i], W[i + 1], W[i + 2]])); const [a0, a1, b0, b1] = [Math.min(...q.map(p => p[0])), Math.max(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[1]))]; let yes = 0, nay = 0; for (const N of [5, 19]) { for (let c = 0; c < N * N && yes + nay < 3; c++) { const k = (c * 7 + 3) % (N * N), s = a0 + (a1 - a0) * (Math.floor(k / N) + 0.47) / N, t = b0 + (b1 - b0) * (k % N + 0.53) / N; if (K.containsPoint(h, v3(at(s, t, B.T / 2)), 1e-7)) inside(Q, [s, t]) ? yes++ : nay++; } if (yes || nay) break; } return yes > nay; }); }
   const got = out.reduce((s, h) => s + Math.abs(K.getVolume(h)), 0); if (!out.length || Math.abs(got - want) > 1e-4 * want + 1e-9) no('The cuts in this bend could not be taken round it. Move them a little, or make them after the bend'); return out;
 }
 

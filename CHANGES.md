@@ -3,7 +3,9 @@
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
 ## 55
+- Interference: two parts whose sides lie in one plane are found when one stands in the other, with the volume. Before, such a pair was passed as clear, also by the full check: two posts of the same width, one 2 mm deep in the other, gave “No interference”
 - Motion study: friction counts in threads too. Before, a screw jack with friction was worked out as if its thread had none, without a word, and its motor seemed to need a quarter of the torque. A joint can have a coefficient and a radius of its own, such as the collar under the head of a jack
+- Parts that push each other: two that run into each other where they stand are named, as nothing stops them. Before, this was passed over without a word
 - Motion study: a force can act at a place of its own, not only at the middle of a component
 - Scripts: `subassembly` puts components together, stiff or flexible, `swap` puts another part in the place of a component, `belt` runs a belt round wheels; a mate can hold a part inside a subassembly, written "Subassembly/Part: place"
 

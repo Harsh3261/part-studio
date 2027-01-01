@@ -11,6 +11,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - The overlap check says what it is at: which part is being built and at which step, which two parts are looked at, and after two seconds how long that takes. On a big machine the same words stood there for up to twenty seconds.
 - Stop keeps what was built. In a long rebuild, in the overlap check and in the gaps between parts the engine ends by itself after the step it is at, so the steps before it, the other parts and the pairs already looked at are not worked out again. Only when that one step goes on for long is the engine started afresh.
 - Moving a part by hand in a big machine is quicker: the distance to the nearest neighbour and the hint about unmated neighbours look only at what lies near.
+- Exploded view: when it is put together again, the view from before comes back. It stayed as far away as the pulled-apart machine needed, and a big engine was tiny in the middle.
+- Mate What Lines Up with one component chosen reads only the parts that lie near it or share a mate with it: 40 instead of 151 in an engine. It names the part and the step it is at and counts the seconds, and Cancel ends it at once. Screws in Holes says the same.
 
 ## 59
 

@@ -1,7 +1,7 @@
 // 2D sketcher: polylines with per-corner fillets, rectangles, circles; drag, snap, dimension by typing, trace an image.
 import { sketchLoops } from './kernel.js';
 import { gearPts, bulgeArc, bulgeThrough, splineSample, splinePts, splineOpen, splineBez, bezPt, bezDir, endOf, spotOn, runOf, tightest, turnEnds, bezOf, fitCurve, fitPull, formed, offsetEnt, linkTo, isLinked, holdLinks, eqCurve, eqNeed, withEq, roundRoom } from './curves.js';
-import { solveSketch, CONS, remapCons, valid, isArc, isLine, isRound, isPoint, isEnd, isBent, sides, rigid, weigher } from './solver.js';
+import { solveSketch, CONS, conNo, remapCons, valid, isArc, isLine, isRound, isPoint, isEnd, isBent, sides, rigid, weigher } from './solver.js';
 import { cells, cellAt } from './area.js';
 import { chainsOf, wallChain, sideOf, carriers, shiftEnt, ellipse, slotOf, slotTo, isOpen } from './skx.js';
 import { skbar } from './skbar.js';
@@ -90,7 +90,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
   function lead(c) { const keep = JSON.stringify([ents, c]); delete c.ref; c.v = fmt(nowOf(c)); const f0 = stat.dof; solve(); if (!stat.ok || stat.dof === f0) { const o = JSON.parse(keep); ents = o[0]; Object.assign(c, o[1]); solve(); toastS('Delete one of the sizes or relations that set it first, then make this one drive'); return false; } return true; }
   // give a size a new value. The solver takes the nearest answer, which can fold a long outline over itself; then what lies beyond the size is moved along first, as a person would do it
   // why a value cannot be a size here, or ''. Nought would lay two corners of one outline on each other, and the shape would be gone
-  const sizeNo = (c, x) => { if (c.t === 'cr') return x >= 0 ? '' : 'It cannot be less than 0'; if (['len', 'dia', 'rad', 'alen', 'ea', 'eb', 'plen', 'hs', 'wall'].includes(c.t)) return x > 0 ? '' : 'It has to be more than 0'; if (['dist', 'dx', 'dy', 'pl', 'cd'].includes(c.t)) { if (x < 0 && nowOf(c) >= 0) return 'A size cannot be less than 0. To change the side, drag it across'; if (Math.abs(x) < 1e-9 && c.a?.e === c.b?.e && c.a?.k !== 'ax' && c.b?.k !== 'ax' && c.a?.k !== 'org' && c.b?.k !== 'org') return 'Nought would close this outline up. It has to be more than 0'; } return ''; };
+  const sizeNo = (c, x) => conNo(c, x, nowOf(c));
   // the second thing of a size jumps to the other side of the first, at the same distance
   function flipSide(c) {
     const side = () => { const A = Pref(c.a); if (c.t !== 'pl') return Pref(c.b)[c.t === 'dy' ? 1 : 0] - A[c.t === 'dy' ? 1 : 0]; const [p, q] = Lref(c.b), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return ((A[0] - p[0]) * (p[1] - q[1]) + (A[1] - p[1]) * (q[0] - p[0])) / l; }, s = side(), free1 = r => r.e != null && r.k !== 'org' && r.k !== 'ax' && !ents[r.e].link, rail = r => r.k === 'ax' || ents[r.e]?.t === 'cl' || !!ents[r.e]?.con, first = c.t === 'pl' && (c.a.k !== 'pt' || ents[c.a.e].t === 'dot' || rail(c.b)) ? [c.a, c.b] : [c.b, c.a], m = first.find(free1); if (!m || Math.abs(s) < 1e-9) return false;

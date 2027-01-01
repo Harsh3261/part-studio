@@ -3358,7 +3358,7 @@ async function dxfFile(f) {
   if (meshOnly()) return;
   try {
     const text = await f.text(), { dxfIn } = await import('./dxfin.js');
-    dxfIn({ modal, esc, toast, u: unitK(doc().units), unit: UL(), feat: (t, n, op, p, sk) => feat(t, n, op, p, sk), add: L => { const fs = doc().features, at = Math.min(rollback ?? fs.length, fs.length); fs.splice(at, 0, ...L); if (rollback != null) rollback += L.length; sel = L[0].id; commit(); renderAll(); buildActive(); } }, text, f.name);
+    dxfIn({ modal, esc, toast, u: unitK(doc().units), unit: UL(), feat: (t, n, op, p, sk) => feat(t, n, op, p, sk), add: L => { const fs = doc().features, at = Math.min(rollback ?? fs.length, fs.length), base = f.name.replace(/\.dxf$/i, '').trim(); if (!fs.length && /^(Part|Teil) ?\d*$/i.test(part().name) && base) part().name = freeName(base.slice(0, 60)); fs.splice(at, 0, ...L); if (rollback != null) rollback += L.length; sel = L[0].id; commit(); renderAll(); buildActive(); } }, text, f.name);
   } catch (er) { toast('Could not read DXF: ' + er.message); }}
 // a file can join this project or start a new one. An empty project is simply filled
 const worked = () => P.asm.items.length || (P.subs || []).length || P.parts.some(p => p.kind === 'mesh' || p.doc.features.length);

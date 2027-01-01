@@ -10,6 +10,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Big assemblies: the Mate card opens at once. On an engine of 169 components the page stood still for half a minute, because for each line of the list all mates were worked out anew. Each click in such an assembly is a little quicker too.
 - The overlap check says what it is at: which part is being built and at which step, which two parts are looked at, and after two seconds how long that takes. On a big machine the same words stood there for up to twenty seconds.
 - Stop keeps what was built. In a long rebuild, in the overlap check and in the gaps between parts the engine ends by itself after the step it is at, so the steps before it, the other parts and the pairs already looked at are not worked out again. Only when that one step goes on for long is the engine started afresh.
+- Moving a part by hand in a big machine is quicker: the distance to the nearest neighbour and the hint about unmated neighbours look only at what lies near.
 
 ## 59
 

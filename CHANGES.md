@@ -6,6 +6,11 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 - Patterns of components: in a row each copy can be turned a little further than the one before, as the blades of a cutter on a six-sided shaft; round an axis each copy can stand a little higher, as in a spiral stair.
 - Scripts: a motion study takes a part inside a flexible subassembly by its name, “Box/Shaft 1”, as turning does.
+- Mate what lines up: bent sheet or any part of a round that lies in a round cut-out of the same size is found, such as a sieve in its two end plates.
+- A project opens also when a step that is switched off, by hand or by its rule, holds a size that would be too small while it is off.
+- Many equal outlines laid round a face, such as the holes of a sieve, are made once and then copied, so this is much quicker.
+- A rectangle takes a corner radius of exactly half its width: it is then a slot. An outline that crosses itself says where, in x and y of the sketch.
+- Turning a part names also the groups inside groups that moved with it.
 
 ## 55
 

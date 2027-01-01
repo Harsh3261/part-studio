@@ -122,6 +122,7 @@ export const MORE = {
   'Screws in Holes': 'smart fasteners, bolts in holes, add fasteners, hole series, bolted connection, bolt stack, auto fasteners, hardware',
   'Mate What Lines Up': 'auto mate, automatic mates, magnetic mates, smart mates, mate all, mate references, snap together, auto assemble',
   'Belt': 'belt and chain, chain, pulley, sprocket, timing belt, belt length, transmission',
+  'Spring that Follows': 'flexible component, compression spring, valve spring, spring gets shorter, stretch, squeeze, suspension',
   'Motion Study': 'motion analysis, simulate movement, kinematics, dynamics, motor, animation, mechanism, torque, cycle, move the machine, spring, damper, contact',
   'Pull Apart by Hand': 'explode steps, manual explode, exploded steps, explode line, drag apart, smart explode lines',
   'Interference Detection': 'interference, collision, collision detection, clash, clash detection, overlap, overlapping parts, intersecting parts, parts collide, crash',

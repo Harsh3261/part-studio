@@ -5,10 +5,11 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 ## 57
 
 - New mate: Follows a table, among the mates that move. One part slides or turns so far for every angle of a wheel, as a cam moves a valve or a feeder, with a smooth curve between the rows and the curve drawn in the card. The table can be typed or pasted, and works in a motion study and on a drag.
+- Springs that follow: right-click a spring in an assembly, press Spring that follows and tap the face its far end rests on. From then on it gets shorter and longer while the machine moves. The card says how long it is now and, for a coil of round wire, about how hard it pushes. Its weight, drawings and files keep the length it was drawn with.
 - More standard parts, each size checked in two sources that are free to read: bearing units with a square flange (UCF), an oval flange (UCFL) and a foot (UCP), 204 to 212, as one plain solid each; taper bushes 1008 to 3030 with the bore you pick; slotted round nuts DIN 1804, M8 × 1 to M100 × 2; bearing lock nuts KM0 to KM20 (DIN 981) with their tab washers MB (DIN 5406); hex nuts of grade C (ISO 4034) and plain washers of grade C (DIN 126, ISO 7091); and the ball bearing 6312.
 - In the window of standard parts a bearing unit, a lock nut or a tab washer is also found by its number alone, such as “pillow block 205” or “KM 5”. The group of pins and keys is now called Pins, keys and bushes.
 - Mended: after typing quickly in the search of the standard parts, some pictures stayed blank although they had been drawn.
-- Mended: heat-set inserts and lengths of standard sections came into a project without a density, so they weighed nothing. One that is already in a project keeps its empty material: give that material a density, or put the part in again in a new project.
+- Mended: heat-set inserts and lengths of standard sections came into a project without a density, so they weighed nothing. Those already in a project weigh the right amount too.
 
 ## 56
 

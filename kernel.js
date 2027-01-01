@@ -586,10 +586,10 @@ export function interfere(W, items, fits) {
     let m = b; const [x, y, z, rx, ry, rz] = it.T;
     if (rx || ry || rz) m = m.rotate([rx, ry, rz]);
     m = m.translate([x, y, z]);
-    solids.push({ m, bb: m.boundingBox(), label: it.label, id: it.id });
+    solids.push({ m, bb: m.boundingBox(), label: it.label, id: it.id, g: it.g });
   }
   for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) {
-    const a = solids[i], b = solids[j];
+    const a = solids[i], b = solids[j]; if (a.g !== b.g) continue;
     if (a.bb.max[0] < b.bb.min[0] || b.bb.max[0] < a.bb.min[0] || a.bb.max[1] < b.bb.min[1] || b.bb.max[1] < a.bb.min[1] || a.bb.max[2] < b.bb.min[2] || b.bb.max[2] < a.bb.min[2]) continue;
     const x = a.m.intersect(b.m); const v = x.volume(); x.delete();
     if (v > 0.001) res.push({ a: a.id, b: b.id, la: a.label, lb: b.label, v });

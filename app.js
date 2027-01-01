@@ -287,12 +287,14 @@ const engine = lead => ({
   },
   // what runs belongs to a screen that was left, and something here is waiting for it: give it up
   skip() { const p = this.pending.get(this.now); if (!p) return; this.pending.delete(this.now); p.rej(new Error('cancelled')); this.halt(p); this.pump(); },
+  // A newer rebuild of the open part is waiting behind an older one, or behind the exact numbers: that one is given up between two steps, and what it has built stays. Only a step that will not end is ended the hard way
+  ease() { const p = this.pending.get(this.now); if (!p?.flag || p.msg.kind !== 'build' || p.msg.tag !== 'active' && !p.msg.opts?.exact) return; this.pending.delete(this.now); p.rej(new Error('cancelled')); this.halt(p, 20000); },
   // Stop: everything that waits is given up as well
   stop() { const p = this.pending.get(this.now), L = [...this.pending.values()]; this.pending.clear(); for (const q of L) q.rej(new Error('cancelled')); if (p) this.halt(p); },
   // What runs is ended. The engine gets a moment to end it by itself, between two steps: then all that it has built stays. When it is deep in one step it is started afresh, and builds again what it is asked for
-  halt(p) {
+  halt(p, most) {
     const id = this.now, ms = performance.now() - p.t0, kill = () => { clearTimeout(this.endT); this.ending = 0; this.now = 0; this.w.terminate(); this.spawn(); this.pump(); }; if (p.flag) URL.revokeObjectURL(p.flag);
-    if (!p.flag) { kill(); return; } this.ending = id; clearTimeout(this.endT); this.endT = setTimeout(kill, Math.min(1e4, Math.max(800, ms / 3)));
+    if (!p.flag) { kill(); return; } this.ending = id; clearTimeout(this.endT); this.endT = setTimeout(kill, most || Math.min(1e4, Math.max(800, ms / 3)));
   },
   spawn() {
     const o = { ...(ENGINE ? { name: 'given' } : {}), ...(window.__PS_WORKER ? {} : { type: 'module' }) }, early = window.__psw; window.__psw = null; if (window.__pswm) ENGINE = window.__pswm; if (window.__psws) this.soft = true; // the first one was started by the page itself, before this file had arrived
@@ -302,7 +304,7 @@ const engine = lead => ({
       if ((e.data.out?.heap > (HV?.on ? HV.heap : 6e8) || e.data.heap > 2.5e8) && !this.pending.size) this.restart(); /* its memory never gets smaller, so it starts afresh */ this.pump(); };
     this.w.onerror = e => { this.up?.(); this.up = null; e.preventDefault?.(); const m = 'Geometry engine failed to start' + (e.message ? ': ' + e.message : ''); for (const p of this.pending.values()) p.rej(new Error(m)); this.pending.clear(); this.now = 0; if (lead) setStatus(m, 'bad'); };
   },
-  call(msg, retried) { if (!retried) { msg = { ...msg }; if (msg.doc) msg.doc = full(msg.doc); if (msg.items) msg.items = msg.items.map(i => i.doc ? { ...i, doc: full(i.doc) } : i); if (msg.picks) msg.picks = msg.picks.map(i => i?.doc ? { ...i, doc: full(i.doc) } : i); } if (msg.opts) msg.opts.fits = P.settings.fits; else msg.fits = P.settings.fits; return new Promise((res, rej) => { const id = ++this.seq; if (msg.tag === 'active') for (const [i, p] of this.pending) if (i !== this.now && p.msg.tag === 'active') { this.pending.delete(i); p.rej(new Error('cancelled')); } /* only the newest rebuild of the open part matters */ if (lead && msg.tag !== 'active' && performance.now() - HAND.t < 1000) { const end = f => v => { HAND.over(id); f(v); }; res = end(res); rej = end(rej); HAND.wait(id, msg.kind); } this.pending.set(id, { res, rej, t: performance.now(), made: performance.now(), msg, retried, scr: mode, of: P?.active }); this.pump(); }); },
+  call(msg, retried) { if (!retried) { msg = { ...msg }; if (msg.doc) msg.doc = full(msg.doc); if (msg.items) msg.items = msg.items.map(i => i.doc ? { ...i, doc: full(i.doc) } : i); if (msg.picks) msg.picks = msg.picks.map(i => i?.doc ? { ...i, doc: full(i.doc) } : i); } if (msg.opts) msg.opts.fits = P.settings.fits; else msg.fits = P.settings.fits; return new Promise((res, rej) => { const id = ++this.seq; if (msg.tag === 'active') for (const [i, p] of this.pending) if (i !== this.now && p.msg.tag === 'active') { this.pending.delete(i); p.rej(new Error('cancelled')); } /* only the newest rebuild of the open part matters */ if (lead && msg.tag !== 'active' && performance.now() - HAND.t < 1000) { const end = f => v => { HAND.over(id); f(v); }; res = end(res); rej = end(rej); HAND.wait(id, msg.kind); } this.pending.set(id, { res, rej, t: performance.now(), made: performance.now(), msg, retried, scr: mode, of: P?.active }); if (msg.tag === 'active') this.ease(); this.pump(); }); },
   restart() { this.w.terminate(); for (const p of this.pending.values()) { p.rej(new Error('cancelled')); if (p.flag) URL.revokeObjectURL(p.flag); } this.pending.clear(); clearTimeout(this.endT); this.ending = 0; this.now = 0; this.spawn(); }
 }), K = engine(true);
 K.spawn(); document.body.classList.add('booting'); { const up = () => document.body.classList.remove('booting'); setTimeout(up, 20000); K.up = up; }

@@ -2,7 +2,7 @@
 // Same inputs and outputs as kernel.js (the mesh engine), plus exact edge lines, picked-edge references and STEP.
 import { unitK } from './units.js';
 import { relink, holdLinks, withEq } from './curves.js';
-import { evalExpr, resolveVars, ABOVE, BROUGHT, COARSE, UNC, sketchLoops, ringOf, rowOf } from './kernel.js';
+import { plainPoints, evalExpr, resolveVars, ABOVE, BROUGHT, COARSE, UNC, sketchLoops, ringOf, rowOf } from './kernel.js';
 import { holeSpec, morePoints, threadOf, tapDepth, sizeName } from './holes.js';
 import { THREADS as STD_THREADS } from './standards.js';
 import { solveSketch, CONS } from './solver.js';
@@ -96,7 +96,7 @@ export function profileLoops(sk, ev, isRevolve, wall) {
   } else if (kind === 'gear') {
     const G = gearFrom(sk, ev), r1 = x => circleLoop(0, 0, x); loops = sk.flat ? G.ring ? [r1(G.ra), r1(G.ri)] : sk.gk === 'rack' ? [polyLoop([[-G.L / 2, G.loops[0][0][1], 0], [G.L / 2, G.loops[0][0][1], 0], [G.L / 2, 0, 0], [-G.L / 2, 0, 0]])] : [r1(G.ra)] : G.loops.map(l => l.d ? circleLoop(...l.c, l.d / 2) : Object.assign(polyLoop(l), { gear: true }));
   } else if (kind === 'sketch') {
-    let ents = withEq(sk.ents || [], x => ev(x, 'Formula of a curve')); const drawn = ents;
+    let ents = withEq(plainPoints(sk.ents || []), x => ev(x, 'Formula of a curve')); const drawn = ents;
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim && !c.off) ev(c.v, 'Sketch dimension');
       const s = solveSketch(drawn, holdLinks(drawn, sk.cons.filter(c => !c.off)), x => ev(x, 'Sketch dimension'), { dof: false });
@@ -213,13 +213,18 @@ export class Exact {
   }
   one(list) { return list.length === 1 ? list[0] : this.tidy(this.K.fuseAll(list)); }
   solids(s) { return this.K.isSolid(s) ? [s] : this.K.getSubShapes(s, 'solid'); }
+  // Do two solids have the same area? Faces that are in both need no look: a round face with hundreds of holes takes seconds
+  evenArea(u, s) {
+    const K = this.K, [A, B] = [u, s].map(q => K.getSubShapes(q, 'face')); let L = [A, B]; if (A.length > 8 || B.length > 8) { const [a, b] = [A, B].map(q => q.map(f => K.hashCode(f, 2147483647))), inA = new Set(a), inB = new Set(b); L = [A.filter((_, i) => !inB.has(a[i])), B.filter((_, i) => !inA.has(b[i]))]; }
+    const sum = q => q.reduce((t, f) => t + K.getSurfaceArea(f), 0), [x, y] = L.map(sum), b = this.bb(s), [l, w, h] = [0, 1, 2].map(i => b.max[i] - b.min[i]); return Math.abs(x - y) < 1e-6 * Math.max(1, y, l * w + w * h + h * l);
+  }
   // booleans return compounds: unwrap single solids
   // is there any solid in it? A thin or small one is weighed, a large one with many faces only measured across
   bulk(s) { const K = this.K; if (K.subShapeCount(s, 'face') < 40) return K.getVolume(s) > 0; const b = this.bb(s); return Math.min(...sub(b.max, b.min)) > 1e-6 && this.solids(s).length > 0; }
   // a strip that winds round a thread more than once as one face: merged like that, later cuts can lose the whole part
   winds(s) { const K = this.K, F = K.getSubShapes(s, 'face'); if (F.length < 12 || F.length > 4000) return false; for (const f of F) if (K.surfaceType(f) === 'cylinder') { const B = K.uvBounds(f); if (B.uMax - B.uMin > 2 * Math.PI * 1.05) return true; } return false; }
   tidy(s, unify) {
-    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s), same = k => K.subShapeCount(u, k) === K.subShapeCount(s, k); if (!(same('face') && same('edge')) && Math.abs(K.getSurfaceArea(u) - K.getSurfaceArea(s)) < 1e-6 * Math.max(1, K.getSurfaceArea(s)) && !(this.winds(u) && !this.winds(s))) s = u; } catch (e) { } }
+    const K = this.K; if (unify) { try { const u = K.unifySameDomain(s), same = k => K.subShapeCount(u, k) === K.subShapeCount(s, k); if (!(same('face') && same('edge')) && this.evenArea(u, s) && !(this.winds(u) && !this.winds(s))) s = u; } catch (e) { } }
     const so = this.solids(s); if (!so.length) return null; return so.length === 1 ? so[0] : K.makeCompound(so);
   }
   pose(p, ev, body, env) { const b = this.base(p.on, body, env, p.on?.round ? ev(p.onA || 0, 'Angle around') : 0), m = this.matrix(p, ev); return b && m ? mat34(b, m) : b || m; }

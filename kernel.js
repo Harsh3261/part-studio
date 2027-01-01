@@ -60,14 +60,17 @@ export function byRule(doc, fits) {
   for (const f of doc.features) { if (!String(f.when ?? '').trim()) continue; let on; try { on = +evalExpr(`if(${f.when}, 1, 0)`, sc) > 0; } catch (e) { continue; } if (!!f.off === on) { if (on) delete f.off; else f.off = true; n = true; } } return n;
 }
 // why a word cannot be the name of a size, or nothing
-export const nameNo = n => !/^[A-Za-z_]\w*$/.test(n) ? `“${n}” cannot be a name. Letters, digits and _ , beginning with a letter` : n in MATHS || n in MORE ? `${n} means something already: it is used for working out numbers` : '';
+const KEPT = new Set('arguments await break case catch class const continue debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield'.split(' ')), kept = n => `“${n}” is a word the app needs for itself. Take another name, such as ${n}1`;
+export const nameNo = n => KEPT.has(n) ? kept(n) : !/^[A-Za-z_]\w*$/.test(n) ? `“${n}” cannot be a name. Letters, digits and _ , beginning with a letter` : n in MATHS || n in MORE ? `${n} means something already: it is used for working out numbers` : '';
+// A place in a sketch is a plain number. A formula written there would be dropped without a word, and the outline would close without that corner
+export function plainPoints(ents) { for (const e of ents || []) { const v = [...(Array.isArray(e?.pts) ? e.pts.flat() : []), ...(Array.isArray(e?.c) ? e.c : []), e?.d].find(v => typeof v === 'string' && v.trim() !== '' && !isFinite(+v)); if (v !== undefined) throw new Error(`“${v}” is not a number. Places in a sketch are numbers; formulas go into its sizes`); } return ents; }
 export function resolveVars(vars, fits, units) {
   const scope = { ...MATHS, ...MORE }, values = {}, errors = {}, late = []; Object.defineProperty(scope, '$unit', { value: unitK(units) > 1 ? units : 'mm' });
   for (const k of ['press', 'snug', 'slide', 'loose']) { const c = fits && String(fits[k] ?? '').trim() !== '' ? +fits[k] : NaN; if (isFinite(c)) scope['fit_' + k] = c / unitK(units); }
   for (const v of [...(Array.isArray(fits?.shared) ? fits.shared : []), ...(vars || [])]) {
     const n = (v.name || '').trim();
     if (!/^[A-Za-z_]\w*$/.test(n)) { if (n) errors[n] = 'Name must start with a letter'; continue; }
-    if (n in MATHS) { errors[n] = 'Reserved name'; continue; }
+    if (n in MATHS) { errors[n] = 'Reserved name'; continue; } if (KEPT.has(n)) { errors[n] = kept(n); continue; } // it would break every formula
     try { scope[n] = values[n] = evalExpr(v.expr, scope); delete errors[n]; } catch (e) { errors[n] = e.message; late.push([n, v.expr]); }
   }
   // one that uses a variable further down the list is worked out once that one is known
@@ -119,7 +122,7 @@ function profile2D(W, sk, ev, isRevolve) {
     cs = new CrossSection([pts]);
   } else if (kind === 'gear') { throw new Error('Gear teeth need the exact engine');
   } else if (kind === 'sketch') {
-    let ents = withEq(sk.ents, x => ev(x, 'Formula of a curve')); const drawn = ents;
+    let ents = withEq(plainPoints(sk.ents), x => ev(x, 'Formula of a curve')); const drawn = ents;
     if (sk.cons && sk.cons.length) {
       for (const c of sk.cons) if (CONS[c.t] && CONS[c.t].dim) ev(c.v, 'Sketch dimension');
       const r = solveSketch(drawn, sk.cons.filter(c => !c.off), x => ev(x, 'Sketch dimension'), { dof: false });

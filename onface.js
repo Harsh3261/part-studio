@@ -5,6 +5,15 @@ import { unitK } from './units.js';
 import { namedOf } from './named.js';
 
 const MANY = 'Two faces meet or lie behind each other there', NONE = 'No face is seen edge-on there', OTHER = 'The line there is an edge between other faces';
+// straight lines beside an axis, followed through a whole solid: where each goes into the metal and comes out again. T: triangles [a, b, c]. For every radius nine lines round the axis; one that touches an edge so that it cannot be counted is left out, and null stands where too few are left
+export function linesThrough(T, o, a, radii) {
+  const x = norm(Math.abs(a[2]) < 0.9 ? cross(a, [0, 0, 1]) : cross(a, [1, 0, 0])), y = cross(a, x), S = radii.map(r => Array.from({ length: 9 }, (_, k) => { const w = 0.137 + k * 2 * Math.PI / 9; return { p: [r * Math.cos(w), r * Math.sin(w)], c: [] }; })), all = S.flat(), R = Math.max(...radii);
+  for (const t of T) { const [A1, B1, C1] = [0, 1, 2].map(k => { const w = sub(t[k], o); return [dot(w, x), dot(w, y), dot(w, a)]; }); if ([0, 1].some(k => Math.min(A1[k], B1[k], C1[k]) > R || Math.max(A1[k], B1[k], C1[k]) < -R)) continue; const n = (B1[0] - A1[0]) * (C1[1] - A1[1]) - (B1[1] - A1[1]) * (C1[0] - A1[0]); if (!n) continue; for (const s of all) { const e = (U, V) => ((V[0] - U[0]) * (s.p[1] - U[1]) - (V[1] - U[1]) * (s.p[0] - U[0])) / n, i = e(B1, C1), j = e(C1, A1), k = e(A1, B1); if (i >= 0 && j >= 0 && k >= 0) s.c.push(i * A1[2] + j * B1[2] + k * C1[2]); } }
+  return S.map(Q => { const good = Q.filter(s => s.c.length % 2 === 0).map(s => s.c.sort((p, q) => p - q)); return good.length < 4 ? null : good; });
+}
+const middling = L => L.slice().sort((p, q) => p - q)[L.length >> 1];
+// how far it is to the first metal beyond an end, in the middle of nine lines. past: turns a place on the axis into the distance beyond the end; 0 when the metal stands right there
+export const firstBeyond = (C, past, tol) => middling(C.map(c => { let m = Infinity; for (let i = 0; i + 1 < c.length; i += 2) { const [p, w] = [past(c[i]), past(c[i + 1])].sort((x, y) => x - y); if (w > tol) m = Math.min(m, Math.max(0, p)); } return m; }));
 // asks: { k: 'line', o, d, e?, cut?, only?, ring?: { c, r } } what stands on a line of a view. o: a spot on the line of sight, d: the way one looks, e: the way the drawn line runs, cut: a spot on the cutting plane, only: 'plane' | 'round'
 //       { k: 'ring', c, d, r } a round face seen from its end    { k: 'span', c, a, d, r, tips } a round face seen from the side, a: along its axis, tips: spots on its two outlines
 //       { k: 'free', o, d, len, r, root, inn } a length of thread: which of its ends stands free; inn: the hole it is cut in
@@ -68,13 +77,7 @@ export function onFace(X, doc, meshes, asks, fits) {
   // a face that is cut in two halves along itself goes across whole
   const whole = f => { const S = new Set(f); for (let more = true; more;) { more = false; for (const e of A.edges) if (e.smooth && S.has(e.f[0]) !== S.has(e.f[1])) { const [i, j] = S.has(e.f[0]) ? e.f : [e.f[1], e.f[0]]; if (j != null && list.some(g => g.i === j) && same(i, j)) { S.add(j); more = true; } } } return [...S]; };
   const rings = (c, a, r, touch) => list.filter(g => { const q = data(g); return q.k === 'cylinder' && Math.abs(dot(q.a, a)) > 1 - 1e-7 && Math.abs(q.R - r) < tol && touch(q); });
-  // ---- straight lines beside an axis, followed through the whole solid: where each goes into the metal and comes out again. For every radius nine lines round the axis; one that touches an edge so that it cannot be counted is left out ----
-  function lines(o, a, radii) {
-    const x = norm(Math.abs(a[2]) < 0.9 ? cross(a, [0, 0, 1]) : cross(a, [1, 0, 0])), y = cross(a, x), S = radii.map(r => Array.from({ length: 9 }, (_, k) => { const w = 0.137 + k * 2 * Math.PI / 9; return { p: [r * Math.cos(w), r * Math.sin(w)], c: [] }; })), all = S.flat(), R = Math.max(...radii);
-    for (const g of list) for (const t of g.T) { const [A1, B1, C1] = [0, 1, 2].map(k => { const w = sub(t[k], o); return [dot(w, x), dot(w, y), dot(w, a)]; }); if ([0, 1].some(k => Math.min(A1[k], B1[k], C1[k]) > R || Math.max(A1[k], B1[k], C1[k]) < -R)) continue; const n = (B1[0] - A1[0]) * (C1[1] - A1[1]) - (B1[1] - A1[1]) * (C1[0] - A1[0]); if (!n) continue; for (const s of all) { const e = (U, V) => ((V[0] - U[0]) * (s.p[1] - U[1]) - (V[1] - U[1]) * (s.p[0] - U[0])) / n, i = e(B1, C1), j = e(C1, A1), k = e(A1, B1); if (i >= 0 && j >= 0 && k >= 0) s.c.push(i * A1[2] + j * B1[2] + k * C1[2]); } }
-    return S.map(Q => { const good = Q.filter(s => s.c.length % 2 === 0).map(s => s.c.sort((p, q) => p - q)); return good.length < 4 ? null : good; });
-  }
-  const middling = L => L.slice().sort((p, q) => p - q)[L.length >> 1];
+  const lines = (o, a, radii) => linesThrough(function* () { for (const g of list) yield* g.T; }(), o, a, radii);
   // how much metal stands beyond the two ends of a thread on the outside, looked at half-way up the thread and a little outside it
   // free: 'start' | 'end' | 'both' a tool can come in from there, null from neither; turn: the other end is the one to begin at
   function ends(q) {
@@ -86,7 +89,7 @@ export function onFace(X, doc, meshes, asks, fits) {
     // its floor is a cylinder, and a round in a corner of it is a hollow torus that runs on smoothly from there; a groove that is round all over has only such a one
     for (const kind of ['cylinder', 'torus']) { if (groove) break; for (const g of list) { const z = data(g), fl = kind === 'torus' ? z.R - z.r : z.R; if (z.k !== kind || !on(z) || fl > r - 0.7 * H || hollow(g.i) !== (kind === 'torus')) continue; const f = whole([g.i]), C = beside2(g.i).filter(j => !f.includes(j)).map(j => ({ j, z: data(list.find(h => h.i === j)) })).filter(({ j, z: q }) => q.k === 'torus' && on(q) && hollow(j) && Math.abs(q.R - q.r - fl) < tol), all = [...f, ...C.map(c => c.j)].map(reach), s = [Math.min(...all.map(v => v[0])), Math.max(...all.map(v => v[1]))], side = r - fl + 0.5 * H; if (s[0] < -tol || s[0] > side || s[1] - s[0] > D || groove && groove.s[0] <= s[0]) continue; const wall = S[0].map(c => c.map(past).filter(v => v > (s[0] + s[1]) / 2).sort((x, y) => x - y)[0]).filter(v => v !== undefined); if (wall.length > 4 && middling(wall) < s[1] + side) groove = { s, d: 2 * fl * u, f: kind === 'torus' ? [...f, ...C.map(c => c.j)] : f, corner: kind === 'torus' ? z.r : Math.max(0, ...C.map(c => c.z.r)) }; } } if (groove) for (const i of groove.f) used.set(i, 1);
     // something thicker than the thread right behind it, at most one and a half turns of plain shaft between: a tool has to stop before it
-    const stop = groove || !All[3] ? [] : All[3].map(c => { let m = Infinity; for (let i = 0; i + 1 < c.length; i += 2) { const [p, w] = [past(c[i]), past(c[i + 1])].sort((x, y) => x - y); if (w > tol) m = Math.min(m, Math.max(0, p)); } return m; }), shoulder = stop.length > 4 && middling(stop) < 1.5 * (q.p ? q.p / u : H / 0.5413) + tol;
+    const shoulder = !groove && !!All[3] && firstBeyond(All[3], past, tol) < 1.5 * (q.p ? q.p / u : H / 0.5413) + tol;
     return { ...(groove ? { groove: { width: (groove.s[1] - groove.s[0]) * u, d: groove.d, from: groove.s[0] * u, f: groove.f, ...(groove.corner ? { corner: groove.corner * u } : {}) } } : {}), ...(shoulder ? { shoulder } : {}), free: open[0] && open[1] ? 'both' : open[0] ? 'start' : open[1] ? 'end' : null, turn, ...(!open[0] && !open[1] && bare[k] ? { plain: Math.max(...[...S[0], ...(All[2] || [])].map(c => !c.length ? 0 : k ? c.at(-1) - L : -c[0])) * u } : {}) };
   }
   // the hole that a thread was cut in: its mouth, its Ø, how deep it is, and how deep down the thread goes. null when it is not clear

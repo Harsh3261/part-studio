@@ -9,6 +9,17 @@ export function solidOf({ pos, tri }) {
 }
 const full = J => [[J[0], J[3], J[4]], [J[3], J[1], J[5]], [J[4], J[5], J[2]]], mul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j])), flip = A => [0, 1, 2].map(i => A.map(r => r[i]));
 // L: [{ m, v, a, s: solidOf(mesh), R: rows of the turn, t }]. about: the point the moments are also wanted for
+// ---- a density as it is written on a drawing: 7.9, 0.0079 g/mm^3, .285 lb/in³, 7850 kg/m³. Kept in g/cm³
+const DEN = { 'g/cm3': 1, 'g/cc': 1, 'g/ml': 1, 'kg/l': 1, 'kg/dm3': 1, 't/m3': 1, 'g/mm3': 1000, 'kg/mm3': 1e6, 'kg/cm3': 1000, 'kg/m3': 0.001, 'g/m3': 1e-6, 'lb/in3': 27.679905, 'lb/ft3': 0.016018463, 'oz/in3': 1.729994 };
+// the unit for a project in this length unit: [name, how many g/cm³ one of it is]
+export const denUnit = u => u === 'in' ? ['lb/in³', DEN['lb/in3']] : u === 'ft' ? ['lb/ft³', DEN['lb/ft3']] : u === 'm' ? ['kg/m³', DEN['kg/m3']] : ['g/cm³', 1];
+export const denShow = (d, u) => d == null || d === '' ? '' : u === 'in' || u === 'ft' ? String(+(d / denUnit(u)[1]).toPrecision(4)) : String(+(d / denUnit(u)[1]).toPrecision(7));
+// gives g/cm³, or null when it is no density. A bare number is in the unit of the project; one that only makes sense in g/mm³, such as 0.0079, is taken as that
+export function denRead(text, u = 'mm') {
+  const m = String(text ?? '').trim().replace(/^(\d*),(\d+)/, '$1.$2').match(/^(\d+\.?\d*(?:e[-+]?\d+)?|\.\d+(?:e[-+]?\d+)?)\s*(.*)$/i); if (!m) return null; const x = parseFloat(m[1]); if (!(x > 0) || !isFinite(x)) return null;
+  const q = m[2].toLowerCase().replace(/[\s^*]|\*\*/g, '').replace(/³/g, '3').replace(/gramm?e?s?|gr\b/, 'g').replace(/pounds?|lbm|lbs/, 'lb').replace(/cu\.?(in|ft|mm|cm|m)$/, '$13').replace(/\/cubicmm$/, '/mm3'); if (!q) { const k = denUnit(u)[1]; return +(x * (k === 1 && x < 0.01 ? 1000 : k)).toPrecision(9); }
+  return DEN[q] ? +(x * DEN[q]).toPrecision(9) : null;
+}
 export function sumUp(L, about = null) {
   let m = 0, v = 0, a = 0; const c = [0, 0, 0], P = L.map(q => { const R = [q.R.slice(0, 3), q.R.slice(3, 6), q.R.slice(6, 9)], w = R.map((r, i) => dot(r, q.s.c) + q.t[i]); m += q.m; v += q.v; a += q.a || 0; w.forEach((x, i) => { c[i] += x * q.m; }); return { R, w, q }; }), C = c.map(x => x / (m || 1)), S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   for (const { R, w, q } of P) { const k = q.m / (q.s.v || 1), J = mul(mul(R, full(q.s.J)), flip(R)); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) S[i][j] += k * J[i][j] + q.m * (w[i] - C[i]) * (w[j] - C[j]); }

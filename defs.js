@@ -290,7 +290,7 @@ export const SKETCH_FIELDS = [
   ['text', 'Text', 't', 'rows', s => s.shape === 'text', 'Enter starts a new line. {L} writes the value of the variable L'], ['th', 'Letter height', 'e', null, s => s.shape === 'text'], ['talign', 'Align', 's', [['center', 'Centre'], ['left', 'Left'], ['right', 'Right']], s => s.shape === 'text'],
   ['tw', 'Letter width %', 'e', null, s => s.shape === 'text', 'Blank = 100'], ['tgap', 'Spacing %', 'e', null, s => s.shape === 'text', 'Between the letters. Blank = 100'], ['tline', 'Line to line %', 'e', null, s => s.shape === 'text' && /\n/.test(s.text || ''), 'Of the letter height. Blank = 150'], ['tfl', 'Turn over', 's', [['', 'No'], ['lr', 'Left to right'], ['ud', 'Upside down']], s => s.shape === 'text', 'Left to right: to read from behind'],
   ['fo', 'Offset', 'e', null, s => s.shape === 'face', 'Plus = larger, minus = smaller, blank = same size'], ['fh', 'Holes in that face', 's', [['keep', 'Leave open'], ['fill', 'Fill in']], s => s.shape === 'face'],
-  ['join', 'Overlapping outlines', 's', [['cut', 'Cut out where they overlap'], ['join', 'Join into one']], s => s.shape === 'sketch' && (s.ents || []).length > 1],
+  ['join', 'Overlapping outlines', 's', [['cut', 'Cut out where they overlap'], ['join', 'Join into one']], s => s.shape === 'sketch' && (s.ents || []).filter(e => !e.con).length > 1],
   ['cutouts', 'Round cut-outs', 't', null, s => ['rect', 'circle', 'slot', 'polygon', 'gear'].includes(s.shape), 'x, y, Ø; x, y, Ø …']
 ];
 

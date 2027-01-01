@@ -22,6 +22,12 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Drawings: a tolerance from the model is converted when the sheet is in another unit than the part, such as a part in mm on a sheet in metres, or a part in inches that a script puts on a sheet in mm. Before, ±0.1 mm became ±0.1 m
 - Welded frame: square and rectangular tubes take an inside radius of their own, for hot finished sections (EN 10210). Left blank it is the outside radius less the wall, as before
 
+## 55
+- A step that adds to the part is joined to it also where merging level faces would break the sum. Before, a plate under two ears that end level with its edges could be made a hair smaller without a word: the part then fell into three loose pieces, and a round between them was refused
+- Sketch: a corner, centre or edge of the face under it that a new shape is drawn on is kept as a relation, as in SolidWorks. Before, a cut begun on the corner of a part slid off that corner as soon as its first size was typed, without a word. A size that leaves no room for such a relation takes it away by itself
+- With a step open, a number typed goes straight into its first size (depth, angle, radius). Before, it turned the view. Enter on a tick box is the OK of the step
+- Material: the density is read with its unit as drawings write it, such as 0.0079 g/mm³, 0.101 lb/in³ or 7850 kg/m³, stands in lb/in³ when the project is in inches, and both units are shown while it is typed. Before, every number was taken as g/cm³ without a word, so a weight could be wrong 1000 or 28 times
+
 ## 54
 - Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
 - The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves

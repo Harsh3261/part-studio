@@ -33,4 +33,4 @@ export function areaOf(loops) { const one = l => { if (l.c) return Math.PI * l.r
 export function svgPath(loops) { const f = v => +v.toFixed(3); return loops.map(l => l.c ? `M${f(l.c[0] - l.r)} ${f(-l.c[1])}a${f(l.r)} ${f(l.r)} 0 1 0 ${f(2 * l.r)} 0a${f(l.r)} ${f(l.r)} 0 1 0 ${f(-2 * l.r)} 0z` : l.map((p, i) => { const q = l[(i + 1) % l.length]; let s = i ? '' : `M${f(p[0])} ${f(-p[1])}`; if (p[3]) { const a = 4 * Math.atan(p[3]), r = Math.hypot(q[0] - p[0], q[1] - p[1]) / 2 / Math.abs(Math.sin(a / 2)); s += `A${f(r)} ${f(r)} 0 ${Math.abs(a) > Math.PI ? 1 : 0} ${a > 0 ? 0 : 1} ${f(q[0])} ${f(-q[1])}`; } else s += `L${f(q[0])} ${f(-q[1])}`; return s; }).join('') + 'z').join(''); }
 // the name of a standard section stays with a frame only as long as nobody has changed its sizes
 const KEYS = ['prof', 'w', 'h', 't', 'tf', 'ri', 'r2', 'sl', 'tat', 'r'];
-export const secKey = p => KEYS.map(k => p[k] ?? '').join('|'), secName = p => p.sec && p.sv === secKey(p) ? p.sec : '';
+export const secKey = p => KEYS.map(k => p[k] ?? '').join('|'), secName = p => p.sec && !String(p.rin ?? '').trim() && p.sv === secKey(p) ? p.sec : '';

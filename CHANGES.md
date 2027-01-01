@@ -15,6 +15,13 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Stress: a click reads the exact spot, and very small movements are shown with three digits.
 - For helpers: an outline without its kind is taken as a sketch, and a place written beside the outline goes to the step. Turning an imported solid into steps says plainly when it did not work.
 
+## 55
+- Flat pattern: a bend is found again when its first corner is a hair off, as happens in parts drawn in inches. Before, a bracket of 0.050 in with a bend of 45 degrees lost a leg, and nothing said so. What is left out of a flat shape is now always said
+- Flat pattern: where a cut goes slanting through a bend, both sides of the sheet are compared all along, and the note says how far their edges are apart from 0.01 mm on, and how to get one edge that is right on both. Before, up to some tenths of a millimetre went without a word
+- Inspection sheet: Ⓜ and Ⓛ count. The size measured on the same piece gives the bonus, the sheet says what is allowed and the size of the gauge pin or hole, and a piece whose size is not measured yet is not called out. Before, good parts were. A position can also be typed as its two deviations, 0.05 0.03
+- Drawings: a tolerance from the model is converted when the sheet is in another unit than the part, such as a part in mm on a sheet in metres, or a part in inches that a script puts on a sheet in mm. Before, ±0.1 mm became ±0.1 m
+- Welded frame: square and rectangular tubes take an inside radius of their own, for hot finished sections (EN 10210). Left blank it is the outside radius less the wall, as before
+
 ## 54
 - Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
 - The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves

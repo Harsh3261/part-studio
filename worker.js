@@ -54,7 +54,7 @@ self.onmessage = async e => {
     if (kind === 'probe') { self.postMessage({ id, hit: x && !need(doc) ? x.X.probe(doc, opts, e.data.q, e.data.tol) : null }); return; }
     if (kind === 'inertia') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.inertia(e.data.doc, e.data.meshes, fits) }); return; }
     if (kind === 'unfold') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, flat: x.X.unfold(e.data.doc, e.data.meshes, fits, e.data.k, e.data.base) }); return; }
-    if (kind === 'gauge') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.gauge(e.data.picks, fits) }); return; }
+    if (kind === 'gauge') { if (!x) { self.postMessage({ id, unavailable: true }); return; } x.X.said = step => self.postMessage({ id, progress: { step } }); try { self.postMessage({ id, ...x.X.gauge(e.data.picks, fits) }); } finally { x.X.said = null; } return; }
     if (kind === 'measure') { if (!x) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, ...x.X.measure(e.data.picks, fits) }); return; }
     if (kind === 'faceRef') { self.postMessage({ id, face: x && !need(doc) ? x.X.faceRef(doc, e.data.meshes, e.data.pick, fits) : null, unavailable: !x || need(doc) }); return; }
     if (kind === 'mateRefs') { if (!x || need(doc)) { self.postMessage({ id, unavailable: true }); return; } self.postMessage({ id, refs: x.X.mateRefs(doc, e.data.meshes, { q: e.data.q, tol: e.data.tol, ref: e.data.ref, show: e.data.show, any: e.data.any }, fits) }); return; }

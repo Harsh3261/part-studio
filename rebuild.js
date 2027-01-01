@@ -110,7 +110,7 @@ function attempt(X, B, V0, d, un, no) {
 }
 // what one solid has that the other has not. Two skins that almost lie on each other can fool an exact cut, so the three parts (only here, only there, both) must add up
 export function differ(X, N, B) {
-  const K = X.K, a = K.getVolume(N), b = K.getVolume(B), run = (op, p, q, z) => { try { return z ? K.booleanOp(op, [p], [q], { fuzzyValue: z }).result : op === 1 ? K.cut(p, q) : K.common(p, q); } catch (e) { if (/memory/i.test(e.message)) throw e; return null; } }, vol = r => r == null ? NaN : Math.max(0, K.getVolume(r));
+  const K = X.K, a = K.getVolume(N), b = K.getVolume(B), run = (op, p, q, z) => { try { return z ? K.booleanOp(op, [K.copy(p)], [K.copy(q)], { fuzzyValue: z }).result : op === 1 ? K.cut(p, q) : K.common(p, q); } catch (e) { if (/memory/i.test(e.message)) throw e; return null; } }, vol = r => r == null ? NaN : Math.max(0, K.getVolume(r));
   for (const z of [2e-3, 0, 2e-2, 2e-4]) { const A = run(1, N, B, z), C = run(1, B, N, z), m = vol(A), l = vol(C), c = vol(run(2, N, B, z)), t = 2e-3 * Math.max(m + l, 1e-3 * b) + 1e-9; if (Math.abs(m + c - a) < t && Math.abs(l + c - b) < t) return { more: m, less: l, A, C }; } return null;
 }
 // angles that undo a turn given by its three rows

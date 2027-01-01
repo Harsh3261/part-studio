@@ -2,6 +2,19 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 54.1
+
+- Measure, then Change it: a distance that was only drawn, without a size on it, is found now. The side moves and gets a real size. In a part with many steps the search shows which step it is on and keeps going as long as it gets on, and the number you typed stays in the box.
+- A round on a sketch corner keeps the radius you typed wherever the next corner leaves room. Where it cannot fit, it says so.
+- A blind hole with a flat bottom is flat, also when a helper asked for it by name.
+- A step that a helper put on the front, top or right plane keeps its distance from that plane when the file is opened.
+- A cut that hits nothing is found at once, instead of after several seconds on a big part.
+- A cut no longer comes undone at the next change. The cut list counts mirrored and repeated pieces of a frame. Bends beside a flange can be trimmed. Moulds tell how far they allow for shrinking.
+- Friction counts in the forces of joints, and motion curves from a formula have more points.
+- A wall laid round the outside of a leaning shape ends level at its open side.
+- Stress: a click reads the exact spot, and very small movements are shown with three digits.
+- For helpers: an outline without its kind is taken as a sketch, and a place written beside the outline goes to the step. Turning an imported solid into steps says plainly when it did not work.
+
 ## 54
 - Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
 - The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves
@@ -12,7 +25,14 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Sketch, Offset: a side that is used up on the way goes, and its neighbours meet; sides that never cross again are joined by a round about the old corner. Before, such an outline was refused
 - Assembly: a configuration that a sheet shows is asked about before it is deleted, and its neighbour takes its place
 - Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
+- Welded frame: legs, feet and pieces that are mirrored or repeated are in the list of what to saw, with their number. Before, only the first one was counted
+- Mirror about two planes: the hole in the fourth corner is known like the others, and an offset of the second plane counts. Before, a part went to Machining Studio with three holes of four, and its fourth screw was reported as running into the part
+- Make a mould: its hint says what to type for a plastic that shrinks, and the number is kept to six places
+- A cut stays right when a later step is added. Before, a cut that ended exactly on a corner of a slanting face could come undone at the next change: the piece it had taken away was back, loose in its place, and only the full check said so
+- A face that is picked is the one under the finger also where the picture of the part has a triangle of no width. Before, such a part could answer "That face is not flat" wherever it was tapped
+- Edge flange: Trim the bends beside it takes off the small piece of a neighbouring bend that stood out at the corner when the flange stands inside the old edge. A corner relief that finds no corner to cut says so
 - Fillet has a second kind, Between faces: two faces that need not touch, such as two bosses, or a wall and a floor with a step or a groove between them. What lies between is filled in, or taken away on an outer corner
+- Stress check: a Poisson’s ratio of 0 counts. Before, it was silently taken as 0.3. A click on the picture reads that very spot and not the nearest drawn point, and movements under 1 mm are written with three digits: 0.0149 mm, not 0.01. Scripts read spots with `read`
 
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front

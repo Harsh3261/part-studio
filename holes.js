@@ -62,6 +62,7 @@ function through(pr) {
 export const classesOf = fam => ({ mc: ['6H', '6G', '5H', '4H', '7H'], mf: ['6H', '6G', '5H', '4H', '7H'], unc: ['1B', '2B', '3B'], unf: ['1B', '2B', '3B'], unef: ['2B', '3B'], un: ['2B', '3B'], tr: ['7H', '8H', '9H'], acme: ['2G', '3G', '4G'] }[fam] || []);
 export const withClass = (name, fam, c) => !c || !classesOf(fam).includes(c) ? name : name + (['unc', 'unf', 'unef', 'un'].includes(fam) || fam === 'mc' || fam === 'mf' ? '-' : ' ') + c;
 function shapeSpec(p, num, blank, o) {
+  if (p.tip === 'flat' || p.tip === 'false') p = { ...p, tip: '' }; /* said as a word */
   const kind = p.kind || 'simple', slot = /slot$/.test(kind), base = kind.replace('slot', '') || 'simple', comp = o.comp || 0, out = { slot: 0, call: [] }; let { depth } = o; const e = 0.01;
   if (slot) { out.slot = num(p.sl, 'Slot length'); if (!(out.slot > 0)) throw new Error('Slot length must be above 0'); }
   const ball = p.tip === 'ball', pa = blank(p.tipa) ? 118 : num(p.tipa, 'Point angle', true); if (p.tip && !ball && !(pa > 30 && pa < 180)) throw new Error('The point angle must be 30 to 180');

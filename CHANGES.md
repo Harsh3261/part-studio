@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 60
+
+- A balloon of the parts list points at the bare face of its part: where a dashed line from behind ran under the dot, the dot moves aside.
+
 ## 59
 
 - Send to Machining Studio: the seats of a splined shaft say that they are a spline, and a notch in a housing, half a round or a large taper is no longer taken for a keyway, a flat or a chamfer.

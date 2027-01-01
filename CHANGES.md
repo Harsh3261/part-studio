@@ -27,6 +27,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - The motion study says when a spring that follows is in the machine: its push is not counted there, and can be added as a load.
 - Mended: switching “Parts inside can move” off and on could shift the limits of the mates that hold a part inside.
 - Mended: breaking up one of several copies of a flexible subassembly put its parts back to where the first copy had them.
+- Mended: after the exploded view came together again, a squeezed spring was drawn as long as it was made, and ran through the part it rests on, until something moved.
 
 ## 57
 

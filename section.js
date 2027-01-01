@@ -55,7 +55,7 @@ export function section(A) {
   A.bar.addEventListener('input', e => { if (e.target.id !== 'secPos') return; const q = S.planes[S.act], f = frame(q), v = f.lo + (f.hi - f.lo) * e.target.value / 1000, s = step(); q.off = Math.abs(v - (f.lo + f.hi) / 2) < s / 2 ? (f.lo + f.hi) / 2 : Math.round(v / s) * s; q.off = +q.off.toFixed(5); changed(false); });
   A.bar.addEventListener('change', e => {
     const t = e.target, q = S.planes[S.act]; if (t.id === 'secPos') { keep(); return; } if (t.id === 'secCol') { S.col = t.value; redo(); return; }
-    if (t.id === 'secAt') { const v = A.num(t.value); if (!isFinite(v)) { A.toast('Type a distance, such as 12.5'); nums(); return; } q.off = v; changed(true); return; }
+    if (t.id === 'secAt') { const v = A.num(t.value); if (!isFinite(v)) { A.toast('Type a distance, such as 12.5'); nums(); return; } q.off = v; { const f = frame(q); if (v < f.lo - 1e-6 || v > f.hi + 1e-6) A.toast(`Nothing is cut there: the model lies between ${r2(f.lo)} and ${r2(f.hi)}`); } changed(true); return; }
     if (t.id === 'secA' || t.id === 'secB') { const v = A.deg(t.value || '0'); if (!isFinite(v) || Math.abs(v) > 180) { A.toast('Type an angle between -180 and 180'); nums(); return; } q[t.id === 'secA' ? 'a' : 'b'] = v; changed(true); show(); return; }
     const c = t.dataset.sc; if (c) { if (c === 'col') S.col = t.checked ? '#d9793a' : ''; else S[c] = t.checked; redo(); return; } if (t.dataset.w) { const W = new Set(S.whole); t.checked ? W.add(t.dataset.w) : W.delete(t.dataset.w); S.whole = [...W]; redo(); }
   });

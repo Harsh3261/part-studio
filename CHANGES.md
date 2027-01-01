@@ -2,6 +2,14 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 59
+
+- A number of copies, sides or starts that is not whole, such as 2.5, is still rounded, and the step now says so: “Count: 2.5 is not a whole number. It was taken as 3”.
+- Skip copies takes a range too: 3-5 or 3 to 5. Before, it was passed over without a word. What is no number is named.
+- When a wheel with a belt round it is removed, the message says that the belt still lies as it was.
+- Section View: a distance typed outside the model says so, and between which two numbers the model lies.
+- Send to Machining Studio: two bolt circles about one middle that one hole step made go along as two patterns, each with its diameter.
+
 ## 58
 
 - Motion study: springs that follow another part push by themselves, worked out from their coil, and the motor has to give that too. It can be switched off in the card, and a spring put there by hand counts instead.

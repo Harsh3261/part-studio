@@ -10,6 +10,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - In the window of standard parts a bearing unit, a lock nut or a tab washer is also found by its number alone, such as “pillow block 205” or “KM 5”. The group of pins and keys is now called Pins, keys and bushes.
 - Sheets and rollers with many equal holes round a bend are made up to four times faster: one hole is cut and the others are set in as its copies. A rolled sieve with 167 holes folds in 9 seconds instead of 41.
 - Mended: a long tube with openings cut into it could show flat dents, and its skin, which the overlap check uses, was off by the same amount. The solid was always right.
+- Mended: a shaft could stop by itself two hundredths of a degree before a quarter turn, with “does not let it go further”, when it lay in the assembly in a certain way. The angles are now exact there too.
 - Mended: after typing quickly in the search of the standard parts, some pictures stayed blank although they had been drawn.
 - Mended: heat-set inserts and lengths of standard sections came into a project without a density, so they weighed nothing. Those already in a project weigh the right amount too.
 

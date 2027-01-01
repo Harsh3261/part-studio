@@ -2,6 +2,18 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 54
+- Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
+- The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves
+- Drawings: a crumb of a line no longer brings a whole circle along, and a line that leaves the model is left out
+- Motion study: on a big machine the panel opens several times sooner and says how far it is while it looks for the way things move
+- Loft: guides that its sides pass through, a centre line that the sections stay square to, ends that run smoothly into the part, and how far the sides turn. ↻ takes the next corner
+- Sheet metal: Lofted bend goes from one shape to another, in small bends or rolled; Formed shape makes dimples, embosses, ribs, louvres, bridges, lances and flanged holes; Tab and slot fits two sheets into each other. All with flat pattern, on drawings too
+- Sketch, Offset: a side that is used up on the way goes, and its neighbours meet; sides that never cross again are joined by a round about the old corner. Before, such an outline was refused
+- Assembly: a configuration that a sheet shows is asked about before it is deleted, and its neighbour takes its place
+- Replace Face, a new step beside Move Face: tap a face, then what takes its place, another face, a plane, a curved sheet or a face of another body. The part grows or shrinks to it, and rounds beside it are made again
+- Fillet has a second kind, Between faces: two faces that need not touch, such as two bosses, or a wall and a floor with a step or a groove between them. What lies between is filled in, or taken away on an outer corner
+
 ## 53
 - Drawings: a round hole or a boss on the far side of a shaft is a hidden line. Before, it was often drawn as if it were in front
 - Move Face moves only the face that was picked. Rounds beside it are made again at the same radius, a face that comes level with its neighbour leaves a closed solid, and what cannot be done is refused in words

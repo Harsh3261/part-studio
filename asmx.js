@@ -100,15 +100,21 @@ export function asmx(A) {
     <div class="acts"><button class="btn" id="exPlay">${amount > 0.5 ? 'Play: put together' : 'Play: take apart'}</button><button class="btn" data-expull>Pull apart by hand…</button></div>
     <p class="note">${S?.length ? `${S.length} step${S.length > 1 ? 's' : ''} of your own: ${esc(S.slice(0, 4).map((s, i) => s.n || [...new Set(s.ids.map(nameOf))].filter(Boolean).slice(0, 2).join(', ') || 'Step ' + (i + 1)).join(' → '))}${S.length > 4 ? ' …' : ''}` : 'Every component leaves the way it can come out. Pull them apart by hand to choose the order, the way and the distance.'}</p>`;
   }
+  // a configuration goes. The sheets that show it are named first, and show its neighbour afterwards
+  async function drop(i, sure) {
+    const a = asm(), n = a.configs[i]?.name, main = a === A.main(), to = i ? i - 1 : 1, next = a.configs[to]?.name, S = main ? A.shown('asm|' + n) : []; if (!next) return;
+    if (S.length && !sure) { A.modal(`Delete ${esc(n)}?`, `<p>${esc(n)} is on sheet${S.length > 1 ? 's' : ''} ${S.join(', ')}. ${esc(next)} takes its place there.</p><button class="btn pri" data-ac>Delete it</button> <button class="btn" data-close>Keep it</button>`, (e, close) => { if (e.target.closest('[data-ac]')) { close(); drop(i, true); } }); return; }
+    const cur = a.cfg || 0; if (i === cur) await show(to); a.configs.splice(i, 1); const k = i === cur ? to : cur; a.cfg = k > i ? k - 1 : k; if (main) { A.renamed('asm|' + n, 'asm|' + next); if (a.configs.length < 2) A.renamed('asm|' + next, 'asm'); } A.commit(); panel(); toast('Deleted ' + n);
+  }
   document.addEventListener('click', e => {
     const b = e.target.closest?.('#asmX button'); if (!b) return; const a = asm(), d = b.dataset, S = a.ex || [];
     if (b.id === 'exPlay') { play(); return; } if ('acadd' in d) { add(); return; } if (d.acs) { show(+d.acs); return; }
-    if (d.acd) { const i = +d.acd, n = a.configs[i].name, cur = a.cfg || 0; if (i === cur) { const to = i ? i - 1 : 1; show(to).then(() => { a.configs.splice(i, 1); a.cfg = to > i ? to - 1 : to; A.commit(); panel(); toast('Deleted ' + n); }); return; } a.configs.splice(i, 1); a.cfg = cur > i ? cur - 1 : cur; A.commit(); panel(); toast('Deleted ' + n); return; }
+    if (d.acd) { drop(+d.acd); return; }
     if ('expull' in d) A.pull();
   });
   document.addEventListener('input', e => { if (e.target.id === 'explode') { slide(e.target.value / 100); plan(); } });
   document.addEventListener('change', e => { const t = e.target, d = t.dataset, a = asm(); if (t.id === 'explode') { keep(); return; } if (!t.closest?.('#asmX')) return;
-    if (d.acn) { const n = t.value.trim(), i = +d.acn; if (n && !a.configs.some((c, k) => k !== i && c.name === n)) { const was = a.configs[i].name; a.configs[i].name = n; A.renamed('asm|' + was, 'asm|' + n); } A.commit(); panel(); return; }
+    if (d.acn) { const n = t.value.trim(), i = +d.acn; if (n && !a.configs.some((c, k) => k !== i && c.name === n)) { const was = a.configs[i].name; a.configs[i].name = n; if (a === A.main()) A.renamed('asm|' + was, 'asm|' + n); } A.commit(); panel(); return; }
   });
   return { store, show, add, itemsFor, moves, get steps() { return steps(); }, drawn, slide, panel, trails, spot, auto, plan, keep, play, get amount() { return amount; }, get playing() { return !!playing; }, set amount(v) { amount = v; }, reset() { cache = null; amount = asm().configs?.[asm().cfg || 0]?.k || 0; }, flat() { if (amount) { amount = 0; const s = $('#explode'); if (s) s.value = 0; } } };
 }

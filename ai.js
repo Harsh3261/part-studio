@@ -3,7 +3,7 @@ import { ellipse } from './skx.js';
 import { WORDS, wordy } from './anchor.js';
 import { DEFS, SKETCH_FIELDS, feat, partDoc, newPart, uid } from './defs.js';
 
-const SKIP = new Set(['step', 'stl', 'fround', 'axis', 'csys', 'thicken', 'dome', 'moveface', 'delface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
+const SKIP = new Set(['step', 'stl', 'fround', 'axis', 'csys', 'thicken', 'dome', 'moveface', 'delface', 'reface', 'insert', 'round']), txt = s => String(s ?? '').replace(/&shy;/g, '');
 function fieldsOf(t) {
   const d = DEFS[t], out = []; for (const [k, label, kind, opts] of d.fields || []) {
     const more = { k: opts === 'dots' ? ' {"ents":[{"t":"dot","pts":[[x,y,0]]}, ...]}' : ' {"ents":[{"t":"path","pts":[[x,y,r], ...]}]}', B: ' [list of bodies]', B1: ' [a body]', BP: ' [list of bodies of that part]', S: ' [list of ids of "layout" steps above]' }[kind]; if (more) { out.push(`${k}: ${txt(label)}${more}`); continue; } if (k === '#' || kind === 'p' || kind === 'L' || (kind === 's' && typeof opts === 'function')) continue; const o = Array.isArray(opts) ? ' [' + opts.map(q => q[0] === '' ? '""' : q[0]).join(' | ') + ']' : kind === 'c' ? ' [true | false]' : kind === 'r' ? ' [id of a step above' + (t === 'mirror' ? ', or "body"]' : ']') : kind === 'P' ? ' [id of another part]' : '';
@@ -55,7 +55,7 @@ SEPARATE BODIES
 A step that adds, with "sep":true in "p", stays a body of its own, such as a lid on a box. Its name is the id of its step. Later steps work on the bodies they touch, or only on those in "only":["id", ...]. "combine" joins them, cuts one out of another ("how":"cut","main":"id","who":["id"],"keep":true,"gap":"0.2" for room to move), "movebody" moves or copies them, "bodies" takes some away. Another part can take one: a "part" step with "src":"id of the part","onlyB":["id"].
 
 LOFTS, PATHS AND RIBS
-- "loft" with "how":"many" goes through "layout" steps in "secs", each one closed outline at its own height.
+- "loft" with "how":"many" goes through "layout" steps in "secs", each one closed outline at its own height. "guides":["id", ...] are sketches of lines that its sides pass through (every line touches every section), "mid":"id" a line for its middle, "grow":"all" lets the whole section grow with the guides.
 - "sweep" with "path":"sketch" follows an open line in "psk"; the profile in "sk" stands square on its start. "thin" makes it a pipe.
 - "rib" with "how":"sk" grows webs from the open lines in "psk" down to the part.
 - "tpattern" puts copies where "pts" says ("x, y; x, y"), counted from the original, or from the part axes with "rel":"part".

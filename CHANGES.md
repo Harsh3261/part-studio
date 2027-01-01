@@ -26,6 +26,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - On a phone a small wheel or shaft that can only turn is easier to turn by hand: the arrows and rings that its mates block, and that lie right over it, let the finger through to the part. Before, the drag was refused.
 - The motion study says when a spring that follows is in the machine: its push is not counted there, and can be added as a load.
 - Mended: switching “Parts inside can move” off and on could shift the limits of the mates that hold a part inside.
+- Mended: breaking up one of several copies of a flexible subassembly put its parts back to where the first copy had them.
 
 ## 57
 

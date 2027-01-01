@@ -4,6 +4,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 59
 
+- Send to Machining Studio: the seats of a splined shaft say that they are a spline, and a notch in a housing, half a round or a large taper is no longer taken for a keyway, a flat or a chamfer.
 - A number of copies, sides or starts that is not whole, such as 2.5, is still rounded, and the step now says so: “Count: 2.5 is not a whole number. It was taken as 3”.
 - Skip copies takes a range too: 3-5 or 3 to 5. Before, it was passed over without a word. What is no number is named.
 - When a wheel with a belt round it is removed, the message says that the belt still lies as it was.

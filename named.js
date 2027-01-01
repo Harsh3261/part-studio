@@ -17,7 +17,7 @@ export function namedOf(c, kinds, whole) {
     if (q.k === 'cone' && Math.abs(q.w) > 1e-3) {
       const all = whole([g.i]), N = all.flatMap(sharp); all.forEach(i => seen.add(i)); const cy = N.find(z => D(z.o).k === 'cylinder' && coax(D(z.o), q)), pl = N.find(z => D(z.o).k === 'plane' && par(D(z.o).n, q.a)); if (!cy || !pl) continue;
       const id = maker(g.i); if (type(id) === 'hole') continue; /* a countersink: it is told with its hole */ const sure = isCham(id), [lo, hi] = span(g.i, q.a, q.p), ax = hi - lo, rad = ax * Math.tan(Math.abs(q.w)), R = D(cy.o).R, [a, b] = span(cy.o, q.a, q.p), deg = Math.abs(q.w) * 180 / Math.PI;
-      if (!sure && (!cy.e.convex || !pl.e.convex || ax > (b - a) / 2 || rad > 0.3 * R || deg < 10 || deg > 80)) continue;
+      if (!sure && (!cy.e.convex || !pl.e.convex || ax > (b - a) / 2 || Math.max(ax, rad) > 0.12 * R + 1.5 / u || rad > 0.3 * R || deg < 10 || deg > 80)) continue;
       out.chamfers.push(step({ size: mm(ax), angle: r5(deg), legs: [mm(ax), mm(rad)], d: mm(2 * R), outside: !hollow(cy.o), ...(cy.e.convex ? {} : { inside: true }), f: all }, id));
     }
     // ---- a narrow flat strip along the edge between two flat faces ----
@@ -45,15 +45,17 @@ export function namedOf(c, kinds, whole) {
     for (let i = 0; i < walls.length && !done; i++) for (let j = i + 1; j < walls.length && !done; j++) {
       const a = D(walls[i].o), b = D(walls[j].o); if (walls[i].o === walls[j].o || !par(a.n, b.n) || dot(a.n, b.n) > 0) continue; /* they look at each other */ const s = a.n, w = Math.abs(dot(sub(a.p, b.p), s)), way = norm(cross(q.n, s));
       const rim = k => sharp(walls[k].o).map(z => D(z.o)).filter(z => z.k === 'cylinder' && par(z.a, way)), near = rim(i).filter(z => rim(j).some(y => coax(y, z) && Math.abs(y.R - z.R) < tol)).sort((x, y) => y.R - x.R)[0]; if (!near) continue;
-      const h = dot(sub(q.p, near.p), q.n), shaft = h > 0; if (shaft ? !(h < near.R) : !(-h > near.R - tol)) continue; const [lo, hi] = span(g.i, way, near.p), l = hi - lo; if (w > 1.2 * near.R || w > 3 * l) continue;
+      const h = dot(sub(q.p, near.p), q.n), shaft = h > 0; if (shaft ? !(h < near.R) : !(-h > near.R - tol)) continue; const [lo, hi] = span(g.i, way, near.p), l = hi - lo; if (w > 0.9 * near.R || w > 3 * l || Math.abs(Math.abs(h) - near.R) > 1.5 * w) continue; /* wider or deeper: a notch, no seat for a key */
       const mouth = add(near.p, mul(way, (lo + hi) / 2)), mid = (dot(sub(a.p, near.p), s) + dot(sub(b.p, near.p), s)) / 2, ends = [lo, hi].map((v, k) => { const Z = at.get(g.i).map(z => ({ z, d: D(z.o) })).filter(({ z }) => z.e.pts.some(p => Math.abs(dot(sub(p, near.p), way) - v) < 2 * tol)); return Z.some(({ z, d }) => d.k === 'cylinder' && par(d.a, q.n) && hollow(z.o)) ? 'round' : Z.some(({ z, d }) => d.k === 'plane' && par(d.n, way) && !z.e.convex) ? 'square' : Z.some(({ z, d }) => d.k === 'cylinder' && !z.e.convex) ? 'cutter' : 'open'; });
       out.keyways.push(step({ on: shaft ? 'shaft' : 'bore', d: mm(2 * near.R), width: mm(w), depth: mm(Math.abs(Math.abs(h) - near.R)), length: mm(l), ends, middle: P(add(add(mouth, mul(s, mid)), mul(q.n, shaft ? near.R : -near.R))), along: V3(way), out: V3(q.n), ...(Math.abs(mid) > 2 * tol ? { beside: mm(Math.abs(mid)) } : {}), f: [g.i], walls: [walls[i].o, walls[j].o] }, maker(g.i))); took.add(g.i); done = true;
     }
     if (done) continue;
     const C = L.filter(z => z.e.convex && D(z.o).k === 'cylinder' && !hollow(z.o) && par(z.e.d, D(z.o).a)), A = C[0], B = A && C.find(z => z !== A && coax(D(z.o), D(A.o)) && Math.abs(D(z.o).R - D(A.o).R) < tol && len(sub(z.e.mid, A.e.mid)) > tol); if (!B) continue;
-    const z = D(A.o), h = dot(sub(q.p, z.p), q.n), [lo, hi] = span(g.i, z.a, z.p); if (!square(q.n, z.a) || !(Math.abs(h) < z.R - tol)) continue;
+    const z = D(A.o), h = dot(sub(q.p, z.p), q.n), [lo, hi] = span(g.i, z.a, z.p); if (!square(q.n, z.a) || !(h > tol && h < z.R - tol)) continue; /* at the axis or beyond it: half a round, or a tongue */
     out.flats.push(step({ d: mm(2 * z.R), depth: mm(z.R - h), height: mm(h), width: mm(2 * Math.sqrt(z.R * z.R - h * h)), length: mm(hi - lo), middle: P(add(add(z.p, mul(z.a, (lo + hi) / 2)), mul(q.n, h))), along: V3(z.a), out: V3(q.n), f: [g.i] }, maker(g.i)));
   }
+  // the same seat several times round one axis is a spline. A single one that is nearly as deep as wide is a notch
+  const like = (a, b) => a.on === b.on && Math.abs(a.d - b.d) < 1e-3 && Math.abs(a.width - b.width) < 1e-3 && Math.abs(a.depth - b.depth) < 1e-3 && par(a.along, b.along) && Math.abs(dot(sub(a.middle, b.middle), a.along)) < 1e-3; for (const a of out.keyways) { const n = out.keyways.filter(b => like(a, b)).length; if (n > 3) a.spline = n; } out.keyways = out.keyways.filter(a => a.spline || a.depth <= 0.75 * a.width);
   for (const a of out.flats) { const b = out.flats.find(z => z !== a && z.d === a.d && dot(z.out, a.out) < -1 + 1e-6 && Math.abs(dot(sub(z.middle, a.middle), a.along)) < 0.01); if (b) a.across = r5(a.height + b.height); }
   return out;
 }

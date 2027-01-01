@@ -3,6 +3,13 @@
 const near = (got, want, what, tol = 1e-4) => { if (!(Math.abs(got - want) <= tol * Math.max(1, Math.abs(want)))) throw new Error(`${what}: ${got}, expected ${want}`); }, is = (ok, what) => { if (!ok) throw new Error(what); }, cyl = (d, h) => Math.PI * d * d / 4 * h, cone = (a, b, h) => Math.PI * h / 12 * (a * a + a * b + b * b);
 const part = async (A, features, vars) => { await A.newProject('Test'); return A.createPart({ id: 'p', name: 'Part', features, ...(vars ? { vars } : {}) }); }, clean = r => { is(!r.errors.length, 'errors: ' + JSON.stringify(r.errors)); return r; }, box = (w, d, h, p = {}) => ({ type: 'box', id: 'b', name: 'Block', p: { w, d, h, ...p } });
 export const cases = {
+  'two posts of one width, 2 mm deep in each other: found, with the volume': async A => {
+    await A.newProject('Overlap'); const F = (h, z) => [{ type: 'box', name: 'Slab', p: { w: 60, d: 60, h: 10 } }, { type: 'box', name: 'Post', p: { w: 8, d: 8, h, x: 20, z } }]; await A.createPart({ id: 'a', name: 'A', features: F(8, 10) }); await A.createPart({ id: 'b', name: 'B', features: F(6, -6) }); await A.place('a', { id: 'a', fixed: true }); await A.place('b', { id: 'b', z: 22 });
+    const q = await A.interference(); is(q.pairs.length === 1, 'one pair: ' + JSON.stringify(q.pairs)); near(q.pairs[0].volume, 128, 'volume'); },
+  'a screw with friction in its thread: W r tan(slope + friction)': async A => {
+    await A.newProject('Jack'); await A.createPart({ id: 'n', name: 'Nut', features: [{ type: 'box', name: 'Block', p: { w: 80, d: 80, h: 40 } }, { type: 'cylinder', name: 'Thread', op: 'cut', p: { d: 35, h: 40 } }] }); await A.createPart({ id: 's', name: 'Screw', features: [{ type: 'cylinder', name: 'Rod', p: { d: 45, h: 120 } }] });
+    await A.place('n', { id: 'n', fixed: true }); await A.place('s', { id: 's', z: -40 }); await A.addMate('concentric', 's: z axis', 'n: z axis'); await A.addMate('screw', 's: Rod axis', 'n: Thread axis', { pitch: 10 });
+    const r = await A.motionStudy({ turn: 'Screw', rpm: 10, gravity: false, friction: 0.12, load: { on: 'Screw', force: 1000, way: '-z' } }); near(Math.abs(r.motor.peak), 1000 * 0.02 * Math.tan(Math.atan(10 / Math.PI / 40) + Math.atan(0.12)), 'torque', 1e-3); },
   // ---------- parts ----------
   'block': async A => near(clean(await part(A, [box(40, 30, 20)])).volume, 24000, 'volume'),
   'block with a formula': async A => { await part(A, [box('L', 'L/2', '10')], { L: 40 }); near((await A.setVar('p', 'L', 60)).volume, 18000, 'volume'); },

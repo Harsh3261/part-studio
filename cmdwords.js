@@ -201,6 +201,7 @@ export const MORE = {
   'Properties of the Part': 'custom properties, file properties, part number, description, revision, author, document properties, title block data, metadata',
   'Undo': 'go back, reverse, take back, ctrl z', 'Redo': 'repeat, forward again, ctrl y',
   'Universal joint': 'cardan, u-joint, hooke joint, double joint, propeller shaft',
+  'Follows a table': 'cam, cam mate, cam follower, valve, lift table, motion by points, data points, driven by a curve, Geneva, dwell',
   'Coupled slides': 'linear coupler, linear/linear coupler, slides together, ratio of travel, telescope',
   'Repair': 'dangling, lost reference, missing reference, broken mate, mate errors, repair, what is wrong, heal references, fix errors, rebuild errors',
   'Line': 'polyline, sketch line, segment', 'Rectangle': 'corner rectangle, center rectangle, box, square, parallelogram', 'Circle': 'round, perimeter circle, centre circle', 'Arc': 'tangent arc, three point arc, centerpoint arc, curve', 'Polygon': 'hexagon, octagon, triangle, pentagon, inscribed', 'Spline': 'curve, free curve, bezier, b-spline, style spline', 'Ellipse': 'oval, partial ellipse, parabola, conic',

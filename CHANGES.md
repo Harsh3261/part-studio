@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 57
+
+- New mate: Follows a table, among the mates that move. One part slides or turns so far for every angle of a wheel, as a cam moves a valve or a feeder, with a smooth curve between the rows and the curve drawn in the card. The table can be typed or pasted, and works in a motion study and on a drag.
+
 ## 56
 
 - Patterns of components: in a row each copy can be turned a little further than the one before, as the blades of a cutter on a six-sided shaft; round an axis each copy can stand a little higher, as in a spiral stair.

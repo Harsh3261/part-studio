@@ -2,6 +2,11 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 56
+
+- Patterns of components: in a row each copy can be turned a little further than the one before, as the blades of a cutter on a six-sided shaft; round an axis each copy can stand a little higher, as in a spiral stair.
+- Scripts: a motion study takes a part inside a flexible subassembly by its name, “Box/Shaft 1”, as turning does.
+
 ## 55
 
 - What took long, on Evaluate: every wait of more than two seconds and every moment the page stood still, with the part, the steps and what was pressed before. The list stays on the device and can be copied.

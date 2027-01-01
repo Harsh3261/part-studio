@@ -1015,7 +1015,9 @@ export class Exact {
       for (const z of [0.25, 0.12]) { const A = this.analyseNow(body, [q[0] * z, q[1] * z]); if (!A.open) { K.seen.set(body, { key: q.join(), A }); break; } }
     } catch (e) { if (/memory/i.test(e.message)) throw e; } return body;
   }
-  analyseNow(shape, q) {
+  // a shape may still carry triangles from another time, laid finer or coarser on some of its faces. Then the lines do not fit the skin, and an edge would be missing: a clean copy is laid anew
+  analyseNow(shape, q) { const A = this.netOf(shape, q); if (!A.lost) return A; const B = this.netOf(this.K.copy(shape), q); return B.lost < A.lost ? B : A; }
+  netOf(shape, q) {
     const K = this.K, m = K.meshShape(shape, { linearDeflection: q[0], angularDeflection: q[1] }), wf = K.wireframe(shape, { source: 'triangulation' });
     const P = m.positions, I = m.indices; let N = m.normals; const map = new Map(), pos = [], id = new Uint32Array(P.length / 3);
     const key = (x, y, z) => Math.round(x * 2e4) + ',' + Math.round(y * 2e4) + ',' + Math.round(z * 2e4);
@@ -1025,18 +1027,19 @@ export class Exact {
     N = sagging(K, shape, q, pos, tri, tf, src, N);
     const E = new Map(); for (let t = 0; t < tf.length; t++) for (let k = 0; k < 3; k++) { const a = tri[3 * t + k], b = tri[3 * t + (k + 1) % 3], kk = a < b ? a + '_' + b : b + '_' + a; const e = E.get(kk); e ? e.push(t) : E.set(kk, [t]); }
     const at = i => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]], nAt = (t, v) => { for (let k = 0; k < 3; k++) if (tri[3 * t + k] === v) { const s = src[3 * t + k]; let n = [N[3 * s], N[3 * s + 1], N[3 * s + 2]]; const [a, b, c] = [0, 1, 2].map(j => at(tri[3 * t + j])); if (dot(n, cross(sub(b, a), sub(c, a))) < 0) n = mul(n, -1); return norm(n); } return [0, 0, 1]; };
-    const edges = [], eg = wf.edgeGroups, ei = wf.edgeGroupsIndexed, lines = [], soft = [], rh = [], rs = [];
+    let lost = 0; const solid = K.subShapeCount(shape, 'solid') > 0, have = new Set(), edges = [], eg = wf.edgeGroups, ei = wf.edgeGroupsIndexed, lines = [], soft = [], rh = [], rs = [];
     for (let g = 0; g < eg.length / 3; g++) {
-      const s = eg[3 * g], n = eg[3 * g + 1], pts = []; for (let i = 0; i < n / 3; i++) pts.push([wf.points[s + 3 * i], wf.points[s + 3 * i + 1], wf.points[s + 3 * i + 2]]); if (pts.length < 2) continue;
-      const j = Math.floor((pts.length - 1) / 2), va = map.get(key(...pts[j])), vb = map.get(key(...pts[j + 1])), T = E.get(va < vb ? va + '_' + vb : vb + '_' + va); if (!T || T.length < 2 || tf[T[0]] === tf[T[1]]) continue;
+      const s = eg[3 * g], n = eg[3 * g + 1], pts = []; for (let i = 0; i < n / 3; i++) pts.push([wf.points[s + 3 * i], wf.points[s + 3 * i + 1], wf.points[s + 3 * i + 2]]); if (pts.length < 2) continue; have.add(ei[g]);
+      const j = Math.floor((pts.length - 1) / 2), va = map.get(key(...pts[j])), vb = map.get(key(...pts[j + 1])), T = E.get(va < vb ? va + '_' + vb : vb + '_' + va); if (!T || T.length < 2) { if (!T || solid) lost++; continue; } if (tf[T[0]] === tf[T[1]]) continue;
       const from = lines.length; for (let i = 1; i < pts.length; i++) lines.push(...pts[i - 1], ...pts[i]);
       const n1 = nAt(T[0], va), n2 = nAt(T[1], va), A = at(va), far = t => { for (let k = 0; k < 3; k++) { const v = tri[3 * t + k]; if (v !== va && v !== vb) return at(v); } return A; };
       let L = 0; for (let i = 1; i < pts.length; i++) L += len(sub(pts[i], pts[i - 1]));
       const chord = len(sub(pts[pts.length - 1], pts[0])), line = chord > 1e-9 && Math.abs(L - chord) < 1e-6 * Math.max(1, L);
       edges.push({ i: ei[g], f: [tf[T[0]], tf[T[1]]], pts, n1, n2, line, len: L, d: line ? norm(sub(pts[pts.length - 1], pts[0])) : null, mid: line ? mul(add(pts[0], pts[pts.length - 1]), 0.5) : mul(pts.reduce((s, p, i) => (i ? add(s, mul(add(p, pts[i - 1]), len(sub(p, pts[i - 1])) / 2)) : s), [0, 0, 0]), 1 / (L || 1)), smooth: dot(n1, n2) > 0.9994, convex: dot(n1, sub(far(T[1]), A)) < 0 }); if (edges[edges.length - 1].smooth) { rs.push(soft.length / 3, (pts.length - 1) * 2); for (const v of lines.splice(from)) soft.push(v); } else rh.push(from / 3, (pts.length - 1) * 2);
     }
+    if (have.size < K.subShapeCount(shape, 'edge')) K.getSubShapes(shape, 'edge').forEach((h, i) => { if (!have.has(i) && K.getLength(h) > 1e-7) lost++; }); // the tip of a cone is an edge without a length
     const sharp = lines.length / 3; for (const v of soft) lines.push(v); const er = Uint32Array.from([...rh, ...rs.map((v, i) => i % 2 ? v : v + sharp)]); // the lines of smooth joins come last, so they can be drawn faint or left out
-    return { sharp, er, pos: new Float32Array(pos), tri: new Uint32Array(tri), tf, edges, lines: new Float32Array(lines), open: [...E.values()].some(t => t.length % 2) };
+    return { lost, sharp, er, pos: new Float32Array(pos), tri: new Uint32Array(tri), tf, edges, lines: new Float32Array(lines), open: [...E.values()].some(t => t.length % 2) };
   }
   // The steps a picked thing was made by: those whose own shape it lies on. What a step made moves and grows with that step, so it is looked for on its shape first
   stepShape(id) { const t = this.made?.[id]; if (!t?.L?.length) return null; let o = this.sf?.get(id); if (!o) { o = {}; (this.sf ||= new Map()).set(id, o); }  if (!o._F) { const K = this.K; o._F = [t.L, t.also || []].flat().flatMap(s => K.getSubShapes(s, 'face')).map(h => ({ h, B: this.bb(h) })); o._B = o._F.length ? { min: [0, 1, 2].map(i => Math.min(...o._F.map(f => f.B.min[i]))), max: [0, 1, 2].map(i => Math.max(...o._F.map(f => f.B.max[i]))) } : null; } return o._B ? o : null; }

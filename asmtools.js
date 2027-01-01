@@ -1,7 +1,7 @@
 // Tools for components in an assembly: several chosen at once, patterns and mirrored copies with picked directions, gaps between parts,
 // and a part copied together with its mates. They all use the same side panel.
 import * as THREE from 'three';
-import { itemsOf } from './mates.js';
+import { itemsOf, anglesOf } from './mates.js';
 import { cardHead, folds } from './folds.js';
 
 const V3 = v => new THREE.Vector3(...v), DIR = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] }, MIRR = { YZ: [1, 0, 0], XZ: [0, 1, 0], XY: [0, 0, 1] }, RAD = Math.PI / 180;
@@ -13,6 +13,8 @@ const rows = p => [p.b1 ? 2 * p.n - 1 : p.n, p.kind === 'lin' ? p.b2 ? 2 * (p.n2
 export const countOf = p => { if (p.kind === 'mir') return 2; const [a, b] = rows(p); return p.kind === 'lin' && p.one2 ? a + b - 1 : a * b; };
 const place2 = (p, k) => { const [a] = rows(p), i = p.one2 && k >= a ? 0 : k % a, j = p.one2 ? Math.max(0, k - a + 1) : Math.floor(k / a); return [nth(i, p.n), nth(j, p.n2 || 1)]; };
 // a pattern that fills a length, or goes up to something that was picked: works out how many there are, or how far apart. span(ids, v): from where to where these components reach along v
+// how something is turned, as the three angles that are kept with it. The library gives up two hundredths of a degree before a quarter turn and takes it for the quarter turn, which is enough to stop a machine
+export const eulerOf = M => { const e = (M.isMatrix4 ? M : new THREE.Matrix4().makeRotationFromQuaternion(M)).elements, a = anglesOf([e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]]).map(v => v * Math.PI / 180); return { x: a[0], y: a[1], z: a[2] }; };
 export function layPat(p, pose, span, ev) {
   if (p.X && ev) for (const [k, q] of Object.entries(p.X)) { let x; try { x = +ev(q.x) * q.u; } catch (e) { x = NaN; } if (isFinite(x)) p[k] = k === 'n' || k === 'n2' ? Math.max(1, Math.round(x)) : x; } // typed as a sum or with a variable
   if (p.kind !== 'lin') return ''; let say = '';
@@ -79,7 +81,7 @@ export function asmtools(A) {
   function shift(q) { const w = q.rows.find(r => !r.same && r.r?.p); if (!w) return null; const o = w.mine === 'mov' ? 'fix' : 'mov', a = w.m[o], M0 = a?.item ? A.pose(a.item) : new THREE.Matrix4(), M1 = w.r.item ? A.pose(w.r.item) : new THREE.Matrix4(); if (!a?.p || !M0 || !M1) return null; const p0 = V3(a.p).applyMatrix4(M0), p1 = V3(w.r.p).applyMatrix4(M1), Q = new THREE.Quaternion(); if (a.n && w.r.n) { const n0 = V3(a.n).transformDirection(M0), n1 = V3(w.r.n).transformDirection(M1); if (a.k !== 'plane' && n0.dot(n1) < 0) n1.negate(); Q.setFromUnitVectors(n0, n1); } return new THREE.Matrix4().makeTranslation(p1.x, p1.y, p1.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(Q)).multiply(new THREE.Matrix4().makeTranslation(-p0.x, -p0.y, -p0.z)); }
   function copyNow() {
     const q = st, todo = q.rows.find(r => !r.same && !r.r); if (todo) { q.at = q.rows.indexOf(todo); toast('Tap the face for each mate, or tick “Same as the first”'); draw(); return; } const T = q.ids.length > 1 ? shift(q) : null, to = new Map(q.ids.map(id => [id, A.uid()])), num = v => +v.toFixed(6);
-    for (const old of q.ids) { const c = { ...JSON.parse(JSON.stringify(item(old))), id: to.get(old) }; delete c.fixed; delete c.pat; delete c.of; delete c.name; if (T) { const M = T.clone().multiply(A.pose(old)), t = new THREE.Vector3(), r = new THREE.Quaternion(); M.decompose(t, r, new THREE.Vector3()); const e = new THREE.Euler().setFromQuaternion(r, 'ZYX'); Object.assign(c, { x: num(t.x), y: num(t.y), z: num(t.z), rx: num(e.x / RAD), ry: num(e.y / RAD), rz: num(e.z / RAD) }); } items().push(c); }
+    for (const old of q.ids) { const c = { ...JSON.parse(JSON.stringify(item(old))), id: to.get(old) }; delete c.fixed; delete c.pat; delete c.of; delete c.name; if (T) { const M = T.clone().multiply(A.pose(old)), t = new THREE.Vector3(), r = new THREE.Quaternion(); M.decompose(t, r, new THREE.Vector3()); const e = eulerOf(r); Object.assign(c, { x: num(t.x), y: num(t.y), z: num(t.z), rx: num(e.x / RAD), ry: num(e.y / RAD), rz: num(e.z / RAD) }); } items().push(c); }
     const L = A.P.asm.mates, again = m => { const n = { ...JSON.parse(JSON.stringify(m)), id: A.uid() }; if (n.by) { if (to.has(n.by)) n.by = to.get(n.by); else delete n.by; } return n; }, made = [...q.inner.map(m => { const n = again(m); for (const k of ['mov', 'mov2', 'fix', 'fix2', 'mid']) if (n[k]?.item) n[k].item = to.get(n[k].item); return n; }), ...q.rows.map(({ m, mine, same, r }) => { const o = mine === 'mov' ? 'fix' : 'mov', n = again(m); n[mine].item = to.get(m[mine].item); if (!same) n[o] = A.clean(r); return n; })]; L.push(...made); q.made = 1;
     A.pick(to.get(q.id)); A.solve().then(() => { A.commit(); A.redraw(); const miss = made.filter(m => m.bad); toast(miss.length ? `${miss.length} mate${miss.length > 1 ? 's do' : ' does'} not work out there: ${miss[0].bad}` : 'Copied with its mates. Tap the next place, or press Done'); }); q.before = A.snapshot(); q.rows.forEach(r => { r.r = null; }); q.at = q.rows.findIndex(r => !r.same); q.n = (q.n || 0) + 1; draw();
   }

@@ -33,13 +33,18 @@ export function pulled(pts, open) {
   return Array.from({ length: m }, (_, i) => [[i, i, i], [i, i, i + 1], [i, i + 1, i + 1], [i + 1, i + 1, i + 1]].map(U => at(i, U)));
 }
 export function splineSample(pts, per = 12) { if (pts.length < 3) return pts.map(p => [p[0], p[1]]); return splineBez(pts).flatMap(([a, b, c, d]) => Array.from({ length: per }, (_, s) => { const t = s / per, u = 1 - t; return [0, 1].map(k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); })); }
+// how far back along its sides the round of corner i may reach: up to the middle of a side, and further where the corner at the other end of that side leaves the room
+export function roundRoom(P, i, shut = true) {
+  const n = P.length, at = k => P[(k + n) % n], back = k => { k = (k + n) % n; const B = at(k), r = +B[2] || 0; if (!(r > 0) || B[3] || at(k - 1)[3] || (!shut && (!k || k === n - 1))) return 0; const a = at(k - 1), b = at(k + 1), u = [a[0] - B[0], a[1] - B[1]], v = [b[0] - B[0], b[1] - B[1]], w = Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v)))); return w < 1e-3 || Math.PI - w < 1e-3 ? 0 : r / Math.tan(w / 2); };
+  return Math.min(...[i - 1, i + 1].map(k => { const l = Math.hypot(at(k)[0] - at(i)[0], at(k)[1] - at(i)[1]); return Math.max(l / 2, l - back(k)); }));
+}
 // corner radii between two straight sides become real arcs, so outlines that also hold arcs keep their fillets
 export function expandFillets(pts) {
   if (!pts.some(p => p[2] > 0)) return pts; const n = pts.length, out = [];
   pts.forEach((B, i) => {
     const A = pts[(i - 1 + n) % n], C = pts[(i + 1) % n], r = +B[2] || 0; if (!(r > 0) || A[3] || B[3]) { out.push([B[0], B[1], 0, B[3] || 0]); if (r > 0) out.bad = true; return; }
     const ux = A[0] - B[0], uy = A[1] - B[1], vx = C[0] - B[0], vy = C[1] - B[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy), an = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lu / lv))); if (an < 1e-3 || Math.PI - an < 1e-3) { out.push([B[0], B[1], 0, 0]); return; }
-    const t = Math.min(r / Math.tan(an / 2), Math.min(lu, lv) * 0.5), s = Math.sign(-ux * vy + uy * vx) || 1; out.push([B[0] + ux / lu * t, B[1] + uy / lu * t, 0, s * Math.tan((Math.PI - an) / 4)], [B[0] + vx / lv * t, B[1] + vy / lv * t, 0, 0]);
+    const t = Math.min(r / Math.tan(an / 2), roundRoom(pts, i)), s = Math.sign(-ux * vy + uy * vx) || 1; out.push([B[0] + ux / lu * t, B[1] + uy / lu * t, 0, s * Math.tan((Math.PI - an) / 4)], [B[0] + vx / lv * t, B[1] + vy / lv * t, 0, 0]);
   }); return out;
 }
 // ---------- trimming: outlines cut into pieces where they cross ----------
@@ -150,6 +155,12 @@ export function eqCurve(q, num) {
   const f = (s, v) => { const r = num(String(s ?? '').replace(re, `(${+v.toFixed(9)})`)); if (!isFinite(r) || Math.abs(r) > 1e6) throw new Error(`The formula gives no number at ${V} = ${+v.toFixed(3)}`); return r; }, at = v => g ? g(v) : V === 'x' ? [v, f(q.y, v)] : [f(q.x, v), f(q.y, v)], n = Math.max(8, Math.min(200, Math.round(+q.n || 48))), P = Array.from({ length: n + 1 }, (_, i) => at(a + (b - a) * i / n)), h = (b - a) / n / 400, dir = (p, r) => { const l = Math.hypot(r[0] - p[0], r[1] - p[1]); return l > 1e-12 ? [(r[0] - p[0]) / l, (r[1] - p[1]) / l] : null; }, r6 = v => +v.toFixed(6);
   if (Math.hypot(P[0][0] - P[n][0], P[0][1] - P[n][1]) < 1e-6 && n > 7) return { t: 'spline', pts: P.slice(0, -1).map(p => [r6(p[0]), r6(p[1]), 0]) };
   let t0 = null, t1 = null; try { t0 = dir(P[0], at(a + h)); t1 = dir(at(b - h), P[n]); } catch (e) { } return { t: 'spline', open: true, pts: P.map(p => [r6(p[0]), r6(p[1]), 0]), ...(t0 ? { t0 } : {}), ...(t1 ? { t1 } : {}) };
+}
+// How many points a curve from a formula needs: 48, or more where it bends too quickly between them, such as the outline of a cam. What a smooth line through four points says of the place between the middle two is compared with the formula, to a hundred-thousandth of its size
+export function eqNeed(q, num) {
+  const f = eqSpot(q, num), a = +num(String(q.a ?? 0)), b = +num(String(q.b ?? 1)); let n = 48;
+  for (; n < 200; n = Math.min(200, 2 * n)) { const P = Array.from({ length: 2 * n + 1 }, (_, i) => f(a + (b - a) * i / 2 / n)), X = P.map(p => p[0]), Y = P.map(p => p[1]), size = Math.hypot(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)); let off = 0; for (let i = 3; i < 2 * n - 2; i += 2) off = Math.max(off, Math.hypot(...[0, 1].map(c => P[i][c] - (9 * (P[i - 1][c] + P[i + 1][c]) - P[i - 3][c] - P[i + 3][c]) / 16))); if (!(off > 1e-5 * size)) break; }
+  return n;
 }
 // the spot such a curve has at one number of its way (x, t, an angle)
 export function eqSpot(q, num) { const G = FORMED[q.by]; if (G) { const v = {}; for (const k in q) if (k !== 'by' && k !== 'n') v[k] = num(q[k]); return G(v); } const re = new RegExp(`\\b${q.by === 't' ? 't' : 'x'}\\b`, 'g'), f = (s, v) => num(String(s ?? '').replace(re, `(${+v.toFixed(9)})`)); return q.by === 't' ? v => [f(q.x, v), f(q.y, v)] : v => [v, f(q.y, v)]; }

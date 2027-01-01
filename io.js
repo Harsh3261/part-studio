@@ -112,7 +112,7 @@ export function dxf(layers, unit = 'mm') {
 export function readDXF(text) {
   const L = text.split(/\r?\n/); const pairs = [];
   for (let i = 0; i + 1 < L.length; i += 2) pairs.push([parseInt(L[i].trim(), 10), L[i + 1].trim()]);
-  let units = 4; for (let i = 0; i < pairs.length - 1; i++) if (pairs[i][1] === '$INSUNITS') { units = parseInt(pairs[i + 1][1], 10); break; }
+  let units = 4, unitSaid = false; for (let i = 0; i < pairs.length - 1; i++) if (pairs[i][1] === '$INSUNITS') { units = parseInt(pairs[i + 1][1], 10); unitSaid = units in { 1: 1, 2: 1, 4: 1, 5: 1, 6: 1 }; break; }
   const k = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 }[units] || 1;
   let i = pairs.findIndex(p => p[0] === 2 && p[1] === 'ENTITIES'); if (i < 0) i = 0;
   const ents = []; let cur = null;
@@ -145,15 +145,18 @@ export function readDXF(text) {
       const K = [...new Set(U.slice(p, P.length + 1))]; let Q = []; for (let q = 0; q + 1 < K.length; q++) { const s = arcs(at, K[q], K[q + 1] - (q + 2 < K.length ? 1e-12 * (K[q + 1] - K[q]) : 0), 2); if (Q.length) Q.pop(); Q.push(...s); } put(Q, Q.length > 2 && Math.hypot(Q[0][0] - Q[Q.length - 1][0], Q[0][1] - Q[Q.length - 1][1]) < 1e-7); }
     else if (e.type === 'INSERT') skipped++;
   }
-  // chain open pieces into outlines
-  const tol = 1e-3 * Math.max(1, ...segs.flat().map(p => Math.abs(p[0]) + Math.abs(p[1])).slice(0, 50)), same = (a, b) => Math.abs(a[0] - b[0]) < tol && Math.abs(a[1] - b[1]) < tol, back = s => s.map((p, a) => [p[0], p[1], a ? -s[a - 1][2] : 0]).reverse().map((p, a, L) => [p[0], p[1], a + 1 < L.length ? p[2] : 0]), join = (a, b) => [...a.slice(0, -1), ...b.map((p, i) => i ? p : [a[a.length - 1][0], a[a.length - 1][1], p[2]])];
-  const pool = segs.map(s => s.slice()); let open = 0;
-  while (pool.length) {
-    let chain = pool.shift(), grew = true; const end = () => chain[chain.length - 1];
-    while (grew && !(chain.length > 1 && same(chain[0], end()) && (chain.length > 3 || chain.some(p => p[2])))) { grew = false; for (let a = 0; a < pool.length; a++) { const s = pool[a]; if (same(end(), s[0])) chain = join(chain, s); else if (same(end(), s[s.length - 1])) chain = join(chain, back(s)); else if (same(chain[0], s[s.length - 1])) chain = join(s, chain); else if (same(chain[0], s[0])) chain = join(back(s), chain); else continue; pool.splice(a, 1); grew = true; break; } }
-    if (same(chain[0], end()) && (chain.length > 3 || chain.length > 2 && chain.some(p => p[2]))) { chain.pop(); rings.push(chain); } else open++;
+  // chain open pieces into outlines: the ends that meet first, then those with ever larger gaps, always the nearest first. How far the drawing lies from zero says nothing about a gap
+  const unitMM = Math.abs(k), back = s => s.map((p, a) => [p[0], p[1], a ? -s[a - 1][2] : 0]).reverse().map((p, a, L) => [p[0], p[1], a + 1 < L.length ? p[2] : 0]), join = (a, b) => [...a.slice(0, -1), ...b.map((p, i) => i ? p : [a[a.length - 1][0], a[a.length - 1][1], p[2]])], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), all2 = segs.flat(), side = all2.length ? Math.max(...[0, 1].map(q => all2.reduce((m, p) => Math.max(m, p[q]), -Infinity) - all2.reduce((m, p) => Math.min(m, p[q]), Infinity))) : 0;
+  let pool = segs.map(s => ({ L: s.slice() })), gap = 0; const levels = [1e-4, 1e-3, 1e-2, 5e-2].map(v => v / unitMM); { const t = Math.min(5e-3 * side, 0.5 / unitMM); if (t > levels[3]) levels.push(t); }
+  for (const t of levels) {
+    const grid = new Map(), key = p => [Math.floor(p[0] / t / 2), Math.floor(p[1] / t / 2)], add = (c, s, p) => { const e = { c, s, p }, q = key(p).join(); (grid.get(q) || grid.set(q, new Set()).get(q)).add(e); c[s] = e; }, del = e => grid.get(key(e.p).join())?.delete(e), ends = c => { add(c, 'A', c.L[0]); add(c, 'B', c.L[c.L.length - 1]); };
+    const near = e => { const [x, y] = key(e.p); let best = null, bd = t; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of grid.get([x + i, y + j].join()) || []) if (q.c !== e.c) { const d = far(q.p, e.p); if (d <= bd) { bd = d; best = q; } } return best && { e: best, d: bd }; };
+    const long = c => c.L.reduce((s, p, i) => i ? s + far(p, c.L[i - 1]) : 0, 0), shuts = c => c.L.length > 3 || c.L.length > 2 && c.L.some(p => p[2]); for (const c of pool) ends(c);
+    for (const c of pool) { if (c.gone) continue; for (let n = 0; n < 1e5; n++) { const own = far(c.A.p, c.B.p), a = near(c.B), b = a ? null : near(c.A); if (shuts(c) && own <= t && own < 0.02 * long(c) && own <= (a?.d ?? b?.d ?? Infinity)) { gap = Math.max(gap, own); del(c.A); del(c.B); c.L.pop(); rings.push(c.L); c.gone = true; break; } const f = a || b; if (!f) break; gap = Math.max(gap, f.d); const o = f.e.c; if (b) { c.L = back(c.L); } c.L = join(c.L, f.e === o.A ? o.L : back(o.L)); for (const e of [c.A, c.B, o.A, o.B]) del(e); o.gone = true; ends(c); } }
+    pool = pool.filter(c => !c.gone);
   }
-  const ok = rings.filter(l => l.length > 2 || l.length === 2 && l.some(p => p[2])); return { loops: ok.map(l => l.map(p => [p[0] * k, p[1] * k, p[2]])), rounds: rounds.filter(q => q.d > 0).map(q => ({ c: q.c.map(v => v * k), d: q.d * k })), open, skipped, units: k };
+  const open = pool.length;
+  const ok = rings.filter(l => l.length > 2 || l.length === 2 && l.some(p => p[2])); return { loops: ok.map(l => l.map(p => [p[0] * k, p[1] * k, p[2]])), rounds: rounds.filter(q => q.d > 0).map(q => ({ c: q.c.map(v => v * k), d: q.d * k })), open, skipped, units: k, said: unitSaid, gap: gap * unitMM };
 }
 
 export const b64 = {

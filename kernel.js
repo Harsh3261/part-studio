@@ -172,7 +172,7 @@ function profile2D(W, sk, ev, isRevolve) {
 }
 
 import { solveSketch, CONS } from './solver.js';
-import { bulgeArc, splineSample, splinePts, bezPt, withEq } from './curves.js';
+import { bulgeArc, splineSample, splinePts, bezPt, withEq, roundRoom } from './curves.js';
 import { chainsOf } from './skx.js';
 import { copiesIn } from './blocks.js';
 import { wordsOf } from './letters.js';
@@ -188,7 +188,7 @@ export function filletPoly(pts) {
     const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy); if (lu < 1e-9 || lv < 1e-9) { out.push([B[0], B[1]]); continue; }
     const ang = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / lu / lv)));
     if (ang < 1e-3 || Math.PI - ang < 1e-3) { out.push([B[0], B[1]]); continue; }
-    let t = r / Math.tan(ang / 2); const tm = Math.min(lu, lv) * 0.5; let rr = r; if (t > tm) { t = tm; rr = t * Math.tan(ang / 2); }
+    let t = r / Math.tan(ang / 2); const tm = roundRoom(pts, i); let rr = r; if (t > tm) { t = tm; rr = t * Math.tan(ang / 2); }
     const p1 = [B[0] + ux / lu * t, B[1] + uy / lu * t], p2 = [B[0] + vx / lv * t, B[1] + vy / lv * t];
     const bx = ux / lu + vx / lv, by = uy / lu + vy / lv, bl = Math.hypot(bx, by);
     const dc = rr / Math.sin(ang / 2), cx = B[0] + bx / bl * dc, cy = B[1] + by / bl * dc;

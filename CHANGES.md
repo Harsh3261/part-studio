@@ -7,6 +7,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - While mating, measuring or lining up, a face that is covered can be taken from a list. The panel says “4 more under that spot…” after a tap; a right-click, or a long press on the phone, opens the same list at the pointer. Pointing at a line of it lights that face up. The small cube beside a part makes it see-through until the panel is closed, and taps go through it.
 - A narrow ring or the wall of a small hole can be picked from far away: its middle takes the face, its rim the edge. Before, the edge always won. The light under the pointer shows the same choice before the click.
 - Where a panel asks for a face, only faces light up, also close to an edge. Plain boxes did not light up at all in an assembly.
+- A new hole begins as the last one of this session: kind, size, thread and depth, not the place. A part in another unit gets the same size in its own unit.
+- “Add holes by clicking” stands at the top of the hole panel.
 
 ## 61
 

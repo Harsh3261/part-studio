@@ -76,10 +76,11 @@ export async function saidBy(A) {
     for (const q of arr(D.datums)) { const M = { letter: q.l, sheet: no }, r = place(q.at); if (r === null) continue; tie(M, r); out.datums.push(M); }
   }
   // ---- and now every place, all in one go ----
-  const nm = A.kinds ? asks.push({ k: 'named', kinds: A.kinds }) - 1 : -1; let R = null; if (asks.length) try { R = await A.ask(asks); } catch (e) { if (/out of memory|unreachable/i.test(e?.message)) throw e; }
+  const thr = (A.threads || []).map(q => asks.push({ k: 'free', ...q }) - 1), nm = A.kinds ? asks.push({ k: 'named', kinds: A.kinds }) - 1 : -1; let R = null; if (asks.length) try { R = await A.ask(asks); } catch (e) { if (/out of memory|unreachable/i.test(e?.message)) throw e; }
   for (const [q, I, why, then] of wait) { const L = I.map(i => R?.asks[i]), f = [...new Set(L.flatMap(r => r?.f || []))], no = why || L.find(r => r?.why)?.why || (I.length && !R ? 'The faces could not be looked up' : ''); q.where = f.length ? f.map(i => R.faces[i]) : null; if (no) q.why = no; else delete q.why; if (!q.where || q.of === undefined) delete q.of; if (then && L[0]?.f) then(L[0]); }
   { const N = R?.asks[nm]?.named, F = L => L.map(i => R.faces[i]); if (N) for (const [k, L] of Object.entries(N)) out[k] = L.map(({ f, walls, next, by, ...q }) => ({ step: A.nameOf?.(by) || '', ...q, where: F(f), ...(walls ? { walls: F(walls) } : {}), ...(next ? { between: F(next) } : {}) })); }
   for (const s of A.sizes) if (!s.where && s.alt?.where) { s.where = s.alt.where; delete s.why; }
+  out.free = thr.map(i => R?.asks[i] || null); for (const q of out.free) if (q?.groove) q.groove.where = q.groove.f.map(i => R.faces[i]);
   if (A.props && Object.keys(A.props).length) out.props = A.props;
   out.loose = [...out.finish.marks, ...out.geometry, ...out.datums.map(q => ({ ...q, words: 'Datum ' + q.letter }))].filter(q => !q.where).map(q => ({ words: q.words, sheet: q.sheet, why: q.why }));
   return out;

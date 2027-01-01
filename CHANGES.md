@@ -2,6 +2,36 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 60
+
+- Send to Machining Studio: a thread on a shaft is told from its free end now, however it was drawn, as a lathe begins there. Where plain shaft is left before it, this is said.
+- A thread that was cut into a bore with the Thread tool goes across as the hole it is: its mouth, its depth and how far down the thread goes. Before, the hole could begin at the bottom or point the wrong way, and a drilled hole with such a thread came twice.
+- A port for a tube fitting, and a hole that ends level with a face or a corner, go across as blind holes. They were sent as holes right through the part.
+- A thread up to a shoulder no longer leaves a narrow groove at the shoulder: it is led in at 45° only where its end stands free. A chamfer that the shaft had already stays, from whichever end the thread is drawn. A groove that is wanted, drawn with the thread or by itself, is named in the hand-over with its width, Ø, place and the radius in its corners.
+- A thread that runs up to a shoulder without a groove: the Thread panel and the window of Send to Machining Studio say that the last turns there cannot be cut full, with a button that leads to the relief groove of the step. That groove always stands at the shoulder now; for a thread drawn from the shoulder it was made at the tip.
+- Slots, entry chamfers, countersinks under the head, the drill of a tapped hole by its name and the limits of its bore go across. A flat bottom that nobody chose says so.
+- The seat of a half-round key and a chamfer at the end of a taper are found. The chamfer round the corners of a pocket is no longer taken for the chamfer of a bore.
+- In a low window that is not wide, such as half a screen, panels and cards stand under the picture over the whole width, also in the sketch. Before, they were squeezed in beside it: 90 points were left of the model, a sketch panel was 156 wide, and the Export button lay under “Part” and “Drawing”.
+- Phone: with the card of the wall thickness open and a panel under it, the part can still be seen and tapped. Before, buttons and pills covered it.
+- Phone: when the keyboard is open, a warning at the top of a panel no longer lies over the box you type in, such as the pitch of a thread. With Safari’s bars a long warning takes less of the panel.
+- Phone: no button or tick box of a panel is lower than 40 points, and no words are smaller than 12. “What thread or gear?” is no longer cut off at the foot, and the row of tools does not slip up and down.
+- Sketch on a phone: a panel that was made larger with More is small again when the sketch is opened the next time, and now its button says so too. Sideways the head of the panel has room for the name of what is picked.
+- A balloon of the parts list points at the bare face of its part: where a dashed line from behind ran under the dot, the dot moves aside.
+- Several copies of one group whose parts can move: when a joint of one copy is turned, the parts that a pattern made inside that copy turn with it. Before, they followed only where the group stood once. A component pattern of such a group shows it as the first one stands.
+- Welded frames: where two pieces lie in each other because neither was cut, the step says so, with the numbers of the pieces and the place, also for a brace that goes into a frame made by another step. It is a hint and no error: files open as before, and Trim or extend, or another corner, settles it.
+- Big assemblies: the Mate card opens at once. On an engine of 169 components the page stood still for half a minute, because for each line of the list all mates were worked out anew. Each click in such an assembly is a little quicker too.
+- The overlap check says what it is at: which part is being built and at which step, which two parts are looked at, and after two seconds how long that takes. On a big machine the same words stood there for up to twenty seconds.
+- Stop keeps what was built. In a long rebuild, in the overlap check and in the gaps between parts the engine ends by itself after the step it is at, so the steps before it, the other parts and the pairs already looked at are not worked out again. Only when that one step goes on for long is the engine started afresh.
+- Moving a part by hand in a big machine is quicker: the distance to the nearest neighbour and the hint about unmated neighbours look only at what lies near.
+- Exploded view: when it is put together again, the view from before comes back. It stayed as far away as the pulled-apart machine needed, and a big engine was tiny in the middle.
+- Mate What Lines Up with one component chosen reads only the parts that lie near it or share a mate with it: 40 instead of 151 in an engine. It names the part and the step it is at and counts the seconds, and Cancel ends it at once. Screws in Holes says the same.
+- Auto dimension: a tapered hole gets one note with its wide end, its narrow end and its depth, such as Ø24 TO Ø10 ↧ 18, however it was made. Before, it had no diameters at all. The outside of a taper on a turned part gets the Ø of both ends.
+- Auto dimension: the line of a note or of a size no longer runs through the number of another size, where there is room for it. The notes that stand beside the holes by themselves keep to this too, and the letters of the hole table find a corner where no line runs.
+- A table that you put somewhere on the sheet stays there, and the views and the picture that the app places keep clear of it, also when the part grows. Where there is no room the scale goes down a step. What you moved by hand stays where you put it.
+- Auto dimension lays a long part down, such as a crankshaft, a connecting rod or a bar. Standing, it came out very small.
+- Auto dimension: slots, teeth and keyways that come back round a part are given once with their number, such as 12× 7.37. A thin collar has its Ø on the end view, where no line runs through the lengths. Holes that open downwards get their places too.
+- A number that is as wide as the room between its arrows no longer covers their points.
+
 ## 59
 
 - Send to Machining Studio: the seats of a splined shaft say that they are a spline, and a notch in a housing, half a round or a large taper is no longer taken for a keyway, a flat or a chamfer.

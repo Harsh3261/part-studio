@@ -8,12 +8,12 @@ export const LOW = 0.05, TOP = 20;
 export const lengthNow = (s, me, to) => (at(inv(me), at(to, s.p))[s.ax] - s.o) * Math.sign(s.l);
 export const ratioNow = (s, me, to) => { const k = lengthNow(s, me, to) / Math.abs(s.l); return isFinite(k) ? Math.min(TOP, Math.max(LOW, k)) : 1; };
 // where a component, or a part inside a subassembly ('group/part'), stands in the axes of the assembly L belongs to. null: it is gone or switched off
-export function stands(SB, L, id) { let T = null, up = null; for (const k of String(id).split('/')) { let c = L?.find(i => i.id === k); if (!c || c.sup) return null; if (up?.flex && up.fp?.[k]) c = { ...c, ...up.fp[k] }; T = T ? after(T, poseM(c)) : poseM(c); up = c; L = c.sub ? SB.asmOf(c.sub)?.items : null; } return T; }
+export function stands(SB, L, id) { let T = null, up = null; for (const k of String(id).split('/')) { let c = L?.find(i => i.id === k); if (!c || c.sup) return null; if (up?.fp?.[k]) c = { ...c, ...up.fp[k] }; T = T ? after(T, poseM(c)) : poseM(c); up = c; L = c.sub ? SB.asmOf(c.sub)?.items : null; } return T; }
 // every spring of an assembly and of what is inside it: Map(path → { s, k: drawn length × this, now: length, id, to })
 export function springsIn(SB, items) {
   const out = new Map(), walk = (L, M, pre, seen) => { const of = i => M ? after(M, poseM(i)) : poseM(i);
     for (const it of L) { if (it.sup) continue; const s = it.str, to = s?.l && stands(SB, L, s.to); if (to) { const a = of(it), b = M ? after(M, to) : to; out.set(pre + it.id, { s, k: ratioNow(s, a, b), now: lengthNow(s, a, b), id: pre + it.id, to: pre + s.to }); }
-      if (it.sub && !seen.includes(it.sub)) { const q = SB.asmOf(it.sub); if (q) walk(it.flex && it.fp ? q.items.map(c => it.fp[c.id] ? { ...c, ...it.fp[c.id] } : c) : q.items, of(it), pre + it.id + '/', [...seen, it.sub]); } } };
+      if (it.sub && !seen.includes(it.sub)) { const q = SB.asmOf(it.sub); if (q) walk(it.fp ? q.items.map(c => it.fp[c.id] ? { ...c, ...it.fp[c.id] } : c) : q.items, of(it), pre + it.id + '/', [...seen, it.sub]); } } };
   walk(items, null, '', []); return out;
 }
 export const anySpring = P => [P.asm, P.root, ...(P.subs || []).map(s => s.asm)].some(a => a?.items?.some(i => i.str));

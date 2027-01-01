@@ -2,6 +2,11 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 61
+
+- Draft on an extrude now also works for an ellipse and for any closed smooth curve, in and out, with holes in it, and as a cut. Before it always said that the draft was too steep. An outline with corners between curves says plainly what to do instead.
+- Parts in inches: a round is now made as closely as in a part in mm. Before, several rounds that meet could leave fine gaps in the skin, and the app then went on calculating without an end.
+
 ## 60
 
 - Send to Machining Studio: a thread on a shaft is told from its free end now, however it was drawn, as a lathe begins there. Where plain shaft is left before it, this is said.

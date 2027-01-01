@@ -61,6 +61,8 @@ function through(pr) {
 // thread classes that can be asked for on a drawing. They are words for the callout and change nothing in the model
 export const classesOf = fam => ({ mc: ['6H', '6G', '5H', '4H', '7H'], mf: ['6H', '6G', '5H', '4H', '7H'], unc: ['1B', '2B', '3B'], unf: ['1B', '2B', '3B'], unef: ['2B', '3B'], un: ['2B', '3B'], tr: ['7H', '8H', '9H'], acme: ['2G', '3G', '4G'] }[fam] || []);
 export const withClass = (name, fam, c) => !c || !classesOf(fam).includes(c) ? name : name + (['unc', 'unf', 'unef', 'un'].includes(fam) || fam === 'mc' || fam === 'mf' ? '-' : ' ') + c;
+// the bottom of a blind hole as it is drawn, from its half outline: flat, the cone a drill leaves with its full angle, or round
+export function bottomOf(prof) { const [a, b] = prof || [], t = b && b[1] - a[1]; if (!b || !(b[0] > 1e-9)) return null; return a[3] ? { bottom: 'round' } : t > 1e-6 ? { bottom: 'point', point: +(2 * Math.atan(b[0] / t) * 180 / Math.PI).toFixed(3) } : { bottom: 'flat' }; }
 function shapeSpec(p, num, blank, o) {
   if (p.tip === 'flat' || p.tip === 'false') p = { ...p, tip: '' }; /* said as a word */
   const kind = p.kind || 'simple', slot = /slot$/.test(kind), base = kind.replace('slot', '') || 'simple', comp = o.comp || 0, out = { slot: 0, call: [] }; let { depth } = o; const e = 0.01;

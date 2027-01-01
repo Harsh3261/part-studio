@@ -258,3 +258,5 @@ export function remapCons(cons, fn) { // fn(ref) -> new ref or null to drop
   for (const c of cons || []) { const a = fn(c.a), b = c.b ? fn(c.b) : null, m = c.m ? fn(c.m) : null; if (!a || (c.b && !b) || (c.m && !m)) continue; out.push({ ...c, a, b: c.b ? b : undefined, ...(m ? { m } : {}) }); }
   return out;
 }
+// what a typed size of a sketch cannot be, in words: the same in the sketch and on the model. now: what it measures before
+export const conNo = (c, x, now) => { if (c.t === 'cr') return x >= 0 ? '' : 'It cannot be less than 0'; if (['len', 'dia', 'rad', 'alen', 'ea', 'eb', 'plen', 'hs', 'wall'].includes(c.t)) return x > 0 ? '' : 'It has to be more than 0'; if (['dist', 'dx', 'dy', 'pl', 'cd'].includes(c.t)) { if (x < 0 && now >= 0) return 'A size cannot be less than 0. To change the side, drag it across'; if (Math.abs(x) < 1e-9 && c.a?.e === c.b?.e && c.a?.k !== 'ax' && c.b?.k !== 'ax' && c.a?.k !== 'org' && c.b?.k !== 'org') return 'Nought would close this outline up. It has to be more than 0'; } return ''; };

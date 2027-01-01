@@ -661,6 +661,8 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     }
     push(); ents.push({ ...e, con: true }); solve(); toastS(say); return hit(px, py) || { k: e.t === 'circle' ? 'circ' : 'ent', e: ents.length - 1 };
   }
+  // an edge of the part that runs across an axis at this spot, such as the lowest point of a bore: it is meant, not the axis
+  const crosses = (i, px, py) => !!partFoot(px, py, near(6)) && [-12, 12].some(d => partFoot(px + (i ? d : 0), py + (i ? 0 : d), near(6)));
   function tap(px, py, h, quiet) {
     TL.hot = [];
     if (pickCol && pict) { const im = imgOf(pict), q = im && picAt(pict, im).to(toW(px, py)); if (!im || q[0] < 0 || q[1] < 0 || q[0] >= im.width || q[1] >= im.height) { toastS('Tap a spot on the picture'); return; } const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(im, -Math.floor(q[0]), -Math.floor(q[1])); const d = g.getImageData(0, 0, 1, 1).data; push(); pict = { ...pict, clr: '#' + [0, 1, 2].map(i => d[i].toString(16).padStart(2, '0')).join('') }; pickCol = false; refresh(); return; } if (swap && !cons.includes(swap.c)) swap = null; if (swap) { swapTo(h, px, py); return; } if (TL.pierce) { TL.pierceTap(px, py); return; }
@@ -673,7 +675,7 @@ export function openSketch({ sk, revolve, title, id = '', name = '', frame = nul
     if (tool === 'select' && TL.dfn.pick) { const j = TL.dfn.pick === 'y' ? 1 : 0, one = h && (h.k === 'circ' || h.k === 'ell' ? { k: 'ctr', e: h.e } : h); if (!one || !(isPoint(one) || one.k === 'seg' && isLine(ents, one) && Math.abs(Lref(one)[0][j] - Lref(one)[1][j]) < 1e-6 * mk)) { toastS(j ? 'Tap a point or a level line' : 'Tap a point or an upright line'); return; } TL.dfn[j ? 'fy' : 'fx'] = one.k === 'org' ? null : one; TL.dfn.pick = ''; sel = null; picks = []; refresh(); return; }
     if (tool === 'select' && multi) { if (h) { if (!picks.length && sel) picks = [sel]; const k = picks.findIndex(q => JSON.stringify(q) === JSON.stringify(h)); k >= 0 ? picks.splice(k, 1) : picks.push(h); } sel = null; refresh(); return; }
     if (tool === 'select') { sel = h && !['org', 'ax'].includes(h.k) ? h : null; picks = h ? [h] : []; refresh(); return; }
-    if (!h && (tool === 'relate' || tool === 'dim')) { h = fromPart(px, py, () => tap(px, py, null, quiet), chain ? 4 : 8); if (h === 'wait') return; }
+    if ((!h || h.k === 'ax' && crosses(h.i, px, py)) && (tool === 'relate' || tool === 'dim')) { const ax = h; h = fromPart(px, py, () => tap(px, py, ax, quiet), chain ? 4 : 8); if (h === 'wait') return; h ||= ax; }
     if (tool === 'relate') { if (once === 'mid' && h) { if (h.k !== 'seg' || !isLine(ents, h)) { toastS('Tap a straight line for its middle'); return; } once = ''; h = middleOf(h); } if (h?.k === 'ent' && ents[h.e].t === 'spline' && !rigid(ents[h.e])) h = { k: 'cur', e: h.e }; if (!h) { picks = []; } else { const same = picks.findIndex(q => JSON.stringify(q) === JSON.stringify(h)); if (same >= 0) picks.splice(same, 1); else picks.push(h); } sel = null; selC = null; refresh(); return; }
     if (tool === 'dim') { selC = null;
       if (once === 'mid' && h) { if (h.k !== 'seg' || !isLine(ents, h)) { toastS('Tap a straight line for its middle'); return; } once = ''; h = middleOf(h); }

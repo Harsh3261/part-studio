@@ -17,6 +17,14 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Phone: no button or tick box of a panel is lower than 40 points, and no words are smaller than 12. “What thread or gear?” is no longer cut off at the foot, and the row of tools does not slip up and down.
 - Sketch on a phone: a panel that was made larger with More is small again when the sketch is opened the next time, and now its button says so too. Sideways the head of the panel has room for the name of what is picked.
 - A balloon of the parts list points at the bare face of its part: where a dashed line from behind ran under the dot, the dot moves aside.
+- Several copies of one group whose parts can move: when a joint of one copy is turned, the parts that a pattern made inside that copy turn with it. Before, they followed only where the group stood once. A component pattern of such a group shows it as the first one stands.
+- Welded frames: where two pieces lie in each other because neither was cut, the step says so, with the numbers of the pieces and the place, also for a brace that goes into a frame made by another step. It is a hint and no error: files open as before, and Trim or extend, or another corner, settles it.
+- Big assemblies: the Mate card opens at once. On an engine of 169 components the page stood still for half a minute, because for each line of the list all mates were worked out anew. Each click in such an assembly is a little quicker too.
+- The overlap check says what it is at: which part is being built and at which step, which two parts are looked at, and after two seconds how long that takes. On a big machine the same words stood there for up to twenty seconds.
+- Stop keeps what was built. In a long rebuild, in the overlap check and in the gaps between parts the engine ends by itself after the step it is at, so the steps before it, the other parts and the pairs already looked at are not worked out again. Only when that one step goes on for long is the engine started afresh.
+- Moving a part by hand in a big machine is quicker: the distance to the nearest neighbour and the hint about unmated neighbours look only at what lies near.
+- Exploded view: when it is put together again, the view from before comes back. It stayed as far away as the pulled-apart machine needed, and a big engine was tiny in the middle.
+- Mate What Lines Up with one component chosen reads only the parts that lie near it or share a mate with it: 40 instead of 151 in an engine. It names the part and the step it is at and counts the seconds, and Cancel ends it at once. Screws in Holes says the same.
 
 ## 59
 

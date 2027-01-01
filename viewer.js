@@ -112,7 +112,8 @@ export class Viewer {
   tick = 0;
   state() { return { at: ++this.tick, p: this.camera.position.clone(), t: this.controls.target.clone(), z: this.camera.zoom, h: this.ohh, o: !this.persp }; }
   keep() { this.rest?.(); const s = this.state(), l = this.hist[this.hist.length - 1]; if (l && l.p.distanceTo(s.p) < 1e-6 && l.t.distanceTo(s.t) < 1e-6 && l.z === s.z) return; this.hist.push(s); if (this.hist.length > 30) this.hist.shift(); }
-  prev() { const s = this.hist.pop(); if (!s) return false; if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
+  prev() { const s = this.hist.pop(); return s ? this.back(s) : false; }
+  back(s) { if (s.o === this.persp) this.setPersp(!s.o); this.camera.position.copy(s.p); this.controls.target.copy(s.t); this.camera.zoom = s.z; this.ohh = s.h; this.resize(); this.controls.update(); this.render(); return true; }
   // go close to a spot, keeping the direction; prev() brings the earlier view back
   // a box now covers px of the window from the left: move the model aside, and back a little if it does not fit beside it
   roomFor(px) {

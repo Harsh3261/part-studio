@@ -16,6 +16,11 @@ Everything a person can build here can also be built with commands. In the page 
 
 - `toMachining(part)` hands a part over to Machining Studio: exact shape, holes with their threads, sizes with limits, material. It gives back the address that opens it there. What goes along is written down in HANDOVER.md.
 
+## Thin walls and thin overlaps
+
+- `thinWalls` of a part in `state()` and `qa()` lists walls under 0.02 mm that two steps left, most often two cuts that should have met: `{ thick, between: ['Seat', 'Room below'], at: [x, y, z], area }` (mm). The later step carries it as a warning as well. Let one of the cuts go a little further. Is the wall meant, type its thickness as a size (`'H - 0.015'`, or a variable), or put `thinOk: true` beside `p` of the later step.
+- `interference()` gives `unsure`: pairs that touch or share a film too thin to tell. `exactOverlap('Valve', 'Cylinder')` works with the true shapes of two components: `{ overlap, volume, thick }`. With threads it can take a minute.
+
 ## A whole project in one go
 
 ```js

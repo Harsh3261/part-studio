@@ -2,6 +2,13 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 58
+
+- A paper-thin wall that two steps leave by a rounding is named. Two cuts that should meet but miss each other by 0.007 mm left a skin across a hole, and the part passed as good. Now the later step says it: “A wall of only 0.007 mm is left between “Seat” and “Room below”, at X 0.83, Y 0.42, Z 10. Let one of the two cuts go a little further”. Flat, round, conical, ball and ring faces are compared, also a bore that nearly breaks out through a side and two bores side by side. Show where lights the place up and goes close to it, It is meant keeps the step quiet. The same words stand in the status bar, under Problems, in Wall thickness and in the full check.
+- Foils, folded foil, threads, fits and everything whose thin size is typed somewhere, such as a membrane of 0.015 mm, are left alone. In 331 parts of real machines nothing else was named than the two walls that had been the fault.
+- Interference: an overlap that is thinner than the check can tell on parts with many round faces is no longer dropped without a word. The true shapes are asked how deep the two are in each other there. From 0.001 mm on it is an overlap like any other; if they only touch, nothing is said; what stays open is listed as “too thin to be sure”, by name, with a button that works out that one pair exactly.
+- Scripts: `interference()` gives these pairs as `unsure`, `exactOverlap('Valve', 'Cylinder')` gives the volume and the thickness of what two components share, `thinWalls` in the state and the full check of a part gives each thin wall with its two steps and its place. `setFeature` takes `say`, `dir` and `when`; before, it refused them.
+
 ## 57
 
 - New mate: Follows a table, among the mates that move. One part slides or turns so far for every angle of a wheel, as a cam moves a valve or a feeder, with a smooth curve between the rows and the curve drawn in the card. The table can be typed or pasted, and works in a motion study and on a drag.

@@ -1,5 +1,5 @@
 // The sheet metal tools as they are started: from the tool tabs, a picked edge or the right-click menu.
-export const SHEETS = new Set(['flange', 'bend', 'hem', 'unfold', 'fold']);
+export const SHEETS = new Set(['flange', 'bend', 'hem', 'unfold', 'fold', 'lbend', 'form', 'tabslot']);
 export function bentui(A) {
   const solid = () => { if (A.doc().features.some(f => !f.off)) return true; A.toast('Make a sheet first, such as a base flange'); return false; }, NAME = { flange: 'Edge flange ', hem: 'Hem ', mitred: 'Mitred flange ' };
   // on: spots on edges that are picked already

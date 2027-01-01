@@ -22,6 +22,8 @@ function eachSheet(P, to) {
     for (const k of Object.keys(q.sets || {})) { const n = hit(k, null), S = q.sets[k]; for (const z of S?.more || []) if (z.src) z.src = hit(z.src, null); if (n !== k) { delete q.sets[k]; if (!q.sets[n]) q.sets[n] = S; } } walk(q, null); });
 }
 export const renameSource = (P, a, b) => eachSheet(P, s => s === a ? b : s);
+// the sheets that show one source, such as a configuration of the assembly, by their numbers
+export const sheetsOf = (P, a) => { const S = new Set(); eachSheet(P, (s, q) => { if (s === a && q && !q.stale) S.add(q.sheet + 1); return s; }); return [...S].sort((x, y) => x - y); };
 // Every place that holds a configuration of a part by its name: components (also in the configurations of an assembly), sheets, and parts made from it.
 // to(name, kind) gets the name there, '' where none is said, and gives the name that shall stand there. Gives back where a name was found: { name, kind, at }
 export function cfgPlaces(P, asms, pt, to) {

@@ -14,6 +14,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A tolerance frame under a size covered the counterbore or the depth written below that size. It stands below it now.
 - A second frame with the same sign (two flatness frames) was drawn as one frame with two lines. It is a frame of its own now, and a frame with two lines keeps them when another one follows below.
 - On a drawing in inches, a nought in a tolerance reads +.003 / -.000, with its sign and all places. In millimetres it stays a plain 0.
+- Look it over: a datum that stands on another sheet of the same model counts. It was called missing, and “not used” there.
+- The line from a frame to the part begins at its first line, also when that is shorter than the ones below.
 - The picture that `view()` makes could cut off a corner of a part with many triangles: every point is looked at now.
 - Notes that begin with a heading of their own, such as “NOTES (UNLESS OTHERWISE SPECIFIED)”, no longer read “NOTES: NOTES”.
 - Words below a frame can have several lines, and step aside for a datum that hangs there. The signs for a cone (⌲) and a slope (⌳) are among the signs to put in.

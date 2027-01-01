@@ -4,7 +4,7 @@ import { bodies, placer, residual } from './mates.js';
 // A project written by hand or by a script can use other words than the app does. This puts right what is clear, and says what it could not use.
 const NAMED = { right: 'YZ', left: 'YZ', yz: 'YZ', zy: 'YZ', x: 'YZ', front: 'XZ', back: 'XZ', xz: 'XZ', zx: 'XZ', y: 'XZ', top: 'XY', bottom: 'XY', xy: 'XY', yx: 'XY', z: 'XY' }, TURN = { XY: ['0', '0', '0'], XZ: ['90', '0', '0'], YZ: ['90', '0', '90'] };
 export const planeOf = s => NAMED[String(s ?? '').trim().toLowerCase().replace(/^pl:/, '').replace(/[\s_-]*plane$/, '').trim()] || null;
-export const KNOWN = new Set(['id', 'part', 'sub', 'x', 'y', 'z', 'rx', 'ry', 'rz', 'cfg', 'fixed', 'hide', 'sup', 'glass', 'look', 'flex', 'pat', 'n', 'name', 'color', 'clear', 'k', 'i', 'src', 'back', 'inner', 'pose', 'env', 'nobom', 'ref', 'of', 'fp']);
+export const KNOWN = new Set(['id', 'part', 'sub', 'x', 'y', 'z', 'rx', 'ry', 'rz', 'cfg', 'fixed', 'hide', 'sup', 'glass', 'look', 'flex', 'pat', 'n', 'name', 'color', 'clear', 'k', 'i', 'src', 'back', 'inner', 'pose', 'env', 'nobom', 'ref', 'of', 'fp', 'str']);
 const three = v => Array.isArray(v) ? v.slice(0, 3) : v && typeof v === 'object' ? ['x', 'y', 'z'].map(k => v[k]) : null, num = v => { const q = typeof v === 'string' ? parseFloat(v) : v; return Number.isFinite(q) ? q : null; };
 export function tidyProject(o, uid, types) {
   const say = [], odd = new Set(), byName = new Map(o.parts.map(p => [String(p.name || '').toLowerCase(), p.id])), ids = new Set(o.parts.map(p => p.id)), subs = new Set((o.subs || []).map(s => s.id)); let placed = 0, lost = 0, noPick = 0, dropped = 0;

@@ -2,7 +2,7 @@
 // For the solver, a flexible component becomes its frame (everything inside that is fixed) plus its moving parts, with the inner mates in front of the outer ones.
 import * as S from './mates.js';
 import { poseM, after, inv, at, along, pathAt } from './subs.js';
-const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['tr', 'al', 'flip', 'ax', 'rel', 'a0', 'l0', 'k0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off', 'lockR', 'z0'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
+const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['tr', 'al', 'flip', 'ax', 'rel', 'a0', 'l0', 'k0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off', 'lockR', 'z0', 'th0', 'v0'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
 const toPose = M => { const a = S.anglesOf(M.R); return { x: r9(M.t[0]), y: r9(M.t[1]), z: r9(M.t[2]), rx: r9(a[0]), ry: r9(a[1]), rz: r9(a[2]) }; }, unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 export function flexing(SB, keyOf) {
   // what can move inside a flexible component

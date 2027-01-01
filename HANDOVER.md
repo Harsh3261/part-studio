@@ -29,7 +29,7 @@ All lengths are in mm, whatever the part was drawn in. Angles are in degrees, we
 | `bar` | the smallest round bar it comes out of, nothing added: `{ d, length, axis }` |
 | `holes` | see below |
 | `patterns` | holes that belong together, see below |
-| `outside` | threads on the outside: `{ thread, d, at, along, length, step }`, and where the thread is in the tables `pitch`, `major`, `series`, `hand: 'left'`. `at` is where the thread starts, `along` the way it runs |
+| `outside` | threads on the outside: `{ thread, d, at, along, length, step }`, and where the thread is in the tables `pitch`, `major`, `series`, `hand: 'left'`. `at` is the end to begin at, `along` runs from there into the part. Since version 60 that end is the one that stands free, however the thread was drawn, see Threads on the outside |
 | `limits` | sizes with limits: `{ step, size, value, min, max }`, with `diameter`, `radius` or `angle` when it is one, `fit` such as H7 when it was given that way. `min` or `max` is null when there is none. Since version 58 also `where`, and sizes that got their limits on the drawing and not in the model: they have an empty `step`, `from: 'drawing'`, `sheet`, and in `words` what the sheet reads |
 | `drawing`, `finish`, `geometry`, `datums`, `general`, `edges`, `notes`, `treated`, `props`, `loose`, `drawn` | what the drawing says, since version 58. See For Machining Studio |
 | `chamfers`, `rounds`, `keyways`, `flats`, `warnings` | read off the solid, since version 58. See For Machining Studio |
@@ -38,9 +38,30 @@ One hole: `{ at, out, d, through, depth, step }` and, where there is one, `threa
 
 Since version 58 also, where there is one: `min`, `max` (limits of `d`, in mm), `pitch`, `major`, `series` and `class` of the thread, `hand: 'left'`, `tapered`, `port`, `drill` (a drill by its name, such as #7), for a blind hole `bottom`: `flat`, `point` with `point` its full angle, or `round` (flat is also what a hole gets when nobody chose, so ask before planning a flat bottom), `steps: [{ d, to, depth }]` from the mouth down for a stepped hole (`to`: a cone ends at this Ø; the last `depth` is null when it goes through), `farSteps` the same from the far side, such as a counterbore there, and `farCountersink: { d, angle }`.
 
+Since version 60 also:
+
+- `drill` is there for a tapped hole as well when its drill has a name (#21, 29/64), and `minor: { min, max }`: the limits of the bore before tapping, for choosing another drill.
+- `bottomChosen: false`: the bottom is `flat` only because nobody chose. A drill point will do. Without this name a flat bottom was asked for.
+- `countersink` stands at the mouth, also for the small chamfer at the entry of a hole, and above a counterbore. `below`: its wide end lies that many mm under the face. `underHead: { d, angle }`: a countersink between counterbore and hole.
+- `slot: { between, length, along }`: not a round hole but a slot as wide as `d`. `between` from centre to centre of its round ends, `length` over all, `at` its middle.
+- A port is always blind: `depth` to the end of its tap drill, `port` its name, `seat: { d, angle, depth }` the cone for the seal, `counterbore` its spotface, `passage: { d, depth }` a narrower hole that goes on from there. (Before version 60 a port came as a through hole, which was wrong.)
+- A tapered pipe thread: `d` is the Ø at the face of a bore that narrows 1 : 16, so a straight drill has to be smaller. `handTight` is the hand-tight length of the table, `threadDepth` that and three turns. Tap until the gauge fits.
+- A thread that was cut into a bore by itself is a hole like any other now: `at` is the mouth of the bore, `depth` the bore, `threadDepth` how far down the thread goes, `threadFrom` where it begins when that is not at the mouth. When the bore is in the list already, the thread is told there, not as a second hole.
+
 One entry of `patterns`: `{ step, pattern, holes }`. `holes` are numbers in the list `holes`, from 0. `pattern` is the name of the step that made the copies. `circle: { d, middle, axis }` is there when they stand evenly on a circle, `row: { step, along }` when they stand evenly on a line.
 
 Holes that were drawn as plain cuts are not in the list. The STEP file has them.
+
+## Threads on the outside
+
+`{ thread, d, at, along, length, free, step }` and what the table above names. Since version 60:
+
+- `free: 'start'`: nothing as thick as the thread stands before `at`, all the way to the end of the part, so a tool can come in there. `'both'`: the other end is free as well, as on a rod that is threaded all along or a ring. `null`: neither end is free, or it is not clear.
+- `plain`: together with `free: null`. That many mm of the shaft itself, without thread, stand between `at` and the end of the shaft. Begin beyond the end of the shaft, not at `at`, and ask: most often the thread was meant at the end. It is in `warnings` too.
+- `relief: { width, d }`: a groove that was drawn with the thread, right after its end, where the tool can run out. `length` is the thread without it. `before: true`: the groove lies before `at` instead.
+- `tapered: true`: a pipe thread. It always begins at its small end, also when that end is not the free one.
+- The hand does not depend on the end one looks from: `hand: 'left'` stays what it is when `at` changes sides.
+- A shaft thread that was put on the wall of a hole by mistake is left out and named in `warnings`.
 
 ## News
 
@@ -91,9 +112,9 @@ What each new name is good for. All of them may be missing (a parcel of an older
 **`props`**: the part's own properties as written by the person, name and words, such as Heat treatment.
 
 **`chamfers`**, **`rounds`**, **`keyways`**, **`flats`**: things a shop calls by name. They are read off the finished solid, so it does not matter how they were drawn, and they are there without a drawing too. What is not clear beyond doubt is left out, so an empty list does not promise that there are none. `step` is the name of the step that made it.
-- `chamfers`, one entry an edge: `{ step, size, angle, legs: [a, b], where }`. `size` is how far it goes along the first face, `angle` in degrees what it makes with that face, so 1 and 45 is 1 × 45°. On a round the first face is the round itself: `d` its diameter, `outside: false` the mouth of a bore. Along a straight edge: `from` and `to`, the ends of the sharp edge that was there, and `between`, the two faces. `inside: true`: it fills an inner corner. The countersink of a hole is told with its hole.
+- `chamfers`, one entry an edge: `{ step, size, angle, legs: [a, b], where }`. `size` is how far it goes along the first face, `angle` in degrees what it makes with that face, so 1 and 45 is 1 × 45°. On a round the first face is the round itself: `d` its diameter, `outside: false` the mouth of a bore. Along a straight edge: `from` and `to`, the ends of the sharp edge that was there, and `between`, the two faces. `inside: true`: it fills an inner corner. The countersink of a hole is told with its hole. Since version 60: `corner: 5` instead of `d`, for the piece of a chamfer that goes round a corner of this radius, as on the rim of a pocket; `taper: true`, for a chamfer at the end of a taper, where the first face is the taper and `d` the Ø at the sharp edge that was there; and a chamfer that splines or a keyway cut into pieces is one entry.
 - `rounds`, one entry for each radius of a step: `{ step, radius, inside, count, where }`. The smallest one with `inside: true` limits the tool.
-- `keyways`: `{ step, on: 'shaft' | 'bore', d, width, depth, length, ends, middle, along, out, where, walls }`. `d` is the round it is cut into, `depth` is measured from that round on the middle line, `middle` is the spot on the round over the middle of the floor, `out` the way the floor looks. `ends`, in the order of `along`: `square`, `round` (an end mill), `cutter` (a disc cutter ran out) or `open`. `beside`: mm beside the axis, when it is not in the middle. `spline: 12`: one of 12 alike round the same axis, so the whole is a spline and no key goes in.
+- `keyways`: `{ step, on: 'shaft' | 'bore', d, width, depth, length, ends, middle, along, out, where, walls }`. `d` is the round it is cut into, `depth` is measured from that round on the middle line, `middle` is the spot on the round over the middle of the floor, `out` the way the floor looks. `ends`, in the order of `along`: `square`, `round` (an end mill), `cutter` (a disc cutter ran out) or `open`. `beside`: mm beside the axis, when it is not in the middle. `spline: 12`: one of 12 alike round the same axis, so the whole is a spline and no key goes in. `disc: 22`: the seat of a half-round key (Woodruff), plunged with a disc cutter of this Ø; `length` is then measured on the round, `depth` in the middle.
 - `flats` on a shaft: `{ step, d, depth, height, width, length, middle, along, out, where }`. `height` is from the axis, `across` the size over two flats that face away from each other.
 
 **`warnings`**: what the part itself warns of today, `{ step, words }`, such as a corner radius that had to be made smaller or a wall as thin as paper.

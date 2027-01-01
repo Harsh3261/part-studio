@@ -2,6 +2,19 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 54.1
+
+- Measure, then Change it: a distance that was only drawn, without a size on it, is found now. The side moves and gets a real size. In a part with many steps the search shows which step it is on and keeps going as long as it gets on, and the number you typed stays in the box.
+- A round on a sketch corner keeps the radius you typed wherever the next corner leaves room. Where it cannot fit, it says so.
+- A blind hole with a flat bottom is flat, also when a helper asked for it by name.
+- A step that a helper put on the front, top or right plane keeps its distance from that plane when the file is opened.
+- A cut that hits nothing is found at once, instead of after several seconds on a big part.
+- A cut no longer comes undone at the next change. The cut list counts mirrored and repeated pieces of a frame. Bends beside a flange can be trimmed. Moulds tell how far they allow for shrinking.
+- Friction counts in the forces of joints, and motion curves from a formula have more points.
+- A wall laid round the outside of a leaning shape ends level at its open side.
+- Stress: a click reads the exact spot, and very small movements are shown with three digits.
+- For helpers: an outline without its kind is taken as a sketch, and a place written beside the outline goes to the step. Turning an imported solid into steps says plainly when it did not work.
+
 ## 54
 - Send to Machining Studio (Evaluate): the open part goes across to the site for lathe and mill programs, with its exact shape, its holes and their threads, its sizes with limits and its material. Nothing leaves the device. If that site cannot be reached, a STEP file is saved. HANDOVER.md says what goes along. The milling trial is taken out: one place for machining is enough
 - The drawing of a whole machine is there quickly, drawn from the picture of its parts. "Work out the exact lines" on the sheet makes it exact; sizes, sections and details do that by themselves

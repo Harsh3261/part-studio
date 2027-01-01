@@ -14,6 +14,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A gear mate says how far apart its two shafts ought to stand, and by how much they miss it.
 - Slanting teeth with a profile shift were a few hundredths of a millimetre too thick, so that such a pair pressed into each other at its right distance.
 - View from below: “Bottom” on the cube stands upright, X goes to the right and the front edge is on top, as on a drawing. It stood on its head.
+- Look it over names a thin line that runs through a number of another size. Auto dimension lets such a number step aside where there is room.
+- Motion study: where a shaft runs in a ball bearing that can turn freely itself, the forces in the joints were some percent off, and the study said that they do not add up. The motor pushed back on the ring of the bearing. Now it pushes back on the part that holds the bearing. The warning, where it still comes, says what to do.
 
 ## 61
 

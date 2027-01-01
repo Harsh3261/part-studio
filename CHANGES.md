@@ -42,6 +42,9 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Auto dimension: holes beside the axis of a turned part are placed, a taper that begins inside says how long it is instead of a depth or FAR SIDE, the lands and grooves of a piston have their Ø, and a keyway in a bore gets its width. Small holes keep their note at a small scale.
 - Draft on an extrude now also works for an ellipse and for any closed smooth curve, in and out, with holes in it, and as a cut. Before it always said that the draft was too steep. An outline with corners between curves says plainly what to do instead.
 - Parts in inches: a round is now made as closely as in a part in mm. Before, several rounds that meet could leave fine gaps in the skin, and the app then went on calculating without an end.
+## 60.1
+
+- Bevel gears build again. In version 60 a part with a bevel gear kept calculating without an end.
 
 ## 60
 

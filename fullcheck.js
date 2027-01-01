@@ -9,7 +9,7 @@ export function fullcheck(A) {
   }
   async function open() {
     const my = ++run; A.modal('Full check', '<p class="note" role="status">Building and checking every part…</p>', async (e, close) => { const k = e.target.closest('[data-qa]')?.dataset.qa; if (k === 'json') A.save(`${A.P.name || 'Project'} check.json`, new Blob([JSON.stringify(last, null, 1)], { type: 'application/json' })); if (k === 'again') open(); if (k === 'show') { const n = e.target.closest('[data-qap]').dataset.qap; close(); A.showBad(n); } });
-    try { const R = await A.api.qa(); if (my !== run) return; last = R; const b = A.body(); if (b) b.innerHTML = report(R); } catch (er) { const b = A.body(); if (b && my === run) b.innerHTML = `<div class="errbox">${esc(er.message)}</div>`; }
+    try { let at = 0; const R = await A.api.qa({ say: t => { const b = A.body(), s = b?.querySelector('[role=status]'); if (my !== run || !s) return false; /* closed: the rest is not worked out */ if (performance.now() - at > 120) { at = performance.now(); s.textContent = `Building and checking ${t}…`; } } }); if (my !== run) return; last = R; const b = A.body(); if (b) b.innerHTML = report(R); } catch (er) { const b = A.body(); if (b && my === run && er.message !== 'cancelled') b.innerHTML = `<div class="errbox">${esc(er.message)}</div>`; }
   }
   const DIR = d => { const N = [['to the right', 0, 1], ['to the left', 0, -1], ['to the back', 1, 1], ['to the front', 1, -1], ['up', 2, 1], ['down', 2, -1]].find(([, i, s]) => d[i] * s > 0.999); return N ? N[0] : 'along its own axis'; };
   // the order turned round: that is how to build it

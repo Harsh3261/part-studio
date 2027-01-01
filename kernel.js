@@ -40,7 +40,7 @@ export function evalExpr(src, scope) {
     if (fnCache.size > 2000) fnCache.clear();
     fnCache.set(key, f);
   }
-  let v; try { v = f(...names.map(n => scope[n])); } catch (e) { const w = /^(\w+) is not defined/.exec(e.message)?.[1]; throw w && Object.hasOwn(MEANT, w) ? new Error(MEANT[w]) : e; }
+  let v; try { v = f(...names.map(n => scope[n])); } catch (e) { const w = /^(\w+) is not defined/.exec(e.message)?.[1]; throw w ? new Error(Object.hasOwn(MEANT, w) ? MEANT[w] : `There is no variable called ${w}. Type a number, or a name from Variables`) : e; }
   if (typeof v !== 'number' || !isFinite(v)) throw new Error(`"${s}" does not give a number`);
   return v;
 }

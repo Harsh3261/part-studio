@@ -16,7 +16,7 @@ export function skbar(S) {
     <div class="rg">${big('relate', 'Relations')}<div class="stk">${act('grid', 'Grid', 'grid', '<button class="ar" data-fly="@grid" aria-haspopup="menu" aria-label="Steps of the grid">▾</button>')}${act('pict', 'Picture', 'pict')}${act('clear', 'Clear All', 'clear')}</div></div>
     <button data-tool="crect" hidden></button><button data-tool="undo" hidden></button>`;
   // the frame round the drawing
-  const hud = D.createElement('div'); hud.className = 'skhud'; hud.innerHTML = `<button data-do="fit" title="Fit (F)" aria-label="Fit">${line(PIC.fit)}</button><button data-fly="@grid" title="Steps of the grid" aria-haspopup="menu">${line(PIC.grid)}<span></span></button>`; modal.append(hud);
+  const hud = D.createElement('div'); hud.className = 'skhud'; hud.innerHTML = `<button data-do="fit" title="Fit (Shift+F)" aria-label="Fit">${line(PIC.fit)}</button><button data-fly="@grid" title="Steps of the grid" aria-haspopup="menu">${line(PIC.grid)}<span></span></button>`; modal.append(hud);
   let stat = $('#skStat'); if (!stat) { stat = D.createElement('span'); stat.id = 'skStat'; stat.className = 'pcon'; $('#stUnit').before(stat); }
   const ok = $('#skOk'), no = $('#skCancel'), dress = (b, p, t) => { b.dataset.was = b.textContent; b.innerHTML = line(p) + `<span>${b.textContent}</span>`; b.title = t; }; dress(ok, PIC.ok, 'Leave the sketch and keep it'); dress(no, PIC.no, 'Leave the sketch and throw the changes away');
   // ---------- places ----------

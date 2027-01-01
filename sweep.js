@@ -3,7 +3,7 @@
 // come further than its box allows, so what stays clear is left alone; where two come near each other, places in between are looked at, twice as close together each time.
 // A place is a number x: 0 the first one, 1 the next; 1.5 lies half way between the second and the third. The bodies between two places are found by a smooth curve through the four places around, which is right to
 // some thousandths of a millimetre for a machine that runs smoothly. Where it does not, it is moved there.
-import { meets, within } from './collide.js';
+import { meets, tree, within } from './collide.js';
 // How deep a crossing has to be before it counts, in mm. Skins are made of triangles that lie up to 0.04 mm beside the true face, so from TOL on it is sure. Between FINE and TOL it may also be two faces that only touch:
 // such a pair is kept, and the exact solids have to say
 export const TOL = 0.12, FINE = 0.03;
@@ -17,7 +17,9 @@ const put = (M, p) => [M[0] * p[0] + M[1] * p[1] + M[2] * p[2] + M[9], M[3] * p[
 const logOf = (A, B) => { const D = (i, j) => A[i] * B[j] + A[3 + i] * B[3 + j] + A[6 + i] * B[6 + j], w = [(D(2, 1) - D(1, 2)) / 2, (D(0, 2) - D(2, 0)) / 2, (D(1, 0) - D(0, 1)) / 2], s = Math.hypot(...w), c = (D(0, 0) + D(1, 1) + D(2, 2) - 1) / 2, k = s < 1e-12 ? 1 : Math.atan2(s, c) / s; return [w[0] * k, w[1] * k, w[2] * k]; };
 const expOf = (A, w) => { const a = Math.hypot(...w); if (a < 1e-14) return A.slice(0, 9); const [x, y, z] = w.map(v => v / a), c = Math.cos(a), s = Math.sin(a), t = 1 - c, E = [c + t * x * x, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, c + t * y * y, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, c + t * z * z], o = new Float64Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[3 * i + j] = A[3 * i] * E[j] + A[3 * i + 1] * E[3 + j] + A[3 * i + 2] * E[6 + j]; return o; };
 // ---------- a spring that is squeezed: its skin made shorter along one of its axes ----------
-export function squeezed(T, ax, o, k) { const V = T.V.slice(); for (let i = ax; i < V.length; i += 3) V[i] = o + (V[i] - o) * k; return { ...T, V, box: T.box.map(b => { const q = b.slice(); q[ax] = o + (b[ax] - o) * k; q[3 + ax] = o + (b[3 + ax] - o) * k; return q; }), nrm: null, spots: null, pts: null, short: null, core: null, tube: null }; }
+export function squeezed(T, ax, o, k) { const V = T.V.slice(); for (let i = ax; i < V.length; i += 3) V[i] = o + (V[i] - o) * k; return { ...T, V, box: T.box.map(b => { const q = b.slice(); q[ax] = o + (b[ax] - o) * k; q[3 + ax] = o + (b[3 + ax] - o) * k; return q; }), nrm: null, spots: null, pts: null, short: null, core: null, tube: null, hull: null }; }
+// a closed cylinder that holds all of a body, along one of its axes
+function can(b, c) { const { ax } = b.str, [u, w] = [0, 1, 2].filter(k => k !== ax), V = b.T.V, N = 40; let r = 0; for (let i = 0; i < V.length; i += 3) r = Math.max(r, Math.hypot(V[i + u] - c[u], V[i + w] - c[w])); r = (r + 0.02) / Math.cos(Math.PI / N); const P = [], at = (k, z) => { const p = [0, 0, 0], a = 2 * Math.PI * k / N; p[u] = c[u] + r * Math.cos(a); p[w] = c[w] + r * Math.sin(a); p[ax] = z; return p; }, z0 = b.box[0][ax], z1 = b.box[1][ax], mid = z => { const p = c.slice(); p[ax] = z; return p; }; for (let k = 0; k < N; k++) P.push(...at(k, z0), ...at(k + 1, z0), ...at(k + 1, z1), ...at(k, z0), ...at(k + 1, z1), ...at(k, z1), ...mid(z1), ...at(k, z1), ...at(k + 1, z1), ...mid(z0), ...at(k + 1, z0), ...at(k, z0)); if (ax === 1) for (let i = 0; i < P.length; i += 9) for (let k = 0; k < 3; k++) [P[i + 3 + k], P[i + 6 + k]] = [P[i + 6 + k], P[i + 3 + k]]; return tree(Float32Array.from(P), null); }
 // ---------- two skins ----------
 // does any part of B come nearer to A than m? Boxes only, so it says yes a little too often and never no by mistake
 export function near(A, B, M, m) {
@@ -86,6 +88,10 @@ export class Way {
   body(q, i) { return q.M[i] ||= mul(q.G[this.of[i]], this.O[i]); }
   long(q, i) { if (!this.B[i].str) return 1; let k = q.K.get(i); if (k === undefined) q.K.set(i, k = Math.round(q.k(i) * 5e3) / 5e3); return k; }
   skin(q, i) { const b = this.B[i]; if (!b.str) return b.T; const k = this.long(q, i); if (Math.abs(k - 1) < 1e-4) return b.T; const C = b.T.short ||= new Map(); let T = C.get(k); if (!T) { if (C.size > 40) C.clear(); C.set(k, T = squeezed(b.T, b.str.ax, b.str.o, k)); } return T; }
+  // closer than m, by boxes. A spring is not made shorter for that: it is looked at through a glass that does it
+  near(q, a, b, M, m) { if (this.B[a].str) return this.near(q, b, a, inv(M), m); const s = this.B[b].str; if (!s) return near(this.B[a].T, this.B[b].T, M, m); const k = this.long(q, b), G = M.slice(); for (let r = 0; r < 3; r++) { G[3 * r + s.ax] = M[3 * r + s.ax] * k; G[9 + r] = M[9 + r] + M[3 * r + s.ax] * s.o * (1 - k); } return near(this.B[a].T, this.B[b].T, G, m); }
+  // the closed cylinder round a spring, as long as it is now
+  hull(q, i) { const b = this.B[i], { ax, o } = b.str, k = this.long(q, i), T = b.T.hull ||= can(b, this.c[i]); return Math.abs(k - 1) < 1e-4 ? T : squeezed(T, ax, o, k); }
   // B in the axes of A
   rel(q, a, b) { return mul(inv(this.body(q, a)), this.body(q, b)); }
   boxes(q) { // the box of every body in the room, six numbers each. What stands still is worked out once
@@ -118,7 +124,7 @@ class Turn {
   // the same two triangles as shapes of three corners and not as boxes: is there a line between them?
   cut(P, Q, t) { for (const T of [P, Q]) for (let c = 0; c < 3; c++) { const a = T[c], b = T[(c + 1) % 3], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-9) continue; const x = (b[1] - a[1]) / l, y = (a[0] - b[0]) / l, span = R => { let lo = Infinity, hi = -Infinity; for (const p of R) { const v = p[0] * x + p[1] * y, s = R.sag * x; lo = Math.min(lo, v, v - s); hi = Math.max(hi, v, v - s); } return [lo, hi]; }, A = span(P), B = span(Q); if (B[0] > A[1] - t || B[1] < A[0] + t) return true; } return false; }
   // can these two never meet? true, false, or 'near': round faces that roll on each other, such as balls in their ring, lie so close that the triangles do not tell
-  free(i, j) { if (!this.check()) return false; const k = i * this.W.B.length + j; let v = this.said.get(k); if (v === undefined) this.said.set(k, v = this.apart(i, j, 0.06) || this.apart(i, j, 0.09) && 'near'); return v; }
+  free(i, j) { if (!this.check()) return false; const k = i * this.W.B.length + j; let v = this.said.get(k); if (v === undefined) this.said.set(k, v = this.apart(i, j, 0.06) || this.apart(i, j, TOL) && 'near'); return v; }
   apart(i, j, t) {
     const A = this.rz(i), B = this.rz(j), meet = (a, x, b, y) => b[y] <= a[x + 1] - t && b[y + 1] >= a[x] + t && b[y + 2] <= a[x + 3] - t && b[y + 3] >= a[x + 2] + t, pick = (a, b) => { const L = []; for (let x = 0; x < a.length; x += 4) if (meet(a, x, b.all, 0)) L.push(x); return L; }, L = pick(A, B), R = L.length ? pick(B, A) : []; if (!R.length) return true;
     const H = nest(B, R); let work = 0; for (const x of L) { const st = [H]; while (st.length) { const h = st.pop(); if (!meet(A, x, h.b, 0)) continue; if (!h.L) { st.push(h.p, h.q); continue; } for (const y of h.L) if (meet(A, x, B, y) && (++work > 1e6 || !this.cut(A.f(x / 4), B.f(y / 4), t))) return false; } } return true;
@@ -167,14 +173,15 @@ class Known {
 // One look at a machine on its way. It is fed with places and keeps what it finds
 export class Sweep {
   constructor(B, M, K, o = {}) { this.W = new Way(B, M, K); this.o = o; this.known = new Known(); this.near0 = new Known(); this.pairs = new Map(); this.shape = new Map(); this.kn = B.map(b => { let k = this.shape.get(b.key); if (k === undefined) this.shape.set(b.key, k = this.shape.size); return k; }); this.stat = { places: 0, pairs: 0, tests: 0 }; this.open = []; this.level = 0; this.skip = o.skip || null; this.turns = new Map(); this.slides = new Map(); this.tubes = new Map(); this.looks = new Map(); this.whole = false; }
-  free(i, j) { const W = this.W, a = W.of[i], b = W.of[j]; if (W.B[i].str || W.B[j].str) return W.B[i].str ? this.tube(i, j) : this.tube(j, i); const k = a * 1e5 + b; let t = this.turns.get(k); if (!t) this.turns.set(k, t = new Turn(W, a, b)); const f = t.free(i, j); if (f === true || !W.G[a].still && !W.G[b].still && this.beside(i, j)) return true; if (f) { /* a dozen looks without a crossing settle it */ const q = i * W.B.length + j, n = this.looks.get(q) || 0; if (n > 11 && !this.pairs.has(q)) return true; this.looks.set(q, n + 1); return false; } if (!this.whole || t.ax) return false; let s = this.slides.get(k); if (!s) this.slides.set(k, s = new Slide(W, a, b)); return s.free(i, j); }
+  // can these two never meet, by the way they move? between: asked for a place between two others
+  free(i, j, between) { const W = this.W, a = W.of[i], b = W.of[j]; if (W.B[i].str || W.B[j].str) return W.B[i].str ? this.tube(i, j) : this.tube(j, i); const k = a * 1e5 + b; let t = this.turns.get(k); if (!t) this.turns.set(k, t = new Turn(W, a, b)); const f = t.free(i, j); if (f === true || !W.G[a].still && !W.G[b].still && this.beside(i, j)) return true; if (f) { /* they roll or slide on each other: sixty places without a crossing settle it */ const q = i * W.B.length + j, n = this.looks.get(q) || 0; if (between || n > 59 && !this.pairs.has(q)) return true; this.looks.set(q, n + 1); return false; } if (!this.whole || t.ax) return false; let s = this.slides.get(k); if (!s) this.slides.set(k, s = new Slide(W, a, b)); return s.free(i, j); }
   // A spring that follows, i, and a part that stands still beside it or goes along its axis: the housing it sits in, the plate on its end, the stem through its middle. It stays in the tube round its own axis, from its
   // foot to where its end is then. What reaches into that tube has to lie beyond one of the two, in every place
   tube(i, j) {
     const W = this.W, k = i * W.B.length + j, g = W.G[W.of[i]], h = W.G[W.of[j]], K = W.K[i], { ax, o } = W.B[i].str, b = W.B[i].box, lo = b[0][ax] - o, hi = b[1][ax] - o, t = 0.06; let q = this.tubes.get(k);
-    if (!q) { // once: what of the other one comes as near to the axis as the coil does
+    if (!q || q.h !== W.of[j]) { // (a part that begins to move goes into a group of its own) // once: what of the other one comes as near to the axis as the coil does
       const c = W.c[i].slice(), d = [0, 0, 0], M = mul(inv(W.home[j]), W.home[i]), e = [0, 1, 2].map(a => M[3 * a + ax]), other = W.B[j].str; c[ax] = o; d[ax] = 1; const own = W.B[i].T.tube ||= round(W.B[i].T, c, d).all, f = round(W.B[j].T, put(M, c), e), L = []; for (let x = 0; x < f.length; x += 4) if (f[x] <= own[1] - t && f[x + 1] >= own[0] + t) L.push(f[x + 2], f[x + 3]);
-      this.tubes.set(k, q = { n: 0, ok: !other || !L.length && Math.abs(Math.abs(e[other.ax]) - 1) < 1e-9, H: mul(inv(g.P[0]), h.P[0]), L, top: -Infinity, low: Infinity, up: -Infinity, down: Infinity, v: !L.length });
+      this.tubes.set(k, q = { h: W.of[j], n: 0, ok: !other || !L.length && Math.abs(Math.abs(e[other.ax]) - 1) < 1e-9, H: mul(inv(g.P[0]), h.P[0]), L, top: -Infinity, low: Infinity, up: -Infinity, down: Infinity, v: !L.length });
     }
     for (; q.ok && q.n < W.N; q.n++) { const H = mul(inv(g.P[q.n]), h.P[q.n]); let r = 0, side = 0; for (let m = 0; m < 9; m++) r = Math.max(r, Math.abs(H[m] - q.H[m])); for (let m = 0; m < 3; m++) if (m !== ax) side = Math.max(side, Math.abs(H[9 + m] - q.H[9 + m])); const z = H[9 + ax] - q.H[9 + ax]; if (r * h.reach > 8e-3 || side > 8e-3) { q.ok = false; break; } q.top = Math.max(q.top, Math.max(0, hi * K[q.n]) - z); q.low = Math.min(q.low, Math.min(0, lo * K[q.n]) - z); }
     if (!q.ok) return false; if (q.L.length && (q.top > q.up + 1e-3 || q.low < q.down - 1e-3)) { q.up = q.top; q.down = q.low; q.v = true; for (let x = 0; q.v && x < q.L.length; x += 2) if (q.L[x] < q.up - t && q.L[x + 1] > q.down + t) q.v = false; } return q.v;
@@ -185,7 +192,7 @@ export class Sweep {
     const A = s.rz(i).all, B = t.rz(j).all, d = [0, 1, 2].map(q => b.p[q] - a.p[q]), z = d[0] * a.v[0] + d[1] * a.v[1] + d[2] * a.v[2], far = Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - z * z)), lo = z + (c > 0 ? B[2] : -B[3]), hi = z + (c > 0 ? B[3] : -B[2]); v = A[1] + B[1] < far + FINE || lo > A[3] - FINE || hi < A[2] + FINE; s.said.set(k, v); return v;
   }
   // do these two run into each other at x, deeper than tol?
-  hit(i, j, x, tol = FINE) { const W = this.W, q = W.place(x), M = W.rel(q, i, j), ex = W.B[i].str || W.B[j].str ? Math.round(5e3 * (W.B[i].str ? W.long(q, i) : 0)) * 65537 + Math.round(5e3 * (W.B[j].str ? W.long(q, j) : 0)) | 0 : 0, k = this.known.id(this.kn[i], this.kn[j], M, tol === FINE ? ex : ex ^ Math.round(tol * 1e4) * 7919), was = this.known.get(k); if (was !== undefined) return was; this.stat.tests++; const A = W.skin(q, i), B = W.skin(q, j); return this.known.set(k, this.cross(A, B, M, tol)); }
+  hit(i, j, x, tol = FINE) { const W = this.W, q = W.place(x), M = W.rel(q, i, j), ex = W.B[i].str || W.B[j].str ? Math.round(5e3 * (W.B[i].str ? W.long(q, i) : 0)) * 65537 + Math.round(5e3 * (W.B[j].str ? W.long(q, j) : 0)) | 0 : 0, k = this.known.id(this.kn[i], this.kn[j], M, tol === FINE ? ex : ex ^ Math.round(tol * 1e4) * 7919), was = this.known.get(k); if (was !== undefined) return was; this.stat.tests++; /* what does not come into the cylinder round a spring does not touch the spring */ if (ex !== 0 || W.B[i].str || W.B[j].str) { const A = W.B[i].str ? W.hull(q, i) : W.B[i].T, B = W.B[j].str ? W.hull(q, j) : W.B[j].T; if (!this.cross(A, B, M, FINE)) return this.known.set(k, false); } const A = W.skin(q, i), B = W.skin(q, j); return this.known.set(k, this.cross(A, B, M, tol)); }
   // the boxes of the two, each in its own axes, before anything else
   cross(A, B, M, tol = FINE) { return !!A.n && !!B.n && overlap(A.box[0], B.box[0], M) && overlap(B.box[0], A.box[0], inv(M)) && clash(A, B, M, tol); }
   deep(i, j, x) { const W = this.W, q = W.place(x); return depth(W.skin(q, i), W.skin(q, j), W.rel(q, i, j)); }
@@ -202,14 +209,14 @@ export class Sweep {
   between(k, go = 0.1) {
     const W = this.W, n = W.B.length, a = W.boxes(W.place(k)), b = W.boxes(W.place(k + 1)), lo = new Float64Array(3 * n), hi = new Float64Array(3 * n), grow = new Float64Array(W.G.length); W.G.forEach((g, c) => { if (!g.still) { const P = g.P[k], Q = g.P[k + 1], t = Math.hypot(...logOf(P, Q)), d = Math.hypot(Q[9] - P[9], Q[10] - P[10], Q[11] - P[11]) + t * g.reach; grow[c] = d / 2 * Math.tan(Math.min(1.5, Math.max(t, go) / 4)) + 1e-3; } });
     for (let i = 0; i < n; i++) { const e = grow[W.of[i]]; for (let c = 3 * i; c < 3 * i + 3; c++) { lo[c] = Math.min(a.lo[c], b.lo[c]) - e; hi[c] = Math.max(a.hi[c], b.hi[c]) + e; } }
-    couples(W, lo, hi, this.skip, (i, j) => { const p = this.pairs.get(i * n + j); if (p?.home || this.free(i, j)) return; this.stat.pairs++; if (this.may(i, j, k, k + 1, go)) this.open.push(i * n + j, k); });
+    couples(W, lo, hi, this.skip, (i, j) => { const p = this.pairs.get(i * n + j); if (p?.home || this.free(i, j, true)) return; this.stat.pairs++; if (this.may(i, j, k, k + 1, go)) this.open.push(i * n + j, k); });
   }
   // could these two meet between a and b, if they do not at a and at b?
   may(i, j, a, b, go) {
     const W = this.W, A = W.place(a), B = W.place(b), P = W.rel(A, i, j), Q = W.rel(B, i, j), c = W.c[j], e = W.e[j], u = W.B[i].box, st = W.B[i].str || W.B[j].str; let D = 0; const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let s = 0; s < 8; s++) { const v = [c[0] + (s & 1 ? e[0] : -e[0]), c[1] + (s & 2 ? e[1] : -e[1]), c[2] + (s & 4 ? e[2] : -e[2])], p = put(P, v), q = put(Q, v); D = Math.max(D, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k], q[k]); hi[k] = Math.max(hi[k], p[k], q[k]); } }
     if (st) D += Math.abs(W.long(A, i) - W.long(B, i)) * 2 * W.size[i] * (W.B[i].str ? 1 : 0) + Math.abs(W.long(A, j) - W.long(B, j)) * 2 * W.size[j] * (W.B[j].str ? 1 : 0); if (D < 2 * TOL) return false; const t = Math.hypot(...logOf(P, Q)), g = D / 2 * Math.tan(Math.min(1.5, Math.max(t, go) / 4)) - FINE; if (!st) for (let k = 0; k < 3; k++) if (lo[k] - g > u[1][k] || hi[k] + g < u[0][k]) return false;
-    if (this.hit(i, j, a) || this.hit(i, j, b)) return false; const m = D / 2 + g; return near(W.skin(A, i), W.skin(A, j), P, m) || near(W.skin(B, i), W.skin(B, j), Q, m);
+    if (this.hit(i, j, a) || this.hit(i, j, b)) return false; const m = D / 2 + g; return W.near(A, i, j, P, m) || W.near(B, i, j, Q, m);
   }
   // one finer level: half way between the places of every pair on the list. Gives what is left for the next one. tick: lets the page breathe, false stops
   async finer(go, tick) {

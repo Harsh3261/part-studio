@@ -49,6 +49,12 @@ export function pickList({ toast, part }) {
     if (Array.isArray(p) || Array.isArray(p?.at) || !p?.mid) return false; if (p.k === 'line' && p.dir && p.len) { const v = q.map((x, i) => x - p.mid[i]), t = v.reduce((s, x, i) => s + x * p.dir[i], 0); return Math.abs(t) < p.len / 2 + tol && Math.hypot(...v.map((x, i) => x - t * p.dir[i])) < tol; }
     return !!p.eb && q.every((x, i) => x > p.eb[0][i] - tol && x < p.eb[1][i] + tol); };
   return {
+    // the place in the list of the picked edge whose bright line lies under the pointer, nearer than px, or -1. Once the edge is rounded that line is all that is left of it to click on
+    under(f, hl, u, V, e, px, tol) {
+      const r = V.renderer.domElement.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; let best = Math.min(NEAR(e), px - 0.5), q = null;
+      for (let k = 0; k + 5 < hl.length; k += 6) { const A = V.toScreen([hl[k], hl[k + 1], hl[k + 2]]), B = V.toScreen([hl[k + 3], hl[k + 4], hl[k + 5]]), x = B[0] - A[0], y = B[1] - A[1], t = Math.max(0, Math.min(1, ((mx - A[0]) * x + (my - A[1]) * y) / (x * x + y * y || 1))), d = Math.hypot(A[0] + t * x - mx, A[1] + t * y - my); if (d < best && A[2] < 1 && B[2] < 1) { best = d; q = [0, 1, 2].map(j => (hl[k + j] + t * (hl[k + 3 + j] - hl[k + j])) / u); } }
+      if (!q) return -1; const size = p => p.k === 'line' ? p.len : Math.hypot(...p.eb[1].map((v, i) => v - p.eb[0][i])); return (f.p.picks || []).map((p, i) => [p, i]).filter(([p]) => held(p, q, tol)).sort((a, b) => size(a[0]) - size(b[0]))[0]?.[1] ?? -1;
+    },
     lostOf, get row() { return row; }, set row(i) { row = i; },
     // returns what to say, or ''
     add(f, q, out, tol) {

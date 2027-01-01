@@ -2,6 +2,63 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 58
+
+- Motion study: springs that follow another part push by themselves, worked out from their coil, and the motor has to give that too. It can be switched off in the card, and a spring put there by hand counts instead.
+- Machines with cams and tables turn about three times faster: what only follows a table is put in place after the rest.
+- Send to Machining Studio: what the drawing says goes along with the part. Surface finish, tolerance frames and datums, each with the face it stands on, the general finish and the general tolerance, broken edges, notes, treated lengths, and sizes that got their limits on the sheet. The other site can choose finishing tools from it.
+- The window of Send to Machining Studio says what comes from the drawing, and names every sign that could not be tied to one face, with the reason, such as one on the corner between two faces. Nothing is guessed: such a sign goes along in words.
+- Chamfers, round corners, keyways (in a shaft or in a bore) and flats go along by name, each with its sizes and its place. They are read off the finished solid, so it does not matter how they were drawn. A blind hole says whether its bottom is flat, a drill point or round, and what the part itself warns of goes along too.
+- It works from every view: turned, mirrored, a section, a detail, a view from behind, a part that lies turned on the sheet, several sheets. Sheets of another configuration are left out, and it says so.
+- Holes go across with more: which ones belong to one pattern and the circle they stand on, pitch and class of the thread, steps and countersinks from the far side, limits and fit of a bore. The material says what family it belongs to and how strong it is.
+- When only the drawing changes after a part was sent, such as another finish, the other site hears of that too.
+- A paper-thin wall that two steps leave by a rounding is named. Two cuts that should meet but miss each other by 0.007 mm left a skin across a hole, and the part passed as good. Now the later step says it: “A wall of only 0.007 mm is left between “Seat” and “Room below”, at X 0.83, Y 0.42, Z 10. Let one of the two cuts go a little further”. Flat, round, conical, ball and ring faces are compared, also a bore that nearly breaks out through a side and two bores side by side. Show where lights the place up and goes close to it, It is meant keeps the step quiet. The same words stand in the status bar, under Problems, in Wall thickness and in the full check.
+- Foils, folded foil, threads, fits and everything whose thin size is typed somewhere, such as a membrane of 0.015 mm, are left alone. In 331 parts of real machines nothing else was named than the two walls that had been the fault.
+- Interference: an overlap that is thinner than the check can tell on parts with many round faces is no longer dropped without a word. The true shapes are asked how deep the two are in each other there. From 0.001 mm on it is an overlap like any other; if they only touch, nothing is said; what stays open is listed as “too thin to be sure”, by name, with a button that works out that one pair exactly.
+- Scripts: `interference()` gives these pairs as `unsure`, `exactOverlap('Valve', 'Cylinder')` gives the volume and the thickness of what two components share, `thinWalls` in the state and the full check of a part gives each thin wall with its two steps and its place. `setFeature` takes `say`, `dir` and `when`; before, it refused them.
+- Sketch: a circle, a point or a line begun on the middle of an arc or of the end of a slot belongs to it from then on, as it already did on a circle, and so does a slot whose end is drawn on a hole. Before, a hole drawn on the eye of a lever stayed behind when the lever got longer.
+- Sketch: large arcs are drawn round at every zoom, not with corners. The panel gives the exact area and length of an outline with arcs; before, both were up to 0.1 % too small.
+- Sketch: with Smart Dimension or Relations, a click on the lowest or the side point of a bore takes the bore. Before, such a point was taken as the axis of the sketch that runs through it, and often nothing happened.
+- Sketch: when a side beside a rounded corner is bent, or an arc takes its place, the corner loses its radius and the sketch says so. Before, the corner only looked sharp, and the step then gave no solid.
+- A number typed with a decimal comma, such as 12,5, is a number like any other. Before, it was kept as a formula: it was shown with Σ, its arrow could not be dragged, and a size for one configuration only was not stored.
+- A length of a sketch that is typed on the model is checked as in the sketch. Before, a leg of a bracket could be made 0 long there, and it was gone without a word.
+- Shell: where a side is open the wall may be thicker than half the part, such as a tray 8 high with a wall of 4. Before, this was refused with “Wall is thicker than the part”.
+- Fillet, chamfer and flange: a click on the bright line of an edge that is picked takes it off again, as the panel says. Before, this worked only where an edge of the finished round lay close by; elsewhere nothing happened, or “No edge there” came.
+- When a step is moved or deleted, the steps that need it are found by their whole name. In parts made by a script, a step called b1 was also taken for b10, and the wrong step was named.
+- Mended, sections: a cut square to a bore shows the circle of the bore. Before, the hatching stopped there but the line round it was missing, on every tube and every block with a bore.
+- Mended, PDF: after the signs Ⓜ, Ⓛ and Ⓣ in a note, whatever came next in that row and in the rows below it was not drawn, and some viewers could complain about the page.
+- Mended, hole notes: a row, a circle or a mirror of blind holes has one note with the right number, 4× Ø6 ↧ 7. Before, the first hole had a note of its own. Shallow holes from above no longer say FAR SIDE, and a hole from above and one from below are two notes.
+- Mended, hole notes: the depth is the one of the step. Before, 10.16 (0.4 in) could be written 10.15. And a number that ends in a 5 is rounded up as it should be: 1.125 in is 28.58 mm, 1/16 in is 0.063.
+- Mended: every copy of a tapped hole shows the thin circle of its thread, not only the first one.
+- Mended: cones, countersunk holes and taper holes have their centre line from the side, and Auto Dimension gives a cone its two diameters.
+- Mended: a welded frame of rounded tubes no longer gets a chamfer such as 4.24 × 45° that is not there.
+- Mended: a view with sizes that is turned on the sheet by any angle keeps every size on its point. Before, some turned red and some showed another number, such as 81.5 for 80.
+- Section View: a tap on a centre line cuts exactly along it, not a hair beside it.
+- When the scale of a sheet changes, because a view was added or the sheet got smaller, sizes that Auto Dimension placed move aside where they would stand on each other. What you have dragged stays where you put it. Tidy the Sizes does the same.
+- Look It Over also names a number under the arrow of another size, a table that lies on a view, on another table or over the border, and a view on the title block.
+- Hole notes keep clear of the letters of a cutting line, and a detail that you have not moved keeps clear of the sizes of a section.
+- The parts list and the table of sizes as CSV open in a spreadsheet with ä, ö and Ø as they are.
+- Mended: pulling a round part by an arrow in a direction its mates do not allow could spin it round its shaft by any angle, and the machine with it. It stays now, and the message says which mate holds it.
+- Mended: after Undo while parts are being moved, the bar with Stop when they touch and Done was gone although the tool was still on.
+- Mended: a spring that follows now also follows a part that moves inside a subassembly. Before, it kept to the subassembly as a whole and ran right through the machine. Grouping what it rests on, and breaking up the group, keeps it where it was.
+- A subassembly with “Parts inside can move” also moves when its parts are mated only to parts outside it, such as a cam and its valve without their housing. Before, the group was stiff. Turning it leaves a part inside that is held by something outside where it is.
+- Mended: putting parts that stand turned into a subassembly, or taking them out again, could turn them: gears lost their mesh by part of a tooth, a limit on an angle began to count from another place, a part that follows a table jumped back to the start of the table. Nothing moves now.
+- Copies made by a pattern go along when the parts they repeat are put into a subassembly by a script, and they follow when a part inside a flexible subassembly moves.
+- In a new subassembly the part that cannot move at all is the one the others stand on, not simply the first one.
+- On a phone every box and button in the cards is at least as tall as a fingertip, and the small words under the pictures are a little larger.
+- Mended: in an assembly without mates, moving a part right after Undo was no step of its own. The next Undo took away the step before as well, such as the parts that had been put in.
+- On a phone a small wheel or shaft that can only turn is easier to turn by hand: the arrows and rings that its mates block, and that lie right over it, let the finger through to the part. Before, the drag was refused.
+- Mended: switching “Parts inside can move” off and on could shift the limits of the mates that hold a part inside.
+- Mended: breaking up one of several copies of a flexible subassembly put its parts back to where the first copy had them.
+- Mended: after the exploded view came together again, a squeezed spring was drawn as long as it was made, and ran through the part it rests on, until something moved.
+- Copy with mates says which mates it does not copy, such as a hinge, a gear or one that follows a table.
+- The overlap check looks along the way too. Press Interference Detection and choose Where it stands or While it moves. The app proposes what moves the machine (the motor of the last motion study, else what takes most parts along) and how far: one full cycle, such as two turns where a camshaft runs at half the speed of its crank, or the whole way of a slide. It gives a list of the parts that run into each other, with the angle or the place where it begins, where it is worst and where it ends, how deep and how much. A tap puts the machine there and shows the two parts, with what they have in common in red; Back puts it back. Any other change puts it back first, so nothing is moved by looking.
+- It begins with a place every 3° or so and looks closer by itself where parts come near each other, down to about 0.4°. The step can be typed. Overlaps of 0.05 mm are found, such as a wheel whose disc touches the tips of its pinion every tooth. The exact solids have the last word, so a shaft in its bearing, a ring in its bore or two gears that only touch do not turn up. What overlaps already as it stands is listed apart.
+- It shows how far it is, can be stopped, and keeps what it has found until then. Where everything turns evenly, as in a gearbox, the places are reckoned from the first few, so nine turns of a shredder with 395 parts take some ten seconds.
+- Scripts: `interference({ moving: true, drive: 'Crank', from: 0, to: 720, steps: 240 })`.
+- Mended: a file whose mates follow a table, without saying where the wheel and the part stood, moved those parts when it was opened. They now stand where the table begins, as it is written down.
+- Mended: how deep an overlap is was said too small for compact shapes: a block 10 mm into another was called about 4.6 mm deep.
+
 ## 57
 
 - New mate: Follows a table, among the mates that move. One part slides or turns so far for every angle of a wheel, as a cam moves a valve or a feeder, with a smooth curve between the rows and the curve drawn in the card. The table can be typed or pasted, and works in a motion study and on a drag.

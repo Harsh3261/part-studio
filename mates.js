@@ -7,6 +7,7 @@ import { lawAt } from './lawtab.js';
 const D2R = Math.PI / 180, TAU = 2 * Math.PI;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), norm = a => mul(a, 1 / (len(a) || 1));
 const flatTo = (v, n) => sub(v, mul(n, dot(v, n))), angAbout = (a, b, n) => Math.atan2(dot(cross(a, b), n), dot(a, b)), wrap = (v, T) => v - Math.round(v / T) * T;
+const square = (s, n) => { const f = flatTo(s, n); return len(f) > 1e-6 ? norm(f) : side(n); };
 export const side = n => norm(flatTo(Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], n)); // a direction square to n, always the same one
 // turns in degrees about X, then Y, then Z, as a 3×3 matrix by rows, and back
 export const rotOf = (rx, ry, rz) => { const [a, b, c] = [rx, ry, rz].map(v => (+v || 0) * D2R), cx = Math.cos(a), sx = Math.sin(a), cy = Math.cos(b), sy = Math.sin(b), cz = Math.cos(c), sz = Math.sin(c); return [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx, sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx, -sy, cy * sx, cy * cx]; };
@@ -18,7 +19,7 @@ const WORLD = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
 export const bodies = items => new Map(items.map(i => [i.id, { R: rotOf(i.rx, i.ry, i.rz), t: [+i.x || 0, +i.y || 0, +i.z || 0] }]));
 // references of older files have no kind: the mate says what they were
 const kindOf = (r, t) => r.k || (['axis', 'screw', 'gear', 'ujoint'].includes(t) ? 'axis' : 'plane');
-export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s || side(n0)) }; };
+export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s ? square(r.s, n0) : side(n0)) }; };
 const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'];
 export const itemsOf = m => [...new Set(REFS.map(k => m[k]?.item).filter(Boolean))];
 const lineLike = o => o.k === 'line' || o.k === 'axis', asPlane = (o, q) => o.circ && q.k === 'plane' ? { ...o, k: 'plane' } : o;
@@ -319,9 +320,17 @@ function keepOn(M, B, L, key, hold, drv) {
     if (e >= fine) { /* finer than a place is written down (a ten-millionth of a degree) nothing is gained */ solve(M, N, r.free, { L, drv, soft: 1e-9, iters: 12, enough: (0.02 * fine) ** 2 }); if (!(Math.max(0, ...errsOf(M, N, L, drv)) < fine)) return null; } return N; }
   return null;
 }
+// What only follows a table, such as a valve or a rocker: it is led and never leads, so the rest of the machine is put in place without it, and then each by itself. stay: what stands still
+function followers(M, stay, mover, drv) {
+  if (M.filter(m => m.type === 'law').length < 2) return null; const by = new Map(); for (const m of M) for (const i of new Set(itemsOf(m))) (by.get(i) || by.set(i, []).get(i)).push(m); const F = new Map();
+  for (const m of M) { const i = m.type === 'law' && m.mov?.item; if (!i || F.has(i) || stay.has(i) || i === mover) continue; const q = by.get(i); if (q.every(x => x !== drv?.m && !drv?.many?.has(x) && (x.type === 'law' ? x.mov.item === i && x.mov2?.item !== i && x.fix2?.item !== i && (!x.fix?.item || stay.has(x.fix.item)) : itemsOf(x).every(j => j === i || stay.has(j))))) F.set(i, q); }
+  return F.size ? F : null;
+}
 function settleAll(items, mates, { mover = null, hold = null, drv = null, quick = false, movs = null }) {
   const M = mates.filter(m => itemsOf(m).every(id => items.some(i => i.id === id)) && itemsOf(m).length), B = bodies(items), L = sizeOf(M), stay = new Set(items.filter(i => i.fixed || i.pat || hold?.has(i.id)).map(i => i.id));
   if (!M.length || Math.max(...errsOf(M, B, L, drv)) < 1e-7) return { ok: true, bad: new Map() }; movs ||= new Set(M.map(m => m.mov.item));
+  { const F = followers(M, stay, mover, drv); if (F) { const own = new Set([...F.values()].flat()), rest = M.filter(m => !own.has(m)), r = settleAll(items.filter(i => !F.has(i.id)), rest, { mover, hold, drv, quick, movs }), bad = new Map(r.bad); if (!r.ok && quick) return r; const was = [RUN, FREE], by = new Map(items.map(i => [i.id, i]));
+      try { for (const [i, q] of F) { const ids = [...new Set(q.flatMap(itemsOf))], s = settleAll(ids.map(k => by.get(k)).filter(Boolean), q, { hold: new Set(ids.filter(k => k !== i)), quick, movs: new Set([i]) }); for (const m of s.bad.keys()) bad.set(m, true); if (bad.size && quick) break; } } finally { [RUN, FREE] = was; } return { ok: !bad.size, bad }; } }
   { const W = riders(items, M, new Set([...stay, mover]), L, drv); if (W) { const r = settleAll(W.items, W.mates, { mover, hold, drv, quick, movs }); W.back(); return r; } }
   const used = new Set(M.flatMap(itemsOf)), pick = f => new Set([...used].filter(i => !stay.has(i) && f(i))), stages = [mover && pick(i => i === mover), pick(i => movs.has(i)), pick(() => true)].filter((s, i, a) => s && s.size && !(i && a[i - 1] && a[i - 1].size === s.size));
   // a start that is exactly opposite has no nearest way: if the first try gets stuck, knock the parts a little and try again
@@ -379,7 +388,7 @@ function crawl(M, B, free, { L, pull, gap, held }) {
 export function freedom(items, mates) {
   const open = v => v && (Math.abs(v[1] - v[0]) > 1e-6 ? [-1e9, 1e9] : v), M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))).map(m => m.lim || m.alim || m.play || m.type === 'slot' || (m.type === 'width' && m.at) ? { ...m, play: 0, lim: open(m.lim), alim: open(m.alim), wide: 1 } : m), /* standing at the end of a limit is still free to go back */ B = bodies(items), L = sizeOf(M), at = placer(B), out = new Map(), free = items.filter(i => !i.fixed && !i.pat).map(i => i.id), root = new Map(free.map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
   for (const m of M) { const q = itemsOf(m).filter(i => root.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); } const G = new Map(); for (const i of free) { const g = find(i); (G.get(g) || G.set(g, []).get(g)).push(i); }
-  for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); out.set(i, { n, turn: t, slide: n - t }); }); } return out;
+  for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); const r = n === 1 && t === 1 ? V.map(v => Array.from(v.slice(3))).reduce((a, v) => len(v) > len(a) ? v : a) : null; out.set(i, { n, turn: t, slide: n - t, ...(r ? { about: norm(r) } : {}) }); }); } return out;
 }
 export function nullspace(rows, n) {
   const A = rows.map(r => { const v = new Float64Array(n); let s = 0; for (const [i, x] of r.J) { v[i] += x; s = Math.max(s, Math.abs(x)); } if (s > 1e-7) for (let i = 0; i < n; i++) v[i] /= s; else v.fill(0); return v; }), piv = []; let r = 0;

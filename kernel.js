@@ -75,7 +75,7 @@ export function resolveVars(vars, fits, units) {
   }
   // one that uses a variable further down the list is worked out once that one is known
   for (let more = true; more && late.length;) { more = false; for (const [i, [n, x]] of [...late.entries()].reverse()) { if (n in values) { late.splice(i, 1); continue; } try { scope[n] = values[n] = evalExpr(x, scope); delete errors[n]; late.splice(i, 1); more = true; } catch (e) { errors[n] = e.message; } } }
-  if (late.length > 1) { const L = late.map(q => q[0]), uses = (x, n) => new RegExp(`\\b${n}\\b`).test(String(x)); for (const [n, x] of late) { const seen = new Set(), go = y => late.some(([m, z]) => uses(y, m) && (m === n || (!seen.has(m) && seen.add(m) && go(z)))); if (L.length > 1 && go(x)) errors[n] = 'This goes round in a circle: it needs a size that needs this one'; } }
+  if (late.length) { const uses = (x, n) => new RegExp(`\\b${n}\\b`).test(String(x)); for (const [n, x] of late) { const seen = new Set(), go = y => late.some(([m, z]) => uses(y, m) && (m === n || (!seen.has(m) && seen.add(m) && go(z)))); if (go(x)) errors[n] = uses(x, n) ? 'A size cannot be worked out from itself' : 'This goes round in a circle: it needs a size that needs this one'; } }
   return { scope, values, errors };
 }
 
@@ -586,10 +586,10 @@ export function interfere(W, items, fits) {
     let m = b; const [x, y, z, rx, ry, rz] = it.T;
     if (rx || ry || rz) m = m.rotate([rx, ry, rz]);
     m = m.translate([x, y, z]);
-    solids.push({ m, bb: m.boundingBox(), label: it.label, id: it.id });
+    solids.push({ m, bb: m.boundingBox(), label: it.label, id: it.id, g: it.g });
   }
   for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) {
-    const a = solids[i], b = solids[j];
+    const a = solids[i], b = solids[j]; if (a.g !== b.g) continue;
     if (a.bb.max[0] < b.bb.min[0] || b.bb.max[0] < a.bb.min[0] || a.bb.max[1] < b.bb.min[1] || b.bb.max[1] < a.bb.min[1] || a.bb.max[2] < b.bb.min[2] || b.bb.max[2] < a.bb.min[2]) continue;
     const x = a.m.intersect(b.m); const v = x.volume(); x.delete();
     if (v > 0.001) res.push({ a: a.id, b: b.id, la: a.label, lb: b.label, v });
@@ -599,11 +599,17 @@ export function interfere(W, items, fits) {
   return res;
 }
 
-// overlap of finely meshed parts, for pairs with too many curved faces to do exactly
+// overlap of finely meshed parts, for pairs with too many curved faces to do exactly. close: one pair asked for by itself, such as two gears: there each lump counts for itself, also a small one
 export function meshOverlap(W, q) {
-  const S = {}, out = []; for (const k in q.M) { const m = new W.Mesh({ numProp: 3, vertProperties: q.M[k].pos, triVerts: q.M[k].tri }); m.merge(); S[k] = new W.Manifold(m); }
-  for (const p of q.pairs) { const at = (k, T) => { const r = S[k].rotate([T[3], T[4], T[5]]), t = r.translate([T[0], T[1], T[2]]); r.delete(); return t; }, a = at(p.a, p.TA), b = at(p.b, p.TB), x = a.intersect(b), v = x.volume(), area = x.surfaceArea(), real = v > 0.02 && v / (area / 2 || 1) > 0.012, mesh = real && out.length < 60 ? meshOut(x) : null; if (p.kk && (mesh || !real)) q.keep?.(p.kk, { fine: true, v: real ? v : 0, m: mesh, base: p.TA }); for (const o of [a, b, x]) o.delete(); if (real) for (const u of p.also) out.push({ ...u, v, mesh, base: p.TA, fine: 1 }); } // thinner than 0.012 mm on average is the mesh itself, not a clash
+  const S = {}, out = []; out.slim = []; for (const k in q.M) { const m = new W.Mesh({ numProp: 3, vertProperties: q.M[k].pos, triVerts: q.M[k].tri }); m.merge(); S[k] = new W.Manifold(m); }
+  for (const p of q.pairs) { const at = (k, T) => { const r = S[k].rotate([T[3], T[4], T[5]]), t = r.translate([T[0], T[1], T[2]]); r.delete(); return t; }, a = at(p.a, p.TA), b = at(p.b, p.TB), x0 = a.intersect(b), all = p.close ? x0.decompose() : [], L = p.close ? all.filter(q => { const v = q.volume(); return v > 3e-4 && v / (q.surfaceArea() / 2 || 1) > 0.012; }) : null, x = L && L.length ? W.Manifold.union(L) : x0, v = L && !L.length ? 0 : x.volume(), area = x.surfaceArea(), real = v > (L ? 0 : 0.02) && v / (area / 2 || 1) > 0.012, mesh = real && out.length < 60 ? meshOut(x) : null; const slim = !p.close && !real && v > 0.001; if (slim) out.slim.push({ ...p, v, t: 2 * v / (area || 1), mesh: out.slim.length < 60 ? meshOut(x) : null, ...spotsIn(x) }); else if (p.kk && (mesh || !real)) q.keep?.(p.kk, { fine: true, v: real ? v : 0, m: mesh, base: p.TA }); for (const o of new Set([a, b, x, x0, ...all])) o.delete(); if (real) for (const u of p.also) out.push({ ...u, v, mesh, base: p.TA, fine: 1 }); } // thinner than 0.012 mm on average may be the mesh itself and not a clash: those go out in slim, with spots to ask the exact solids about
   for (const k in S) S[k].delete(); return out;
+}
+
+// spots in the lumps of a thin overlap, the largest lumps first, one of each and then a second one. more: lumps that were left out, so that nobody can be sure
+function spotsIn(x) {
+  const D = x.decompose(), L = D.map(m => ({ m, v: m.volume(), a: m.surfaceArea() })).filter(q => q.v > 1e-5).sort((a, b) => b.v - a.v), one = [], two = []; for (const { m, v, a } of L.slice(0, 80)) { const { pos, tri } = meshOut(m), t = 2 * v / (a || 1), T = []; for (let i = 0; i < tri.length; i += 3) { const [A, B, C] = [0, 1, 2].map(c => [0, 1, 2].map(k => pos[3 * tri[i + c] + k])), u = B.map((q, k) => q - A[k]), w = C.map((q, k) => q - A[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); if (l > 1e-12) T.push([l, A.map((q, k) => (q + B[k] + C[k]) / 3 - n[k] / l * t / 2)]); } if (!T.length) continue; T.sort((p, q) => q[0] - p[0]); one.push({ p: T[0][1] }); for (const i of [2, 5, 9, 14, 20]) if (T[i] && T[i][0] > 0.2 * T[0][0]) two.push({ p: T[i][1] }); }
+  for (const m of D) m.delete(); return { spots: [...one, ...two.slice(0, 60)], more: L.slice(80).filter(q => q.v > 0.02).length };
 }
 
 function meshOut(m) {

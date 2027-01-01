@@ -64,3 +64,5 @@ export const massAs = (g, u, dc) => isFinite(g) ? `${dc === '' || dc == null ? +
 export const inertiaAs = (v, u, dc) => { const x = ['lb', 'oz'].includes(u) ? v / (LB * 645.16) : v * 1e-3; return dc !== '' && dc != null ? x.toFixed(dc) : Math.abs(x) >= 1e6 || (x && Math.abs(x) < 1e-3) ? x.toExponential(3) : String(+x.toPrecision(5)); };
 export const volIn = (v, len) => len === 'in' ? `${+(v / 16387.064).toFixed(4)} in³` : `${+(v / 1000).toFixed(3)} cm³`, areaIn = (a, len) => len === 'in' ? `${+(a / 645.16).toFixed(3)} in²` : `${+(a / 100).toFixed(2)} cm²`;
 export const presIn = (p, u) => u === 'psi' ? `${Math.round(p * 145.03774).toLocaleString('en')} psi` : `${+p.toPrecision(3)} MPa`;
+// a number typed with a decimal comma is a number, not a formula
+export const dotted = v => String(v ?? '').replace(/^(\s*[-+]?\d*),(\d+\s*)$/, '$1.$2');

@@ -6,6 +6,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 - A balloon of the parts list points at the bare face of its part: where a dashed line from behind ran under the dot, the dot moves aside.
 - Several copies of one group whose parts can move: when a joint of one copy is turned, the parts that a pattern made inside that copy turn with it. Before, they followed only where the group stood once. A component pattern of such a group shows it as the first one stands.
+- Welded frames: where two pieces lie in each other because neither was cut, the step says so, with the numbers of the pieces and the place, also for a brace that goes into a frame made by another step. It is a hint and no error: files open as before, and Trim or extend, or another corner, settles it.
 
 ## 59
 

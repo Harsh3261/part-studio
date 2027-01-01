@@ -75,7 +75,7 @@ export function resolveVars(vars, fits, units) {
   }
   // one that uses a variable further down the list is worked out once that one is known
   for (let more = true; more && late.length;) { more = false; for (const [i, [n, x]] of [...late.entries()].reverse()) { if (n in values) { late.splice(i, 1); continue; } try { scope[n] = values[n] = evalExpr(x, scope); delete errors[n]; late.splice(i, 1); more = true; } catch (e) { errors[n] = e.message; } } }
-  if (late.length > 1) { const L = late.map(q => q[0]), uses = (x, n) => new RegExp(`\\b${n}\\b`).test(String(x)); for (const [n, x] of late) { const seen = new Set(), go = y => late.some(([m, z]) => uses(y, m) && (m === n || (!seen.has(m) && seen.add(m) && go(z)))); if (L.length > 1 && go(x)) errors[n] = 'This goes round in a circle: it needs a size that needs this one'; } }
+  if (late.length) { const uses = (x, n) => new RegExp(`\\b${n}\\b`).test(String(x)); for (const [n, x] of late) { const seen = new Set(), go = y => late.some(([m, z]) => uses(y, m) && (m === n || (!seen.has(m) && seen.add(m) && go(z)))); if (go(x)) errors[n] = uses(x, n) ? 'A size cannot be worked out from itself' : 'This goes round in a circle: it needs a size that needs this one'; } }
   return { scope, values, errors };
 }
 

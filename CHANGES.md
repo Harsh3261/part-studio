@@ -7,7 +7,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Stress check, supports: an edge can hold a part, or a line across a face at any X, Y or Z. An edge can be held fast or only slide along itself. A new support stops only the directions that are lit: a beam that rests on two edges, a plate on a line
 - Stress check: a tap takes all faces that go on smoothly into each other, such as an outline from a formula that is made of 48 narrow faces, with a button for only the one that was tapped. A load says how much face it has. Before, one tap loaded one narrow face, without a word
 - Stress check: Fine goes on from what Normal finds and never uses fewer pieces. Before, it could take 29 thousand where Normal took 46
-- Stress check: frequencies, buckling and strength of thin plates and long bars need about half the steps, and a plate that lies square gets four pieces across its thickness instead of eight. A free plate of 500 × 500 × 25 mm answers in seconds; before, it gave no answer in five minutes
+- Stress check: frequencies, buckling and strength of thin plates and long bars need about half the steps, and a plate that lies square gets four pieces across its thickness instead of eight. A free plate of 500 × 500 × 25 mm now gives its frequencies; before, there was no answer in five minutes
 - Stress check: what can still move is named more exactly: a part that is held on one edge can turn about it
 
 ## 54

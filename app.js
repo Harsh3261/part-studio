@@ -1862,9 +1862,11 @@ const CP = cmpCard({ box: $('#devCard'), esc, toast, part, L: (v, d) => L(v, d),
 // ---------- a screw with its nut, and a train of gears ----------
 const freeName = n => { const has = q => (P.settings.fits.shared || []).some(v => v.name === q) || P.parts.some(p => p.doc?.vars.some(v => v.name === q)); let k = n, i = 2; while (has(k)) k = n + '_' + i++; return k; };
 async function makeSet(q) { // { shared, parts, items, mates } into the open assembly, as one step back
-  const undo = last, n0 = undoS.length, was = P.asm.items.length, ids = [], it = []; let dx = 0; if (was) { const B = V && V.content.children.length ? new THREE.Box3().setFromObject(V.content) : null; if (B && !B.isEmpty()) dx = Math.ceil(B.max.x + 20 - Math.min(0, ...q.items.map(i => i.x)) + 25); }
+  const undo = last, n0 = undoS.length, was = P.asm.items.length, ids = [], it = []; let dx = 0, X1 = null; if (was) { const L = (await asmGeos(leaves())).filter(q => q.g?.geo && !q.it.hide).map(q => (q.g.geo.boundingBox || q.g.geo.computeBoundingBox() || q.g.geo.boundingBox).clone().applyMatrix4(matS(q.it)).max.x); if (L.length) X1 = Math.max(...L); } // not what is on the screen: that can be a single part
+  const wide = []; // how far each new part reaches from its own zero, so that the set stands clear of what is there
   try {
-    const sh = P.settings.fits.shared ||= []; for (const [name, expr] of q.shared) sh.push({ name, expr }); for (const p of q.parts) { let nm = p.name, k = 2; while (P.parts.some(x => x.name === nm)) nm = `${p.name} (${k++})`; ids.push((await API.createPart({ ...p, name: nm, units: DU() })).id); }
+    const sh = P.settings.fits.shared ||= []; for (const [name, expr] of q.shared) sh.push({ name, expr }); for (const p of q.parts) { let nm = p.name, k = 2; while (P.parts.some(x => x.name === nm)) nm = `${p.name} (${k++})`; const r = await API.createPart({ ...p, name: nm, units: DU() }); ids.push(r.id); wide.push(r.min ? Math.max(...r.min.map(Math.abs), ...r.max.map(Math.abs)) * UF() : 25); }
+    if (X1 != null) dx = Math.ceil(X1 + 20 - Math.min(...q.items.map(i => i.x - wide[i.k])));
     for (const [i, o] of q.items.entries()) { const r = await API.place(ids[o.k], { x: +(o.x + dx).toFixed(6), y: +o.y.toFixed(6), z: +o.z.toFixed(6), rx: +(o.rx || 0).toFixed(6), ry: +(o.ry || 0).toFixed(6), rz: +(o.rz || 0).toFixed(6), fixed: !i }); it.push(r.id); }
     for (const [t, a, wa, b, wb, x] of q.mates) await API.addMate(t, `${it[a]}: ${wa}`, `${it[b]}: ${wb}`, x || {});
   } catch (e) { restore(undo); undoS.length = Math.min(undoS.length, n0); updUndo(); throw e; }

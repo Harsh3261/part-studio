@@ -2,6 +2,19 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 62
+
+- Fillet: the edges beside a boss can be rounded where the boss goes on past the ledge it stands on. That was refused, and the boss had to be made in two steps.
+- Fillet: a round that was refused (too large, say) left marks in the solid before it, and after that even a size that fits could be refused until the page was loaded again. It no longer does.
+- Fillet: where two walls lean differently, the edge between them can be rounded after the upright corners were. That was refused.
+- Fillet: upright corners first and the top edge in a second step, with the same radius on leaning sides, now gives true balls at the corners, as in one step, and is several times as quick. Both steps stay in the tree and can be changed one by one. In an older file with two such steps the corners change by a hair (the volume of one test part by 1 in 1 000 000).
+- Fillet: where edges that run into the round of an earlier step are still refused, the message says to pick them together in one step.
+- Shell: a block with leaning sides and corner rounds that change their radius is hollowed in about half the time, and its top or another flat wall can be thicker than the rest. That was refused.
+- “All vertical edges” finds the upright edges of a part with draft (sides that lean by up to 20°) where no edge stands quite upright. Before it found nothing. A part that has edges standing upright keeps exactly those.
+- A STEP file drawn in inches opens in inches when it begins a project. Put into a project that has parts already, it takes the unit of that project. Files opened earlier stay as they are.
+- Sweep, Coil (spring): two new ways to give the pitch. “Turns, changing pitch”: at the start, in the middle and at the end, with closed turns at each end if wanted. “A table of turns and pitch”: one row for each turn where the pitch is given, evenly from one row to the next. Weight, unit change, left-hand, widening coils and the strength of a spring that follows a face work with them.
+- Coil: the model shows only those sizes the coil is given by. With turns and pitch it also showed a height that did nothing.
+
 ## 61
 
 - Send to Machining Studio: the window asks what the part is machined from. Besides plain stock it offers the other configurations of the part, such as Casting, and the other parts of the project, and sends both shapes with one press. They must be drawn in the same place.

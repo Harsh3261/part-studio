@@ -4,6 +4,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 
 ## 55
 
+- What took long, on Evaluate: every wait of more than two seconds and every moment the page stood still, with the part, the steps and what was pressed before. The list stays on the device and can be copied.
+- A click in Measure answers about ten times quicker on a part with many faces, and big parts rebuild quicker: the centre of mass was worked out again every time.
 - Threads on a shaft can be noted only: the shaft stays smooth, the drawing and the hand-over name the thread, and it is done at once. A thread that is cut can begin square, without its lead-in.
 - DXF: where lines branch, as in tabs that are cut at a slant, the way round the outside is the outline. The lines across it are left out, and the window says so.
 - A sheet drawn with its own rounds no longer asks for a bend radius, and the middle plane works for sheets too.

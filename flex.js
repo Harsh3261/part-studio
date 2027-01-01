@@ -2,7 +2,7 @@
 // For the solver, a flexible component becomes its frame (everything inside that is fixed) plus its moving parts, with the inner mates in front of the outer ones.
 import * as S from './mates.js';
 import { poseM, after, inv, at, along, pathAt } from './subs.js';
-const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['tr', 'al', 'flip', 'ax', 'rel', 'a0', 'l0', 'k0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
+const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'], DER = ['tr', 'al', 'flip', 'ax', 'rel', 'a0', 'l0', 'k0', 'c0', 's0', 'dir', 'along', 'ang', 'phase', 'off', 'lockR', 'z0'], P6 = ['x', 'y', 'z', 'rx', 'ry', 'rz'], r9 = v => +(+v).toFixed(9);
 const toPose = M => { const a = S.anglesOf(M.R); return { x: r9(M.t[0]), y: r9(M.t[1]), z: r9(M.t[2]), rx: r9(a[0]), ry: r9(a[1]), rz: r9(a[2]) }; }, unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 export function flexing(SB, keyOf) {
   // what can move inside a flexible component
@@ -23,14 +23,14 @@ export function flexing(SB, keyOf) {
     const back = () => {
       for (const { px, c, it } of kids) { const q = toPose(after(inv(poseM(it)), poseM(px))); for (const k of P6) if (Math.abs((+c[k] || 0) - q[k]) > 2e-7) c[k] = +q[k].toFixed(7); }
       for (const [q, { r, c }] of pair) { const B = poseM(c); Object.assign(r, pathAt(B, q)); if (q.p) r.p = at(B, q.p); if (q.n) r.n = along(B, q.n); if (r.key != null) r.key = keyOf(r); }
-      outer.forEach((q, i) => { const m = mates[i]; if (q !== m) for (const k of DER) if (q[k] !== undefined) m[k] = q[k]; });
+      outer.forEach((q, i) => { const m = mates[i]; if (q !== m) { for (const k of DER) if (q[k] !== undefined) m[k] = q[k]; if (m.lock && q.lock === undefined) delete m.lock; } });
     };
     return { items: out, mates: [...inner, ...outer], outer, back, of: m => outer[mates.indexOf(m)] || m, bad: r => ({ ok: r.ok, bad: new Map([...r.bad.keys()].map(m => outer.indexOf(m)).filter(i => i >= 0).map(i => [mates[i], true])) }) };
   }
   const read = (m, items, fn) => { const f = flat(items, [m], true); return f ? fn(f.outer[0], f.items) : fn(m, items); };
   return {
     moving, flat,
-    begin: (m, items) => { const f = flat(items, [m], true); if (!f) return S.begin(m, items); S.begin(f.outer[0], f.items); if (f.outer[0] !== m) for (const k of DER) if (f.outer[0][k] !== undefined) m[k] = f.outer[0][k]; return m; },
+    begin: (m, items) => { const f = flat(items, [m], true); if (!f) return S.begin(m, items); S.begin(f.outer[0], f.items); if (f.outer[0] !== m) for (const k of DER) if (f.outer[0][k] !== undefined) m[k] = f.outer[0][k]; if (f.outer[0] !== m && m.lock && f.outer[0].lock === undefined) delete m.lock; return m; },
     reading: (m, items) => read(m, items, S.reading), spinNow: (m, items) => read(m, items, S.spinNow),
     settle: (items, mates, o = {}) => { const f = flat(items, mates); if (!f) return S.settle(items, mates, o); const r = S.settle(f.items, f.mates, { ...o, ...(o.drv ? { drv: o.drv.many ? { many: new Map([...o.drv.many].map(([m, v]) => [f.of(m), v])) } : { ...o.drv, m: f.of(o.drv.m) } } : {}) }); f.back(); return f.bad(r); },
     fit: (m, items, others, mover) => { const all = [...others.filter(o => o !== m), m], f = flat(items, all); if (!f) return S.fit(m, items, others, mover); const q = f.of(m), r = S.fit(q, f.items, f.mates.filter(x => x !== q), mover); f.back(); return f.bad(r); },
@@ -39,6 +39,6 @@ export function flexing(SB, keyOf) {
     // the parts inside, for undoing a step of a drag
     kids: items => items.filter(i => i.sub && i.flex && !i.sup).flatMap(it => [...(moving(it)?.values() || [])].map(c => [it.id + '/' + c.id, c])),
     // switched on or off: turns are counted from another place, so note again where things stand
-    renew: (id, mates, items, on) => { for (const m of mates) if (REFS.some(k => m[k]?.item === id && m[k].path)) { for (const k of ['rel', 'ax', 'a0', 'c0', 's0', 'l0', 'k0']) delete m[k]; } }
+    renew: (id, mates, items, on) => { for (const m of mates) if (REFS.some(k => m[k]?.item === id && m[k].path)) { for (const k of ['rel', 'ax', 'a0', 'c0', 's0', 'l0', 'k0']) delete m[k]; if (m.lockR != null) { m.lock = true; delete m.lockR; delete m.z0; } } }
   };
 }

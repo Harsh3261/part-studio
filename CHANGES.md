@@ -11,6 +11,8 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Many equal outlines laid round a face, such as the holes of a sieve, are made once and then copied, so this is much quicker.
 - A rectangle takes a corner radius of exactly half its width: it is then a slot. An outline that crosses itself says where, in x and y of the sketch.
 - Turning a part names also the groups inside groups that moved with it.
+- Motion study: what turns inside a flexible subassembly counts now, with its weight, its joints and its friction, and can be what drives the machine. Before, the forces in the joints were left out without a word, and friction with them.
+- A concentric mate that is locked to a part inside a flexible subassembly stays locked. Before, the lock was lost and the two turned on their own.
 
 ## 55
 

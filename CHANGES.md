@@ -2,6 +2,21 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 61
+
+- Tolerance frames: two signs behind one value, such as Ⓜ Ⓕ or Ⓕ Ⓣ. Only one could be chosen.
+- Tolerance frames: the most that a zone may grow to, in a box of its own (Ø0.045 MAX).
+- The sign for statistical tolerances, ST in its six-sided frame, in a frame and behind a size.
+- A datum can hang under a tolerance frame and goes along with it: point it at the frame.
+- Datum targets: the circle in two halves with its name (J1, J2) and the size of the spot. In the card of a datum, type a target number.
+- A flatness that holds for every spot of a size (0.01 / Ø25) can be typed. It was refused as “not a number”.
+- A profile frame kept no Ⓜ behind its datum when its sign was chosen last. It stays now.
+- A tolerance frame under a size covered the counterbore or the depth written below that size. It stands below it now.
+- Notes that begin with a heading of their own, such as “NOTES (UNLESS OTHERWISE SPECIFIED)”, no longer read “NOTES: NOTES”.
+- Words below a frame can have several lines. The signs for a cone (⌲) and a slope (⌳) are among the signs to put in.
+- Changing the letter of a datum also changes it in the third line of a frame and in a pair such as E-F.
+- The words “Rebuilding…” in the status line stayed for ever when somebody went to the drawing while the part was being built.
+
 ## 60
 
 - Send to Machining Studio: a thread on a shaft is told from its free end now, however it was drawn, as a lathe begins there. Where plain shaft is left before it, this is said.

@@ -36,6 +36,21 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Look It Over also names a number under the arrow of another size, a table that lies on a view, on another table or over the border, and a view on the title block.
 - Hole notes keep clear of the letters of a cutting line, and a detail that you have not moved keeps clear of the sizes of a section.
 - The parts list and the table of sizes as CSV open in a spreadsheet with ä, ö and Ø as they are.
+- Mended: pulling a round part by an arrow in a direction its mates do not allow could spin it round its shaft by any angle, and the machine with it. It stays now, and the message says which mate holds it.
+- Mended: after Undo while parts are being moved, the bar with Stop when they touch and Done was gone although the tool was still on.
+- Mended: a spring that follows now also follows a part that moves inside a subassembly. Before, it kept to the subassembly as a whole and ran right through the machine. Grouping what it rests on, and breaking up the group, keeps it where it was.
+- A subassembly with “Parts inside can move” also moves when its parts are mated only to parts outside it, such as a cam and its valve without their housing. Before, the group was stiff. Turning it leaves a part inside that is held by something outside where it is.
+- Mended: putting parts that stand turned into a subassembly, or taking them out again, could turn them: gears lost their mesh by part of a tooth, a limit on an angle began to count from another place, a part that follows a table jumped back to the start of the table. Nothing moves now.
+- Copies made by a pattern go along when the parts they repeat are put into a subassembly by a script, and they follow when a part inside a flexible subassembly moves.
+- In a new subassembly the part that cannot move at all is the one the others stand on, not simply the first one.
+- On a phone every box and button in the cards is at least as tall as a fingertip, and the small words under the pictures are a little larger.
+- Mended: in an assembly without mates, moving a part right after Undo was no step of its own. The next Undo took away the step before as well, such as the parts that had been put in.
+- On a phone a small wheel or shaft that can only turn is easier to turn by hand: the arrows and rings that its mates block, and that lie right over it, let the finger through to the part. Before, the drag was refused.
+- The motion study says when a spring that follows is in the machine: its push is not counted there, and can be added as a load.
+- Mended: switching “Parts inside can move” off and on could shift the limits of the mates that hold a part inside.
+- Mended: breaking up one of several copies of a flexible subassembly put its parts back to where the first copy had them.
+- Mended: after the exploded view came together again, a squeezed spring was drawn as long as it was made, and ran through the part it rests on, until something moved.
+- Copy with mates says which mates it does not copy, such as a hinge, a gear or one that follows a table.
 
 ## 57
 

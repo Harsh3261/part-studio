@@ -7,6 +7,7 @@ import { lawAt } from './lawtab.js';
 const D2R = Math.PI / 180, TAU = 2 * Math.PI;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), norm = a => mul(a, 1 / (len(a) || 1));
 const flatTo = (v, n) => sub(v, mul(n, dot(v, n))), angAbout = (a, b, n) => Math.atan2(dot(cross(a, b), n), dot(a, b)), wrap = (v, T) => v - Math.round(v / T) * T;
+const square = (s, n) => { const f = flatTo(s, n); return len(f) > 1e-6 ? norm(f) : side(n); };
 export const side = n => norm(flatTo(Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], n)); // a direction square to n, always the same one
 // turns in degrees about X, then Y, then Z, as a 3×3 matrix by rows, and back
 export const rotOf = (rx, ry, rz) => { const [a, b, c] = [rx, ry, rz].map(v => (+v || 0) * D2R), cx = Math.cos(a), sx = Math.sin(a), cy = Math.cos(b), sy = Math.sin(b), cz = Math.cos(c), sz = Math.sin(c); return [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx, sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx, -sy, cy * sx, cy * cx]; };
@@ -18,7 +19,7 @@ const WORLD = { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0] };
 export const bodies = items => new Map(items.map(i => [i.id, { R: rotOf(i.rx, i.ry, i.rz), t: [+i.x || 0, +i.y || 0, +i.z || 0] }]));
 // references of older files have no kind: the mate says what they were
 const kindOf = (r, t) => r.k || (['axis', 'screw', 'gear', 'ujoint'].includes(t) ? 'axis' : 'plane');
-export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s || side(n0)) }; };
+export const placer = B => (r, t) => { const b = B.get(r.item) || WORLD, n0 = r.n && norm(r.n); return { b, k: kindOf(r, t), r: Math.abs(r.r || 0), circ: r.circ, p: r.p ? add(b.t, ap(b.R, r.p)) : b.t, n: n0 && ap(b.R, n0), s: n0 && ap(b.R, r.s ? square(r.s, n0) : side(n0)) }; };
 const REFS = ['mov', 'mov2', 'fix', 'fix2', 'mid'];
 export const itemsOf = m => [...new Set(REFS.map(k => m[k]?.item).filter(Boolean))];
 const lineLike = o => o.k === 'line' || o.k === 'axis', asPlane = (o, q) => o.circ && q.k === 'plane' ? { ...o, k: 'plane' } : o;
@@ -387,7 +388,7 @@ function crawl(M, B, free, { L, pull, gap, held }) {
 export function freedom(items, mates) {
   const open = v => v && (Math.abs(v[1] - v[0]) > 1e-6 ? [-1e9, 1e9] : v), M = mates.filter(m => itemsOf(m).every(k => items.some(i => i.id === k))).map(m => m.lim || m.alim || m.play || m.type === 'slot' || (m.type === 'width' && m.at) ? { ...m, play: 0, lim: open(m.lim), alim: open(m.alim), wide: 1 } : m), /* standing at the end of a limit is still free to go back */ B = bodies(items), L = sizeOf(M), at = placer(B), out = new Map(), free = items.filter(i => !i.fixed && !i.pat).map(i => i.id), root = new Map(free.map(i => [i, i])), find = a => { while (root.get(a) !== a) a = root.get(a); return a; };
   for (const m of M) { const q = itemsOf(m).filter(i => root.has(i)); for (let i = 1; i < q.length; i++) root.set(find(q[i]), find(q[0])); } const G = new Map(); for (const i of free) { const g = find(i); (G.get(g) || G.set(g, []).get(g)).push(i); }
-  for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); out.set(i, { n, turn: t, slide: n - t }); }); } return out;
+  for (const ids of G.values()) { const col = new Map(ids.map((i, k) => [i, 6 * k])), rows = slopesOf(M.filter(m => itemsOf(m).some(i => col.has(i))), at, B, col, L, null, true), Z = nullspace(rows.filter(r => r.J.length), 6 * ids.length); ids.forEach((i, k) => { const V = Z.map(z => z.slice(6 * k, 6 * k + 6)), n = rank(V), t = rank(V.map(v => v.slice(3))); const r = n === 1 && t === 1 ? V.map(v => Array.from(v.slice(3))).reduce((a, v) => len(v) > len(a) ? v : a) : null; out.set(i, { n, turn: t, slide: n - t, ...(r ? { about: norm(r) } : {}) }); }); } return out;
 }
 export function nullspace(rows, n) {
   const A = rows.map(r => { const v = new Float64Array(n); let s = 0; for (const [i, x] of r.J) { v[i] += x; s = Math.max(s, Math.abs(x)); } if (s > 1e-7) for (let i = 0; i < n; i++) v[i] /= s; else v.fill(0); return v; }), piv = []; let r = 0;

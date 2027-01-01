@@ -2199,6 +2199,7 @@ async function mateFaces(a, my) {
   for (const m of ms) if (m.lim && m.limX) { const u = UF(), sc = resolveVars([], P.settings.fits).scope; try { m.lim = m.limX.map(x => evalExpr(x, sc)); } catch (e) { } }
   for (const m of ms) if (m.pitchX || m.relX) try { const v = evalExpr(m.pitchX || m.relX, resolveVars([], P.settings.fits).scope); if (m.pitchX) m.pitch = v; else if (m.rel) m.rel[14] = v; } catch (e) { }
   for (const m of ms) if (m.type === 'lock' && !m.rel && !m.bad) begin(m, a.items.filter(i => !i.sup)); // made before a subassembly was: it holds the parts as they stand now
+  for (const m of ms) if (m.type === 'law' && (m.th0 == null || m.v0 == null) && !m.bad) begin(m, a.items.filter(i => !i.sup)); // from a file: the part stands now where its table begins
   for (const m of ms) if (m.type === 'ang' && !m.ax && !m.bad) { if (m.flip) { m.ang = 180 - m.ang; m.flip = false; } begin(m, a.items.filter(i => !i.sup)); }
   return fresh;
 }

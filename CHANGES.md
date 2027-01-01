@@ -8,6 +8,7 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - It begins with a place every 3° or so and looks closer by itself where parts come near each other, down to about 0.4°. The step can be typed. Overlaps of 0.05 mm are found, such as a wheel whose disc touches the tips of its pinion every tooth. The exact solids have the last word, so a shaft in its bearing, a ring in its bore or two gears that only touch do not turn up. What overlaps already as it stands is listed apart.
 - It shows how far it is, can be stopped, and keeps what it has found until then. Where everything turns evenly, as in a gearbox, the places are reckoned from the first few, so nine turns of a shredder with 395 parts take less than a minute.
 - Scripts: `interference({ moving: true, drive: 'Crank', from: 0, to: 720, steps: 240 })`.
+- Mended: a file whose mates follow a table, without saying where the wheel and the part stood, moved those parts when it was opened. They now stand where the table begins, as it is written down.
 - Mended: how deep an overlap is was said too small for compact shapes: a block 10 mm into another was called about 4.6 mm deep.
 
 ## 57

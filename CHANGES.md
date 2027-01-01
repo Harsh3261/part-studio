@@ -14,6 +14,21 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - A STEP file drawn in inches opens in inches when it begins a project. Put into a project that has parts already, it takes the unit of that project. Files opened earlier stay as they are.
 - Sweep, Coil (spring): two new ways to give the pitch. “Turns, changing pitch”: at the start, in the middle and at the end, with closed turns at each end if wanted. “A table of turns and pitch”: one row for each turn where the pitch is given, evenly from one row to the next. Weight, unit change, left-hand, widening coils and the strength of a spring that follows a face work with them.
 - Coil: the model shows only those sizes the coil is given by. With turns and pitch it also showed a height that did nothing.
+- While mating, measuring or lining up, a face that is covered can be taken from a list. The panel says “4 more under that spot…” after a tap; a right-click, or a long press on the phone, opens the same list at the pointer. Pointing at a line of it lights that face up. The small cube beside a part makes it see-through until the panel is closed, and taps go through it.
+- A narrow ring or the wall of a small hole can be picked from far away: its middle takes the face, its rim the edge. Before, the edge always won. The light under the pointer shows the same choice before the click.
+- Where a panel asks for a face, only faces light up, also close to an edge. Plain boxes did not light up at all in an assembly.
+- A new hole begins as the last one of this session: kind, size, thread and depth, not the place. A part in another unit gets the same size in its own unit.
+- “Add holes by clicking” stands at the top of the hole panel.
+- New sheets of a project take the paper of the sheet that is open: the same family (A4, A3 … or ANSI A, B …), the letters round the border, upright or a size of your own. “Auto” still picks the size, from that family. A size chosen by hand on the sheet of a part goes on to the next part.
+- The panel of a gear says how far apart its shaft and that of its partner stand, exactly, with the profile shifts of both. The partner is a gear of the project that fits, or typed. “Keep as a variable” makes it a shared variable that a mate or any size can use. In a formula: gearDist(module, teeth, teeth, shift, shift, pressure angle, helix angle).
+- A gear mate says how far apart its two shafts ought to stand, and by how much they miss it.
+- Slanting teeth with a profile shift were a few hundredths of a millimetre too thick, so that such a pair pressed into each other at its right distance.
+- View from below: “Bottom” on the cube stands upright, X goes to the right and the front edge is on top, as on a drawing. It stood on its head.
+- Look it over names a thin line that runs through a number of another size. Auto dimension lets such a number step aside where there is room.
+- Motion study: where a shaft runs in a ball bearing that can turn freely itself, the forces in the joints were some percent off, and the study said that they do not add up. The motor pushed back on the ring of the bearing. Now it pushes back on the part that holds the bearing. The warning, where it still comes, says what to do.
+- The hole panel lists where its holes are, right under “Add holes by clicking”: X and Y of each in boxes of their own, with Tab from one to the next, and ✕ to take one out. Before, the first stood far down and the others in one line of text.
+- A hole put down by clicking that is made a counterbore or a countersink takes the screw that fits it, M6 for Ø6. Before, it got a counterbore hardly wider than the hole.
+- “A sheet for every part” leaves out standard parts, such as screws and bearings. “+ Sheet of …” still makes one for them.
 
 ## 61
 

@@ -24,6 +24,8 @@ export function drillOf(k0) { const k = sizeName(k0), s = TAP[k] ?? DRILL[k]?.[0
 // Screws the hole can suit: [clearance close, normal, loose], head Ø and height, countersink Ø and angle
 export const screwSizes = () => [...new Set([...Object.keys(SCREWS), ...Object.keys(CLEAR)])].sort((a, b) => (a[0] === 'M' ? 0 : 1) - (b[0] === 'M' ? 0 : 1) || mmOf(a) - mmOf(b));
 const mmOf = k => { if (k[0] === 'M') return parseFloat(k.slice(1)); if (k[0] === '#') return 1.524 + 0.3302 * parseFloat(k.slice(1)); return k.split('-').reduce((s, q) => { const [a, b] = q.split('/'); return s + (b ? a / b : +a); }, 0) * 25.4; };
+// the screw that a hole of this Ø (mm) is for, or that has this Ø itself: M6 for 6 and for 6.6. inch: look among the inch sizes first. '' when none is near
+export function screwNear(d, inch) { const L = screwSizes().map(k => { const o = screwOf(k), c = o?.clr?.normal; return [k, Math.min(Math.abs(mmOf(k) - d), c ? Math.abs(c - d) : 1e9)]; }), fam = L.filter(q => (q[0][0] !== 'M') === !!inch), best = A => A.filter(q => q[1] <= 0.06 * d).sort((a, b) => a[1] - b[1])[0]?.[0]; return best(fam) || best(L) || ''; }
 export function screwOf(k) {
   const s = SCREWS[k], c = CLEAR[k]; if (!s && !c) return null; const h = SHCS[k], q = CSK[k];
   return { clr: { close: c?.[0] ?? null, normal: c?.[1] ?? s?.clr ?? null, loose: c?.[2] ?? null }, head: h?.[0] ?? s?.head ?? null, headH: h?.[1] ?? s?.headH ?? null, csk: q?.[0] ?? s?.csk ?? null, ang: q?.[0] ? q[1] : 90, sure: !!q?.[0] };

@@ -76,3 +76,23 @@ export function wasAt(V, p, u) {
   else if (p?.eb) { const b = p.eb, e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(...[0, 1, 2].map(i => Math.max(1e-3, (b[1][i] - b[0][i]) * u)))), new THREE.LineBasicMaterial({ color: red, depthTest: false, transparent: true })); e.position.set(...[0, 1, 2].map(i => (b[0][i] + b[1][i]) / 2 * u)); g.add(e); } else return;
   g.children.forEach(c => { c.renderOrder = 12; }); V.scene.add(g); V.render(); setTimeout(() => { V.scene.remove(g); g.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); V.render(); }, 4000);
 }
+// How near an edge has to be to be taken instead of the face under the pointer, in px. A ring or a wall that looks narrow keeps its middle for itself:
+// an edge never gets more than a third of what can be seen of the face there.
+const RIMS = new WeakMap();
+function rimOf(it, f) { // the outline of one face of the drawn net: pairs of points, in its own axes
+  let m = RIMS.get(it.pick); if (!m) RIMS.set(it.pick, m = new Map()); if (m.has(f)) return m.get(f); const g = it.geo.attributes.position.array, I = it.geo.index?.array, F = it.pick.fid, E = new Map(), at = i => [g[3 * i], g[3 * i + 1], g[3 * i + 2]], key = p => p.map(v => Math.round(v * 1e4)).join();
+  for (let t = 0; t < F.length; t++) if (F[t] === f) { const P = [0, 1, 2].map(k => at(I ? I[3 * t + k] : 3 * t + k)), K = P.map(key); for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { if (K[a] === K[b]) continue; const k = K[a] < K[b] ? K[a] + '|' + K[b] : K[b] + '|' + K[a]; if (E.has(k)) E.set(k, null); else E.set(k, [...P[a], ...P[b]]); } }
+  const L = new Float32Array([...E.values()].filter(Boolean).flat()); m.set(f, L); return L;
+}
+// → { d: px from the nearest edge, room: px that the edges have } or null where that cannot be told
+export function faceRoom(V, e, h) {
+  const it = h?.object && V.items.find(i => i.id === h.object.userData.id); if (!it?.pick || !(h.faceIndex >= 0) || !it.pick.fid) return null; const L = rimOf(it, it.pick.fid[h.faceIndex]), r = V.renderer.domElement.getBoundingClientRect(), W = r.width, H = r.height, mx = e.clientX - r.left, my = e.clientY - r.top; if (!L.length || L.length > 120000) return null;
+  V.camera.updateMatrixWorld(); const M = new THREE.Matrix4().multiplyMatrices(V.camera.projectionMatrix, V.camera.matrixWorldInverse); if (it.matrix) M.multiply(it.matrix); const m = M.elements, S = new Float64Array(L.length / 3 * 2); let bad = false;
+  for (let i = 0, j = 0; i < L.length; i += 3, j += 2) { const x = L[i], y = L[i + 1], z = L[i + 2], w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (!(w > 1e-9)) { bad = true; break; } S[j] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2 * W - mx; S[j + 1] = (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2 * H - my; } if (bad) return null;
+  let d = Infinity, u = null; for (let j = 0; j < S.length; j += 4) { const vx = S[j + 2] - S[j], vy = S[j + 3] - S[j + 1], t = Math.max(0, Math.min(1, -(S[j] * vx + S[j + 1] * vy) / (vx * vx + vy * vy || 1))), x = S[j] + t * vx, y = S[j + 1] + t * vy, q = Math.hypot(x, y); if (q < d) { d = q; u = [x, y]; } } if (!u || d > 40 || d < 1e-6) return null;
+  // the other side of the face: where the line from the nearest edge through the pointer goes out of it
+  const a = -u[0] / d, b = -u[1] / d; let o = Infinity; for (let j = 0; j < S.length; j += 4) { const p = S[j] * b - S[j + 1] * a, q = S[j + 2] * b - S[j + 3] * a; if (p > 0 === q > 0) continue; const k = p / (p - q), t = (S[j] + k * (S[j + 2] - S[j])) * a + (S[j + 1] + k * (S[j + 3] - S[j + 1])) * b; if (t > 0.5 && t < o) o = t; }
+  return { d, room: Math.max(0.8, 0.3 * (d + o)) };
+}
+// how far, in px along the surface, an edge and a corner may be from the pointer and still be taken. The distance that counts is the one that is seen
+export function reachOf(V, e, h, touch) { const c = touch ? { point: 8, edge: 5.5 } : { point: 6, edge: 4.5 }, q = e && faceRoom(V, e, h); return !q ? c : { edge: q.d <= Math.min(c.edge, q.room) ? (touch ? 14 : 8) : 0, point: Math.min(c.point, 1.6 * q.room) }; }

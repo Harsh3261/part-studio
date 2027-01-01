@@ -2,6 +2,14 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 61
+
+- Auto dimension sets out the sizes beside a view as a whole: the shortest next to the part, rows 7 mm apart, and two in one row only where neither their arrows nor their numbers meet. A number that has no room between its arrows goes to the side where fewer lines run through it. It steps over the sizes you placed yourself.
+- Auto dimension takes a larger sheet where many small sizes crowd and the larger sheet gives a larger scale, and says so. It tries one size up, and two only where it is very crowded. It never does this when you chose the sheet or the scale, or placed a view or a size yourself. One Undo takes it back.
+- Auto dimension: slots and teeth that come back round a middle are given once with their number, such as 8× 7.62 wide and 8× 3.64 deep. Before, slots at 45° were placed by their corner points, and the same sizes stood on two views.
+- Auto dimension: places that come back in equal steps are given by the first one and the step, such as 5× 165.1. A long housing with six stations no longer carries thirty places, and its groups of equal holes have theirs.
+- Auto dimension: holes beside the axis of a turned part are placed, a taper that begins inside says how long it is instead of a depth or FAR SIDE, the lands and grooves of a piston have their Ø, and a keyway in a bore gets its width. Small holes keep their note at a small scale.
+
 ## 60
 
 - Send to Machining Studio: a thread on a shaft is told from its free end now, however it was drawn, as a lathe begins there. Where plain shaft is left before it, this is said.

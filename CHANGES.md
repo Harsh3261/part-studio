@@ -3,6 +3,7 @@
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
 ## 55
+- A step that adds to the part is joined to it also where merging level faces would break the sum. Before, a plate under two ears that end level with its edges could be made a hair smaller without a word: the part then fell into three loose pieces, and a round between them was refused
 - Sketch: a corner, centre or edge of the face under it that a new shape is drawn on is kept as a relation, as in SolidWorks. Before, a cut begun on the corner of a part slid off that corner as soon as its first size was typed, without a word. A size that leaves no room for such a relation takes it away by itself
 - With a step open, a number typed goes straight into its first size (depth, angle, radius). Before, it turned the view. Enter on a tick box is the OK of the step
 - Material: the density is read with its unit as drawings write it, such as 0.0079 g/mm³, 0.101 lb/in³ or 7850 kg/m³, stands in lb/in³ when the project is in inches, and both units are shown while it is typed. Before, every number was taken as g/cm³ without a word, so a weight could be wrong 1000 or 28 times

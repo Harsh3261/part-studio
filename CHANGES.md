@@ -2,6 +2,19 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 63
+
+### iPhone
+
+- Sizes read what an iPhone writes by itself or what is copied from a PDF: a long dash as a minus, curly inch and foot marks, × and ÷, ½, and `2' 6 1/2"`. In the box they turn into the plain signs while you type. Names and notes keep theirs.
+- A size or the name of a variable no longer starts with a capital by itself in the boxes where that still happened. A decimal comma is read as a point in every number box; some read only what stood before it.
+- Compare: “a file” in the list did not open the files on an iPhone. Now a small window with a button does.
+- The model can be turned from the very edge of the screen without the browser going back a page.
+- A change made in the moment the app is left is kept, also when the phone ends the page before the saving is done.
+- When a new version comes in while Part Studio is open, the open page goes on with its own files until it is closed. Before, tools opened after that came from the new version and could fail. An app on the Home Screen that stays open for days asks for a new version when it is looked at again.
+- Saved STL and CSV files tell Safari what they are, so that it has no reason to add another ending to the name.
+- The PNG of a drawing: letters stand as far apart as they should, also in Safari's engine.
+
 ## 62.1
 
 - iPhone: a list in a panel, such as “Weight pulls” in the motion study, opened again right after something was chosen from it, and only a tap elsewhere closed it. It now closes and stays closed, in every panel.

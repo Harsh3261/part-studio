@@ -27,6 +27,22 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - Deleting a part takes its mates, patterns and cuts along in every assembly and subassembly.
 - Undo: with a step chosen in the tree, changes in the assembly or in the variables were put together into one step to undo. Each is one by itself now.
 - Library: an edge with a radius of its own keeps it, a thread cut into a post or a hole is cut (with its clearance), and a step that leans on its face still leans. A round at the foot of a piece, where it meets the part, is refused with a reason: on its own the piece would be rounded the wrong way there. Pieces saved before stay as they are; save them again to get these right.
+- Phone, sketch: while an outline is drawn, “Arc next” and “Line next” change between lines and arcs in one tap. It took two, by way of all tools.
+- Phone, sketch: after Undo in an outline the boxes for length and angle kept the numbers of the line that was taken back, and the next tap on the drawing used them instead of the spot that was tapped. They are empty now. A tap too close to the last point did nothing and said nothing; it now says so.
+- A corner or an edge behind a thin wall is no longer taken instead of the one in sight. On a box with a 2 mm wall a tap near the outer corner could take the inner one, and the lid was mated 2 mm beside its place.
+- Shell stands on the bar that comes up when a flat face is tapped. The tapped face is the open one.
+- A size can be typed with a name: L = 80 in the box of a size makes the variable L of this part, and the size follows it.
+- Variables: Enter goes on from the name to the value. On a phone the tab opens at the variables, not at the configurations.
+- Phone, drawing: a tapped size has “New size”. It changes the part, without the menu under a long press. “Change” opens the look and the tolerance as before.
+- Phone: the panel of a new extrude opens where the way and the depth are. Add and Cut stand above.
+- Phone: the list of steps opens at the newest step, and “+ Add” stays in sight while it is rolled.
+- Phone, Check: “Print check” and “Mass properties” stand at the top and go there in one tap.
+- Save for printing: the Save button stays in sight, and the size of a 3MF file is right. It named a quarter of it.
+- The number of a size on the model steps aside of the dot of another hole, which lay on top of it.
+- Phone, rounding several edges: the card that comes up at the number of an edge can also leave that edge out.
+- Phone: with a section on, going to another screen with the panel open left nothing of the model to see. The panel makes room now, and when it is opened the section bar is one line high.
+- Phone: the picture of a hole in its panel is lower, so that the kind of hole is nearer.
+- A PDF, DXF or picture of a drawing in a project without a name is called after the part, not “Untitled”.
 
 ## 62.1
 

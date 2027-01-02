@@ -1008,7 +1008,7 @@ function featMenu(id, anchor) {
     ['Delete', () => delFeature(id)]
   ]);
 }
-function dupFeature(f) { const fs = doc().features; const c = JSON.parse(JSON.stringify(f)); c.id = uid(); c.name = f.name + ' copy'; if (blobs[f.id]) blobs[c.id] = blobs[f.id]; fs.splice(fs.indexOf(f) + 1, 0, c); if (rollback != null && fs.indexOf(f) < rollback) rollback++; sel = c.id; commit(); renderTree(); renderProps(); buildActive(); }
+function dupFeature(f) { const fs = doc().features; const c = JSON.parse(JSON.stringify(f)); c.id = uid(); c.name = f.name + ' copy'; if (blobs[f.id]) blobs[c.id] = blobs[f.id]; fs.splice(fs.indexOf(f) + 1, 0, c); for (const q of doc().configs || []) for (const o of [q, q.own]) if (o?.off?.includes(f.id)) o.off.push(c.id); /* off wherever the one it is copied from is off */ if (rollback != null && fs.indexOf(f) < rollback) rollback++; sel = c.id; commit(); renderTree(); renderProps(); buildActive(); }
 // steps that will not work any more without this one: they name it, sit on it, or need a solid that nothing else makes
 function leansOn(id) {
   const fs = doc().features, i = fs.findIndex(f => f.id === id), out = []; if (i < 0) return out; const gone = new Set([id]); let solid = false;

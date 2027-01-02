@@ -1383,7 +1383,7 @@ function renderPropsHints() {
   if (tell && !eb) { // a half-typed formula is an error for a moment: the box keeps the keyboard and what was typed
     const a = document.activeElement, i = a?.matches?.('#props input[id]') ? { id: a.id, v: a.value, s: [a.selectionStart, a.selectionEnd], k: ['_was', '_of', '_no', '_before'].map(k => [k, a[k]]) } : null; renderProps();
     const n = i && document.getElementById(i.id); if (n && n !== document.activeElement) { n.value = i.v; for (const [k, v] of i.k) if (v !== undefined) n[k] = v; n.focus({ preventScroll: true }); try { n.setSelectionRange(...i.s); } catch (e) { } dressBox(n); }
-  } else if (!tell && eb) eb.remove(); else if (eb) { eb.textContent = tell; if (!err && thinOf(activeOut, f.id).length) eb.insertAdjacentHTML('beforeend', thinBtns(f.id)); eb.classList.toggle('warn', !err); }
+  } else if (!tell && eb) eb.remove(); else if (eb) { eb.textContent = tell; if (activeOut?.lost?.[f.id]?.length) eb.insertAdjacentHTML('beforeend', ' <button class="btn" data-repair>Repair</button>'); if (!err && thinOf(activeOut, f.id).length) eb.insertAdjacentHTML('beforeend', thinBtns(f.id)); eb.classList.toggle('warn', !err); }
 }
 const props = $('#props');
 // why a value cannot be this size, or ''. Looked at before the model is built, so that the part never disappears

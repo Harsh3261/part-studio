@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Viewer, geoFromMesh, edgesFrom, linesFrom, geoPacked, linesPacked } from './viewer.js';
 import { pack, small, unpacked, treeOf, Past } from './pack.js';
 import { convertDoc, hasUnit, unitK, UNITS, SYSTEMS, partUnit, massIn, massAs, inertiaAs, volIn, areaIn, dotted } from './units.js';
-import { byRule, evalExpr, resolveVars, nameNo, ABOVE, SCREWS } from './kernel.js';
+import { byRule, evalExpr, typedSigns, resolveVars, nameNo, ABOVE, SCREWS } from './kernel.js';
 import { kindOf, hasL, libPart, MATS } from './lib.js';
 import { secName } from './profiles.js';
 import { dimsOf } from './dims3d.js';
@@ -217,18 +217,18 @@ const FARM = { key: new WeakMap(), BIG: 1e5,
   async get(d) { const out = { ...(d?.blobs || {}) }; for (const k in d?.at || {}) { const a = await DB.get(d.at[k]); if (a) { this.key.set(a, d.at[k]); out[k] = a; } } return out; },
   // what no project and no version names any more goes, once it is a day old (another tab may be about to name it)
   async tidy() { try { const K = (await DB.tx('readonly', s => s.getAllKeys())).map(String), B = K.filter(k => k.startsWith('b:') && Date.now() - parseInt(k.slice(2), 36) > 864e5); if (!B.length) return; const on = new Set(); for (const k of ['project', ...K.filter(k => /^v\d+$/.test(k))]) for (const id of Object.values((await DB.get(k))?.at || {})) on.add(id); for (const id of B) if (!on.has(id)) await DB.del(id); } catch (e) { } } };
-let saveT, warnedQuota = false;
+let saveT, saving = 0, warnedQuota = false;
 function save() {
   clearTimeout(saveT); saveT = setTimeout(saveNow, 400);
 }
-async function saveNow() { saveT = 0;
+async function saveNow() { saveT = 0; saving++;
     const keep = {}; for (const k in blobs) if (usedBlob(k)) keep[k] = blobs[k]; const json = serialize(false); let ok = false;
     try { const kept = await FARM.put(keep); await DB.set('project', { json, ...kept, t: Date.now() }); ok = true; } catch (e) { }
     try { localStorage.setItem('partstudio.project', json); localStorage.setItem('partstudio.time', String(Date.now())); if (!ok && Object.keys(keep).length) throw 0; } catch (e) { if (!ok && !warnedQuota) { warnedQuota = true; toast('This browser is not keeping your work. Use File → Save project.'); } }
-    if (P && !(Date.now() - (kept[P.name] || 0) < 6e5)) keepVersion();
+    saving--; if (P && !(Date.now() - (kept[P.name] || 0) < 6e5)) keepVersion();
 }
 // the page is being left: whatever still waits to be saved goes now
-function flush() { if (!P || !saveT) return; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + 6000)); } catch (e) { } saveNow(); }
+function flush() { if (!P || !saveT && !saving) return; /* one that is under way may never end: a phone stops the page within a moment */ const due = saveT; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + 6000)); } catch (e) { } if (due) saveNow(); }
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 // a mark while something heavy is on the screen or being read. It goes when the page is left in the ordinary way; found at the next start, it says that the page was closed all of a sudden (heavy.js)
 function alive(o) { try { o ? localStorage.setItem('partstudio.alive', JSON.stringify({ n: P?.name, t: Date.now(), ...o })) : localStorage.removeItem('partstudio.alive'); } catch (e) { } } addEventListener('pagehide', () => alive(null)); document.addEventListener('visibilitychange', () => document.hidden ? alive(null) : HV?.mark());
@@ -1043,7 +1043,7 @@ function closeMenu() { $('#menu')?.remove(); document.removeEventListener('point
 
 // ---------------- add feature ----------------
 let modalEl = null, dlgEl = null, DK = null; // the last box that was drawn: the dialog, or on a PC the one in the strip at the right
-function askText(label, value, done, hint = '') { const el = modal(label, `<div class="f" style="display:block"><input id="askT" value="${esc(value || '')}" placeholder="${esc(hint)}" aria-label="${esc(label)}"></div><div class="acts"><button class="btn pri" data-askok>OK</button></div>`, (e, close) => { if (e.target.closest('[data-askok]')) { const v = $('#askT').value; close(); done(v); } }); const i = $('#askT'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-askok]').click(); } }; }
+function askText(label, value, done, hint = '') { const el = modal(label, `<div class="f" style="display:block"><input id="askT" ${/^(Name of the variable|Height|Length|Size)\b/.test(label) ? 'class="ex" autocapitalize="off" autocorrect="off" spellcheck="false"' : ''} autocomplete="off" value="${esc(value || '')}" placeholder="${esc(hint)}" aria-label="${esc(label)}"></div><div class="acts"><button class="btn pri" data-askok>OK</button></div>`, (e, close) => { if (e.target.closest('[data-askok]')) { const v = $('#askT').value; close(); done(v); } }); const i = $('#askT'); i.focus(); i.select(); i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-askok]').click(); } }; }
 function modal(title, html, onClick, alone) { // alone: never in the strip at the right
   const dk = !alone && DK?.take(title); if (dk) { if (!DK.quiet) { calm(); dlgEl?.classList.remove('show'); } DK.fill(title, html, onClick); return modalEl = dk; } DK?.aside(title);
   calm(); if (!dlgEl) { modalEl = dlgEl = document.createElement('div'); modalEl.className = 'modal'; modalEl.innerHTML = '<div class="card"><div class="hd"><h3></h3><button class="btn" data-close>Close</button></div><div class="bd"></div></div>'; document.body.append(modalEl); } const el = modalEl = dlgEl;
@@ -1912,7 +1912,8 @@ function takeSteps(pt, r, both, quiet) { // in place of the imported solid, or b
 const CP = cmpCard({ box: $('#devCard'), esc, toast, part, L: (v, d) => L(v, d), UL, UF, num: x => { try { return +evalExpr(String(x), scope()); } catch (e) { return NaN; } }, parts: () => P.parts.filter(p => p.kind === 'mesh' ? blobs[p.id] : p.doc.features.some(f => !f.off)), solidOf: pt => hasSolid(pt), halt: () => { K.told = null; K.skip(); },
   begin: () => { $('#ctx')?.remove(); if (MS.on) MS.stop(); if (ST.on) ST.stop(); if (TS?.on) TS.stop(); if (ses) okEdit(); sel = null; tapbar(null); closeDim(); renderTree(); renderPartView(); if (narrow()) { CP.sheet = sheet; setSheet('shut'); } }, done: () => { setTags([]); renderPartView(); if (narrow() && CP.sheet != null) setSheet(CP.sheet); }, plain: () => { setTags([]); renderPartView(); }, show: (...a) => { setTags([]); showSkin(...a); },
   spot: (p, t, go) => { setTags([{ P: p, h: esc(t), l: t, c: 'etag own', fn: () => { } }]); if (go) V.lookTo?.(p); }, compare: (who, how, say) => compareWith(part(), who, how, say), steps: say => turnSteps(part(), say), take: (r, both, quiet) => takeSteps(part(), r, both, quiet),
-  pickFile: () => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; if (!(navigator.maxTouchPoints > 0)) i.accept = '.step,.stp,.stl,.json'; const end = v => { i.remove(); res(v); }; i.onchange = () => end(i.files[0] || null); i.oncancel = () => end(null); i.hidden = true; document.body.append(i); /* one that is not in the page can be thrown away by Safari while the file is being chosen */ i.click(); }) });
+  pickFile: fromList => new Promise(res => { if (fromList && (navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches)) { /* on an iPhone a choice from a list is no tap, and only a tap may open the files */ let went = false; const el = modal('Choose the file', '<p class="note" style="margin-top:0">A part from a STEP, STL or Part Studio file.</p><div class="acts"><button class="btn pri" data-pickgo>Choose a file</button></div>', (e, close) => { if (e.target.closest('[data-pickgo]')) { went = true; const f = kitPick(); close(); f.then(res); } }, true), w = new MutationObserver(() => { if (!el.isConnected || !el.classList.contains('show')) { w.disconnect(); if (!went) res(null); } }); w.observe(el, { attributes: true, attributeFilter: ['class'] }); return; } kitPick().then(res); }) });
+function kitPick() { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; if (!(navigator.maxTouchPoints > 0)) i.accept = '.step,.stp,.stl,.json'; const end = v => { i.remove(); res(v); }; i.onchange = () => end(i.files[0] || null); i.oncancel = () => end(null); i.hidden = true; document.body.append(i); /* one that is not in the page can be thrown away by Safari while the file is being chosen */ i.click(); }); }
 // ---------- a screw with its nut, and a train of gears ----------
 const freeName = n => { const has = q => (P.settings.fits.shared || []).some(v => v.name === q) || P.parts.some(p => p.doc?.vars.some(v => v.name === q)); let k = n, i = 2; while (has(k)) k = n + '_' + i++; return k; };
 async function makeSet(q) { // { shared, parts, items, mates } into the open assembly, as one step back
@@ -3550,13 +3551,19 @@ function showTemplates() {
 }
 // Phones grey out files whose type they do not know, STEP and DXF among them, so there every file can be picked. What it is, is read from the file itself
 if (navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches) for (const id of ['fOpen', 'fBring', 'fStl', 'fStep', 'fDxf']) $('#' + id).removeAttribute('accept');
+// What a phone, or a text that was copied, puts in place of - " ' and * is put right while it is typed. By a command of the editor, so that the box still tells that it was changed
+const SIZES = ['.ex', '[inputmode=decimal]', '[inputmode=numeric]', '[inputmode=text]', '#mk_teeth', '#dimIn', '#modIn', '.hbox input', '#shpBar input', '[data-hs]', '[data-lv]', '[data-fxy]', '[data-wk]', '[data-ty]'].map(q => q.includes(' ') ? q + ':not([data-text])' : `input${q}:not([data-text])`).join();
+addEventListener('input', e => { const t = e.target; if (e.isComposing || t.tagName !== 'INPUT' || !/[^\x00-\x7f]|'.*"/.test(t.value) || !t.matches(SIZES)) return; const was = t.value, v = typedSigns(was); if (v === was) return; e.stopImmediatePropagation(); const at = v.length - (was.length - t.selectionEnd); t.select(); if (!document.execCommand('insertText', false, v) || t.value !== v) { t.value = v; t.dispatchEvent(new Event('input', { bubbles: true })); } try { t.setSelectionRange(at, at); } catch (x) { } }, true);
+addEventListener('change', e => { const t = e.target; if (t.matches?.('input[inputmode=decimal]')) { const v = dotted(t.value); if (v !== t.value) t.value = v; } }, true);
 // The number pad of an iPhone has no brackets and no letters either. A field that holds a formula gets the ordinary keys there
 if (/iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-  const keys = () => { for (const i of $$('input[inputmode=decimal]')) if (/[^\d.,\s+−-]/.test(i.value)) { i.inputMode = 'text'; i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off'); } };
+  const keys = () => { for (const i of $$(SIZES)) if (i.spellcheck) i.spellcheck = false; /* then -- stays -- and " stays " */ for (const i of $$('input[inputmode=text]:not([autocapitalize])')) { i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off'); } for (const i of $$('input[inputmode=decimal]')) if (/[^\d.,\s+−-]/.test(i.value)) { i.inputMode = 'text'; i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off'); } };
   for (const t of ['touchstart', 'focusin']) addEventListener(t, keys, { capture: true, passive: true });
 }
 // Safari enlarges the whole page when two fingers meet a button or a label over the model, and then the bars stand outside the screen. Lists, tables and dialogs can still be enlarged
 addEventListener('gesturestart', e => { if (window.visualViewport?.scale < 1.05 && e.target.closest?.('#view,#mSketch,header,.modebar,.ribbon,.tabs') && !e.target.closest('#bomWrap')) e.preventDefault(); }, { passive: false });
+// A finger that sets down at the very edge of the screen to turn the model would leaf back to the page before
+for (const q of ['#view', '#mSketch']) $(q).addEventListener('touchstart', e => { const x = e.touches[0]?.clientX; if (e.target.tagName === 'CANVAS' && e.cancelable && (x < 26 || x > innerWidth - 26)) e.preventDefault(); }, { passive: false });
 // it can also leave the page pushed up after the keyboard has gone
 window.visualViewport?.addEventListener('resize', () => { const v = window.visualViewport; if (narrow() && v.scale < 1.05 && window.innerHeight - v.height < 120 && (window.scrollY || v.offsetTop > 1)) window.scrollTo(0, 0); });
 async function kindOfFile(f) {
@@ -3751,7 +3758,7 @@ try { const a = JSON.parse(localStorage.getItem('partstudio.alive')); if (a) { l
 try { navigator.locks?.request('partstudio-tab', { mode: 'shared' }, () => new Promise(() => { })).catch(() => { }); } catch (e) { }
 try { if (boot) { loadProject(boot); dropStarters(); startMode = 'part'; } else { loadProject(blankProject()); P.settings.starters = 1; last = snapshot(); } } catch (e) { loadProject(blankProject()); }
 try { if (+localStorage.getItem('partstudio.busy') >= 2) { localStorage.removeItem('partstudio.busy'); if (boot) { rollback = 0; toast('The last rebuild did not finish, so this part is rolled back. Roll forward, or suppress the heavy step first.'); } } } catch (e) { }
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').catch(() => { });
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__PS_WORKER) navigator.serviceWorker.register('./sw.js').then(r => { let at = Date.now(); /* an app on the Home Screen can stay open for days: when it is looked at again it asks for a newer version, which comes in at the next start */ document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - at > 36e5) { at = Date.now(); r.update().catch(() => { }); } }); }).catch(() => { });
 if (!/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => { }); // the work is kept in this browser: ask it not to clear that away by itself (Firefox would ask the person)
 nameBox(); $('#stUnit').textContent = sysNow() === 'Own' ? UL() : `${sysNow()} · ${UL()}`; setSpace(); renderPartSel(); if (narrow() && P.parts.some(p => p.kind === 'mesh' || p.doc.features.length)) sheet = 'shut'; setMode(startMode); openLink(); K.call({ kind: 'hello' }).catch(() => K.up?.()); offerDraft(); if (died) { const d = died; setTimeout(() => toast(d.step ? `The page closed while it was reading ${d.step}. That file is probably too large for this device. Your work is as you left it` : 'The page closed all of a sudden last time. Your work is as you left it'), 1200); setTimeout(hv, 1500); }
 const quiet = async () => { for (let i = 0; i < 600; i++) { await new Promise(r => setTimeout(r, i < 3 ? 0 : 25)); if (!K.pending.size && !drawing) return; } }; let drawing = 0;

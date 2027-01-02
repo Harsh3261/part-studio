@@ -4,9 +4,19 @@ const SHELL = ['./', 'index.html', 'app.js', 'layers.js', 'gearpair.js', 'ship.j
   'vendor/three/three.module.js', 'vendor/three/three.core.js', 'vendor/three/addons/controls/OrbitControls.js', 'vendor/three/addons/environments/RoomEnvironment.js', 'vendor/three/addons/utils/BufferGeometryUtils.js',
   'vendor/occt/index.js', 'vendor/occt/types.js', 'vendor/occt/xcaf-document.js', 'vendor/occt/png.js', 'vendor/occt/svg.js', 'vendor/occt/views.js', 'vendor/occt/font5x7.js', 'vendor/occt/occt-wasm.js', 'vendor/occt/occt-wasm.wasm.gz',
   'fonts/ibm-plex-sans-latin-400-normal.woff2', 'fonts/ibm-plex-sans-latin-500-normal.woff2', 'fonts/ibm-plex-sans-latin-600-normal.woff2', 'fonts/ibm-plex-mono-latin-400-normal.woff2', 'fonts/ibm-plex-mono-latin-500-normal.woff2'];
-self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('part-studio-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })))).then(() => mark().catch(() => null)).then(() => self.skipWaiting())));
+// A page that is open while a new version comes in goes on with the files of its own version to the end, or half of it would be old and half new. Who that is, is written down in the cache: a worker that sleeps forgets
+const NOTE = './__open-before', note = async () => { const r = await (await caches.open(V)).match(NOTE); return r ? r.json() : null; }, ours = async () => (await caches.keys()).filter(x => x.startsWith('part-studio-') && x !== V);
+let told; const before = () => told ||= note().catch(() => null);
+// written before the new version takes over, and once more when it does
+async function mark() { const from = (await ours()).at(-1), ids = from ? (await self.clients.matchAll({ includeUncontrolled: true, type: 'all' })).map(c => c.id) : []; told = null; if (!ids.length) return null; await (await caches.open(V)).put(NOTE, new Response(JSON.stringify({ from, ids }))); told = null; return from; }
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const keep = await mark().catch(() => null); await Promise.all((await ours()).filter(x => x !== keep).map(x => caches.delete(x))); await self.clients.claim();
+})()));
+// the old files go when the last of those pages has been closed
+async function sweep() { const b = await before(); if (!b) return; const on = await Promise.all(b.ids.map(i => self.clients.get(i).catch(() => null))); if (on.some(Boolean)) return; told = null; await (await caches.open(V)).delete(NOTE); await Promise.all((await ours()).map(x => caches.delete(x))); }
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(V).then(async c => { const hit = await c.match(e.request, { ignoreSearch: true }); if (hit) return hit; const r = await fetch(e.request); if (r.ok && /occt-import-js/.test(e.request.url)) c.put(e.request, r.clone()); return r; }));
+  if (e.request.mode === 'navigate') e.waitUntil(new Promise(r => setTimeout(r, 4000)).then(() => sweep()).catch(() => { }));
+  e.respondWith(caches.open(V).then(async c => { if (e.request.mode !== 'navigate') { const b = await before(); if (b?.ids.includes(e.clientId)) { const was = await (await caches.open(b.from)).match(e.request, { ignoreSearch: true }); if (was) { if (e.request.destination === 'worker' && e.resultingClientId && !b.ids.includes(e.resultingClientId)) { b.ids.push(e.resultingClientId); c.put(NOTE, new Response(JSON.stringify(b))); } return was; } } } const hit = await c.match(e.request, { ignoreSearch: true }); if (hit) return hit; const r = await fetch(e.request); if (r.ok && /occt-import-js/.test(e.request.url)) c.put(e.request, r.clone()); return r; }));
 });

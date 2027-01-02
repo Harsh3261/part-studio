@@ -2,6 +2,46 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 63
+
+- iPhone: the bar of the chosen part (Mate, Hide, Transparent …) can be pushed sideways to reach the buttons behind the edge.
+- Sizes read what an iPhone writes by itself or what is copied from a PDF: a long dash as a minus, curly inch and foot marks, × and ÷, ½, and `2' 6 1/2"`. In the box they turn into the plain signs while you type. Names and notes keep theirs.
+- A size or the name of a variable no longer starts with a capital by itself in the boxes where that still happened. A decimal comma is read as a point in every number box; some read only what stood before it.
+- Compare: “a file” in the list did not open the files on an iPhone. Now a small window with a button does.
+- The model can be turned from the very edge of the screen without the browser going back a page.
+- A change made in the moment the app is left is kept, also when the phone ends the page before the saving is done.
+- When a new version comes in while Part Studio is open, the open page goes on with its own files until it is closed. Before, tools opened after that came from the new version and could fail. An app on the Home Screen that stays open for days asks for a new version when it is looked at again.
+- Saved STL and CSV files tell Safari what they are, so that it has no reason to add another ending to the name.
+- The PNG of a drawing: letters stand as far apart as they should, also in Safari's engine.
+- Fillet with an end radius: the radius now changes evenly from one end to the other. Before, it changed in a soft S: from 12 to 7 over 50 mm it was 0.27 mm too large at a quarter of the way. New ones are even to less than 0.01 mm, measured on the solid. The panel has a choice, It changes: Evenly, or Softly at both ends. Rounds in older files keep their shape and can be switched there. Where the edge runs on smoothly into edges that were not picked, those no longer swing past the two radii: they keep the end radius, or go back evenly to the next picked edge.
+- STEP files are written in the unit of the project, so a part drawn in inches opens in inches elsewhere. The Export menu also has the same file in millimetres then. What goes to Machining Studio stays in millimetres, as agreed.
+- A hole, or anything else on a flat face, whose face disappears because the step that made it was deleted: it goes to the next face as before, but now says so, with how far it moved and that its bottom moved along. Repair keeps the new face or lets you pick another one. Nothing is said for a hole right through.
+- The Repair button no longer disappears from the panel of a step after the model is rebuilt.
+- The copy of a step is switched off in every configuration in which the step itself is off.
+- Subassemblies: when a part inside one changes its size, the others inside it follow their mates at once. Before, they stayed where they were until the subassembly was opened, and the whole assembly showed and saved them in the wrong place. Copies in every hole inside a subassembly follow the holes too.
+- Drawings and files of the assembly: a part that was changed in the Part tab is followed by its mates also when you go straight to Drawing or Export. Before, that took a look at the Assembly tab in between.
+- Drawing of another configuration of the assembly: its parts stand where their mates put them today, not where they stood when that configuration was last open.
+- A shared variable with a new name is renamed in the mates inside subassemblies as well, and deleting one names the assembly when a mate in there uses it.
+- Deleting a part takes its mates, patterns and cuts along in every assembly and subassembly.
+- Undo: with a step chosen in the tree, changes in the assembly or in the variables were put together into one step to undo. Each is one by itself now.
+- Library: an edge with a radius of its own keeps it, a thread cut into a post or a hole is cut (with its clearance), and a step that leans on its face still leans. A round at the foot of a piece, where it meets the part, is refused with a reason: on its own the piece would be rounded the wrong way there. Pieces saved before stay as they are; save them again to get these right.
+- Phone, sketch: while an outline is drawn, “Arc next” and “Line next” change between lines and arcs in one tap. It took two, by way of all tools.
+- Phone, sketch: after Undo in an outline the boxes for length and angle kept the numbers of the line that was taken back, and the next tap on the drawing used them instead of the spot that was tapped. They are empty now. A tap too close to the last point did nothing and said nothing; it now says so.
+- A corner or an edge behind a thin wall is no longer taken instead of the one in sight. On a box with a 2 mm wall a tap near the outer corner could take the inner one, and the lid was mated 2 mm beside its place.
+- Shell stands on the bar that comes up when a flat face is tapped. The tapped face is the open one.
+- A size can be typed with a name: L = 80 in the box of a size makes the variable L of this part, and the size follows it.
+- Variables: Enter goes on from the name to the value. On a phone the tab opens at the variables, not at the configurations.
+- Phone, drawing: a tapped size has “New size”. It changes the part, without the menu under a long press. “Change” opens the look and the tolerance as before.
+- Phone: the panel of a new extrude opens where the way and the depth are. Add and Cut stand above.
+- Phone: the list of steps opens at the newest step, and “+ Add” stays in sight while it is rolled.
+- Phone, Check: “Print check” and “Mass properties” stand at the top and go there in one tap.
+- Save for printing: the Save button stays in sight, and the size of a 3MF file is right. It named a quarter of it.
+- The number of a size on the model steps aside of the dot of another hole, which lay on top of it.
+- Phone, rounding several edges: the card that comes up at the number of an edge can also leave that edge out.
+- Phone: with a section on, going to another screen with the panel open left nothing of the model to see. The panel makes room now, and when it is opened the section bar is one line high.
+- Phone: the picture of a hole in its panel is lower, so that the kind of hole is nearer.
+- A PDF, DXF or picture of a drawing in a project without a name is called after the part, not “Untitled”.
+
 ## 62.1
 
 - iPhone: a list in a panel, such as “Weight pulls” in the motion study, opened again right after something was chosen from it, and only a tap elsewhere closed it. It now closes and stays closed, in every panel.

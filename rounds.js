@@ -7,6 +7,32 @@ export function roundOn(X, s, I, R, u = 1) {
   if (u > 1.5) try { const O = v3([0, 0, 0]), t = K.scale(go(K.scale(s, O, u), u), O, 1 / u); if (K.isValid(t)) return t; } catch (e) { mem(e); }
   try { return go(K.copy(s), 1); } catch (e) { return mem(e); }
 }
+// The edges that run on smoothly from the chosen ones are rounded with them. Left to the engine their radius swings past both ends; here it stays as it is at the end of the chosen edge, or goes back evenly to the next chosen one
+function along(X, s, E, R, q) {
+  const K = X.K, A = X.analyse(s, q).edges.filter(e => !e.smooth), all = K.getSubShapes(s, 'edge'), own = new Map(), tol = 1e-6 * (b => len(sub(b.max, b.min)))(X.bb(s)), side = e => { const t = K.curveParameters(all[e.i]); return [t.first ?? t[0], t.last ?? t[1]].map(t => V(K.curvePointAtParam(all[e.i], t))); };
+  E.forEach((h, j) => { const i = all.findIndex(a => a === h || K.isSame(a, h)); if (i >= 0) own.set(i, R[j]); }); if (own.size !== E.length) return { E, R };
+  const list = A.filter(e => own.has(e.i)), rest = new Map(chained(list, A).filter(e => !own.has(e.i)).map(e => [e, side(e)])); if (!rest.size || list.length !== own.size) return { E, R }; E = [...E]; R = [...R];
+  const val = (r, k) => typeof r === 'number' ? r : k ? r.end : r.start, tips = list.flatMap(e => side(e).map((p, k) => ({ p, r: val(own.get(e.i), k) }))), near = (a, b) => len(sub(a, b)) < tol;
+  for (const t of tips) { const run = []; let p = t.p, z = null; for (;;) { const g = [...rest].find(([, P]) => P.some(w => near(w, p))); if (!g) break; rest.delete(g[0]); const back = !near(g[1][0], p); run.push({ e: g[0], back }); p = g[1][back ? 0 : 1]; z = tips.find(w => w !== t && near(w.p, p)); if (z) break; }
+    const sum = run.reduce((w, o) => w + o.e.len, 0), to = z ? z.r : t.r; let w = 0; for (const o of run) { const at = k => t.r + (to - t.r) * k / sum, a = at(w), b = at(w += o.e.len); E.push(all[o.e.i]); R.push(Math.abs(a - b) < 1e-9 ? a : o.back ? { start: b, end: a } : { start: a, end: b }); } }
+  return { E, R };
+}
+// A round that changes its radius on the way. Between two corners the engine lets it change in an S: slowly at both ends, and too much in the middle. Between many it goes through all of them, so the edge is divided
+// at some points, closer together towards its ends, and each has the radius it should have there: the same share of the way, measured along the edge. Checked on the solid that stays under a ten-thousandth of the change.
+// s: one solid, E: edges of it, R: for each a radius, or { start, end }. Gives null where that cannot be made
+const MARKS = [[0.015, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95, 0.985], [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95], [1, 2, 3, 4, 5, 6, 7].map(i => i / 8)];
+export function evenRound(X, s, E, R, q) {
+  const K = X.K;  ({ E, R } = along(X, s, E, R, q)); const span = e => { const t = K.curveParameters(e); return [t.first ?? t[0], t.last ?? t[1]]; }, at = (e, t) => V(K.curvePointAtParam(e, t)), turns = r => typeof r !== 'number' && Math.abs(r.start - r.end) > 1e-9;
+  // where on the edge a share of its length is
+  const laid = E.map((e, j) => { const [a, b] = span(e); if (!turns(R[j])) return { e, a, b }; const line = K.curveType(e) === 'line', N = line ? 1 : 400, L = [0]; let p = at(e, a); for (let i = 1; i <= N; i++) { const q = at(e, a + (b - a) * i / N); L.push(L[i - 1] + len(sub(q, p))); p = q; } return { e, a, b, of: k => { const w = k * L[N]; let i = 1; while (i < N && L[i] < w) i++; return a + (b - a) * (i - 1 + (w - L[i - 1]) / (L[i] - L[i - 1] || 1)) / N; } }; });
+  for (const M of MARKS) try {
+    const want = [], tools = []; laid.forEach((q, j) => { const r = R[j]; if (!q.of) { want.push({ p: at(q.e, (q.a + q.b) / 2), r }); return; } const k = [0, ...M, 1], t = k.map(q.of); for (let i = 1; i < t.length; i++) { const z = k => r.start + (r.end - r.start) * k; want.push({ p: at(q.e, (t[i - 1] + t[i]) / 2), r: { start: z(k[i - 1]), end: z(k[i]) } }); if (i < t.length - 1) tools.push(K.makeVertex(...at(q.e, t[i]))); } });
+    const S = K.getSubShapes(K.split(s, tools), 'solid'); if (S.length !== 1) continue; const bb = X.bb(s), tol = 1e-6 * len(sub(bb.max, bb.min)), H = K.getSubShapes(S[0], 'edge'), mid = H.map(h => { try { const [a, b] = span(h); return at(h, (a + b) / 2); } catch (e) { mem(e); return null; /* an edge without a length, as at the tip of a cone */ } });
+    const own = want.map(w => mid.findIndex(m => m && Math.abs(m[0] - w.p[0]) < tol && len(sub(m, w.p)) < tol)); if (own.some(i => i < 0) || new Set(own).size !== own.length) continue;
+    const t = K.fillet(S[0], own.map(i => H[i]), want.map(w => w.r)); if (K.isValid(t)) return t;
+  } catch (e) { mem(e); }
+  return null;
+}
 const ends = e => [e.pts[0], e.pts[e.pts.length - 1]], ringed = e => len(sub(...ends(e))) < 1e-7 * (1 + e.len);
 // the edge of an earlier solid on which an edge of a later one lies: it can be shorter than it was. H: the edges of the earlier solid
 function origin(K, e, E, H, tol) {

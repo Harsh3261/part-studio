@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 62.1
+
+- iPhone: a list in a panel, such as “Weight pulls” in the motion study, opened again right after something was chosen from it, and only a tap elsewhere closed it. It now closes and stays closed, in every panel.
+
 ## 62
 
 - Fillet: the edges beside a boss can be rounded where the boss goes on past the ledge it stands on. That was refused, and the boss had to be made in two steps.

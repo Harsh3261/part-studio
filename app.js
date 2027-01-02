@@ -217,18 +217,18 @@ const FARM = { key: new WeakMap(), BIG: 1e5,
   async get(d) { const out = { ...(d?.blobs || {}) }; for (const k in d?.at || {}) { const a = await DB.get(d.at[k]); if (a) { this.key.set(a, d.at[k]); out[k] = a; } } return out; },
   // what no project and no version names any more goes, once it is a day old (another tab may be about to name it)
   async tidy() { try { const K = (await DB.tx('readonly', s => s.getAllKeys())).map(String), B = K.filter(k => k.startsWith('b:') && Date.now() - parseInt(k.slice(2), 36) > 864e5); if (!B.length) return; const on = new Set(); for (const k of ['project', ...K.filter(k => /^v\d+$/.test(k))]) for (const id of Object.values((await DB.get(k))?.at || {})) on.add(id); for (const id of B) if (!on.has(id)) await DB.del(id); } catch (e) { } } };
-let saveT, warnedQuota = false;
+let saveT, saving = 0, warnedQuota = false;
 function save() {
   clearTimeout(saveT); saveT = setTimeout(saveNow, 400);
 }
-async function saveNow() { saveT = 0;
+async function saveNow() { saveT = 0; saving++;
     const keep = {}; for (const k in blobs) if (usedBlob(k)) keep[k] = blobs[k]; const json = serialize(false); let ok = false;
     try { const kept = await FARM.put(keep); await DB.set('project', { json, ...kept, t: Date.now() }); ok = true; } catch (e) { }
     try { localStorage.setItem('partstudio.project', json); localStorage.setItem('partstudio.time', String(Date.now())); if (!ok && Object.keys(keep).length) throw 0; } catch (e) { if (!ok && !warnedQuota) { warnedQuota = true; toast('This browser is not keeping your work. Use File → Save project.'); } }
-    if (P && !(Date.now() - (kept[P.name] || 0) < 6e5)) keepVersion();
+    saving--; if (P && !(Date.now() - (kept[P.name] || 0) < 6e5)) keepVersion();
 }
 // the page is being left: whatever still waits to be saved goes now
-function flush() { if (!P || !saveT) return; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + 6000)); } catch (e) { } saveNow(); }
+function flush() { if (!P || !saveT && !saving) return; /* one that is under way may never end: a phone stops the page within a moment */ const due = saveT; clearTimeout(saveT); saveT = 0; try { localStorage.setItem('partstudio.project', serialize(false)); localStorage.setItem('partstudio.time', String(Date.now() + 6000)); } catch (e) { } if (due) saveNow(); }
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 // a mark while something heavy is on the screen or being read. It goes when the page is left in the ordinary way; found at the next start, it says that the page was closed all of a sudden (heavy.js)
 function alive(o) { try { o ? localStorage.setItem('partstudio.alive', JSON.stringify({ n: P?.name, t: Date.now(), ...o })) : localStorage.removeItem('partstudio.alive'); } catch (e) { } } addEventListener('pagehide', () => alive(null)); document.addEventListener('visibilitychange', () => document.hidden ? alive(null) : HV?.mark());

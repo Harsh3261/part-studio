@@ -15,6 +15,18 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 - When a new version comes in while Part Studio is open, the open page goes on with its own files until it is closed. Before, tools opened after that came from the new version and could fail. An app on the Home Screen that stays open for days asks for a new version when it is looked at again.
 - Saved STL and CSV files tell Safari what they are, so that it has no reason to add another ending to the name.
 - The PNG of a drawing: letters stand as far apart as they should, also in Safari's engine.
+- Fillet with an end radius: the radius now changes evenly from one end to the other. Before, it changed in a soft S: from 12 to 7 over 50 mm it was 0.27 mm too large at a quarter of the way. New ones are even to less than 0.01 mm, measured on the solid. The panel has a choice, It changes: Evenly, or Softly at both ends. Rounds in older files keep their shape and can be switched there. Where the edge runs on smoothly into edges that were not picked, those no longer swing past the two radii: they keep the end radius, or go back evenly to the next picked edge.
+- STEP files are written in the unit of the project, so a part drawn in inches opens in inches elsewhere. The Export menu also has the same file in millimetres then. What goes to Machining Studio stays in millimetres, as agreed.
+- A hole, or anything else on a flat face, whose face disappears because the step that made it was deleted: it goes to the next face as before, but now says so, with how far it moved and that its bottom moved along. Repair keeps the new face or lets you pick another one. Nothing is said for a hole right through.
+- The Repair button no longer disappears from the panel of a step after the model is rebuilt.
+- The copy of a step is switched off in every configuration in which the step itself is off.
+- Subassemblies: when a part inside one changes its size, the others inside it follow their mates at once. Before, they stayed where they were until the subassembly was opened, and the whole assembly showed and saved them in the wrong place. Copies in every hole inside a subassembly follow the holes too.
+- Drawings and files of the assembly: a part that was changed in the Part tab is followed by its mates also when you go straight to Drawing or Export. Before, that took a look at the Assembly tab in between.
+- Drawing of another configuration of the assembly: its parts stand where their mates put them today, not where they stood when that configuration was last open.
+- A shared variable with a new name is renamed in the mates inside subassemblies as well, and deleting one names the assembly when a mate in there uses it.
+- Deleting a part takes its mates, patterns and cuts along in every assembly and subassembly.
+- Undo: with a step chosen in the tree, changes in the assembly or in the variables were put together into one step to undo. Each is one by itself now.
+- Library: an edge with a radius of its own keeps it, a thread cut into a post or a hole is cut (with its clearance), and a step that leans on its face still leans. A round at the foot of a piece, where it meets the part, is refused with a reason: on its own the piece would be rounded the wrong way there. Pieces saved before stay as they are; save them again to get these right.
 
 ## 62.1
 

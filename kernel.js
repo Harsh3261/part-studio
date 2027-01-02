@@ -22,9 +22,14 @@ export const ABOVE = [...SOLID, ...Object.keys(BROUGHT)];
 const SAFE = /^[\w\s+\-*/().,%^<>=?:!&|]*$/;
 const fnCache = new Map();
 
+// A phone writes a dash, curly quotes or × where a formula wants - ' " and *. So do numbers that are copied from a PDF or a letter
+const PARTS8 = { '¼': '1/4', '½': '1/2', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' };
+const oneSign = s => /[^\x00-\x7f]/.test(s) ? s.replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, '-').replace(/[×✕]/g, '*').replace(/÷/g, '/').replace(/[‘’‛′´]/g, "'").replace(/[“”„‟″˝]/g, '"').replace(/º/g, '°').replace(/[\u00a0\u2000-\u200a\u202f]/g, ' ').replace(/[\u200b\u2060\ufeff]/g, '').replace(/(\d?)[ ]?([¼½¾⅛⅜⅝⅞])/g, (a, d, c) => (d ? d + ' ' : '') + PARTS8[c]) : s, feetInch = s => s.includes("'") ? s.replace(/(^|[^\w.)'"])(\d+(?:\.\d+)?|\.\d+)\s*'\s*(\d+(?:\.\d+)?(?:\s+\d+\/\d+)?|\d+\/\d+)\s*"/g, '$1($2\'+$3")') : s; // 2' 6 1/2" is two feet and so many inches
+export const typedSigns = s => feetInch(oneSign(s));
+
 export function evalExpr(src, scope) {
   if (typeof src === 'number') return src;
-  const s = String(src ?? '').trim().replace(/^=\s*/, '');
+  const s = typedSigns(String(src ?? '')).trim().replace(/^=\s*/, '');
   if (s === '') return NaN;
   if (/^-?\d*\.?\d+(e-?\d+)?$/i.test(s)) return parseFloat(s);
   if (s.includes(',')) { // 27,5 is written for 27.5 in much of the world. Inside brackets a comma parts two values

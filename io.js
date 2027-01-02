@@ -188,7 +188,8 @@ export async function saveFile(name, data, toast) {
       catch (e) { if (e && e.code === 'declined') return false; if (e && e.code === 'host_unavailable') { toast && toast('This app cannot save files here. Open the page in a browser to save.'); return false; } }
     }
   }
-  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name;
+  // a file that does not say what it is gets a guess from Safari, and with it an ending of its own behind ours
+  const url = URL.createObjectURL(blob.type ? blob : blob.slice(0, blob.size, /\.csv$/i.test(name) ? 'text/csv' : 'application/octet-stream')); const a = document.createElement('a'); a.href = url; a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
 }
 

@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 63.3
+
+- iPhone: the bar of what is chosen (Mate, Hide, Transparent, Isolate …) goes along with the finger. The change in 63 was not enough; the app now moves it by itself and does not rely on the browser.
+
 ## 63.2
 
 - Drawing: a note of a hole that the app put beside the part stays beside it when the part grows. It lay on the outline after a change of size. A note placed by hand stays where it was put.

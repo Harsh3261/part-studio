@@ -623,6 +623,8 @@ export async function sheetCanvas(sh, dpi = 200) {
   x.scale(k, k); x.lineCap = 'round';
   const imgs = await Promise.all(sh.ops.filter(p => p.t === 'img').map(p => new Promise(res => { const im = new Image(); im.onload = () => res([p, im]); im.src = p.src; })));
   const im = new Map(imgs);
+  // letters are written at a hundred dots high and made small: with a type of 2.5 dots Safari's engine puts each letter on a whole dot, and words close up or fall apart
+  const write = (t, a, b, s, f, halo) => { const q = s / 100; x.save(); x.translate(a, b); x.scale(q, q); x.font = f(100); if (halo) { x.strokeStyle = '#fff'; x.lineWidth = halo / q; x.strokeText(t, 0, 0); } x.fillText(t, 0, 0); x.restore(); };
   for (const p of sh.ops) {
     if (p.np) continue; const ink = p.ink || '#111'; x.strokeStyle = ink; x.fillStyle = p.fill || ink;
     if (p.t === 'fill') { x.fillStyle = ink; x.beginPath(); p.pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); continue; }
@@ -630,7 +632,7 @@ export async function sheetCanvas(sh, dpi = 200) {
     else if (p.t === 'vec') { x.lineWidth = p.w; x.lineJoin = 'round'; x.setLineDash(p.dash ? p.dash.split(' ').map(Number) : []); x.beginPath(); for (const l of p.L) l.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke(); x.setLineDash([]); }
     else if (p.t === 'tone') { x.fillStyle = p.c; x.beginPath(); for (const l of p.L) { l.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); } x.fill('evenodd'); }
     else if (p.t === 'hatch') { x.save(); x.beginPath(); for (const l of p.L) { l.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); } x.clip('evenodd'); x.lineWidth = 0.16; x.beginPath(); for (const [u, v] of hatchOver(p)) { x.moveTo(...u); x.lineTo(...v); } x.stroke(); x.restore(); }
-    else if (p.t === 'dimtxt') { x.save(); if (p.rot) { x.translate(p.x, p.y); x.rotate(p.rot * Math.PI / 180); x.translate(-p.x, -p.y); } const w = tw(p.main, p.s), w2 = p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0, x0 = p.an === 'middle' ? p.x - (w + w2) / 2 : p.an === 'end' ? p.x - w - w2 : p.x; x.textAlign = 'left'; const T = (t, a, b, s) => { x.font = `${p.bold ? '600 ' : ''}${s}px "IBM Plex Sans",Arial,sans-serif`; x.strokeStyle = '#fff'; x.lineWidth = 1.4; x.lineJoin = 'round'; x.strokeText(t, a, b); x.fillStyle = p.fill; x.fillText(t, a, b); }; T(p.main, x0, p.y, p.s); if (p.up) { T(p.up, x0 + w + 0.8, p.y - 1.9, p.s * 0.8); T(p.lo, x0 + w + 0.8, p.y + 1, p.s * 0.8); } if (p.box) { x.strokeStyle = p.fill; x.lineWidth = 0.25; x.strokeRect(x0 - 1, p.y - 3.5, w + w2 + 2, 4.8); } x.restore(); }
+    else if (p.t === 'dimtxt') { x.save(); if (p.rot) { x.translate(p.x, p.y); x.rotate(p.rot * Math.PI / 180); x.translate(-p.x, -p.y); } const w = tw(p.main, p.s), w2 = p.up ? Math.max(tw(p.up, p.s * 0.8), tw(p.lo, p.s * 0.8)) + 0.8 : 0, x0 = p.an === 'middle' ? p.x - (w + w2) / 2 : p.an === 'end' ? p.x - w - w2 : p.x; x.textAlign = 'left'; const T = (t, a, b, s) => { x.lineJoin = 'round'; x.fillStyle = p.fill; write(t, a, b, s, z => `${p.bold ? '600 ' : ''}${z}px "IBM Plex Sans",Arial,sans-serif`, 1.4); }; T(p.main, x0, p.y, p.s); if (p.up) { T(p.up, x0 + w + 0.8, p.y - 1.9, p.s * 0.8); T(p.lo, x0 + w + 0.8, p.y + 1, p.s * 0.8); } if (p.box) { x.strokeStyle = p.fill; x.lineWidth = 0.25; x.strokeRect(x0 - 1, p.y - 3.5, w + w2 + 2, 4.8); } x.restore(); }
     else if (p.t === 'tri') { x.fillStyle = ink; x.beginPath(); x.moveTo(p.x - 1.8, p.y + 3); x.lineTo(p.x + 1.8, p.y + 3); x.lineTo(p.x, p.y); x.fill(); }
     else if (p.t === 'rect') { if (p.fill) { x.fillStyle = p.fill; x.fillRect(p.x, p.y, p.w, p.h); } x.lineWidth = p.w2; if (p.w2 !== 0) x.strokeRect(p.x, p.y, p.w, p.h); }
     else if (p.t === 'circle') { x.lineWidth = p.w; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 2 * Math.PI); if (p.fill) { x.fillStyle = p.fill; x.fill(); } if (p.w !== 0) x.stroke(); }
@@ -640,10 +642,9 @@ export async function sheetCanvas(sh, dpi = 200) {
     else if (p.t === 'img') x.drawImage(im.get(p), p.x, p.y, p.w, p.h);
     else if (p.t === 'text') {
       x.save(); x.translate(p.x, p.y); if (p.rot) x.rotate(p.rot * Math.PI / 180);
-      x.font = `${p.bold ? 600 : 400} ${p.s}px ${p.sym ? '"DejaVu Sans","Segoe UI Symbol",' : ''}"IBM Plex Sans",Arial,sans-serif`; x.textAlign = p.a === 'middle' ? 'center' : 'left';
+      x.textAlign = p.a === 'middle' ? 'center' : 'left';
       const t = p.clip ? clip(p.txt, p.s, p.clip, p.bold) : p.txt;
-      if (p.bg) { x.strokeStyle = '#fff'; x.lineWidth = 1.6; x.strokeText(t, 0, 0); }
-      x.fillStyle = p.fill || '#111'; x.fillText(t, 0, 0); x.restore();
+      x.fillStyle = p.fill || '#111'; write(t, 0, 0, p.s, z => `${p.bold ? 600 : 400} ${z}px ${p.sym ? '"DejaVu Sans","Segoe UI Symbol",' : ''}"IBM Plex Sans",Arial,sans-serif`, p.bg ? 1.6 : 0); x.restore();
     }
   }
   return c;

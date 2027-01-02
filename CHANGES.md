@@ -2,6 +2,11 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 63.1
+
+- iPhone, sketch: the boxes for a diameter, a length and a radius bring up a pad with numbers only. The new key “abc” beside them changes to the whole keyboard, for 1/2 or a variable.
+- Phone, sketch: Smart Dimension stays in the row of tools, next to Select, whichever tool is chosen.
+
 ## 63
 
 - iPhone: the bar of the chosen part (Mate, Hide, Transparent …) can be pushed sideways to reach the buttons behind the edge.

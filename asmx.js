@@ -13,13 +13,14 @@ export function asmx(A) {
     c.mates = Object.fromEntries((a.mates || []).map(m => [m.id, { off: m.off, ...(m.ang != null ? { ang: m.ang } : {}), ...(m.sup ? { s: 1 } : {}) }]));
   }
   const put = (i, q) => { if (!q) return i; for (const [k, v] of [['hide', q.h], ['sup', q.s], ['glass', q.g]]) if (v) i[k] = k === 'glass' && v !== 1 ? v : true; else delete i[k]; if (q.c) i.cfg = q.c; else delete i.cfg; if (q.T) POS.forEach((k, j) => { i[k] = q.T[j]; }); return i; };
+  const wear = (m, q) => { if (q) { m.off = q.off; if (q.ang != null) m.ang = q.ang; if (q.s) m.sup = true; else delete m.sup; } return m; };
   async function show(n) {
-    const a = asm(); if (!a.configs?.[n]) return; store(); a.cfg = n; const c = a.configs[n]; delete a.before; for (const i of a.items) put(i, c.items?.[i.id]); for (const m of a.mates || []) { const q = c.mates?.[m.id]; if (q) { m.off = q.off; if (q.ang != null) m.ang = q.ang; if (q.s) m.sup = true; else delete m.sup; } }
+    const a = asm(); if (!a.configs?.[n]) return; store(); a.cfg = n; const c = a.configs[n]; delete a.before; for (const i of a.items) put(i, c.items?.[i.id]); for (const m of a.mates || []) wear(m, c.mates?.[m.id]);
     amount = c.k || 0; await A.solveMates(); panel(); toast('Showing ' + c.name);
   }
   function add() { const a = asm(); if (!a.configs?.length) { a.configs = [{ name: 'Default' }]; a.cfg = 0; } store(); let n = a.configs.length + 1, nm; do nm = 'Configuration ' + n++; while (a.configs.some(c => c.name === nm)); a.configs.push({ ...JSON.parse(JSON.stringify(a.configs[a.cfg || 0])), name: nm }); a.cfg = a.configs.length - 1; A.commit(); panel(); toast(nm + ' added. What you hide, suppress or resize now belongs to it'); $('#asmX input[data-acn].on')?.select(); }
   // components as another configuration has them, without switching to it
-  function itemsFor(name) { const a = A.main(), n = (a.configs || []).findIndex(c => c.name === name); if (n < 0 || n === (a.cfg || 0)) return { items: a.items, k: a.configs?.[a.cfg || 0]?.k ?? 0 }; const c = a.configs[n]; return { items: a.items.map(i => put({ ...i }, c.items?.[i.id])), k: c.k || 0 }; }
+  function itemsFor(name) { const a = A.main(), n = (a.configs || []).findIndex(c => c.name === name); if (n < 0 || n === (a.cfg || 0)) return { items: a.items, k: a.configs?.[a.cfg || 0]?.k ?? 0 }; const c = a.configs[n]; return { items: a.items.map(i => put({ ...i }, c.items?.[i.id])), k: c.k || 0, mates: JSON.parse(JSON.stringify(a.mates || [])).map(m => wear(m, c.mates?.[m.id])), pats: JSON.parse(JSON.stringify(a.pats || [])) }; }
 
   // ---------- exploded view ----------
   // list: [{it}], boxes: world boxes. Steps the person made, or a first set worked out from the mates: everything leaves along its own axis, clear of what is in front of it

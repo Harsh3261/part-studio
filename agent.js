@@ -213,6 +213,6 @@ export function agent(A) {
   const mateOut = m => ({ id: m.id, type: m.type, name: MATES[m.type]?.[0], a: side(m.mov), b: side(m.fix), ...(m.off ? { off: m.off } : {}), ...(m.type === 'ang' ? { ang: m.ang } : {}), ok: !m.bad && !m.sup, ...(m.bad ? { problem: m.bad } : {}), ...(['gear', 'rack'].includes(m.type) ? { ...(m.dia ? { dia: m.dia } : { za: m.za, zb: m.zb }), ...(A.oddOf(m) ? { note: A.oddOf(m) } : {}) } : {}) }), side = s => s ? { item: s.item ?? null, ...(s.a != null ? { at: s.a } : {}), kind: s.k, p: s.p?.map(v => round(v, 4)) } : null;
   // a material nobody knows is allowed, but then the part weighs nothing: the answer says so and names what comes near
   const noMat = (p, n) => { const q = A.noMat?.(p, n); return q ? { noDensity: q } : {}; };
-  const done = async (p, mat) => { await A.idle(); if (P().asm.mates?.length || P().asm.pats?.length) await A.solve(); /* a part that changed its size takes what is mated to it along */ const o = await build(p); return { id: p.id, name: p.name, ...stats(p, o), ...(mat !== undefined ? noMat(p, mat) : {}) }; };
+  const done = async (p, mat) => { await A.idle(); if (A.tied() || P().asm.pats?.length) await A.solve(); /* a part that changed its size takes what is mated to it along */ const o = await build(p); return { id: p.id, name: p.name, ...stats(p, o), ...(mat !== undefined ? noMat(p, mat) : {}) }; };
   return api;
 }

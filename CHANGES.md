@@ -2,6 +2,10 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 63
+
+- iPhone: the bar of the chosen part (Mate, Hide, Transparent …) can be pushed sideways to reach the buttons behind the edge.
+
 ## 62.1
 
 - iPhone: a list in a panel, such as “Weight pulls” in the motion study, opened again right after something was chosen from it, and only a tap elsewhere closed it. It now closes and stays closed, in every panel.

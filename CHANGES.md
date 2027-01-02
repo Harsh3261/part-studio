@@ -5,8 +5,6 @@ Newest first. The numbers in brackets are the items of the handoff list of 29 De
 ## 63
 
 - iPhone: the bar of the chosen part (Mate, Hide, Transparent …) can be pushed sideways to reach the buttons behind the edge.
-### iPhone
-
 - Sizes read what an iPhone writes by itself or what is copied from a PDF: a long dash as a minus, curly inch and foot marks, × and ÷, ½, and `2' 6 1/2"`. In the box they turn into the plain signs while you type. Names and notes keep theirs.
 - A size or the name of a variable no longer starts with a capital by itself in the boxes where that still happened. A decimal comma is read as a point in every number box; some read only what stood before it.
 - Compare: “a file” in the list did not open the files on an iPhone. Now a small window with a button does.

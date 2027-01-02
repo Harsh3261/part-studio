@@ -992,7 +992,7 @@ $('#tree').onclick = e => { { const q = e.target.closest('[data-dirmenu]'), d = 
 };
 // a round instead of a slope on the same edges, and back
 const swapSay = f => f.type === 'fillet' ? 'Make it a chamfer' : 'Make it a fillet';
-function swapRound(f) { const to = f.type === 'fillet' ? 'chamfer' : 'fillet'; if (DEFS[f.type].label === f.name.replace(/ \d+$/, '')) f.name = nextName(DEFS[to].label + ' ', f); f.type = to; for (const k of ['kind', 'r2', 'r3', 'ca', 'flip', 'rby']) delete f.p[k]; f.p = { ...structuredClone(DEFS[to].def), ...f.p }; commit(); renderTree(); renderProps(); buildActive(); }
+function swapRound(f) { const to = f.type === 'fillet' ? 'chamfer' : 'fillet'; if (DEFS[f.type].label === f.name.replace(/ \d+$/, '')) f.name = nextName(DEFS[to].label + ' ', f); f.type = to; for (const k of ['kind', 'r2', 'law', 'r3', 'ca', 'flip', 'rby']) delete f.p[k]; f.p = { ...structuredClone(DEFS[to].def), ...DEFS[to].fresh, ...f.p }; commit(); renderTree(); renderProps(); buildActive(); }
 function featMenu(id, anchor) {
   const fs = doc().features; const i = fs.findIndex(f => f.id === id); const f = fs[i];
   menu(anchor, [
@@ -1401,7 +1401,7 @@ props.addEventListener('input', e => {
   if (t.type === 'checkbox' || t.tagName === 'SELECT') return;
   const key = t.dataset.k || t.dataset.sk, box = t.dataset.k ? f.p : f.sk; if (!key) return;
   if (t.dataset.ownv) { const v = doc().vars.find(q => q.name === t.dataset.ownv), no = v && sizeNo(f, key, t.value, !t.dataset.k); if (v) { t._no = no; if (no) { const h = t.closest('.f')?.querySelector('.hint'); if (h) { h.textContent = no; h.className = 'hint bad'; } return; } t._was ??= v.expr; v.expr = dotted(t.value); typed = true; if (halfTyped(t.value)) return; dressBox(t); scheduleBuild(260); return; } }
-  if (t._was === undefined || t._of !== f.id + key) { t._was = box[key]; t._of = f.id + key; } const no = sizeNo(f, key, t.value, !t.dataset.k); t._no = no; if (no) { const h = t.closest('.f')?.querySelector('.hint'); if (h) { h.textContent = no; h.className = 'hint bad'; } return; } box[key] = t.dataset.text ? t.value : dotted(t.value); typed = true; if (halfTyped(t.value)) return; /* a formula that is still being typed: the model waits, and its sizes stay there to be clicked */ save();
+  if (t._was === undefined || t._of !== f.id + key) { t._was = box[key]; t._of = f.id + key; } const no = sizeNo(f, key, t.value, !t.dataset.k); t._no = no; if (no) { const h = t.closest('.f')?.querySelector('.hint'); if (h) { h.textContent = no; h.className = 'hint bad'; } return; } box[key] = t.dataset.text ? t.value : dotted(t.value); if (f.type === 'fillet' && key === 'r2' && blank0(t._was) && !blank0(t.value)) f.p.law ??= 'even'; /* a round from an older file that only now gets a second radius */ typed = true; if (halfTyped(t.value)) return; /* a formula that is still being typed: the model waits, and its sizes stay there to be clicked */ save();
   if (!t.dataset.text) dressBox(t); if (box === f.p) for (const q of $$('#props [data-grey]')) if (q.dataset.grey === key) q.placeholder = t.value; /* the size the picked edges have when they have none of their own */
   scheduleBuild(260);
 });

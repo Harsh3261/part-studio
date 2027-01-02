@@ -2,6 +2,11 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 63.5
+
+- A new round given by its width changes evenly where the angle between the faces changes along the edge. Older files keep their shape.
+- “Fill the matching holes” also works when the first part was put in by words, as an agent does it (`addMate`).
+
 ## 63.4
 
 - Drawing: “Counted on, to the right” turns the whole row of angles round again, also those added later, and a row of angles moves together. Since 62 a later one was not taken for part of the row.

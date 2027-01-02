@@ -2,6 +2,11 @@
 
 Newest first. The numbers in brackets are the items of the handoff list of 29 December 2026.
 
+## 63.4
+
+- Drawing: “Counted on, to the right” turns the whole row of angles round again, also those added later, and a row of angles moves together. Since 62 a later one was not taken for part of the row.
+- Library: a hole that is also sunk in on the far side is refused in plain words, with what to do.
+
 ## 63.3
 
 - iPhone: the bar of what is chosen (Mate, Hide, Transparent, Isolate …) goes along with the finger. The change in 63 was not enough; the app now moves it by itself and does not rely on the browser.

@@ -70,3 +70,6 @@ export function follow(D, n, V) {
 }
 // remembers the corners of every view something is held on
 export function snap(D, views) { const was = D.snap || {}, S = {}; for (const n of Object.keys(views)) { const V = views[n]; if (!V?.vis || V.det || held(D, n).next().done) continue; const L = all(V); if (L.length <= MAX) { S[n] = pack(L, V.bb, setup(D, n)); const m = named(D, n, V, L, was[n]?.nm); if (m) S[n].nm = m; } } if (Object.keys(S).length) D.snap = S; else delete D.snap; return was; }
+// do two sizes start from the same place? What only helps to find it again (the corners around it, the box of the view, numbers in a list) may differ between one put in today and one from before
+const SIDE_INFO = new Set(['h', 'sg', 'bb', 'i', 'gone']), onlyPlace = (k, v) => SIDE_INFO.has(k) ? undefined : typeof v === 'number' ? Math.round(v * 1e3) / 1e3 : v;
+export const sameStart = (a, b) => JSON.stringify(a, onlyPlace) === JSON.stringify(b, onlyPlace);

@@ -205,5 +205,7 @@ export function sheetMenus(A) {
   // an open menu takes the keys first: Escape closes it, the arrows go through its lines, right and left go in and back
   addEventListener('keydown', e => { const m = $('#menu'); if (!m || e.ctrlKey || e.metaKey) return; const L = [...m.querySelectorAll('button[data-i]:not(:disabled)')], i = L.indexOf(document.activeElement), k = e.key, go = b => { b.click(); const n = $('#menu')?.querySelector('button[data-i]:not(:disabled)'); if (n && n !== b) n.focus(); }; if (k === 'Escape') { A.closeMenu(); if ($('#cubeBig')) return; /* the box round the model goes with its menu */ } else if (k === 'ArrowDown' || k === 'ArrowUp') L.at((i + (k === 'ArrowDown' ? 1 : i < 0 ? 0 : -1)) % L.length)?.focus(); else if (k === 'ArrowRight' && L[i]?.querySelector('kbd')?.textContent === '▸') go(L[i]); else if (k === 'ArrowLeft' && L[0]?.textContent[0] === '‹') go(L[0]); else return; e.preventDefault(); e.stopImmediatePropagation(); }, true);
   hook(wrap, open); hook(page, openList); hook($('#dwgSet'), openRow);
-  return { lineUp, order, trim, cut, open, thing, onModel };
+  // the size behind a drawn one, asked for by a button: a size of the part, or one of the hole that a note speaks of
+  const canSize = i => { const q = D().dims?.[i]; return !!q && (NOT.has(q.t) ? !!A.noteSizes?.(i)?.length : !String(D().src).startsWith('asm')); }, newSize = (i, x, y) => { at = { x, y }; now = null; if (NOT.has(D().dims[i]?.t)) holeSz(i); else onModel(i); };
+  return { lineUp, order, trim, cut, open, thing, onModel, canSize, newSize };
 }
